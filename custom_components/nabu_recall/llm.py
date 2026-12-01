@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window, resolve_day
 from .calendar_ranges import all_day_bounds, title_matches
 from .calendar_mutation import edit_event
+from .google_calendar import google_target
 
 _LOGGER = logging.getLogger(__name__)
 _DOMAIN = "nabu_recall"
@@ -94,7 +95,7 @@ class EditCalendarTool(Tool):
     description = (
         "Only for an explicit edit or delete request. Supply the exact original title, "
         "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
-        "For update supply new_title, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
+        "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
         "Only single events or one identified occurrence, never an entire recurring series. "
         "If unsupported, report that limitation; never delete and recreate."
@@ -108,12 +109,14 @@ class EditCalendarTool(Tool):
         probatio.Required("date"): str,
         probatio.Optional("original_start"): str,
         probatio.Optional("new_title"): str,
+        probatio.Optional("new_location"): str,
         probatio.Optional("new_start"): str,
         probatio.Optional("new_end"): str,
     })
 
-    def __init__(self, entity_id):
+    def __init__(self, entity_id, google_enabled=False):
         self.entity_id = entity_id
+        self.google_enabled = google_enabled
 
     async def async_call(self, hass, tool_input, llm_context):
         try:
@@ -121,7 +124,7 @@ class EditCalendarTool(Tool):
             calendars = available_calendars(hass, llm_context, self.entity_id)
             target = select_calendar(calendars, values["calendar"])
             info = calendars[target]
-            if not info["available"] or not info["deletable" if values["action"] == "delete" else "updatable"]:
+            if not info["available"]:
                 raise ValueError("A naptár nem támogatja a kért műveletet")
             # Match the permission check used by HA's calendar WebSocket API.
             user_id = getattr(llm_context.context, "user_id", None)
@@ -134,9 +137,13 @@ class EditCalendarTool(Tool):
             if entity is None:
                 raise ValueError("A naptár nem elérhető")
             feature = CalendarEntityFeature.DELETE_EVENT if values["action"] == "delete" else CalendarEntityFeature.UPDATE_EVENT
+            google = None
             if not entity.supported_features & feature:
-                raise ValueError("A naptár nem támogatja a kért műveletet")
-            result = await edit_event(hass, entity, values, dt_util.now())
+                if values["action"] == "update":
+                    google = google_target(hass, target, self.google_enabled)
+                if google is None:
+                    raise ValueError("A naptár nem támogatja a kért műveletet")
+            result = await edit_event(hass, entity, values, dt_util.now(), google=google)
             return ToolResult(data={**result, "calendar": target})
         except ValueError as exc:
             return ToolResult(data={"error": str(exc)}, error=True)
@@ -343,8 +350,12 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     if not calendars:
         return None
     tools = [QueryCalendarTool(entity_id), CreateCalendarTool(entity_id)]
+    google_enabled = entry.options.get("google_calendar_edit", False)
+    for eid, info in calendars.items():
+        if info["available"] and not info["updatable"] and google_target(hass, eid, google_enabled):
+            info["updatable"] = True
     if any(info["deletable"] or info["updatable"] for info in calendars.values()):
-        tools.append(EditCalendarTool(entity_id))
+        tools.append(EditCalendarTool(entity_id, google_enabled))
     return LLMTools(
         tools=tools,
         prompt=(
