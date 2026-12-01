@@ -106,7 +106,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                   "calendar_entity": "calendar.test"}, options={})
         self.states = [SimpleNamespace(entity_id="calendar.test", name="Default", state="off", attributes={"supported_features": 1})]
         self.hass = SimpleNamespace(
-            exposed=set(),
+            data={}, exposed=set(),
             config_entries=SimpleNamespace(async_entries=lambda domain: [self.entry]),
             states=SimpleNamespace(get=lambda eid: next((s for s in self.states if s.entity_id == eid), None), async_all=lambda domain: self.states),
             services=self.services,
