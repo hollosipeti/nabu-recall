@@ -97,7 +97,7 @@ class EditCalendarTool(Tool):
         "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. Never retry a partially completed split. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. For a split without a user-requested recurrence change omit new_rrule: the backend derives the remaining COUNT from the real parent, not query results. Hungarian date phrases like december 24-től kezdve indicate following scope. Never retry a partially completed split. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
@@ -160,7 +160,7 @@ class QueryCalendarTool(Tool):
         "Read live events from all exposed calendars, or one explicitly requested calendar. "
         "Use range with inclusive ISO dates for a specified month or interval; day with the user's exact date expression; next_week for next Monday through Sunday. "
         "Use next only for the first unfiltered event; upcoming for semantic categories or synonyms (45 days, all candidates). "
-        "Search uses a literal title substring over 365 days; broaden if no match. "
+        "Use search for named events (literal title substring, 365 days). Upcoming is for unfiltered semantic candidates; a title with upcoming is treated as search. For explicit time limits use range. Never report unrelated events. "
         "Use actual event meaning, not calendar name. Report complete display_time and partial failures. Multi-day events last from date through last_day_inclusive, not the whole month. "
         "For calendar discovery use calendars. Never infer absence outside the returned interval."
     )
@@ -194,6 +194,8 @@ class QueryCalendarTool(Tool):
             if not ids:
                 raise ValueError("Nincs elérhető naptár a lekérdezéshez")
             title = values.get("title")
+            if period == "upcoming" and title:
+                period = "search"
             if (title is not None and not title.strip()) or (period == "search" and not title):
                 raise ValueError("Hiányzó eseménynév a kereséshez")
             now = dt_util.now()
