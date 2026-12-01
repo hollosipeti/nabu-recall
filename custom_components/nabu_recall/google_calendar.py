@@ -1,8 +1,9 @@
 """Opt-in Google Calendar extension; reuse the loaded HA Google OAuth session."""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
-from .calendar_mutation import parse_bound
+from .calendar_mutation import parse_bound, validate_recurrence
 
 _BASE = "https://www.googleapis.com/calendar/v3/calendars/"
 
@@ -94,6 +95,72 @@ def patch_body(values, start, end, summary, tz):
     return body
 
 
+
+def _local_bound(item, key):
+    raw = item[key]
+    value = _bound(raw)
+    if isinstance(value, datetime):
+        zone = raw.get("timeZone") or item["start"].get("timeZone")
+        if not zone:
+            raise ValueError("Az ismétlődő sorozat időzónája nem ismert")
+        return value.astimezone(ZoneInfo(zone))
+    return value
+
+
+def _duration(start, end):
+    if isinstance(start, datetime):
+        return end.astimezone(timezone.utc) - start.astimezone(timezone.utc)
+    return end - start
+
+
+def _add_duration(start, duration):
+    if isinstance(start, datetime):
+        return (start.astimezone(timezone.utc) + duration).astimezone(start.tzinfo)
+    return start + duration
+
+
+def series_update_bounds(parent, event, values, start, end):
+    """Shift the real parent by the selected instance's local wall-clock delta."""
+    base_start, base_end = _local_bound(parent, "start"), _local_bound(parent, "end")
+    if "new_start" not in values and "new_end" not in values:
+        return base_start, base_end
+    timed = isinstance(base_start, datetime)
+    if timed:
+        anchor = event.start.astimezone(base_start.tzinfo)
+        selected = start.astimezone(base_start.tzinfo)
+        delta = selected.replace(tzinfo=None) - anchor.replace(tzinfo=None)
+    else:
+        delta = start - event.start
+    new_start = base_start + delta if "new_start" in values else base_start
+    # Round-trip detects nonexistent DST wall times instead of silently shifting.
+    if timed and new_start.astimezone(timezone.utc).astimezone(base_start.tzinfo).replace(tzinfo=None) != new_start.replace(tzinfo=None):
+        raise ValueError("A sorozat kezdőideje az óraátállítás miatt nem létezik")
+    duration = _duration(start, end) if "new_end" in values else _duration(base_start, base_end)
+    return new_start, _add_duration(new_start, duration)
+
+
+def series_rule(parent, values, new_start):
+    """Only alter recurrence explicitly, or shift a simple weekly day pattern."""
+    old = parent.get("recurrence", [])
+    if len(old) != 1 or not old[0].startswith("RRULE:"):
+        raise ValueError("Összetett ismétlődés időzítése nem módosítható automatikusan")
+    old_start = _local_bound(parent, "start")
+    rule = validate_recurrence(old[0][6:], old_start)
+    if "new_rrule" in values:
+        return ["RRULE:" + validate_recurrence(values["new_rrule"], new_start)]
+    parts = dict(part.split("=", 1) for part in rule.split(";"))
+    date_changed = new_start.date() != old_start.date() if isinstance(new_start, datetime) else new_start != old_start
+    if date_changed:
+        if parts["FREQ"] == "WEEKLY" and "BYDAY" in parts:
+            days = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+            if "," in parts["BYDAY"]:
+                raise ValueError("Többnapos heti ismétlődéshez add meg az új szabályt")
+            parts["BYDAY"] = days[new_start.weekday()]
+        if any(k in parts for k in ("BYMONTH", "BYMONTHDAY")):
+            raise ValueError("A dátumváltáshoz add meg az új ismétlődési szabályt")
+    return ["RRULE:" + validate_recurrence(";".join(f"{k}={v}" for k,v in parts.items()), new_start)]
+
+
 async def patch_google_event(hass, target, event, values, start, end, summary, now):
     from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -137,6 +204,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         else:
             raise ValueError("A Google-esemény keresése nem teljes")
         item = match_google_event(items, event)
+    expected_recurrence = None
     if scope == "series":
         parent_id = item["recurringEventId"]
         parent = await request("GET", url + "/" + quote(parent_id, safe=""))
@@ -146,11 +214,31 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
                 or parent.get("eventType", "default") != "default" or not parent.get("etag")
                 or parent.get("summary", "") != event.summary):
             raise ValueError("A sorozat szülőeseménye nem azonosítható egyértelműen")
+        instance = item
         item = parent
-        if "new_start" in values or "new_end" in values:
-            raise ValueError("A teljes sorozat időpontjának módosítása még nem támogatott")
-        start, end = _bound(item["start"]), _bound(item["end"])
-        summary = values.get("new_title", item.get("summary", "")).strip()
+        structural = any(k in values for k in ("new_start", "new_end", "new_rrule"))
+        if structural:
+            # The Google list API returns exceptions without expanding the series.
+            # Do not silently discard moved/cancelled instances during structural edits.
+            params = {"showDeleted": "true", "singleEvents": "false", "maxResults": 2500}
+            for _ in range(10):
+                page = await request("GET", url, params=dict(params))
+                if any(e.get("recurringEventId") == parent_id for e in page.get("items", [])):
+                    raise ValueError("A sorozat egyedileg módosított vagy törölt alkalmakat tartalmaz; az átütemezés nem biztonságos")
+                token = page.get("nextPageToken")
+                if not token:
+                    break
+                params["pageToken"] = token
+            else:
+                raise ValueError("A sorozat kivételeinek ellenőrzése nem teljes")
+            if _bound(instance["originalStartTime"]) != event.start:
+                raise ValueError("Az átütemezéshez változatlan eredeti alkalom szükséges")
+            start, end = series_update_bounds(parent, event, values, start, end)
+            expected_recurrence = series_rule(parent, values, start)
+        else:
+            start, end = _bound(item["start"]), _bound(item["end"])
+            expected_recurrence = item.get("recurrence")
+        summary = values["new_title"].strip() if "new_title" in values else item.get("summary", "")
     if values.get("action") == "delete":
         if scope == "series":
             from .calendar_mutation import require_series_delete_confirmation
@@ -165,6 +253,8 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         return {"status": "deleted", "scope": scope, "title": item.get("summary", ""),
                 "start": start.isoformat(), "provider": "google", "ha_sync_confirmed": synced}
     body = patch_body(values, start, end, summary, now.tzinfo)
+    if scope == "series" and expected_recurrence != item.get("recurrence"):
+        body["recurrence"] = expected_recurrence
     for key in ("start", "end"):
         if key in body and "dateTime" in body[key] and item[key].get("timeZone"):
             body[key]["timeZone"] = item[key]["timeZone"]
@@ -175,7 +265,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if (updated.get("id") != item["id"] or updated.get("status") == "cancelled"
             or _bound(updated["start"]) != start or _bound(updated["end"]) != end
             or updated.get("summary", "") != summary
-            or (scope == "series" and updated.get("recurrence") != item.get("recurrence"))
+            or (scope == "series" and updated.get("recurrence") != expected_recurrence)
             or (recurring and scope == "single" and (updated.get("recurringEventId") != item.get("recurringEventId")
                 or _bound(updated.get("originalStartTime", {})) != _bound(item["originalStartTime"])))
             or ("location" in body and updated.get("location", "") != body["location"])):
