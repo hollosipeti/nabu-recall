@@ -241,6 +241,20 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.error)
         self.assertFalse(self.services.calls)
 
+    async def test_all_day_inclusive_creation(self):
+        tool = self.get_tools().tools[1]
+        args={"title":"Test","date":"2026-12-10","all_day":True,"last_day_inclusive":"2026-12-12"}
+        result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+        self.assertFalse(result.error)
+        self.assertEqual(self.services.calls[-1][2]["end_date"],"2026-12-13")
+        self.assertEqual(result.data["last_day_inclusive"],"2026-12-12")
+        self.services.calls.clear()
+        args.pop("last_day_inclusive")
+        args["end_date"]="2026-12-12"
+        result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+        self.assertTrue(result.error)
+        self.assertFalse(self.services.calls)
+
     async def test_service_error_never_reports_success(self):
         self.services.fail = True
         tool = self.get_tools().tools[1]
