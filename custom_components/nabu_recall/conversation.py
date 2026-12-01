@@ -97,7 +97,12 @@ class RecallAgent(ConversationEntity):
 
     async def async_process(self, user_input):
         token = calendar_user_text.set(user_input.text)
-        state = {'conversation_id': user_input.conversation_id,
+        try:
+            from homeassistant.components.conversation.chat_log import current_chat_log
+            chat = current_chat_log.get()
+        except (ImportError, LookupError):
+            chat = None
+        state = {'conversation_id': getattr(chat, 'conversation_id', None) or user_input.conversation_id,
                  'user_id': getattr(user_input.context, 'user_id', None),
                  'device_id': user_input.device_id}
         turn_token = calendar_turn.set(state)
