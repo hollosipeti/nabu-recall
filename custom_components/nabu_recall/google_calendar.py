@@ -349,9 +349,11 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         item = parent
         structural = scope == "following" or any(k in values for k in ("new_start", "new_end", "new_rrule"))
         if structural:
+            if parent.get("attendees") or parent.get("organizer", {}).get("self") is False:
+                raise ValueError("Meghívottakat vagy más szervezőt tartalmazó sorozat időzítése nem módosítható automatikusan")
             # The Google list API returns exceptions without expanding the series.
             # Do not silently discard moved/cancelled instances during structural edits.
-            params = {"showDeleted": "true", "singleEvents": "false", "maxResults": 2500}
+            params = {"iCalUID": event.uid, "showDeleted": "true", "singleEvents": "false", "maxResults": 2500}
             for _ in range(10):
                 page = await request("GET", url, params=dict(params))
                 if any(e.get("recurringEventId") == parent_id for e in page.get("items", [])):
