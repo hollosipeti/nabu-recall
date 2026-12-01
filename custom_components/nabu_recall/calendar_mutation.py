@@ -56,8 +56,8 @@ async def edit_event(hass, entity, values, now, google=None):
         new_end = new_start + (event.end - event.start)
     if isinstance(new_start, datetime) != isinstance(new_end, datetime) or new_end <= new_start:
         raise ValueError("Érvénytelen időtartam")
-    summary = values.get("new_title", event.summary).strip()
-    if not summary:
+    summary = values["new_title"].strip() if "new_title" in values else event.summary
+    if not summary.strip():
         raise ValueError("Üres eseménynév")
     if google is not None:
         from .google_calendar import patch_google_event
