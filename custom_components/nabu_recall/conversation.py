@@ -12,7 +12,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
-from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
+from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, calendar_write_error
 import re
 
 _LOGGER = logging.getLogger(__name__)
@@ -207,11 +207,12 @@ class RecallAgent(ConversationEntity):
         except ImportError:
             chat = None
         verify = calendar_read_question(user_input.text)
+        verify_write = calendar_action(user_input.text)
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
         with calendar_tool_scope(chat):
-            with suppress_nested_text() if verify and chat is not None else _passthrough():
+            with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
                     conversation_id=user_input.conversation_id,
@@ -219,17 +220,20 @@ class RecallAgent(ConversationEntity):
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
         answer = extract_spoken_answer(result)
-        if verify and chat is not None:
+        if chat is not None:
             contents = chat.content[start:]
-            if not fresh_calendar_result(contents) and not has_write(contents):
-                answer = "A naptárból most nem kaptam ellenőrzött, friss választ."
+            correction = calendar_write_error(contents)
+            if correction is None and verify and not fresh_calendar_result(contents) and not has_write(contents):
+                correction = "A naptárból most nem kaptam ellenőrzött, friss választ."
+            if correction is not None:
+                answer = correction
                 result.response.async_set_speech(answer)
                 # Replace the last assistant text so subsequent turns cannot reuse it.
                 from dataclasses import replace
                 if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
                     chat.content[-1] = replace(chat.content[-1], content=answer)
             listener = getattr(chat, "delta_listener", None)
-            if listener is not None:
+            if listener is not None and (verify or verify_write or correction is not None):
                 listener(chat, {"role": "assistant", "content": answer})
         self.hass.async_create_background_task(
             self._log(bridge, user_input.text, answer,
