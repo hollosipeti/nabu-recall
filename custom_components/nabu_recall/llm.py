@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window, resolve_day
 from .calendar_ranges import all_day_bounds, title_matches
-from .calendar_mutation import edit_event, reserve_calendar_write, calendar_write_lock
+from .calendar_mutation import edit_event, reserve_calendar_write, calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text
 from .google_calendar import google_target
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ class EditCalendarTool(Tool):
         "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series update currently supports title and location only. Following occurrences are not supported. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Following occurrences are not supported. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
@@ -113,6 +113,7 @@ class EditCalendarTool(Tool):
         probatio.Optional("new_location"): str,
         probatio.Optional("new_start"): str,
         probatio.Optional("new_end"): str,
+        probatio.Optional("new_rrule"): str,
     })
 
     def __init__(self, entity_id, google_enabled=False):
@@ -252,7 +253,7 @@ class CreateCalendarTool(Tool):
         "Create an event in the default calendar unless another is explicitly requested. "
         "Pass the user's exact relative date expression or ISO date. Timed events require start_hour; specify end_hour/end_minute or duration_minutes (default 30). "
         "For overnight timed events supply actual end_date and end time. All-day events omit time fields; use last_day_inclusive exactly as requested (the last occupied date), never end_date. "
-        "Ask for missing or ambiguous date/time. Report success only when the tool confirms it."
+        "For an explicitly requested recurring event, supply rrule without RRULE: prefix, e.g. FREQ=WEEKLY;BYDAY=TH or FREQ=DAILY;COUNT=5. Use the actual first occurrence. Ask for missing or ambiguous date/time or recurrence. Report success only when the tool confirms it."
     )
     annotations = _WRITE
     integration = _DOMAIN
@@ -268,10 +269,12 @@ class CreateCalendarTool(Tool):
         probatio.Optional("duration_minutes"): int,
         probatio.Optional("end_hour"): int,
         probatio.Optional("end_minute"): int,
+        probatio.Optional("rrule"): str,
     })
 
-    def __init__(self, entity_id: str):
+    def __init__(self, entity_id: str, google_enabled=False):
         self.entity_id = entity_id
+        self.google_enabled = google_enabled
 
     async def async_call(self, hass: HomeAssistant, tool_input: ToolInput,
                          llm_context: LLMContext) -> ToolResult:
@@ -320,11 +323,33 @@ class CreateCalendarTool(Tool):
                 )
                 payload.update(start_date_time=start.isoformat(), end_date_time=end.isoformat())
                 actual = {"all_day": False, "start": start.isoformat(), "end": end.isoformat()}
+            rule = values.get("rrule")
+            utterance = calendar_user_text.get()
+            if utterance is not None and recurrence_requested(utterance) != (rule is not None):
+                raise ValueError("Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?")
             async with calendar_write_lock(hass, target):
-                await hass.services.async_call(
-                    "calendar", "create_event", payload,
-                    blocking=True, context=llm_context.context,
-                )
+                if rule is not None:
+                    # Use the same HA native entity interface and validator as the calendar UI.
+                    from homeassistant.components.calendar import WEBSOCKET_EVENT_SCHEMA
+                    if google_target(hass, target, self.google_enabled) is None:
+                        raise ValueError("Az ismétlődő létrehozáshoz Google Naptár bővítés szükséges")
+                    user_id = getattr(llm_context.context, "user_id", None)
+                    if user_id:
+                        from homeassistant.auth.permissions.const import POLICY_CONTROL
+                        user = await hass.auth.async_get_user(user_id)
+                        if user is None or not user.permissions.check_entity(target, POLICY_CONTROL):
+                            raise ValueError("Nincs jogosultság a naptár módosítására")
+                    entity = hass.data[DATA_COMPONENT].get_entity(target)
+                    rule = validate_recurrence(rule, start)
+                    event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule})
+                    entity.async_set_context(llm_context.context)
+                    await entity.async_create_event(**event)
+                    actual["rrule"] = rule
+                else:
+                    await hass.services.async_call(
+                        "calendar", "create_event", payload,
+                        blocking=True, context=llm_context.context,
+                    )
             return ToolResult(data={
                 "status": "service_call_succeeded",
                 "calendar": target, "title": title, **actual,
@@ -359,8 +384,8 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     calendars = available_calendars(hass, llm_context, entity_id)
     if not calendars:
         return None
-    tools = [QueryCalendarTool(entity_id), CreateCalendarTool(entity_id)]
     google_enabled = entry.options.get("google_calendar_edit", False)
+    tools = [QueryCalendarTool(entity_id), CreateCalendarTool(entity_id, google_enabled)]
     for eid, info in calendars.items():
         if info["available"] and not info["updatable"] and google_target(hass, eid, google_enabled):
             info["updatable"] = True
