@@ -97,13 +97,14 @@ class EditCalendarTool(Tool):
         "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Only single events or one identified occurrence, never an entire recurring series. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series update currently supports title and location only. Following occurrences are not supported. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
     integration = _DOMAIN
     parameters = probatio.Schema({
         probatio.Required("action"): probatio.In(["update", "delete"]),
+        probatio.Optional("scope"): probatio.In(["single", "series", "following"]),
         probatio.Required("calendar"): str,
         probatio.Required("title"): str,
         probatio.Required("date"): str,
@@ -137,12 +138,9 @@ class EditCalendarTool(Tool):
             if entity is None:
                 raise ValueError("A naptár nem elérhető")
             feature = CalendarEntityFeature.DELETE_EVENT if values["action"] == "delete" else CalendarEntityFeature.UPDATE_EVENT
-            google = None
-            if not entity.supported_features & feature:
-                if values["action"] == "update":
-                    google = google_target(hass, target, self.google_enabled)
-                if google is None:
-                    raise ValueError("A naptár nem támogatja a kért műveletet")
+            google = google_target(hass, target, self.google_enabled)
+            if not entity.supported_features & feature and google is None:
+                raise ValueError("A naptár nem támogatja a kért műveletet")
             result = await edit_event(hass, entity, values, dt_util.now(), google=google)
             return ToolResult(data={**result, "calendar": target})
         except ValueError as exc:
