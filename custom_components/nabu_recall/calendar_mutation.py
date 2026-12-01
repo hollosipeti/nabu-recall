@@ -75,7 +75,10 @@ def parse_bound(value):
         raise ValueError("ISO dátum vagy időpont szükséges")
     if len(value) == 10:
         return iso_day(value)
-    dt = datetime.fromisoformat(value)
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError("Teljes ISO dátum vagy időzónás időpont szükséges") from None
     if dt.tzinfo is None:
         raise ValueError("Időzóna szükséges")
     return dt
@@ -191,12 +194,34 @@ async def edit_event(hass, entity, values, now, google=None):
                if normalize_title(event.summary) == title
                and (event.start.astimezone(now.tzinfo).date()
                     if isinstance(event.start, datetime) else event.start) == day]
-    if len(matches) > 1 and "original_start" in values:
-        requested = parse_bound(values["original_start"])
-        if explicit_original_time(calendar_user_text.get(), requested, now.tzinfo):
-            matches = [event for event in matches if event.start == requested]
-    elif len(matches) == 1 and "original_start" in values:
-        matches = [event for event in matches if event.start == parse_bound(values["original_start"])]
+    if "original_start" in values and matches:
+        # A supplied model hint is not authoritative. With one exact title/day
+        # match and no user-specified time, use the actual calendar event.
+        # Keep explicit time constraints and ambiguous matches fail-closed.
+        user_text = calendar_user_text.get()
+        time_text = text
+        for key in ("title", "new_title", "new_location"):
+            literal = normalize_title(values.get(key, ""))
+            if literal:
+                time_text = time_text.replace(literal, " ")
+        has_time = bool(re.search(
+            r'\b(?:\d{1,2}[:.]\d{2}|\d{1,2}\s*(?:orakor|orara|oras|orai|ora|kor)|'
+            r'ora\w*|reggel\w*|delelot[t]?\w*|delutan\w*|este\w*|hajnal\w*|'
+            r'ejfel\w*|delben|kezdodo|kezdodott|kezdodik)\b', time_text))
+        if len(matches) != 1 or user_text is None or has_time:
+            raw = values["original_start"]
+            if re.fullmatch(r'\d{1,2}:\d{2}', raw):
+                hour, minute = map(int, raw.split(":"))
+                try:
+                    requested = datetime.combine(day, time(hour, minute), now.tzinfo)
+                except ValueError:
+                    raise ValueError("Érvénytelen eredeti kezdőidő") from None
+                if requested.astimezone(timezone.utc).astimezone(now.tzinfo).replace(tzinfo=None) != requested.replace(tzinfo=None):
+                    raise ValueError("Az eredeti kezdőidő nem létezik")
+            else:
+                requested = parse_bound(raw)
+            if len(matches) == 1 or explicit_original_time(user_text, requested, now.tzinfo):
+                matches = [event for event in matches if event.start == requested]
     if len(matches) != 1:
         raise ValueError("Az esemény nem található vagy nem egyértelmű; pontosíts")
     event = matches[0]
