@@ -2,7 +2,6 @@
 from datetime import datetime
 from urllib.parse import quote
 
-from .calendar_ranges import normalize_title
 from .calendar_mutation import parse_bound
 
 _BASE = "https://www.googleapis.com/calendar/v3/calendars/"
@@ -12,31 +11,35 @@ def google_target(hass, entity_id, enabled):
     """Fail closed on unsupported HA internals, read-only or filtered calendars."""
     if not enabled:
         return None
-    from homeassistant.components.calendar.const import DATA_COMPONENT, CalendarEntityFeature
-    from homeassistant.helpers import entity_registry as er
-    registry = er.async_get(hass)
-    record = registry.async_get(entity_id)
-    if record is None or record.platform != "google":
+    try:
+        from homeassistant.components.calendar.const import DATA_COMPONENT, CalendarEntityFeature
+        from homeassistant.helpers import entity_registry as er
+        registry = er.async_get(hass)
+        record = registry.async_get(entity_id)
+        if record is None or record.platform != "google":
+            return None
+        entry = hass.config_entries.async_get_entry(record.config_entry_id)
+        component = hass.data.get(DATA_COMPONENT)
+        entity = component.get_entity(entity_id) if component is not None else None
+        if entry is None or entry.domain != "google" or entity is None:
+            return None
+        if not entity.available or not entity.supported_features & CalendarEntityFeature.CREATE_EVENT:
+            return None
+        desc = getattr(entity, "entity_description", None)
+        if desc is None or getattr(desc, "read_only", True) or getattr(desc, "search", None) or getattr(desc, "event_type", None):
+            return None
+        service = getattr(getattr(entry, "runtime_data", None), "service", None)
+        # Reuse HA ApiAuthImpl, including the original OAuth session refresh lock.
+        auth = getattr(service, "_auth", None)
+        calendar_id = getattr(entity, "calendar_id", None)
+        if not isinstance(calendar_id, str) or not calendar_id or not callable(getattr(auth, "async_get_access_token", None)):
+            return None
+        if not callable(getattr(getattr(entity, "coordinator", None), "async_refresh", None)):
+            return None
+        return entity, auth, calendar_id
+    except (AttributeError, ImportError, KeyError, TypeError):
+        # Unsupported or unloaded HA integration: never advertise an unsafe write.
         return None
-    entry = hass.config_entries.async_get_entry(record.config_entry_id)
-    entity = hass.data[DATA_COMPONENT].get_entity(entity_id)
-    if entry is None or entry.domain != "google" or entity is None:
-        return None
-    if not entity.supported_features & CalendarEntityFeature.CREATE_EVENT:
-        return None
-    desc = getattr(entity, "entity_description", None)
-    if desc is None or getattr(desc, "read_only", True) or getattr(desc, "search", None) or getattr(desc, "event_type", None):
-        return None
-    runtime = getattr(entry, "runtime_data", None)
-    service = getattr(runtime, "service", None)
-    # HA's gcal_sync client owns the OAuth session and its refresh lock.
-    auth = getattr(service, "_auth", None)
-    calendar_id = getattr(entity, "calendar_id", None)
-    if not calendar_id or not callable(getattr(auth, "async_get_access_token", None)):
-        return None
-    if not callable(getattr(getattr(entity, "coordinator", None), "async_refresh", None)):
-        return None
-    return entity, auth, calendar_id
 
 
 def _bound(raw):
@@ -49,7 +52,7 @@ def match_google_event(items, event):
         item for item in items
         if item.get("iCalUID") == event.uid
         and item.get("status") != "cancelled"
-        and normalize_title(item.get("summary", "")) == normalize_title(event.summary)
+        and item.get("summary", "") == event.summary
         and _bound(item["start"]) == event.start
         and _bound(item["end"]) == event.end
     ]
@@ -74,7 +77,7 @@ def patch_body(values, start, end, summary, tz):
         body["location"] = values["new_location"]
     def bound(value):
         if isinstance(value, datetime):
-            return {"dateTime": value.isoformat(), "timeZone": str(tz)}
+            return {"dateTime": value.isoformat()}
         return {"date": value.isoformat()}
     if "new_start" in values:
         body["start"] = bound(start)
@@ -115,6 +118,9 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         raise ValueError("A Google-esemény keresése nem teljes")
     item = match_google_event(items, event)
     body = patch_body(values, start, end, summary, now.tzinfo)
+    for key in ("start", "end"):
+        if key in body and "dateTime" in body[key] and item[key].get("timeZone"):
+            body[key]["timeZone"] = item[key]["timeZone"]
     if not body:
         raise ValueError("Hiányzik a módosítandó mező")
     updated = await request("PATCH", url + "/" + quote(item["id"], safe=""),
