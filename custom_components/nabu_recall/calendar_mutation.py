@@ -2,9 +2,54 @@
 from datetime import date, datetime, time, timedelta, timezone
 import re
 from contextvars import ContextVar
+from time import monotonic
+import asyncio
+from .calendar_ranges import iso_day, normalize_title
 
 # Original human utterance, scoped to this async turn only; never supplied by the model.
 calendar_user_text = ContextVar('calendar_user_text', default=None)
+calendar_turn = ContextVar('calendar_turn', default=None)
+
+
+def require_series_delete_confirmation(hass, calendar_id, item):
+    """Two explicit requests in the same HA conversation, same parent and ETag.
+
+    Never accept confirmation from an LLM argument or a generic yes.
+    No durable storage; expire pending confirmations after two minutes.
+    """
+    turn = calendar_turn.get()
+    if not turn or not turn.get('conversation_id') or hass is None:
+        raise ValueError('A sorozat törléséhez azonos beszélgetésben megerősítés szükséges')
+    text = normalize_title(calendar_user_text.get() or '')
+    title = normalize_title(item.get('summary', ''))
+    key = (turn['conversation_id'], turn.get('user_id'), turn.get('device_id'))
+    pending = hass.data.setdefault('nabu_recall_series_confirmation', {})
+    now = monotonic()
+    for k, value in list(pending.items()):
+        if value[0] <= now:
+            pending.pop(k, None)
+    expected = (calendar_id, item['id'], item['etag'], title)
+    previous = pending.pop(key, None)
+    confirmed = bool(re.search(r'\bmegerositem\b', text)) and bool(title and title in text)
+    if previous and previous[1] == expected and confirmed:
+        return
+    if not title:
+        raise ValueError('A sorozat címe hiányzik')
+    pending[key] = (now + 120, expected)
+    raise ValueError(f'A teljes {item["summary"]} sorozat törléséhez két percen belül mondd: Megerősítem, töröld a teljes {item["summary"]} sorozatot a naptárból!')
+
+
+def reserve_calendar_write():
+    turn = calendar_turn.get()
+    if turn is not None:
+        if turn.get('write_attempted'):
+            raise ValueError('Egy kérésben csak egy naptárírás engedélyezett')
+        turn['write_attempted'] = True
+
+
+def calendar_write_lock(hass, entity_id):
+    # Adopted design principle: ha-calendar-actions, per-calendar async lock.
+    return hass.data.setdefault('nabu_recall_calendar_locks', {}).setdefault(entity_id, asyncio.Lock())
 
 def explicit_original_time(text, start, tz):
     if not text or not isinstance(start, datetime):
@@ -23,7 +68,6 @@ def explicit_original_time(text, start, tz):
 
 def explicit_duration_change(text):
     return bool(text and re.search(r'\b(?:idotartam\w*|hosszat|hosszabbitsd|rovidebb|roviditsd|meddig|vege\w*|befejez\w*|\d+\s*(?:ora|perc)\s*(?:hosszu|tartson))\b', normalize_title(text)))
-from .calendar_ranges import iso_day, normalize_title
 
 
 def parse_bound(value):
@@ -40,7 +84,7 @@ def parse_bound(value):
 async def edit_event(hass, entity, values, now, google=None):
     scope = values.get('scope', 'single')
     text = normalize_title(calendar_user_text.get() or '')
-    series_requested = bool(re.search(r'\b(?:osszes|teljes sorozat|egesz sorozat|minden alkalom|valamennyi)\b', text))
+    series_requested = bool(re.search(r'\b(?:osszes|teljes|egesz|minden alkalom|valamennyi)\b', text))
     following = bool(re.search(r'\b(?:mostantol|ettol kezdve|ettol az alkalomtol|innentol)\b', text))
     if following or scope == 'following':
         raise ValueError('A sorozat kettéválasztása még nem támogatott')
