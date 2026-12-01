@@ -30,6 +30,22 @@ def has_write(contents):
     return any(getattr(item, "role", None) == "tool_result"
                and getattr(item, "tool_name", None) in _WRITES for item in contents)
 
+def calendar_write_error(contents):
+    """Report the actual rejected operation, not a model's claim of success."""
+    results = [getattr(item, "result", None) for item in contents
+               if getattr(item, "role", None) == "tool_result"
+               and getattr(item, "tool_name", None) in _WRITES]
+    failed = [r for r in results if getattr(r, "error", False)]
+    if not failed:
+        return None
+    data = getattr(failed[0], "data", {})
+    message = data.get("error") if isinstance(data, dict) else None
+    message = message if isinstance(message, str) and message else "A naptári művelet nem igazolt."
+    if any(not getattr(r, "error", True) for r in results):
+        return "Egy naptári művelet sikerült, a további nem. " + message
+    return message
+
+
 @contextmanager
 def calendar_tool_scope(chat_log):
     """Filter only the current chat's API object, after HA prepares its tools.
