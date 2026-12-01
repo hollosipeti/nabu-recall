@@ -52,6 +52,16 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         from calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
         from contextlib import nullcontext
         from contextvars import ContextVar
+        # Load the actual calendar mutation module with its relative imports.
+        from importlib import import_module
+        from types import ModuleType
+        package = ModuleType('_recall_routing_test')
+        package.__path__ = [str(SOURCE.parent)]
+        sys.modules[package.__name__] = package
+        calendar_user_text = import_module(package.__name__ + '.calendar_mutation').calendar_user_text
+        calendar_turn = import_module(package.__name__ + '.calendar_mutation').calendar_turn
+        self.calendar_turn = calendar_turn
+        self.calendar_user_text = calendar_user_text
         self.chat_context = ContextVar('test_chat', default=None)
         self.fresh = False
 
@@ -81,6 +91,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             ConversationResult = Result
             async def async_converse(self, hass, **kwargs):
                 parent.calls.append(kwargs)
+                parent.assertEqual(parent.calendar_user_text.get(), kwargs["text"])
+                parent.assertEqual(parent.calendar_turn.get()["conversation_id"], kwargs["conversation_id"])
                 chat = parent.chat_context.get()
                 if chat is not None:
                     await chat.async_provide_llm_data()
@@ -122,6 +134,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                       if isinstance(node, ast.AsyncFunctionDef)
                       and node.name == "async_process")
         namespace = {
+            "calendar_user_text": calendar_user_text,
+            "calendar_turn": calendar_turn,
+            "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),
             "re": re, "Bridge": FakeBridge,
             "async_get_clientsession": lambda hass: None,
             "conversation": FakeConversation(),
@@ -138,8 +153,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "suppress_nested_text": nullcontext,
             "_passthrough": nullcontext,
         }
-        exec(compile(ast.Module(body=[method], type_ignores=[]),
+        turn = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_process_turn")
+        exec(compile(ast.Module(body=[method, turn], type_ignores=[]),
                      str(SOURCE), "exec"), namespace)
+        Agent._process_turn = namespace["_process_turn"]
         self.agent = Agent()
         self.process = namespace["async_process"]
         ha = ModuleType("homeassistant")
@@ -164,7 +181,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             conversation_id="same-conversation", context=None,
             language="hu-HU", device_id=None, satellite_id=None,
             extra_system_prompt=None)
-        return await self.process(self.agent, user)
+        result = await self.process(self.agent, user)
+        self.assertIsNone(self.calendar_user_text.get())
+        self.assertIsNone(self.calendar_turn.get())
+        return result
 
     async def test_compound_exact_answer_only_once_no_upstream(self):
         result = await self.ask("Mi apa TAJ száma és személyi igazolvány száma?")

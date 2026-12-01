@@ -17,11 +17,11 @@ class ReleaseDocsTests(unittest.TestCase):
         self.assertNotIn("calendar.delete_event", llm)
         self.assertIn("nabu_recall__calendar_edit", llm)
 
-    def test_v2_single_version_and_release_notes(self):
+    def test_beta_integration_and_unchanged_app_release_notes(self):
         manifest=json.loads((ROOT/"custom_components/nabu_recall/manifest.json").read_text())
         config=(ROOT/"nabu_recall/config.yaml").read_text()
         server=(ROOT/"nabu_recall/server.py").read_text()
-        self.assertEqual(manifest["version"],"3.0.1")
+        self.assertEqual(manifest["version"],"3.1.0-beta.4")
         self.assertIn('version: "3.0.1"', config)
         self.assertIn("'version': '3.0.1'",server)
         notes=(ROOT/"nabu_recall/CHANGELOG.md").read_text()

@@ -65,7 +65,8 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                     errors={"calendar_entity": "invalid_calendar"},
                 )
             return self.async_create_entry(
-                title="", data={"calendar_entity": calendar_entity}
+                title="", data={**self.config_entry.options, "calendar_entity": calendar_entity,
+                                "google_calendar_edit": bool(user_input.get("google_calendar_edit", False))}
             )
         return self.async_show_form(step_id="init", data_schema=self._schema())
 
@@ -79,4 +80,5 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             key = vol.Optional("calendar_entity")
         return vol.Schema({
             key: selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
+            vol.Optional("google_calendar_edit", default=self.config_entry.options.get("google_calendar_edit", False)): selector.BooleanSelector(),
         })

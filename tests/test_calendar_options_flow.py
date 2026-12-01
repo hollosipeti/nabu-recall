@@ -57,6 +57,7 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.fake["homeassistant"].config_entries = self.fake["homeassistant.config_entries"]
         mod("homeassistant.helpers")
         selector = mod("homeassistant.helpers.selector",
+                       BooleanSelector=lambda: bool,
                        EntitySelector=lambda config: config,
                        EntitySelectorConfig=lambda domain: domain,
                        TextSelector=lambda config: config,
@@ -108,7 +109,7 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["type"], "form")
         self.assertIn("calendar_entity", form["data_schema"])
         answer = await flow.async_step_init({"calendar_entity": "calendar.other"})
-        self.assertEqual(answer["data"], {"calendar_entity": "calendar.other"})
+        self.assertEqual(answer["data"], {"calendar_entity": "calendar.other", "google_calendar_edit": False})
         self.assertEqual(answer["type"], "create_entry")
 
     async def test_calendar_is_optional_and_can_be_disabled(self):
@@ -117,7 +118,19 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         flow._config_entry = entry
         answer = await flow.async_step_init({})
         self.assertEqual(answer["type"], "create_entry")
-        self.assertEqual(answer["data"], {"calendar_entity": ""})
+        self.assertEqual(answer["data"], {"calendar_entity": "", "google_calendar_edit": False})
+
+    async def test_google_opt_in_and_disable(self):
+        flow = self.module.CalendarOptionsFlow()
+        flow._config_entry = SimpleNamespace(data={}, options={"other_setting": "keep"})
+        form = await flow.async_step_init()
+        self.assertIn("google_calendar_edit", form["data_schema"])
+        enabled = await flow.async_step_init({"calendar_entity": "calendar.family", "google_calendar_edit": True})
+        self.assertIs(enabled["data"]["google_calendar_edit"], True)
+        self.assertEqual(enabled["data"]["other_setting"], "keep")
+        flow._config_entry.options = enabled["data"]
+        disabled = await flow.async_step_init({"calendar_entity": "calendar.family", "google_calendar_edit": False})
+        self.assertIs(disabled["data"]["google_calendar_edit"], False)
 
     async def test_reject_non_calendar_domain(self):
         entry = SimpleNamespace(data={}, options={})

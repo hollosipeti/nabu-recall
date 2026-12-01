@@ -106,7 +106,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                   "calendar_entity": "calendar.test"}, options={})
         self.states = [SimpleNamespace(entity_id="calendar.test", name="Default", state="off", attributes={"supported_features": 1})]
         self.hass = SimpleNamespace(
-            exposed=set(),
+            data={}, exposed=set(),
             config_entries=SimpleNamespace(async_entries=lambda domain: [self.entry]),
             states=SimpleNamespace(get=lambda eid: next((s for s in self.states if s.entity_id == eid), None), async_all=lambda domain: self.states),
             services=self.services,
@@ -238,6 +238,20 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.services.calls.clear()
         request.pop("end_date")
         result = await tool.async_call(self.hass, SimpleNamespace(tool_args=request), self.ctx)
+        self.assertTrue(result.error)
+        self.assertFalse(self.services.calls)
+
+    async def test_all_day_inclusive_creation(self):
+        tool = self.get_tools().tools[1]
+        args={"title":"Test","date":"2026-12-10","all_day":True,"last_day_inclusive":"2026-12-12"}
+        result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+        self.assertFalse(result.error)
+        self.assertEqual(self.services.calls[-1][2]["end_date"],"2026-12-13")
+        self.assertEqual(result.data["last_day_inclusive"],"2026-12-12")
+        self.services.calls.clear()
+        args.pop("last_day_inclusive")
+        args["end_date"]="2026-12-12"
+        result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
         self.assertTrue(result.error)
         self.assertFalse(self.services.calls)
 
@@ -412,6 +426,226 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.services.calls),1)
         result = await tools[1].async_call(self.hass, SimpleNamespace(tool_args={**args,"calendar":"Default"}), self.ctx)
         self.assertFalse(result.error)
+
+
+    async def test_native_recurring_creation_and_repeat_guard(self):
+        from unittest.mock import AsyncMock, Mock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        entity=SimpleNamespace(async_create_event=AsyncMock(),async_set_context=Mock(),supported_features=3)
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        tool=self.library.CreateCalendarTool("calendar.test",True)
+        args={"title":"Test","date":"2026-11-26","start_hour":10,"duration_minutes":60,
+              "rrule":"FREQ=WEEKLY;BYDAY=TH;COUNT=6"}
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("Írd be a naptárba a Test eseményt november 26-tól minden csütörtökön 10 órakor, hat alkalommal!")
+        try:
+            with patch.object(self.library,"google_target",return_value=(entity,object(),"google-id")):
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertFalse(result.error,result.data)
+                entity.async_create_event.assert_awaited_once()
+                self.assertEqual(entity.async_create_event.call_args.kwargs["rrule"],args["rrule"])
+                self.assertEqual(entity.async_create_event.call_args.kwargs["dtstart"].hour,10)
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertTrue(result.error)
+                entity.async_create_event.assert_awaited_once()
+                self.assertFalse(self.services.calls)
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+    async def test_bulk_delete_never_falls_back_to_single_or_create(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        ev=SimpleNamespace(summary="Test",uid="u",recurrence_id="inst",rrule=None,
+                           start=datetime(2026,11,26,10,tzinfo=TZ),end=datetime(2026,11,26,11,tzinfo=TZ))
+        entity=SimpleNamespace(supported_features=3,async_get_events=AsyncMock(return_value=[ev]),async_delete_event=AsyncMock())
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        self.states[0].attributes["supported_features"]=3
+        tool=self.library.EditCalendarTool("calendar.test",True)
+        args={"action":"delete","calendar":"calendar.test","title":"Test","date":"2026-11-26"}
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("Töröld az összes Test ismétlődő eseményt a naptárból!")
+        try:
+            with patch.object(self.library,"google_target",return_value=(entity,object(),"google-id")):
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertTrue(result.error)
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args={**args,"scope":"series"}),self.ctx)
+                self.assertTrue(result.error)
+                result=await self.library.CreateCalendarTool("calendar.test").async_call(
+                    self.hass,SimpleNamespace(tool_args={"title":"Test","date":"2026-11-26","all_day":True}),self.ctx)
+                self.assertTrue(result.error)
+                entity.async_get_events.assert_not_awaited()
+                entity.async_delete_event.assert_not_awaited()
+                self.assertFalse(self.services.calls)
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+    async def test_following_routes_to_backend_once(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        from _nabu_test_package import google_calendar
+        ev=SimpleNamespace(summary="Test",uid="u",recurrence_id="inst",rrule=None,
+                           start=datetime(2026,11,26,10,tzinfo=TZ),end=datetime(2026,11,26,11,tzinfo=TZ))
+        entity=SimpleNamespace(supported_features=3,async_get_events=AsyncMock(return_value=[ev]))
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        target=(entity,object(),"google-id")
+        tool=self.library.EditCalendarTool("calendar.test",True)
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("November 26-tól nevezd át a Test eseménysorozatot Új névre a naptárban!")
+        try:
+            with patch.object(self.library,"google_target",return_value=target), patch.object(
+                    google_calendar,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated","scope":"following"}) as backend:
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args={"action":"update","scope":"following",
+                    "calendar":"calendar.test","title":"Test","date":"2026-11-26","new_title":"Új"}),self.ctx)
+                self.assertFalse(result.error,result.data)
+                backend.assert_awaited_once()
+                self.assertEqual(backend.call_args.args[3]["scope"],"following")
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+    async def test_live_named_series_query_uses_full_window(self):
+        from datetime import timedelta
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from unittest.mock import AsyncMock
+        now = datetime(2026,12,1,16,28,tzinfo=TZ)
+        first = datetime(2026,12,10,15,tzinfo=TZ)
+        records = [{"summary":"Recall teszt","location":"Pomáz",
+                    "start":(first+timedelta(days=7*i)).isoformat(),
+                    "end":(first+timedelta(days=7*i,hours=1)).isoformat()} for i in range(8)]
+        records.append({"summary":"Körmös","start":"2026-12-21T13:30:00+01:00",
+                        "end":"2026-12-21T14:30:00+01:00"})
+        read = AsyncMock(return_value={"calendar.test":{"events":records}})
+        self.services.async_call = read
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            result = await self.get_tools().tools[0].async_call(
+                self.hass,SimpleNamespace(tool_args={"period":"upcoming","title":"Recall teszt"}),self.ctx)
+            self.assertFalse(result.error,result.data)
+            self.assertEqual(result.data["period"],"search")
+            self.assertEqual(result.data["event_count"],8)
+            self.assertEqual(datetime.fromisoformat(result.data["range_end"])-now,timedelta(days=365))
+            text = await direct_agenda(self.hass,self.entry,SimpleNamespace(
+                text="Mikor lesznek a Recall teszt események a naptárban, és mi a helyszínük?",context=None))
+            self.assertIn("8 találat",text)
+            self.assertIn("január 28.",text)
+            self.assertIn("Pomáz",text)
+            self.assertNotIn("Körmös",text)
+            self.assertEqual(read.await_count,2)
+
+    async def test_live_split_ignores_model_count_and_corrects_scope(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        from _nabu_test_package import google_calendar
+        now=datetime(2026,12,1,16,28,tzinfo=TZ)
+        start=datetime(2026,12,24,15,tzinfo=TZ)
+        event=SimpleNamespace(summary="Recall teszt",uid="u",recurrence_id="inst",rrule=None,
+                              start=start,end=start.replace(hour=16))
+        entity=SimpleNamespace(supported_features=3,async_get_events=AsyncMock(return_value=[event]))
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        tool=self.library.EditCalendarTool("calendar.test",True)
+        args={"action":"update","scope":"single","calendar":"calendar.test","title":"Recall teszt",
+              "date":"2026-12-24","new_title":"Recall folytatás","new_start":"2026-12-24T11:00:00+01:00",
+              "new_end":"2026-12-24T12:00:00+01:00","new_rrule":"FREQ=WEEKLY;COUNT=4;BYDAY=TH"}
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("December 24-től kezdve nevezd át a Recall teszt eseménysorozatot Recall folytatásra, és tedd át délelőtt 11 órára a naptárban!")
+        try:
+            with patch.object(self.library.dt_util,"now",return_value=now), patch.object(
+                    self.library,"google_target",return_value=(entity,object(),"google-id")), patch.object(
+                    google_calendar,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated","scope":"following"}) as backend:
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertFalse(result.error,result.data)
+                backend.assert_awaited_once()
+                actual=backend.call_args.args[3]
+                self.assertEqual(actual["scope"],"following")
+                self.assertNotIn("new_rrule",actual)
+                self.assertEqual(backend.call_args.args[4].hour,11)
+                self.assertEqual(backend.call_args.args[5].hour,12)
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+
+    async def test_direct_dated_split_runs_actual_edit_tool_without_model_arguments(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_agenda import direct_agenda, direct_edit_args
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        from _nabu_test_package import google_calendar
+        now = datetime(2026,12,1,16,56,tzinfo=TZ)
+        start = datetime(2026,12,24,15,tzinfo=TZ)
+        text = "December 24-től kezdve nevezd át a Recall teszt eseménysorozatot Recall folytatásra, és tedd át délelőtt 11 órára a naptárban!"
+        self.assertEqual(direct_edit_args(text,now), {
+            "action":"update","scope":"following","title":"Recall teszt",
+            "date":"2026-12-24","new_title":"Recall folytatás",
+            "new_start":"2026-12-24T11:00:00+01:00"})
+        event = SimpleNamespace(summary="Recall teszt",uid="u",recurrence_id="inst",rrule=None,
+                                start=start,end=start.replace(hour=16))
+        entity = SimpleNamespace(supported_features=3,async_get_events=AsyncMock(return_value=[event]))
+        self.hass.data["calendar"] = SimpleNamespace(get_entity=lambda eid:entity)
+        self.entry.options["google_calendar_edit"] = True
+        turn = calendar_turn.set({})
+        utterance = calendar_user_text.set(text)
+        try:
+            with patch.object(self.library.dt_util,"now",return_value=now), patch.object(
+                    self.library,"google_target",return_value=(entity,object(),"google-id")), patch.object(
+                    google_calendar,"patch_google_event",new_callable=AsyncMock,return_value={
+                        "status":"updated","scope":"following","title":"Recall folytatás",
+                        "start":"2026-12-24T11:00:00+01:00","ha_sync_confirmed":True}) as backend:
+                request = SimpleNamespace(text=text,context=None)
+                reply = await direct_agenda(self.hass,self.entry,request)
+                self.assertIn("Recall folytatás",reply)
+                self.assertIn("11:00",reply)
+                backend.assert_awaited_once()
+                self.assertEqual(backend.call_args.args[3]["scope"],"following")
+                self.assertNotIn("new_rrule",backend.call_args.args[3])
+                self.assertEqual(backend.call_args.args[5].hour,12)
+                self.assertEqual(entity.async_get_events.await_count,1)
+                self.assertFalse(self.services.calls)
+                # Same turn cannot execute a second write.
+                reply = await direct_agenda(self.hass,self.entry,request)
+                self.assertIn("csak egy naptárírás",reply)
+                backend.assert_awaited_once()
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+    async def test_direct_split_error_is_terminal_not_fallback(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        from _nabu_test_package import google_calendar
+        text = "December 24-től kezdve nevezd át a Recall teszt eseménysorozatot Recall folytatásra, és tedd át délelőtt 11 órára a naptárban!"
+        now=datetime(2026,12,1,16,56,tzinfo=TZ)
+        event=SimpleNamespace(summary="Recall teszt",uid="u",recurrence_id="inst",rrule=None,
+                              start=datetime(2026,12,24,15,tzinfo=TZ),end=datetime(2026,12,24,16,tzinfo=TZ))
+        entity=SimpleNamespace(supported_features=3,async_get_events=AsyncMock(return_value=[event]))
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        self.entry.options["google_calendar_edit"]=True
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set(text)
+        try:
+            with patch.object(self.library.dt_util,"now",return_value=now), patch.object(
+                    self.library,"google_target",return_value=(entity,object(),"google-id")), patch.object(
+                    google_calendar,"patch_google_event",new_callable=AsyncMock,
+                    side_effect=ValueError("Részleges művelet: ellenőrizd a naptárt")) as backend:
+                reply=await direct_agenda(self.hass,self.entry,SimpleNamespace(text=text,context=None))
+                self.assertEqual(reply,"Részleges művelet: ellenőrizd a naptárt")
+                backend.assert_awaited_once()
+                self.assertFalse(self.services.calls)
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+    def test_direct_edit_rejects_nonmatching_or_ambiguous_commands(self):
+        from _nabu_test_package.calendar_agenda import direct_edit_args
+        now=datetime(2026,12,1,16,56,tzinfo=TZ)
+        text="December 24-től kezdve nevezd át a Recall teszt eseménysorozatot Recall folytatásra, és tedd át délelőtt 11 órára a naptárban"
+        for phrase in (text+"?", text+" és kapcsold fel a lámpát!", text.replace("11 órára","25 órára"),
+                       text.replace("Recall teszt","Recall teszt vagy másik"),
+                       text.replace("Recall folytatásra","Recall folytatásra és töröld"),
+                       "Töröld a teljes Recall teszt sorozatot a naptárból!"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(direct_edit_args(phrase,now))
 
 if __name__ == "__main__":
     unittest.main()
