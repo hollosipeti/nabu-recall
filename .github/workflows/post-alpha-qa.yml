@@ -2,6 +2,8 @@ name: Nabu Recall post-ALFA QA
 on:
   push:
     branches: [development-post-alpha]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
