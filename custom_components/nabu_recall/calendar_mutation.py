@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from time import monotonic
 import asyncio
 from .calendar_ranges import iso_day, normalize_title
+from .calendar_logic import _valid_local_time
 
 # Original human utterance, scoped to this async turn only; never supplied by the model.
 calendar_user_text = ContextVar('calendar_user_text', default=None)
@@ -94,6 +95,27 @@ def parse_bound(value):
         raise ValueError("Időzóna szükséges")
     return dt
 
+ 
+def normalize_edit_bound(value, tz):
+    """User-facing edit boundary: offsetless ISO means HA's local wall clock.
+
+    Provider data still uses strict parse_bound. Explicit offsets denote an
+    instant; convert to the HA zone, never replace an existing offset.
+    """
+    if not isinstance(value, str):
+        raise ValueError("ISO dátum vagy időpont szükséges")
+    if len(value) == 10:
+        return iso_day(value)
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError("Teljes ISO dátum és időpont szükséges") from None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=tz)
+        if not _valid_local_time(dt):
+            raise ValueError("Nem egyértelmű vagy nem létező helyi időpont")
+        return dt
+    return dt.astimezone(tz)
 
 
 def recurrence_requested(text):
@@ -272,19 +294,22 @@ async def edit_event(hass, entity, values, now, google=None):
         values.pop("new_rrule")
         if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
             raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
-    new_start = parse_bound(values["new_start"]) if "new_start" in values else event.start
+    new_start = normalize_edit_bound(values["new_start"], now.tzinfo) if "new_start" in values else event.start
     if isinstance(new_start, datetime) != isinstance(event.start, datetime):
         raise ValueError("Az egész napos és időzített típus közötti átalakítás nem támogatott")
     if "new_start" in values and "new_end" in values and calendar_user_text.get() is not None and not explicit_duration_change(calendar_user_text.get()):
         values.pop("new_end")
     if "new_end" in values:
-        new_end = parse_bound(values["new_end"])
+        new_end = normalize_edit_bound(values["new_end"], now.tzinfo)
     elif isinstance(new_start, datetime):
         duration = event.end.astimezone(timezone.utc) - event.start.astimezone(timezone.utc)
         new_end = (new_start.astimezone(timezone.utc) + duration).astimezone(new_start.tzinfo)
     else:
         new_end = new_start + (event.end - event.start)
-    if isinstance(new_start, datetime) != isinstance(new_end, datetime) or new_end <= new_start:
+    if isinstance(new_start, datetime) != isinstance(new_end, datetime):
+        raise ValueError("Érvénytelen időtartam")
+    if ((new_end.astimezone(timezone.utc) <= new_start.astimezone(timezone.utc))
+            if isinstance(new_start, datetime) else new_end <= new_start):
         raise ValueError("Érvénytelen időtartam")
     summary = values["new_title"].strip() if "new_title" in values else event.summary
     if not summary.strip():
