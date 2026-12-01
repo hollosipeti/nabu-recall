@@ -81,6 +81,57 @@ def parse_bound(value):
     return dt
 
 
+
+def recurrence_requested(text):
+    """Recognize common explicit Hungarian recurrence expressions, not date ranges."""
+    return bool(re.search(r'\b(?:ismetlod\w*|ismetl\w*|naponta|hetente|havonta|evente|mindennap|minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*))\b', normalize_title(text or '')))
+
+
+def validate_recurrence(rule, start):
+    """Validate a deliberately small, predictable RFC5545 subset.
+    
+    HA's own schema validates again when creating. Reject conflicting bounds
+    and a weekly/monthly DTSTART outside the requested recurrence pattern.
+    """
+    if not isinstance(rule, str) or len(rule) > 250 or not rule:
+        raise ValueError("Érvénytelen ismétlődési szabály")
+    parts = {}
+    for part in rule.upper().split(";"):
+        key, sep, value = part.partition("=")
+        if not sep or not value or key in parts or key not in {
+                "FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH"}:
+            raise ValueError("Nem támogatott ismétlődési szabály")
+        parts[key] = value
+    freq = parts.get("FREQ")
+    if freq not in {"DAILY", "WEEKLY", "MONTHLY", "YEARLY"}:
+        raise ValueError("Nem támogatott ismétlődési gyakoriság")
+    for key, limit in (("INTERVAL", 366), ("COUNT", 10000)):
+        if key in parts and (not re.fullmatch(r'[1-9][0-9]*', parts[key]) or int(parts[key]) > limit):
+            raise ValueError("Érvénytelen ismétlődési darabszám vagy intervallum")
+    if "COUNT" in parts and "UNTIL" in parts:
+        raise ValueError("COUNT és UNTIL együtt nem használható")
+    if "UNTIL" in parts:
+        try:
+            if isinstance(start, datetime):
+                last = datetime.strptime(parts["UNTIL"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+            else:
+                last = datetime.strptime(parts["UNTIL"], "%Y%m%d").date()
+            if last < start:
+                raise ValueError()
+        except ValueError:
+            raise ValueError("Érvénytelen ismétlődési záródátum") from None
+    if "BYDAY" in parts:
+        days = parts["BYDAY"].split(",")
+        if freq != "WEEKLY" or len(set(days)) != len(days) or any(d not in ("MO","TU","WE","TH","FR","SA","SU") for d in days) or ("MO","TU","WE","TH","FR","SA","SU")[start.weekday()] not in days:
+            raise ValueError("A kezdőnap nem illik a heti ismétlődéshez")
+    for key, maximum, actual in (("BYMONTHDAY",31,start.day), ("BYMONTH",12,start.month)):
+        if key in parts:
+            items = parts[key].split(",")
+            if freq not in ({"MONTHLY","YEARLY"} if key == "BYMONTHDAY" else {"YEARLY"}) or any(not re.fullmatch(r'[1-9][0-9]*', v) or int(v)>maximum for v in items) or len(set(items)) != len(items) or actual not in map(int,items):
+                raise ValueError("A kezdődátum nem illik az ismétlődési szabályhoz")
+    return ";".join(f"{key}={value}" for key, value in parts.items())
+
+
 async def edit_event(hass, entity, values, now, google=None):
     scope = values.get('scope', 'single')
     text = normalize_title(calendar_user_text.get() or '')
@@ -117,7 +168,7 @@ async def edit_event(hass, entity, values, now, google=None):
     if event.rrule and not event.recurrence_id:
         raise ValueError("Ismétlődő sorozat módosítása vagy törlése nem támogatott")
     if values["action"] == "delete":
-        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
+        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
             raise ValueError("Törléshez nem adható új érték")
         if google is not None and (event.recurrence_id or scope == "series"):
             from .google_calendar import patch_google_event
@@ -128,8 +179,10 @@ async def edit_event(hass, entity, values, now, google=None):
         return {"status": "deleted", "title": event.summary, "start": event.start.isoformat()}
     if values["action"] != "update":
         raise ValueError("Ismeretlen művelet")
-    if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
+    if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
         raise ValueError("Hiányzik az új érték")
+    if "new_rrule" in values and (scope != "series" or google is None or not recurrence_requested(text)):
+        raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
     new_start = parse_bound(values["new_start"]) if "new_start" in values else event.start
     if isinstance(new_start, datetime) != isinstance(event.start, datetime):
         raise ValueError("Az egész napos és időzített típus közötti átalakítás nem támogatott")
