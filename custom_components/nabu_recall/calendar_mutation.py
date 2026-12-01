@@ -38,6 +38,16 @@ def parse_bound(value):
 
 
 async def edit_event(hass, entity, values, now, google=None):
+    scope = values.get('scope', 'single')
+    text = normalize_title(calendar_user_text.get() or '')
+    series_requested = bool(re.search(r'\b(?:osszes|teljes sorozat|egesz sorozat|minden alkalom|valamennyi)\b', text))
+    following = bool(re.search(r'\b(?:mostantol|ettol kezdve|ettol az alkalomtol|innentol)\b', text))
+    if following or scope == 'following':
+        raise ValueError('A sorozat kettéválasztása még nem támogatott')
+    if scope not in ('single', 'series') or series_requested != (scope == 'series'):
+        raise ValueError('Pontosítsd: egy alkalom vagy a teljes ismétlődő sorozat?')
+    if scope == 'series' and google is None:
+        raise ValueError('A teljes sorozat kezeléséhez Google Naptár bővítés szükséges')
     day = iso_day(values["date"])
     start = datetime.combine(day, time.min, now.tzinfo)
     end = start + timedelta(days=1)
@@ -65,6 +75,11 @@ async def edit_event(hass, entity, values, now, google=None):
     if values["action"] == "delete":
         if any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
             raise ValueError("Törléshez nem adható új érték")
+        if google is not None and (event.recurrence_id or scope == "series"):
+            from .google_calendar import patch_google_event
+            return await patch_google_event(hass, google, event, values, event.start, event.end, event.summary, now)
+        if event.recurrence_id:
+            raise ValueError("Ismétlődő alkalom törléséhez Google Naptár bővítés szükséges")
         await entity.async_delete_event(event.uid, recurrence_id=event.recurrence_id)
         return {"status": "deleted", "title": event.summary, "start": event.start.isoformat()}
     if values["action"] != "update":
