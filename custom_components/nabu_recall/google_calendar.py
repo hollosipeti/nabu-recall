@@ -227,7 +227,7 @@ async def refresh_result(entity):
         return False
 
 
-async def split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now):
+async def split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now, prior_cancelled=None):
     """Create the continuation first, then trim the original, never retry unknown writes."""
     pivot = _bound(instance["originalStartTime"])
     base = _local_bound(parent, "start")
@@ -241,13 +241,22 @@ async def split_google_series(request, url, entity, parent, instance, event, val
     cutoff = pivot if isinstance(pivot, datetime) else datetime.combine(pivot, time.min, now.tzinfo)
     params = {"timeMax": cutoff.isoformat(), "showDeleted":"true", "maxResults":2500}
     slots = set()
+    cancelled_slots = set()
+    prior_cancelled = set(prior_cancelled or ())
     for _ in range(10):
         page = await request("GET", url + "/" + quote(parent["id"], safe="") + "/instances", params=dict(params))
         for occurrence in page.get("items", []):
             original = _bound(occurrence.get("originalStartTime", {}))
             if (occurrence.get("recurringEventId") != parent["id"] or original >= pivot
-                    or occurrence.get("status") == "cancelled" or _bound(occurrence["start"]) != original
                     or original in slots):
+                raise ValueError("A korábbi alkalmak nem ellenőrizhetők")
+            if occurrence.get("status") == "cancelled":
+                # A cancelled instance may contain only id, recurringEventId
+                # and originalStartTime. It still consumes one RRULE slot.
+                if original not in prior_cancelled or values.get("action") != "delete":
+                    raise ValueError("A korábbi törölt alkalom nem ellenőrizhető")
+                cancelled_slots.add(original)
+            elif _bound(occurrence["start"]) != original:
                 raise ValueError("A korábbi alkalmak nem ellenőrizhetők")
             slots.add(original)
         token = page.get("nextPageToken")
@@ -256,6 +265,8 @@ async def split_google_series(request, url, entity, parent, instance, event, val
         params["pageToken"] = token
     else:
         raise ValueError("A korábbi alkalmak lekérdezése nem teljes")
+    if cancelled_slots != prior_cancelled:
+        raise ValueError("A korábbi törölt alkalmak lekérdezése nem teljes")
     if not slots or base not in slots:
         raise ValueError("A sorozat korábbi része nem azonosítható")
     if values.get("action") != "delete" and start <= max(slots):
@@ -355,10 +366,24 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             # The Google list API returns exceptions without expanding the series.
             # Do not silently discard moved/cancelled instances during structural edits.
             params = {"iCalUID": event.uid, "showDeleted": "true", "singleEvents": "false", "maxResults": 2500}
+            prior_cancelled = set()
+            deleting_tail = scope == "following" and values.get("action") == "delete"
+            pivot = _bound(instance["originalStartTime"])
             for _ in range(10):
                 page = await request("GET", url, params=dict(params))
-                if any(e.get("recurringEventId") == parent_id for e in page.get("items", [])):
-                    raise ValueError("A sorozat egyedileg módosított vagy törölt alkalmakat tartalmaz; az átütemezés nem biztonságos")
+                for exception in page.get("items", []):
+                    if exception.get("recurringEventId") != parent_id:
+                        continue
+                    # Only allow already-cancelled slots strictly BEFORE a
+                    # tail deletion. Moved/renamed exceptions and all other
+                    # structural modifications retain the existing guard.
+                    if deleting_tail and exception.get("status") == "cancelled":
+                        original = _bound(exception.get("originalStartTime", {}))
+                        if (isinstance(original, datetime) == isinstance(pivot, datetime)
+                                and original < pivot and original not in prior_cancelled):
+                            prior_cancelled.add(original)
+                            continue
+                    raise ValueError("A sorozat egyedileg módosított vagy törölt alkalmakat tartalmaz; a művelet nem biztonságos")
                 token = page.get("nextPageToken")
                 if not token:
                     break
@@ -368,7 +393,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             if _bound(instance["originalStartTime"]) != event.start:
                 raise ValueError("Az átütemezéshez változatlan eredeti alkalom szükséges")
             if scope == "following":
-                return await split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now)
+                return await split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now, prior_cancelled=prior_cancelled)
             start, end = series_update_bounds(parent, event, values, start, end)
             expected_recurrence = series_rule(parent, values, start)
         else:
