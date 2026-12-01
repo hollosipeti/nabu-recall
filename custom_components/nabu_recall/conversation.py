@@ -11,6 +11,7 @@ from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
+from .calendar_mutation import calendar_user_text
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
 import re
 
@@ -95,6 +96,13 @@ class RecallAgent(ConversationEntity):
         await super().async_will_remove_from_hass()
 
     async def async_process(self, user_input):
+        token = calendar_user_text.set(user_input.text)
+        try:
+            return await self._process_turn(user_input)
+        finally:
+            calendar_user_text.reset(token)
+
+    async def _process_turn(self, user_input):
         opts = self.entry.data
         upstream = opts["upstream"]
         if upstream in (self.entity_id, user_input.agent_id):
