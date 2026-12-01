@@ -505,5 +505,65 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             calendar_user_text.reset(utterance)
             calendar_turn.reset(turn)
 
+    async def test_live_named_series_query_uses_full_window(self):
+        from datetime import timedelta
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from unittest.mock import AsyncMock
+        now = datetime(2026,12,1,16,28,tzinfo=TZ)
+        first = datetime(2026,12,10,15,tzinfo=TZ)
+        records = [{"summary":"Recall teszt","location":"Pomáz",
+                    "start":(first+timedelta(days=7*i)).isoformat(),
+                    "end":(first+timedelta(days=7*i,hours=1)).isoformat()} for i in range(8)]
+        records.append({"summary":"Körmös","start":"2026-12-21T13:30:00+01:00",
+                        "end":"2026-12-21T14:30:00+01:00"})
+        read = AsyncMock(return_value={"calendar.test":{"events":records}})
+        self.services.async_call = read
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            result = await self.get_tools().tools[0].async_call(
+                self.hass,SimpleNamespace(tool_args={"period":"upcoming","title":"Recall teszt"}),self.ctx)
+            self.assertFalse(result.error,result.data)
+            self.assertEqual(result.data["period"],"search")
+            self.assertEqual(result.data["event_count"],8)
+            self.assertEqual(datetime.fromisoformat(result.data["range_end"])-now,timedelta(days=365))
+            text = await direct_agenda(self.hass,self.entry,SimpleNamespace(
+                text="Mikor lesznek a Recall teszt események a naptárban, és mi a helyszínük?",context=None))
+            self.assertIn("8 találat",text)
+            self.assertIn("január 28.",text)
+            self.assertIn("Pomáz",text)
+            self.assertNotIn("Körmös",text)
+            self.assertEqual(read.await_count,2)
+
+    async def test_live_split_ignores_model_count_and_corrects_scope(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        from _nabu_test_package import google_calendar
+        now=datetime(2026,12,1,16,28,tzinfo=TZ)
+        start=datetime(2026,12,24,15,tzinfo=TZ)
+        event=SimpleNamespace(summary="Recall teszt",uid="u",recurrence_id="inst",rrule=None,
+                              start=start,end=start.replace(hour=16))
+        entity=SimpleNamespace(supported_features=3,async_get_events=AsyncMock(return_value=[event]))
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        tool=self.library.EditCalendarTool("calendar.test",True)
+        args={"action":"update","scope":"single","calendar":"calendar.test","title":"Recall teszt",
+              "date":"2026-12-24","new_title":"Recall folytatás","new_start":"2026-12-24T11:00:00+01:00",
+              "new_end":"2026-12-24T12:00:00+01:00","new_rrule":"FREQ=WEEKLY;COUNT=4;BYDAY=TH"}
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("December 24-től kezdve nevezd át a Recall teszt eseménysorozatot Recall folytatásra, és tedd át délelőtt 11 órára a naptárban!")
+        try:
+            with patch.object(self.library.dt_util,"now",return_value=now), patch.object(
+                    self.library,"google_target",return_value=(entity,object(),"google-id")), patch.object(
+                    google_calendar,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated","scope":"following"}) as backend:
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertFalse(result.error,result.data)
+                backend.assert_awaited_once()
+                actual=backend.call_args.args[3]
+                self.assertEqual(actual["scope"],"following")
+                self.assertNotIn("new_rrule",actual)
+                self.assertEqual(backend.call_args.args[4].hour,11)
+                self.assertEqual(backend.call_args.args[5].hour,12)
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
 if __name__ == "__main__":
     unittest.main()
