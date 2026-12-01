@@ -54,7 +54,7 @@ def calendar_tool_scope(chat_log):
     original tool list, even if the upstream request fails.
     """
     if chat_log is None:
-        yield
+        yield calendar_write_error
         return
     original = chat_log.async_provide_llm_data
     own = chat_log.__dict__.get("async_provide_llm_data")
@@ -70,7 +70,7 @@ def calendar_tool_scope(chat_log):
                 api.tools = after
     chat_log.async_provide_llm_data = provide
     try:
-        yield
+        yield calendar_write_error
     finally:
         for api, before in reversed(changed):
             api.tools = before
