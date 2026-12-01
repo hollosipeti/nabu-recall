@@ -251,7 +251,7 @@ class CreateCalendarTool(Tool):
     description = (
         "Create an event in the default calendar unless another is explicitly requested. "
         "Pass the user's exact relative date expression or ISO date. Timed events require start_hour; specify end_hour/end_minute or duration_minutes (default 30). "
-        "For overnight events supply actual end_date and end time. All-day events omit time fields; end_date is exclusive for all-day events. "
+        "For overnight timed events supply actual end_date and end time. All-day events omit time fields; use last_day_inclusive exactly as requested (the last occupied date), never end_date. "
         "Ask for missing or ambiguous date/time. Report success only when the tool confirms it."
     )
     annotations = _WRITE
@@ -263,6 +263,7 @@ class CreateCalendarTool(Tool):
         probatio.Optional("start_hour"): int,
         probatio.Optional("start_minute"): int,
         probatio.Optional("all_day"): bool,
+        probatio.Optional("last_day_inclusive"): str,
         probatio.Optional("end_date"): str,
         probatio.Optional("duration_minutes"): int,
         probatio.Optional("end_hour"): int,
@@ -292,11 +293,18 @@ class CreateCalendarTool(Tool):
             if all_day:
                 if any(k in values for k in ("start_hour", "start_minute", "end_hour", "end_minute", "duration_minutes")):
                     raise ValueError("Egész napos eseményhez ne adj meg időpontot vagy időtartamot")
-                start, end = all_day_bounds(values["date"], values.get("end_date"), now, resolve_day)
+                if "end_date" in values:
+                    raise ValueError("Egész napos eseményhez az utolsó befoglalt napot add meg")
+                from .calendar_ranges import iso_day
+                last = values.get("last_day_inclusive")
+                exclusive = (iso_day(last) + timedelta(days=1)).isoformat() if last is not None else None
+                start, end = all_day_bounds(values["date"], exclusive, now, resolve_day)
                 payload.update(start_date=start.isoformat(), end_date=end.isoformat())
                 actual = {"all_day": True, "date": start.isoformat(),
                           "last_day_inclusive": (end - timedelta(days=1)).isoformat()}
             else:
+                if "last_day_inclusive" in values:
+                    raise ValueError("Az utolsó befoglalt nap csak egész napos eseményhez használható")
                 if "start_hour" not in values:
                     raise ValueError("Hiányzó kezdési időpont")
                 if ("end_date" in values or "end_minute" in values) and "end_hour" not in values:
