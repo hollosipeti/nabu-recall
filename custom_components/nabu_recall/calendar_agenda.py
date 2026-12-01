@@ -1,8 +1,10 @@
 """Conservative local agenda fast path. Unrecognized speech goes to the AI."""
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
-from .calendar_ranges import MONTHS
+from .calendar_ranges import MONTHS, normalize_title
+from .calendar_mutation import following_date
+from .calendar_logic import _valid_local_time
 
 _PERIODS = {"ma":"today", "mára":"today", "holnap":"tomorrow", "holnapra":"tomorrow",
             "hétvégén":"weekend", "jövő héten":"next_week", "a jövő héten":"next_week"}
@@ -101,10 +103,96 @@ def format_agenda(data, tz, include_location=False):
     return " ".join(lines) if lines else "A lekérdezett időszakban nincs esemény."
 
 
+
+# A narrow grammar for a complete, explicitly dated, non-destructive edit.
+# Do not interpret arbitrary compound commands or infer missing parameters.
+_SPLIT_RENAME_MOVE = re.compile(
+    r'(?P<day>(?:\d{4}\.?\s+)?(?:' + '|'.join(MONTHS) +
+    r')\s+\d{1,2}[- ]?(?:től|tól|étől|ától|jétől|jától))\s*(?:kezdve\s+)?'
+    r'nevezd át (?:a |az )?(?P<old>[^,;!?]+?) eseménysorozatot '
+    r'(?P<new>[^,;!?]+?),?\s+és tedd át '
+    r'(?:(?P<period>délelőtt|délután|reggel|este)\s+)?'
+    r'(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s+órára\s+(?:a )?naptár(?:amban|ban)',
+    re.IGNORECASE,
+)
+
+
+def direct_edit_args(text, now):
+    if not isinstance(text, str) or text.rstrip().endswith('?'):
+        return None
+    match = _SPLIT_RENAME_MOVE.fullmatch(' '.join(text.strip().rstrip('!. ').split()))
+    if match is None:
+        return None
+    fields = match.groupdict()
+    old = fields["old"].strip(' "„”')
+    new = fields["new"].strip()
+    if new.casefold().endswith(" névre"):
+        new = new[:-6].strip(' "„”')
+    elif new.endswith(("ra", "re")):
+        new = new[:-2].strip(' "„”')
+    else:
+        return None
+    # Avoid interpreting additional instructions as part of a title.
+    # Restrict the unquoted fast path to plain names, not arbitrary prose.
+    for title in (old, new):
+        if (not title or len(title) > 120 or not re.fullmatch(r'[\w -]+', title)
+                or re.search(r'\b(?:és|vagy|illetve|de|ne|majd|töröld|módosítsd|kapcsold|ismétlődés)\b', title, re.I)):
+            return None
+    day = following_date(normalize_title(fields["day"]), now)
+    if day is None:
+        return None
+    hour, minute = int(fields["hour"]), int(fields["minute"] or 0)
+    period = (fields["period"] or "").casefold()
+    if period in ("délután", "este") and 1 <= hour < 12:
+        hour += 12
+    if period in ("délelőtt", "reggel") and not 0 <= hour < 12:
+        return None
+    if not 0 <= hour <= 23 or not 0 <= minute <= 59:
+        return None
+    start = datetime.combine(day, time(hour, minute), now.tzinfo)
+    if not _valid_local_time(start) or start <= now:
+        return None
+    return {"action": "update", "scope": "following", "title": old,
+            "date": day.isoformat(), "new_title": new, "new_start": start.isoformat()}
+
+
+async def direct_edit(hass, entry, user_input, now):
+    """Reuse the actual edit tool, its permissions, locks and verified result."""
+    args = direct_edit_args(user_input.text, now)
+    if args is None:
+        return None
+    # Once recognized, never fall back to another writer after any failure.
+    try:
+        from .llm import EditCalendarTool
+        default = entry.options.get("calendar_entity", entry.data.get("calendar_entity"))
+        if not default:
+            return "A módosításhoz add meg a naptár nevét."
+        args["calendar"] = default
+        enabled = entry.options.get("google_calendar_edit", False)
+        ctx = SimpleNamespace(assistant="conversation", context=user_input.context)
+        result = await EditCalendarTool(default, enabled).async_call(
+            hass, SimpleNamespace(tool_args=args), ctx)
+        if result.error:
+            return result.data.get("error") or "A naptári művelet nem igazolt."
+        data = result.data
+        if data.get("status") != "updated" or data.get("scope") != "following":
+            return "A naptári művelet nem igazolt."
+        answer = f"A sorozatot {day_label(args['date'])} napjától {data['title']} néven folytatom, {datetime.fromisoformat(data['start']).astimezone(now.tzinfo):%H:%M} órai kezdéssel."
+        if data.get("ha_sync_confirmed") is False:
+            answer += " A Google módosítása sikerült, a Home Assistant frissítése még nem igazolt."
+        return answer
+    except Exception:
+        return "A naptári művelet nem igazolt. Ellenőrizd a naptárt, ne ismételd meg automatikusan."
+
+
+
 async def direct_agenda(hass, entry, user_input):
     from homeassistant.util import dt as dt_util
     from .llm import QueryCalendarTool, available_calendars
     now = dt_util.now()
+    edit = await direct_edit(hass, entry, user_input, now)
+    if edit is not None:
+        return edit
     args = agenda_args(user_input.text, now)
     if args is None:
         return None
