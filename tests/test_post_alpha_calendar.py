@@ -105,6 +105,19 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class HTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_timezone_preserved(self):
+        start=self.event.start+timedelta(days=1)
+        end=self.event.end+timedelta(days=1)
+        self.item["start"]["timeZone"]="Europe/Paris"
+        self.item["end"]["timeZone"]="Europe/Paris"
+        self.plan(self.reply(200,{"items":[self.item]}),self.reply(200,{**self.item,
+            "start":{"dateTime":start.isoformat()},"end":{"dateTime":end.isoformat()}}))
+        await self.execute({"new_start":start.isoformat()},start,end,"Test")
+        body=self.session.request.call_args.kwargs["json"]
+        self.assertEqual(body["start"]["timeZone"],"Europe/Paris")
+        self.assertEqual(body["end"]["timeZone"],"Europe/Paris")
+
+
     """Run the actual backend against fake aiohttp responses, never the network."""
     def setUp(self):
         from unittest.mock import Mock, MagicMock
@@ -223,6 +236,59 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         result=await self.execute({"new_start":start.isoformat()},start,end,"Test")
         self.assertEqual(result["start"],start.isoformat())
         self.assertEqual(set(self.session.request.call_args.kwargs["json"]),{"start","end"})
+
+
+
+class TargetTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import Mock
+        self.auth=types.SimpleNamespace(async_get_access_token=AsyncMock(return_value="fake"))
+        self.entity=types.SimpleNamespace(available=True,supported_features=1,
+            entity_description=types.SimpleNamespace(read_only=False,search=None,event_type=None),
+            calendar_id="calendar@example",coordinator=types.SimpleNamespace(async_refresh=AsyncMock()))
+        self.entry=types.SimpleNamespace(domain="google",runtime_data=types.SimpleNamespace(
+            service=types.SimpleNamespace(_auth=self.auth)))
+        self.record=types.SimpleNamespace(platform="google",config_entry_id="entry")
+        self.registry=types.SimpleNamespace(async_get=Mock(return_value=self.record))
+        self.hass=types.SimpleNamespace(data={"calendar":types.SimpleNamespace(get_entity=Mock(return_value=self.entity))},
+            config_entries=types.SimpleNamespace(async_get_entry=Mock(return_value=self.entry)))
+        modules={}
+        for name in ("homeassistant","homeassistant.components","homeassistant.components.calendar",
+                     "homeassistant.components.calendar.const","homeassistant.helpers","homeassistant.helpers.entity_registry"):
+            modules[name]=types.ModuleType(name)
+        modules["homeassistant.components.calendar.const"].DATA_COMPONENT="calendar"
+        modules["homeassistant.components.calendar.const"].CalendarEntityFeature=types.SimpleNamespace(CREATE_EVENT=1)
+        modules["homeassistant.helpers.entity_registry"].async_get=lambda hass:self.registry
+        modules["homeassistant.helpers"].entity_registry=modules["homeassistant.helpers.entity_registry"]
+        p=patch.dict(sys.modules,modules)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_existing_oauth_target(self):
+        self.assertEqual(google.google_target(self.hass,"calendar.family",True),
+                         (self.entity,self.auth,"calendar@example"))
+        self.auth.async_get_access_token.assert_not_awaited()
+
+    def test_unavailable_and_read_only(self):
+        self.entity.available=False
+        self.assertIsNone(google.google_target(self.hass,"calendar.family",True))
+        self.entity.available=True
+        self.entity.entity_description.read_only=True
+        self.assertIsNone(google.google_target(self.hass,"calendar.family",True))
+
+    def test_missing_component_or_auth(self):
+        component=self.hass.data.pop("calendar")
+        self.assertIsNone(google.google_target(self.hass,"calendar.family",True))
+        self.hass.data["calendar"]=component
+        self.entry.runtime_data.service._auth=None
+        self.assertIsNone(google.google_target(self.hass,"calendar.family",True))
+
+    def test_non_google_and_filtered_targets(self):
+        self.record.platform="local_calendar"
+        self.assertIsNone(google.google_target(self.hass,"calendar.family",True))
+        self.record.platform="google"
+        self.entity.entity_description.search="filtered"
+        self.assertIsNone(google.google_target(self.hass,"calendar.family",True))
 
 
 if __name__ == "__main__":
