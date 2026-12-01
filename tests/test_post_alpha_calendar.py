@@ -552,5 +552,45 @@ class RecurringHTTPTests(HTTPTests):
         self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH"])
 
 
+class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
+    def test_split_uses_actual_eight_count(self):
+        start=datetime(2026,12,10,15,tzinfo=TZ)
+        pivot=datetime(2026,12,24,15,tzinfo=TZ)
+        parent={"start":{"dateTime":start.isoformat(),"timeZone":"Europe/Budapest"},
+                "recurrence":["RRULE:FREQ=WEEKLY;COUNT=8;BYDAY=TH"]}
+        before,after=google.split_rules(parent,pivot,2,{"action":"update"},pivot.replace(hour=11))
+        self.assertIn("COUNT=2",before[0])
+        self.assertIn("COUNT=6",after[0])
+
+    async def test_wrong_split_date_rejected_before_provider_read(self):
+        e,_=fixture()
+        entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
+        token=mutation.calendar_user_text.set("December 24-től kezdve nevezd át a Test eseménysorozatot Új névre a naptárban!")
+        try:
+            with self.assertRaisesRegex(ValueError,"dátuma eltér"):
+                await mutation.edit_event(None,entity,{"action":"update","scope":"following",
+                    "title":"Test","date":"2026-12-31","new_title":"Új"},NOW,google=object())
+            entity.async_get_events.assert_not_awaited()
+        finally:
+            mutation.calendar_user_text.reset(token)
+
+    async def test_delete_scope_not_promoted(self):
+        e,_=fixture()
+        entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
+        token=mutation.calendar_user_text.set("December 24-től töröld a Test eseményeket a naptárból!")
+        try:
+            with self.assertRaises(ValueError):
+                await mutation.edit_event(None,entity,{"action":"delete","scope":"single",
+                    "title":"Test","date":"2026-12-24"},NOW,google=object())
+            entity.async_get_events.assert_not_awaited()
+        finally:
+            mutation.calendar_user_text.reset(token)
+
+    def test_literal_named_question_and_compound_exclusion(self):
+        self.assertEqual(agenda.agenda_args("Mikor lesznek a Recall teszt események a naptárban?",NOW),
+                         {"period":"search","title":"recall teszt"})
+        self.assertIsNone(agenda.agenda_args("Mikor lesznek a Recall teszt események a naptárban, és kapcsold fel a lámpát!",NOW))
+        self.assertIsNone(agenda.agenda_args("Mikor lesznek a következő események a naptárban?",NOW))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
