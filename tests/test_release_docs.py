@@ -21,7 +21,7 @@ class ReleaseDocsTests(unittest.TestCase):
         manifest=json.loads((ROOT/"custom_components/nabu_recall/manifest.json").read_text())
         config=(ROOT/"nabu_recall/config.yaml").read_text()
         server=(ROOT/"nabu_recall/server.py").read_text()
-        self.assertEqual(manifest["version"],"3.1.0-beta.1")
+        self.assertEqual(manifest["version"],"3.1.0-beta.2")
         self.assertIn('version: "3.0.1"', config)
         self.assertIn("'version': '3.0.1'",server)
         notes=(ROOT/"nabu_recall/CHANGELOG.md").read_text()
