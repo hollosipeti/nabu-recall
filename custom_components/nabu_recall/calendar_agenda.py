@@ -17,6 +17,24 @@ def agenda_args(text, now):
     # Require explicit agenda vocabulary or the established 'mi van mára' idiom.
     if text == "mi van mára":
         return {"period":"today"}
+    # A bare "mi van/lesz a következő N hétben/napban" is an agenda
+    # idiom. Keep the match anchored so unrelated questions are not intercepted.
+    relative = re.fullmatch(
+        r"(?:mi|mik) (?:van|vannak|lesz|lesznek) (?:a )?következő "
+        r"(egy|két|kettő|három|négy|öt|hat|hét|nyolc|kilenc|tíz|[1-9][0-9]?) "
+        r"(hét(?:ben|re)|nap(?:ban|ra))", text)
+    if relative:
+        word, unit = relative.groups()
+        count = {"egy":1,"két":2,"kettő":2,"három":3,"négy":4,
+                 "öt":5,"hat":6,"hét":7,"nyolc":8,"kilenc":9,"tíz":10}.get(word)
+        if count is None:
+            count = int(word)
+        days = count * (7 if unit.startswith("hét") else 1)
+        if days <= 366:
+            first = now.date()
+            return {"period":"range","start_date":first.isoformat(),
+                    "last_day_inclusive":(first+timedelta(days=days-1)).isoformat()}
+
     if re.fullmatch(r"van (?:valami|esemény|program) (?:a )?naptár(?:amban|ban) mára", text):
         return {"period":"today"}
     m = re.fullmatch(r"(?:mi(?:lyen)? (?:program(?:jaim|om|ok)?|esemény(?:eim|em|ek)?) (?:van|vannak|lesz|lesznek)|(?:mi|mik) (?:van|vannak|lesz|lesznek) (?:a )?naptár(?:amban|ban|ba)) (.+)", text)
