@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window, resolve_day
 from .calendar_ranges import all_day_bounds, title_matches
-from .calendar_mutation import edit_event
+from .calendar_mutation import edit_event, reserve_calendar_write, calendar_write_lock
 from .google_calendar import google_target
 
 _LOGGER = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ class EditCalendarTool(Tool):
         "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series update currently supports title and location only. Following occurrences are not supported. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series update currently supports title and location only. Following occurrences are not supported. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
@@ -121,6 +121,7 @@ class EditCalendarTool(Tool):
 
     async def async_call(self, hass, tool_input, llm_context):
         try:
+            reserve_calendar_write()
             values = self.parameters(tool_input.tool_args)
             calendars = available_calendars(hass, llm_context, self.entity_id)
             target = select_calendar(calendars, values["calendar"])
@@ -141,7 +142,8 @@ class EditCalendarTool(Tool):
             google = google_target(hass, target, self.google_enabled)
             if not entity.supported_features & feature and google is None:
                 raise ValueError("A naptár nem támogatja a kért műveletet")
-            result = await edit_event(hass, entity, values, dt_util.now(), google=google)
+            async with calendar_write_lock(hass, target):
+                result = await edit_event(hass, entity, values, dt_util.now(), google=google)
             return ToolResult(data={**result, "calendar": target})
         except ValueError as exc:
             return ToolResult(data={"error": str(exc)}, error=True)
@@ -274,6 +276,7 @@ class CreateCalendarTool(Tool):
     async def async_call(self, hass: HomeAssistant, tool_input: ToolInput,
                          llm_context: LLMContext) -> ToolResult:
         try:
+            reserve_calendar_write()
             values = self.parameters(tool_input.tool_args)
             title = values["title"].strip()
             if not title:
@@ -317,10 +320,11 @@ class CreateCalendarTool(Tool):
                 )
                 payload.update(start_date_time=start.isoformat(), end_date_time=end.isoformat())
                 actual = {"all_day": False, "start": start.isoformat(), "end": end.isoformat()}
-            await hass.services.async_call(
-                "calendar", "create_event", payload,
-                blocking=True, context=llm_context.context,
-            )
+            async with calendar_write_lock(hass, target):
+                await hass.services.async_call(
+                    "calendar", "create_event", payload,
+                    blocking=True, context=llm_context.context,
+                )
             return ToolResult(data={
                 "status": "service_call_succeeded",
                 "calendar": target, "title": title, **actual,
