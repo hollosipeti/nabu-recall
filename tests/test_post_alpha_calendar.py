@@ -552,6 +552,119 @@ class RecurringHTTPTests(HTTPTests):
         self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH"])
 
 
+    def cancelled_prior_fixture(self):
+        self.recurring_fixture()
+        # Live sequence: six slots from Dec 24, deleted Dec 31, Jan 14 pivot.
+        base=datetime(2026,12,24,11,tzinfo=TZ)
+        pivot=base+timedelta(days=21)
+        self.event.start=pivot
+        self.event.end=pivot+timedelta(hours=1)
+        self.item.update(start={"dateTime":pivot.isoformat()},
+                         end={"dateTime":self.event.end.isoformat()},
+                         originalStartTime={"dateTime":pivot.isoformat()})
+        self.parent.update(start={"dateTime":base.isoformat(),"timeZone":"Europe/Budapest"},
+                           end={"dateTime":(base+timedelta(hours=1)).isoformat(),"timeZone":"Europe/Budapest"},
+                           recurrence=["RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=6"])
+        self.prior=[]
+        for i in (0,7,14):
+            slot=base+timedelta(days=i)
+            self.prior.append({**self.item,"id":f"prior{i}",
+                "originalStartTime":{"dateTime":slot.isoformat()},"start":{"dateTime":slot.isoformat()},
+                "end":{"dateTime":(slot+timedelta(hours=1)).isoformat()}})
+        self.cancelled={"id":"prior7","recurringEventId":"master","status":"cancelled",
+                        "originalStartTime":self.prior[1]["originalStartTime"]}
+        self.prior[1]=self.cancelled
+        self.trimmed={**self.parent,"recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=3"]}
+
+    async def test_live_cancelled_prior_tail_delete_counts_original_slots(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent,self.cancelled]}),
+                  self.reply(200,{"items":self.prior}),self.reply(200,self.trimmed))
+        result=await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertEqual(result["status"],"deleted")
+        self.assertEqual(result["scope"],"following")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH"])
+        self.assertEqual(self.session.request.call_args.kwargs["json"],{"recurrence":self.trimmed["recurrence"]})
+        self.assertEqual(self.session.request.call_args.kwargs["headers"]["If-Match"],'"parent"')
+
+    async def test_prior_cancelled_pages_counted(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent],"nextPageToken":"e2"}),
+                  self.reply(200,{"items":[self.cancelled]}),
+                  self.reply(200,{"items":self.prior[:1],"nextPageToken":"p2"}),
+                  self.reply(200,{"items":self.prior[1:]}),self.reply(200,self.trimmed))
+        result=await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertEqual(result["status"],"deleted")
+        self.assertEqual(self.session.request.call_args.kwargs["json"],{"recurrence":self.trimmed["recurrence"]})
+
+    async def test_missing_cancelled_slot_no_write(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent,self.cancelled]}),
+                  self.reply(200,{"items":[self.prior[0],self.prior[2]]}))
+        with self.assertRaisesRegex(ValueError,"lekérdezése nem teljes"):
+            await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertTrue(all(c.args[0]=="GET" for c in self.session.request.call_args_list))
+
+    async def test_unverified_cancelled_slot_no_write(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent]}),self.reply(200,{"items":self.prior}))
+        with self.assertRaises(ValueError):
+            await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertTrue(all(c.args[0]=="GET" for c in self.session.request.call_args_list))
+
+    async def test_duplicate_cancelled_slot_no_write(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent,self.cancelled]}),
+                  self.reply(200,{"items":[*self.prior,self.cancelled]}))
+        with self.assertRaises(ValueError):
+            await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertTrue(all(c.args[0]=="GET" for c in self.session.request.call_args_list))
+
+    async def test_future_or_modified_exception_still_blocks(self):
+        for kind in ("future","moved","rename","bad_type"):
+            with self.subTest(kind=kind):
+                self.cancelled_prior_fixture()
+                exception=dict(self.cancelled)
+                if kind=="future":
+                    exception["originalStartTime"]={"dateTime":(self.event.start+timedelta(days=7)).isoformat()}
+                elif kind=="bad_type":
+                    exception["originalStartTime"]={"date":"2026-12-31"}
+                else:
+                    exception["status"]="confirmed"
+                    exception["summary"]="Changed"
+                    if kind=="moved":
+                        exception["start"]={"dateTime":(self.event.start+timedelta(hours=2)).isoformat()}
+                self.session.request.reset_mock()
+                self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                          self.reply(200,{"items":[self.parent,exception]}))
+                with self.assertRaises(ValueError):
+                    await self.execute({"scope":"following","action":"delete"},summary="Test")
+                self.assertTrue(all(c.args[0]=="GET" for c in self.session.request.call_args_list))
+
+    async def test_cancelled_prior_does_not_allow_split_update(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent,self.cancelled]}))
+        with self.assertRaises(ValueError):
+            await self.execute({"scope":"following","new_title":"New"})
+        self.assertTrue(all(c.args[0]=="GET" for c in self.session.request.call_args_list))
+
+    async def test_cancelled_prior_etag_conflict_not_retried(self):
+        self.cancelled_prior_fixture()
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),
+                  self.reply(200,{"items":[self.parent,self.cancelled]}),
+                  self.reply(200,{"items":self.prior}),self.reply(412))
+        with self.assertRaisesRegex(ValueError,"nem igazolt"):
+            await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH"])
+
+
+
 class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_split_uses_actual_eight_count(self):
         start=datetime(2026,12,10,15,tzinfo=TZ)
