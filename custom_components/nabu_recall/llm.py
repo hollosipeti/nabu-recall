@@ -97,7 +97,7 @@ class EditCalendarTool(Tool):
         "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Following occurrences are not supported. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. Never retry a partially completed split. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
