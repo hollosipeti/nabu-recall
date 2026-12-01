@@ -592,5 +592,140 @@ class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(agenda.agenda_args("Mikor lesznek a Recall teszt események a naptárban, és kapcsold fel a lámpát!",NOW))
         self.assertIsNone(agenda.agenda_args("Mikor lesznek a következő események a naptárban?",NOW))
 
+
+class OriginalClockRegressionTests(unittest.IsolatedAsyncioTestCase):
+    """Reproduce the live 15:00 hint against the actual 11:00 occurrence."""
+    def setUp(self):
+        self.day = "2026-12-31"
+        self.event = types.SimpleNamespace(
+            uid="series@example", recurrence_id="instance", rrule=None,
+            summary="Recall folytatás",
+            start=datetime(2026,12,31,11,tzinfo=TZ),
+            end=datetime(2026,12,31,12,tzinfo=TZ))
+        self.other = types.SimpleNamespace(**vars(self.event))
+        self.other.uid = "other@example"
+        self.other.recurrence_id = "other-instance"
+        self.other.start = self.event.start.replace(hour=15)
+        self.other.end = self.event.end.replace(hour=16)
+        self.text = "Nevezd át a december 31-i Recall folytatás eseményt Recall egyedi próba névre a naptárban!"
+        self.args = {"action":"update","scope":"single","title":"Recall folytatás",
+                     "date":self.day,"new_title":"Recall egyedi próba"}
+
+    async def run_case(self, text, events, args, expected=None, now=NOW):
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=events),
+                                      async_delete_event=AsyncMock(),async_update_event=AsyncMock())
+        token = mutation.calendar_user_text.set(text)
+        try:
+            with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+                if expected is None:
+                    with self.assertRaises(ValueError):
+                        await mutation.edit_event(None,entity,args,now,google=object())
+                    backend.assert_not_awaited()
+                    entity.async_delete_event.assert_not_awaited()
+                    entity.async_update_event.assert_not_awaited()
+                else:
+                    await mutation.edit_event(None,entity,args,now,google=object())
+                    backend.assert_awaited_once()
+                    self.assertIs(backend.call_args.args[2],expected)
+                entity.async_get_events.assert_awaited_once()
+                return backend.call_args.args if expected is not None else None
+        finally:
+            mutation.calendar_user_text.reset(token)
+
+    async def test_live_time_only_hint(self):
+        actual = await self.run_case(self.text,[self.event],{**self.args,"original_start":"15:00"},self.event)
+        self.assertEqual(actual[4].hour,11)
+        self.assertEqual(actual[5].hour,12)
+        self.assertEqual(actual[6],"Recall egyedi próba")
+
+    async def test_live_stale_iso_hint(self):
+        await self.run_case(self.text,[self.event],{**self.args,"original_start":"2026-12-31T15:00:00+01:00"},self.event)
+
+    async def test_no_hint_and_invalid_unused_hints(self):
+        for hint in (None,"", "not-a-date", "25:90", "2026-12-30", "2026-12-31T11:00:00"):
+            with self.subTest(hint=hint):
+                args = self.args if hint is None else {**self.args,"original_start":hint}
+                await self.run_case(self.text,[self.event],args,self.event)
+
+    async def test_multiple_candidates_no_user_clock(self):
+        for hint in (None,"11:00","15:00",self.event.start.isoformat(),self.other.start.isoformat(),"bad"):
+            with self.subTest(hint=hint):
+                args = self.args if hint is None else {**self.args,"original_start":hint}
+                await self.run_case(self.text,[self.event,self.other],args)
+
+    async def test_user_clock_without_hint(self):
+        await self.run_case("Nevezd át a december 31-i délelőtt 11 órakor kezdődő Recall folytatás eseményt Recall egyedi próba névre!",
+                            [self.other,self.event],self.args,self.event)
+
+    async def test_user_clock_beats_conflicting_model_hint(self):
+        await self.run_case("Nevezd át a december 31-i délelőtt 11 órakor kezdődő Recall folytatás eseményt Recall egyedi próba névre!",
+                            [self.other,self.event],{**self.args,"original_start":self.other.start.isoformat()},self.event)
+
+    async def test_user_clock_mismatch_single_candidate(self):
+        text = "Nevezd át a december 31-i délután 3 órakor kezdődő Recall folytatás eseményt Recall egyedi próba névre!"
+        for args in (self.args,{**self.args,"original_start":self.event.start.isoformat()}):
+            await self.run_case(text,[self.event],args)
+
+    async def test_user_clock_mismatch_delete_never_writes(self):
+        args = {"action":"delete","scope":"single","title":"Recall folytatás","date":self.day}
+        await self.run_case("Töröld a december 31-i délután 3 órakor kezdődő Recall folytatás eseményt!",
+                            [self.event],{**args,"original_start":self.event.start.isoformat()})
+
+    async def test_explicit_clock_formats(self):
+        for clock in ("11 órakor kezdődő","11:00-kor kezdődő","11:00 kezdődő","11.00 kezdődő","délelőtt 11 órás"):
+            with self.subTest(clock=clock):
+                await self.run_case(f"Nevezd át a december 31-i {clock} Recall folytatás eseményt Recall egyedi próba névre!",
+                                    [self.event,self.other],self.args,self.event)
+
+    async def test_wrong_title_or_day_never_writes(self):
+        await self.run_case(self.text,[self.event],{**self.args,"title":"Recall"})
+        await self.run_case(self.text,[self.event],{**self.args,"date":"2026-12-30"})
+        await self.run_case(self.text,[],self.args)
+
+    async def test_all_day_ignores_model_clock_only_when_not_requested(self):
+        event = types.SimpleNamespace(**vars(self.event))
+        event.start = date(2026,12,31)
+        event.end = date(2027,1,2)
+        actual = await self.run_case(self.text,[event],{**self.args,"original_start":"15:00"},event)
+        self.assertEqual(actual[5],date(2027,1,2))
+        await self.run_case("Nevezd át a december 31-i 11 órakor kezdődő Recall folytatás eseményt Recall egyedi próba névre!",[event],self.args)
+
+    async def test_move_destination_not_original_clock(self):
+        args={k:v for k,v in self.args.items() if k!="new_title"}
+        args.update(new_start="2026-12-31T14:00:00+01:00",original_start="15:00")
+        actual=await self.run_case("Tedd át a december 31-i Recall folytatás eseményt délután 2 órára a naptárban!",[self.event],args,self.event)
+        self.assertEqual(actual[4].hour,14)
+        self.assertEqual(actual[5].hour,15)
+
+    async def test_explicit_origin_and_destination_differ(self):
+        args={k:v for k,v in self.args.items() if k!="new_title"}
+        args["new_start"]="2026-12-31T14:00:00+01:00"
+        actual=await self.run_case("Tedd át a december 31-i 11 órakor kezdődő Recall folytatás eseményt délután 2 órára!",[self.event,self.other],args,self.event)
+        self.assertEqual(actual[4].hour,14)
+
+    async def test_dst_fold_ambiguous_clock(self):
+        event=types.SimpleNamespace(**vars(self.event))
+        event.start=datetime(2026,10,25,2,30,tzinfo=TZ,fold=0)
+        event.end=datetime(2026,10,25,3,30,tzinfo=TZ)
+        other=types.SimpleNamespace(**vars(event))
+        other.uid="fold-other"
+        other.start=event.start.replace(fold=1)
+        await self.run_case("Nevezd át az október 25-i 2:30 kezdődő Recall folytatás eseményt Recall egyedi próba névre!",[event,other],{**self.args,"date":"2026-10-25"})
+
+    async def test_nonexistent_dst_clock_no_match(self):
+        event=types.SimpleNamespace(**vars(self.event))
+        event.start=datetime(2027,3,28,3,30,tzinfo=TZ)
+        event.end=event.start+timedelta(hours=1)
+        await self.run_case("Nevezd át a március 28-i 2:30 kezdődő Recall folytatás eseményt Recall egyedi próba névre!",[event],{**self.args,"date":"2027-03-28"})
+
+    async def test_conflicting_explicit_clocks(self):
+        await self.run_case("Nevezd át a december 31-i 11 órakor vagy 15 órakor kezdődő Recall folytatás eseményt Recall egyedi próba névre!",[self.event,self.other],self.args)
+
+    async def test_nonconversation_strict_hint(self):
+        await self.run_case(None,[self.event],{**self.args,"original_start":self.event.start.isoformat()},self.event)
+        await self.run_case(None,[self.event],{**self.args,"original_start":self.other.start.isoformat()})
+        await self.run_case(None,[self.event],{**self.args,"original_start":"15:00"})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
