@@ -57,7 +57,7 @@ def resolve_day(value: str, now: datetime, hour: int = 0, minute: int = 0) -> da
 
 def _valid_local_time(value: datetime) -> bool:
     """Reject ambiguous or nonexistent local times around DST transitions."""
-    if value.utcoffset() != value.replace(fold=1).utcoffset():
+    if value.replace(fold=0).utcoffset() != value.replace(fold=1).utcoffset():
         return False
     roundtrip = value.astimezone(timezone.utc).astimezone(value.tzinfo)
     return roundtrip.replace(tzinfo=None) == value.replace(tzinfo=None)
