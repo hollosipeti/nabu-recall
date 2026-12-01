@@ -87,6 +87,28 @@ def recurrence_requested(text):
     return bool(re.search(r'\b(?:ismetlod\w*|ismetl\w*|naponta|hetente|havonta|evente|mindennap|minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*))\b', normalize_title(text or '')))
 
 
+def recurrence_change_requested(text):
+    """A recurring event's name or scope is not a request to change its rule."""
+    text = normalize_title(text or '')
+    return bool(re.search(
+        r'\b(?:ismetlodese\w*|ismetlesi szabaly\w*|ismetlodesi szabaly\w*|gyakorisag\w*|'
+        r'naponta|(?:ket|harom|negy)?hetente|havonta|evente|mindennap|'
+        r'minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*)|'
+        r'(?:\d+|egy|ket|ketto|harom|negy|ot|hat|het|nyolc|kilenc|tiz)\s+alkalommal)\b', text))
+
+
+def following_date(text, now):
+    """Resolve an explicit Hungarian split date; never infer from an AI result."""
+    from .calendar_ranges import MONTHS, hungarian_month_day
+    months = '|'.join(normalize_title(m) for m in MONTHS)
+    match = re.search(r'\b(?:(\d{4})[.]?\s+)?(' + months + r')\s+(\d{1,2})[- ]?(?:atol|etol|jatol|jetol|tol)\b', text)
+    if not match:
+        return None
+    year, month, day = match.groups()
+    original_month = MONTHS[[normalize_title(m) for m in MONTHS].index(month)]
+    return hungarian_month_day((year + '. ' if year else '') + original_month + ' ' + day, now)
+
+
 def validate_recurrence(rule, start):
     """Validate a deliberately small, predictable RFC5545 subset.
     
@@ -136,15 +158,26 @@ async def edit_event(hass, entity, values, now, google=None):
     scope = values.get('scope', 'single')
     text = normalize_title(calendar_user_text.get() or '')
     series_requested = bool(re.search(r'\b(?:osszes|teljes|egesz|minden alkalom|valamennyi)\b', text))
-    following = bool(re.search(r'\b(?:mostantol|ettol kezdve|ettol az alkalomtol|ettol az idoponttol|innentol|ezentul|jovoben|\w+\s+\d{1,2}[- ]?(?:atol|etol|tol))\b', text))
+    split_day = following_date(text, now)
+    following = split_day is not None or bool(re.search(r'\b(?:mostantol|ettol kezdve|ettol az alkalomtol|ettol az idoponttol|innentol|ezentul|jovoben)\b', text))
     if following:
         requested_scope = 'following'
     elif series_requested:
         requested_scope = 'series'
     else:
         requested_scope = 'single'
+    values = dict(values)
+    # Correct a model's wrong scope only for a clear, dated update with the
+    # actual title present in the utterance. Never promote a deletion.
+    if (requested_scope == 'following' and values.get('action') == 'update'
+            and split_day is not None and not series_requested
+            and normalize_title(values.get('title', '')) in text
+            and normalize_title(values.get('title', ''))):
+        scope = values['scope'] = 'following'
     if scope != requested_scope:
         raise ValueError('Pontosítsd: egy alkalom, ettől az alkalomtól, vagy a teljes sorozat?')
+    if scope == 'following' and split_day is not None and iso_day(values["date"]) != split_day:
+        raise ValueError('A sorozat kettéválasztásának dátuma eltér a kérésben megadott naptól')
     if scope in ('series', 'following') and google is None:
         raise ValueError('A teljes sorozat kezeléséhez Google Naptár bővítés szükséges')
     day = iso_day(values["date"])
@@ -185,12 +218,20 @@ async def edit_event(hass, entity, values, now, google=None):
         raise ValueError("Ismeretlen művelet")
     if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
         raise ValueError("Hiányzik az új érték")
-    if "new_rrule" in values and (scope not in ("series", "following") or google is None or not recurrence_requested(text)):
-        raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
+    # Ignore an invented RRULE only when another requested edit can proceed.
+    # The Google backend computes the remaining COUNT from the real parent.
+    intent_text = text
+    for key in ("title", "new_title", "new_location"):
+        literal = normalize_title(values.get(key, ""))
+        if literal:
+            intent_text = intent_text.replace(literal, " ")
+    if "new_rrule" in values and (scope not in ("series", "following") or google is None or not recurrence_change_requested(intent_text)):
+        values.pop("new_rrule")
+        if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
+            raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
     new_start = parse_bound(values["new_start"]) if "new_start" in values else event.start
     if isinstance(new_start, datetime) != isinstance(event.start, datetime):
         raise ValueError("Az egész napos és időzített típus közötti átalakítás nem támogatott")
-    values = dict(values)
     if "new_start" in values and "new_end" in values and calendar_user_text.get() is not None and not explicit_duration_change(calendar_user_text.get()):
         values.pop("new_end")
     if "new_end" in values:
