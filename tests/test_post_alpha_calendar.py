@@ -727,5 +727,41 @@ class OriginalClockRegressionTests(unittest.IsolatedAsyncioTestCase):
         await self.run_case(None,[self.event],{**self.args,"original_start":"15:00"})
 
 
+
+class LocalEditTimezoneTests(unittest.IsolatedAsyncioTestCase):
+    setUp = OriginalClockRegressionTests.setUp
+    run_case = OriginalClockRegressionTests.run_case
+    async def test_local_naive_move_across_seasons(self):
+        for day, offset in (("2026-12-31",1),("2027-07-01",2)):
+            with self.subTest(day=day):
+                args={k:v for k,v in self.args.items() if k!="new_title"}
+                args["new_start"]=day+"T14:00:00"
+                actual=await self.run_case("Tedd át a Recall folytatás eseményt délután 2 órára!",[self.event],args,self.event)
+                self.assertEqual(actual[4].utcoffset(),timedelta(hours=offset))
+                self.assertEqual(actual[4].hour,14)
+                self.assertEqual(actual[5].hour,15)
+
+    def test_normalization_strict_provider_boundary(self):
+        self.assertEqual(mutation.normalize_edit_bound("2026-12-31T13:00:00Z",TZ).hour,14)
+        self.assertEqual(mutation.normalize_edit_bound("2026-12-31",TZ),date(2026,12,31))
+        for value in ("2027-03-28T02:30:00","2026-10-25T02:30:00","14:00","2026-12-31T25:00"):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                mutation.normalize_edit_bound(value,TZ)
+        with self.assertRaises(ValueError):
+            mutation.parse_bound("2026-12-31T14:00:00")
+        self.assertEqual(mutation.normalize_edit_bound("2026-10-25T02:30:00+01:00",TZ).fold,1)
+
+    async def test_explicit_naive_end(self):
+        args={k:v for k,v in self.args.items() if k!="new_title"}
+        args.update(new_start="2026-12-31T14:00",new_end="2026-12-31T16:30")
+        actual=await self.run_case("Tedd át a Recall folytatás eseményt, az időtartam legyen két és fél óra!",[self.event],args,self.event)
+        self.assertEqual(actual[5]-actual[4],timedelta(hours=2,minutes=30))
+
+    async def test_invalid_dst_no_write(self):
+        args={k:v for k,v in self.args.items() if k!="new_title"}
+        for value in ("2027-03-28T02:30","2026-10-25T02:30"):
+            await self.run_case("Tedd át a Recall folytatás eseményt!",[self.event],{**args,"new_start":value})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
