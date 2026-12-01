@@ -30,7 +30,7 @@ def require_series_delete_confirmation(hass, calendar_id, item):
             pending.pop(k, None)
     expected = (calendar_id, item['id'], item['etag'], title)
     previous = pending.pop(key, None)
-    confirmed = bool(re.search(r'\bmegerositem\b', text)) and bool(title and title in text)
+    confirmed = text.rstrip('!.?') == f'megerositem, torold a teljes {title} sorozatot a naptarbol' or text.rstrip('!.?') == f'megerositem torold a teljes {title} sorozatot a naptarbol'
     if previous and previous[1] == expected and confirmed:
         return
     if not title:
