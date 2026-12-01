@@ -55,7 +55,7 @@ def explicit_original_times(text):
     """Recognize original clock times, not destination times or model hints."""
     normalized = normalize_title(text or '')
     pattern = (r'\b(?:(delelot[t]?|delutan|reggel|este)\s+)?'
-               r'(\d{1,2})(?:[:.](\d{2}))?\s*'
+               r'(\d{1,2})(?:[:.](\d{2}))?\s*-?\s*'
                r'(?:(?:orakor|oras|orai|kor)\s*(?:kezdodo|kezdodott|kezdodik|kezdodot)?'
                r'|(?:kezdodo|kezdodott|kezdodik|kezdodot))\b')
     clocks = set()
