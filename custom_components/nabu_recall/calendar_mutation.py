@@ -14,7 +14,7 @@ def parse_bound(value):
     return dt
 
 
-async def edit_event(hass, entity, values, now):
+async def edit_event(hass, entity, values, now, google=None):
     day = iso_day(values["date"])
     start = datetime.combine(day, time.min, now.tzinfo)
     end = start + timedelta(days=1)
@@ -36,13 +36,13 @@ async def edit_event(hass, entity, values, now):
     if event.rrule and not event.recurrence_id:
         raise ValueError("Ismétlődő sorozat módosítása vagy törlése nem támogatott")
     if values["action"] == "delete":
-        if any(k in values for k in ("new_title", "new_start", "new_end")):
+        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
             raise ValueError("Törléshez nem adható új érték")
         await entity.async_delete_event(event.uid, recurrence_id=event.recurrence_id)
         return {"status": "deleted", "title": event.summary, "start": event.start.isoformat()}
     if values["action"] != "update":
         raise ValueError("Ismeretlen művelet")
-    if not any(k in values for k in ("new_title", "new_start", "new_end")):
+    if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
         raise ValueError("Hiányzik az új érték")
     new_start = parse_bound(values["new_start"]) if "new_start" in values else event.start
     if isinstance(new_start, datetime) != isinstance(event.start, datetime):
@@ -59,6 +59,9 @@ async def edit_event(hass, entity, values, now):
     summary = values.get("new_title", event.summary).strip()
     if not summary:
         raise ValueError("Üres eseménynév")
+    if google is not None:
+        from .google_calendar import patch_google_event
+        return await patch_google_event(hass, google, event, values, new_start, new_end, summary, now)
     # Use the same validation schema as HA's calendar editor.
     from homeassistant.components.calendar import WEBSOCKET_EVENT_SCHEMA
     payload = {"dtstart": new_start, "dtend": new_end, "summary": summary}
@@ -66,6 +69,8 @@ async def edit_event(hass, entity, values, now):
         value = getattr(event, key, None)
         if value is not None:
             payload[key] = value
+    if "new_location" in values:
+        payload["location"] = values["new_location"]
     payload = WEBSOCKET_EVENT_SCHEMA(payload)
     await entity.async_update_event(event.uid, payload, recurrence_id=event.recurrence_id)
     return {"status": "updated", "title": summary, "start": new_start.isoformat(), "end": new_end.isoformat()}
