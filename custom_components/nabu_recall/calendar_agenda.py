@@ -17,6 +17,12 @@ def agenda_args(text, now):
     # Require explicit agenda vocabulary or the established 'mi van mára' idiom.
     if text == "mi van mára":
         return {"period":"today"}
+    # Standalone named-event queries require the full title-search window.
+    named = re.fullmatch(r'mikor lesznek (?:a |az )?(.+?) események (?:a )?naptár(?:amban|ban)(?:,? és mi a helyszínük)?', text)
+    if named:
+        title = named.group(1).strip(' "„”')
+        if title and not re.search(r'\b(?:következő|összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b', title):
+            return {"period":"search", "title":title}
     # A bare "mi van/lesz a következő N hétben/napban" is an agenda
     # idiom. Keep the match anchored so unrelated questions are not intercepted.
     relative = re.fullmatch(
@@ -70,7 +76,7 @@ def day_label(value):
     return f"{d.year}. {MONTHS[d.month-1]} {d.day}."
 
 
-def format_agenda(data, tz):
+def format_agenda(data, tz, include_location=False):
     lines = []
     for event in data["events"]:
         title = event["summary"]
@@ -85,9 +91,13 @@ def format_agenda(data, tz):
             if end.date() != start.date():
                 when += day_label(end.date().isoformat()) + " "
             when += f"{end:%H:%M}"
-        lines.append(f"{when}: {title}.")
+        location = event.get("location")
+        where = f" Helyszín: {location}." if include_location and location else (" A helyszín nincs megadva." if include_location else "")
+        lines.append(f"{when}: {title}.{where}")
     if data.get("calendars_failed"):
         lines.append("Nem minden naptár volt elérhető, ezért a lista hiányos lehet.")
+    if data.get("period") == "search":
+        lines.insert(0, f"A következő 365 napban {len(data['events'])} találat van.")
     return " ".join(lines) if lines else "A lekérdezett időszakban nincs esemény."
 
 
@@ -105,7 +115,7 @@ async def direct_agenda(hass, entry, user_input):
     try:
         result = await QueryCalendarTool(default).async_call(hass, SimpleNamespace(tool_args=args), ctx)
         if not result.error:
-            return format_agenda(result.data, now.tzinfo)
+            return format_agenda(result.data, now.tzinfo, include_location="helyszínük" in user_input.text.casefold())
     except Exception:
         pass
     return "A naptárat most nem sikerült lekérdezni."
