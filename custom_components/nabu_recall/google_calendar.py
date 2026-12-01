@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
 from .calendar_mutation import parse_bound, validate_recurrence
+from .calendar_logic import _valid_local_time
 
 _BASE = "https://www.googleapis.com/calendar/v3/calendars/"
 
@@ -134,8 +135,8 @@ def series_update_bounds(parent, event, values, start, end):
         delta = start - event.start
     new_start = base_start + delta if "new_start" in values else base_start
     # Round-trip detects nonexistent DST wall times instead of silently shifting.
-    if timed and new_start.astimezone(timezone.utc).astimezone(base_start.tzinfo).replace(tzinfo=None) != new_start.replace(tzinfo=None):
-        raise ValueError("A sorozat kezdőideje az óraátállítás miatt nem létezik")
+    if timed and not _valid_local_time(new_start):
+        raise ValueError("A sorozat kezdőideje az óraátállítás miatt nem egyértelmű vagy nem létezik")
     duration = _duration(start, end) if "new_end" in values else _duration(base_start, base_end)
     return new_start, _add_duration(new_start, duration)
 
@@ -391,8 +392,14 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if scope == "series" and expected_recurrence != item.get("recurrence"):
         body["recurrence"] = expected_recurrence
     for key in ("start", "end"):
-        if key in body and "dateTime" in body[key] and item[key].get("timeZone"):
-            body[key]["timeZone"] = item[key]["timeZone"]
+        if key not in body or "dateTime" not in body[key]:
+            continue
+        zone = item[key].get("timeZone") or item["start"].get("timeZone")
+        zone = zone or getattr(now.tzinfo, "key", None)
+        if zone:
+            # Match the wall clock and offset to the actual declared IANA zone.
+            body[key]["dateTime"] = parse_bound(body[key]["dateTime"]).astimezone(ZoneInfo(zone)).isoformat()
+            body[key]["timeZone"] = zone
     if not body:
         raise ValueError("Hiányzik a módosítandó mező")
     updated = await request("PATCH", url + "/" + quote(item["id"], safe=""),
