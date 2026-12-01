@@ -1,0 +1,20 @@
+name: Nabu Recall post-ALFA QA
+on:
+  push:
+    branches: [development-post-alpha]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Compile integration
+        run: python -m compileall -q custom_components/nabu_recall
+      - name: Calendar regression tests
+        run: python tests/test_post_alpha_calendar.py
