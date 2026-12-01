@@ -1,5 +1,5 @@
 """Opt-in Google Calendar extension; reuse the loaded HA Google OAuth session."""
-from datetime import datetime, time, timedelta
+from datetime import datetime
 from urllib.parse import quote
 
 from .calendar_mutation import parse_bound
@@ -61,8 +61,13 @@ def match_google_event(items, event, allow_instance=False):
     item = matches[0]
     if item.get("recurrence") or ((item.get("recurringEventId") or event.recurrence_id or event.rrule) and not allow_instance):
         raise ValueError("A Google-esemény ismétlődése nem egyértelmű")
-    if allow_instance and (not item.get("recurringEventId") or not item.get("originalStartTime")):
-        raise ValueError("Hiányzik az ismétlődő alkalom azonosítása")
+    if allow_instance and (not item.get("recurringEventId") or not item.get("originalStartTime")
+                           or item.get("id") != event.recurrence_id):
+        raise ValueError("Hiányzik vagy eltér az ismétlődő alkalom azonosítása")
+    if allow_instance:
+        original = _bound(item["originalStartTime"])
+        if isinstance(original, datetime) != isinstance(event.start, datetime):
+            raise ValueError("Az eredeti alkalom dátumtípusa eltér")
     if item.get("eventType", "default") != "default" or item.get("locked"):
         raise ValueError("Ez a Google-eseménytípus nem módosítható")
     if not item.get("id") or not item.get("etag"):
@@ -93,7 +98,9 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     entity, auth, calendar_id = target
-    recurring = bool(event.rrule or event.recurrence_id)
+    recurring = bool(event.recurrence_id)
+    if event.rrule and not recurring:
+        raise ValueError("Hiányzik az egyedi előfordulás azonosítója")
     scope = values.get("scope", "single")
     if scope == "series" and not recurring:
         raise ValueError("A kiválasztott esemény nem ismétlődő sorozat")
@@ -111,23 +118,25 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             if response.status != 200:
                 raise ValueError("A Google Naptár nem igazolta a műveletet")
             return await response.json()
-    items = []
-    params = {"iCalUID": event.uid, "showDeleted": "false", "maxResults": 250}
     if recurring:
-        day = event.start.astimezone(now.tzinfo).date() if isinstance(event.start, datetime) else event.start
-        first = datetime.combine(day, time.min, now.tzinfo)
-        params.update(singleEvents="true", timeMin=first.isoformat(),
-                      timeMax=(first + timedelta(days=1)).isoformat())
-    for _ in range(10):
-        page = await request("GET", url, params=params)
-        items.extend(page.get("items", []))
-        token = page.get("nextPageToken")
-        if not token:
-            break
-        params["pageToken"] = token
+        # HA Google calendar maps CalendarEvent.recurrence_id to Google event.id,
+        # not to a timestamp (HA core 2026.11.0 google/calendar.py).
+        # Resolve the stable instance ID directly, including moved exceptions.
+        item = await request("GET", url + "/" + quote(event.recurrence_id, safe=""))
+        item = match_google_event([item], event, allow_instance=True)
     else:
-        raise ValueError("A Google-esemény keresése nem teljes")
-    item = match_google_event(items, event, allow_instance=recurring)
+        items = []
+        params = {"iCalUID": event.uid, "showDeleted": "false", "maxResults": 250}
+        for _ in range(10):
+            page = await request("GET", url, params=params)
+            items.extend(page.get("items", []))
+            token = page.get("nextPageToken")
+            if not token:
+                break
+            params["pageToken"] = token
+        else:
+            raise ValueError("A Google-esemény keresése nem teljes")
+        item = match_google_event(items, event)
     if scope == "series":
         parent_id = item["recurringEventId"]
         parent = await request("GET", url + "/" + quote(parent_id, safe=""))
@@ -143,6 +152,9 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         start, end = _bound(item["start"]), _bound(item["end"])
         summary = values.get("new_title", item.get("summary", "")).strip()
     if values.get("action") == "delete":
+        if scope == "series":
+            from .calendar_mutation import require_series_delete_confirmation
+            require_series_delete_confirmation(hass, calendar_id, item)
         await request("DELETE", url + "/" + quote(item["id"], safe=""),
                       headers={"If-Match": item["etag"]})
         try:
@@ -163,6 +175,9 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if (updated.get("id") != item["id"] or updated.get("status") == "cancelled"
             or _bound(updated["start"]) != start or _bound(updated["end"]) != end
             or updated.get("summary", "") != summary
+            or (scope == "series" and updated.get("recurrence") != item.get("recurrence"))
+            or (recurring and scope == "single" and (updated.get("recurringEventId") != item.get("recurringEventId")
+                or _bound(updated.get("originalStartTime", {})) != _bound(item["originalStartTime"])))
             or ("location" in body and updated.get("location", "") != body["location"])):
         raise ValueError("A Google válasza nem igazolja pontosan a kért módosítást")
     # Keep HA's existing cache in sync; never retry the write if refresh fails.
