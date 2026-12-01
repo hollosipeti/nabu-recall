@@ -1,0 +1,135 @@
+"""Opt-in Google Calendar extension; reuse the loaded HA Google OAuth session."""
+from datetime import datetime
+from urllib.parse import quote
+
+from .calendar_ranges import normalize_title
+from .calendar_mutation import parse_bound
+
+_BASE = "https://www.googleapis.com/calendar/v3/calendars/"
+
+
+def google_target(hass, entity_id, enabled):
+    """Fail closed on unsupported HA internals, read-only or filtered calendars."""
+    if not enabled:
+        return None
+    from homeassistant.components.calendar.const import DATA_COMPONENT, CalendarEntityFeature
+    from homeassistant.helpers import entity_registry as er
+    registry = er.async_get(hass)
+    record = registry.async_get(entity_id)
+    if record is None or record.platform != "google":
+        return None
+    entry = hass.config_entries.async_get_entry(record.config_entry_id)
+    entity = hass.data[DATA_COMPONENT].get_entity(entity_id)
+    if entry is None or entry.domain != "google" or entity is None:
+        return None
+    if not entity.supported_features & CalendarEntityFeature.CREATE_EVENT:
+        return None
+    desc = getattr(entity, "entity_description", None)
+    if desc is None or getattr(desc, "read_only", True) or getattr(desc, "search", None) or getattr(desc, "event_type", None):
+        return None
+    runtime = getattr(entry, "runtime_data", None)
+    service = getattr(runtime, "service", None)
+    # HA's gcal_sync client owns the OAuth session and its refresh lock.
+    auth = getattr(service, "_auth", None)
+    calendar_id = getattr(entity, "calendar_id", None)
+    if not calendar_id or not callable(getattr(auth, "async_get_access_token", None)):
+        return None
+    if not callable(getattr(getattr(entity, "coordinator", None), "async_refresh", None)):
+        return None
+    return entity, auth, calendar_id
+
+
+def _bound(raw):
+    return parse_bound(raw.get("dateTime") or raw.get("date"))
+
+
+def match_google_event(items, event):
+    """HA uid is iCalUID, NOT Google's event id. Reject stale and ambiguous matches."""
+    matches = [
+        item for item in items
+        if item.get("iCalUID") == event.uid
+        and item.get("status") != "cancelled"
+        and normalize_title(item.get("summary", "")) == normalize_title(event.summary)
+        and _bound(item["start"]) == event.start
+        and _bound(item["end"]) == event.end
+    ]
+    if len(matches) != 1:
+        raise ValueError("A Google-esemény nem található vagy időközben megváltozott")
+    item = matches[0]
+    if item.get("recurrence") or item.get("recurringEventId") or event.recurrence_id or event.rrule:
+        raise ValueError("A Google API bővítés egyelőre csak nem ismétlődő eseményt módosít")
+    if item.get("eventType", "default") != "default" or item.get("locked"):
+        raise ValueError("Ez a Google-eseménytípus nem módosítható")
+    if not item.get("id") or not item.get("etag"):
+        raise ValueError("Hiányzik a Google-esemény azonosítója vagy verziója")
+    return item
+
+
+def patch_body(values, start, end, summary, tz):
+    """Only fields explicitly requested, plus end when moving start."""
+    body = {}
+    if "new_title" in values:
+        body["summary"] = summary
+    if "new_location" in values:
+        body["location"] = values["new_location"]
+    def bound(value):
+        if isinstance(value, datetime):
+            return {"dateTime": value.isoformat(), "timeZone": str(tz)}
+        return {"date": value.isoformat()}
+    if "new_start" in values:
+        body["start"] = bound(start)
+        body["end"] = bound(end)
+    elif "new_end" in values:
+        body["end"] = bound(end)
+    return body
+
+
+async def patch_google_event(hass, target, event, values, start, end, summary, now):
+    from aiohttp import ClientTimeout
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    entity, auth, calendar_id = target
+    if event.rrule or event.recurrence_id:
+        raise ValueError("Ismétlődő Google-esemény módosítása egyelőre nem támogatott")
+    url = _BASE + quote(calendar_id, safe="") + "/events"
+    session = async_get_clientsession(hass)
+    async def request(method, address, **kwargs):
+        headers = {"Authorization": "Bearer " + await auth.async_get_access_token(),
+                   **kwargs.pop("headers", {})}
+        async with session.request(method, address, headers=headers,
+                                   timeout=ClientTimeout(total=20), allow_redirects=False, **kwargs) as response:
+            if response.status == 412:
+                raise ValueError("Az esemény időközben megváltozott; kérdezd le újra")
+            if response.status != 200:
+                raise ValueError("A Google Naptár nem igazolta a műveletet")
+            return await response.json()
+    items = []
+    params = {"iCalUID": event.uid, "showDeleted": "false", "maxResults": 250}
+    for _ in range(10):
+        page = await request("GET", url, params=params)
+        items.extend(page.get("items", []))
+        token = page.get("nextPageToken")
+        if not token:
+            break
+        params["pageToken"] = token
+    else:
+        raise ValueError("A Google-esemény keresése nem teljes")
+    item = match_google_event(items, event)
+    body = patch_body(values, start, end, summary, now.tzinfo)
+    if not body:
+        raise ValueError("Hiányzik a módosítandó mező")
+    updated = await request("PATCH", url + "/" + quote(item["id"], safe=""),
+                            headers={"If-Match": item["etag"]}, json=body)
+    if (updated.get("id") != item["id"] or updated.get("status") == "cancelled"
+            or _bound(updated["start"]) != start or _bound(updated["end"]) != end
+            or updated.get("summary", "") != summary
+            or ("location" in body and updated.get("location", "") != body["location"])):
+        raise ValueError("A Google válasza nem igazolja pontosan a kért módosítást")
+    # Keep HA's existing cache in sync; never retry the write if refresh fails.
+    try:
+        await entity.coordinator.async_refresh()
+        synced = bool(entity.coordinator.last_update_success)
+    except Exception:
+        synced = False
+    return {"status": "updated", "title": summary, "start": start.isoformat(),
+            "end": end.isoformat(), "provider": "google",
+            "ha_sync_confirmed": synced}
