@@ -103,5 +103,127 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         entity.async_delete_event.assert_awaited_once_with(e.uid,recurrence_id=None)
         self.assertEqual(result["status"],"deleted")
 
+
+class HTTPTests(unittest.IsolatedAsyncioTestCase):
+    """Run the actual backend against fake aiohttp responses, never the network."""
+    def setUp(self):
+        from unittest.mock import Mock, MagicMock
+        self.event,self.item=fixture()
+        self.session=Mock()
+        self.auth=types.SimpleNamespace(async_get_access_token=AsyncMock(return_value="fake-token"))
+        self.coordinator=types.SimpleNamespace(async_refresh=AsyncMock(),last_update_success=True)
+        self.target=(types.SimpleNamespace(coordinator=self.coordinator),self.auth,"calendar@example")
+        self.modules={}
+        for name in ("aiohttp","homeassistant","homeassistant.helpers","homeassistant.helpers.aiohttp_client"):
+            self.modules[name]=types.ModuleType(name)
+        self.modules["aiohttp"].ClientTimeout=lambda **kw: kw
+        self.modules["homeassistant.helpers.aiohttp_client"].async_get_clientsession=lambda hass:self.session
+        p=patch.dict(sys.modules,self.modules)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def reply(self,status,data=None):
+        from unittest.mock import MagicMock
+        cm=MagicMock()
+        cm.__aenter__.return_value=types.SimpleNamespace(status=status,json=AsyncMock(return_value=data))
+        return cm
+
+    async def execute(self,values=None,start=None,end=None,summary="New"):
+        return await google.patch_google_event(None,self.target,self.event,
+            values if values is not None else {"new_title":"New"},
+            start or self.event.start,end or self.event.end,summary,NOW)
+
+    def plan(self,*responses):
+        self.session.request.side_effect=list(responses)
+
+    async def test_success_and_headers(self):
+        self.plan(self.reply(200,{"items":[self.item]}),
+                  self.reply(200,{**self.item,"summary":"New"}))
+        result=await self.execute()
+        self.assertEqual(result["status"],"updated")
+        self.assertTrue(result["ha_sync_confirmed"])
+        get,write=self.session.request.call_args_list
+        self.assertEqual(get.args[0],"GET")
+        self.assertEqual(write.args[0],"PATCH")
+        self.assertTrue(write.args[1].endswith("/calendar%40example/events/google-id"))
+        self.assertEqual(write.kwargs["headers"]["If-Match"],'"v1"')
+        self.assertEqual(write.kwargs["headers"]["Authorization"],"Bearer fake-token")
+        self.assertFalse(write.kwargs["allow_redirects"])
+        self.assertEqual(write.kwargs["json"],{"summary":"New"})
+        self.coordinator.async_refresh.assert_awaited_once()
+
+    async def test_read_errors_never_write(self):
+        for status in (401,403,404,429,500,302):
+            with self.subTest(status=status):
+                self.session.request.reset_mock()
+                self.plan(self.reply(status))
+                with self.assertRaises(ValueError):
+                    await self.execute()
+                self.assertEqual(self.session.request.call_count,1)
+        self.coordinator.async_refresh.assert_not_awaited()
+
+    async def test_write_errors_never_retry(self):
+        for status in (401,403,404,412,429,500):
+            with self.subTest(status=status):
+                self.session.request.reset_mock()
+                self.plan(self.reply(200,{"items":[self.item]}),self.reply(status))
+                with self.assertRaises(ValueError):
+                    await self.execute()
+                self.assertEqual(self.session.request.call_count,2)
+        self.coordinator.async_refresh.assert_not_awaited()
+
+    async def test_timeout_no_retry(self):
+        self.plan(self.reply(200,{"items":[self.item]}),TimeoutError())
+        with self.assertRaises(TimeoutError):
+            await self.execute()
+        self.assertEqual(self.session.request.call_count,2)
+        self.coordinator.async_refresh.assert_not_awaited()
+
+    async def test_pagination(self):
+        self.plan(self.reply(200,{"items":[],"nextPageToken":"p2"}),
+                  self.reply(200,{"items":[self.item]}),
+                  self.reply(200,{**self.item,"summary":"New"}))
+        result=await self.execute()
+        self.assertEqual(result["status"],"updated")
+        self.assertEqual(self.session.request.call_count,3)
+        self.assertEqual(self.session.request.call_args_list[1].kwargs["params"]["pageToken"],"p2")
+
+    async def test_pagination_limit_no_write(self):
+        self.plan(*(self.reply(200,{"items":[],"nextPageToken":"more"}) for _ in range(10)))
+        with self.assertRaises(ValueError):
+            await self.execute()
+        self.assertEqual(self.session.request.call_count,10)
+        self.assertTrue(all(c.args[0]=="GET" for c in self.session.request.call_args_list))
+
+    async def test_mismatch_no_success(self):
+        self.plan(self.reply(200,{"items":[self.item]}),self.reply(200,self.item))
+        with self.assertRaises(ValueError):
+            await self.execute()
+        self.coordinator.async_refresh.assert_not_awaited()
+
+    async def test_refresh_failure_does_not_repeat_write(self):
+        self.coordinator.async_refresh.side_effect=RuntimeError("refresh failed")
+        self.plan(self.reply(200,{"items":[self.item]}),self.reply(200,{**self.item,"summary":"New"}))
+        result=await self.execute()
+        self.assertFalse(result["ha_sync_confirmed"])
+        self.assertEqual(result["status"],"updated")
+        self.assertEqual(self.session.request.call_count,2)
+
+    async def test_location_only(self):
+        self.plan(self.reply(200,{"items":[self.item]}),
+                  self.reply(200,{**self.item,"location":"Pomaz"}))
+        await self.execute({"new_location":"Pomaz"},summary="Test")
+        self.assertEqual(self.session.request.call_args.kwargs["json"],{"location":"Pomaz"})
+
+    async def test_move_only(self):
+        start=self.event.start+timedelta(days=1)
+        end=self.event.end+timedelta(days=1)
+        self.plan(self.reply(200,{"items":[self.item]}),self.reply(200,{**self.item,
+            "start":{"dateTime":start.isoformat()},"end":{"dateTime":end.isoformat()}}))
+        result=await self.execute({"new_start":start.isoformat()},start,end,"Test")
+        self.assertEqual(result["start"],start.isoformat())
+        self.assertEqual(set(self.session.request.call_args.kwargs["json"]),{"start","end"})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
