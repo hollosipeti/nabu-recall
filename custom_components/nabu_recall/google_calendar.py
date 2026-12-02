@@ -261,10 +261,12 @@ async def split_google_series(request, url, entity, parent, instance, event, val
         raise ValueError("Az új sorozat kezdete ütközik a megtartandó korábbi alkalmakkal")
     old_rule, new_rule = split_rules(parent, pivot, len(slots), values, start)
     parent_url = url + "/" + quote(parent["id"], safe="")
+    from .calendar_mutation import reserve_calendar_write
     new_id = None
     if new_rule is not None:
         body = continuation_body(parent, values, start, end, summary, new_rule)
         new_id = body["id"]
+        reserve_calendar_write()
         try:
             created = await request("POST", url, json=body)
             if (created.get("id") != new_id or created.get("status") == "cancelled"
@@ -274,6 +276,8 @@ async def split_google_series(request, url, entity, parent, instance, event, val
         except Exception:
             await refresh_result(entity)
             raise ValueError("Az új sorozat létrehozása nem igazolt. Az eredeti változatlan; ellenőrizd az esetleges új sorozatot, ne ismételd meg automatikusan.") from None
+    if new_id is None:
+        reserve_calendar_write()
     try:
         trimmed = await request("PATCH", parent_url, headers={"If-Match":parent["etag"]}, json={"recurrence":old_rule})
         if trimmed.get("id") != parent["id"] or trimmed.get("recurrence") != old_rule or trimmed.get("status") == "cancelled":
@@ -291,6 +295,7 @@ async def split_google_series(request, url, entity, parent, instance, event, val
 
 
 async def patch_google_event(hass, target, event, values, start, end, summary, now):
+    from .calendar_mutation import reserve_calendar_write
     from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     entity, auth, calendar_id = target
@@ -378,6 +383,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         if scope == "series":
             from .calendar_mutation import require_series_delete_confirmation
             require_series_delete_confirmation(hass, calendar_id, item)
+        reserve_calendar_write()
         await request("DELETE", url + "/" + quote(item["id"], safe=""),
                       headers={"If-Match": item["etag"]})
         try:
@@ -395,6 +401,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             body[key]["timeZone"] = item[key]["timeZone"]
     if not body:
         raise ValueError("Hiányzik a módosítandó mező")
+    reserve_calendar_write()
     updated = await request("PATCH", url + "/" + quote(item["id"], safe=""),
                             headers={"If-Match": item["etag"]}, json=body)
     if (updated.get("id") != item["id"] or updated.get("status") == "cancelled"
