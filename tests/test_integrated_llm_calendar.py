@@ -136,6 +136,23 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.entry.options = {"calendar_entity": "calendar.test"}
         self.assertEqual(len(self.get_tools().tools), 2)
 
+
+    async def test_creation_validation_does_not_consume_write_slot(self):
+        from _nabu_test_package.calendar_mutation import calendar_turn
+        token = calendar_turn.set({})
+        try:
+            tool = self.get_tools().tools[1]
+            args = {"title":"Synthetic","date":"2026-11-27"}
+            bad = await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+            self.assertTrue(bad.error)
+            good = await tool.async_call(self.hass,SimpleNamespace(tool_args={**args,"start_hour":10}),self.ctx)
+            self.assertFalse(good.error)
+            blocked = await tool.async_call(self.hass,SimpleNamespace(tool_args={**args,"start_hour":11}),self.ctx)
+            self.assertTrue(blocked.error)
+            self.assertEqual(len(self.services.calls),1)
+        finally:
+            calendar_turn.reset(token)
+
     async def test_date_only_query_normalized(self):
         tool = self.get_tools().tools[0]
         result = await tool.async_call(self.hass, SimpleNamespace(tool_args={"date":"2026-11-28"}), self.ctx)
