@@ -1,3 +1,11 @@
+## 3.2.0 — 2026-12-02 (hivatalos HA-integráció; APP 3.0.1)
+
+- A 3.0.0 ALFA óta végzett fejlesztések összefoglaló fő kiadása, az élesben ellenőrzött alpha.2 futási kódjával.
+- Közös CalendarEngine, friss közvetlen napirendi lekérdezések, automatikus naptárválasztás, opcionális Google API és ismétlődő sorozatok kezelése.
+- Írási zárolás, hatókör- és jogosultságellenőrzés, sorozattörlési megerősítés, ETag és bizonytalan sorozatkettéválasztás utáni visszaolvasás.
+- Az APP 3.0.1, adatbázis, kettős memória és HA OpenAI Instructions változatlan. A dokumentáció aktualizálva.
+- Éles alpha.2 ellenőrzés: 8/8 célzott sorozatkezelési teszt; az általános 41-es tesztsorozatból a felhasználó egy téves AI-területazonosítást jelzett. A teljes SQLCipher-regresszió külön ellenőrzendő. Nem minden Google-eseménytípus és RRULE támogatott.
+
 ## 3.2.0-alpha.2 — kísérleti HA-integráció
 
 - Az első eredeti alkalomtól a kiválasztott sorozat közvetlen módosítása; teljes törlésnél a megerősítés megmarad.
