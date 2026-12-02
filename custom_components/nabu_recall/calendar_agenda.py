@@ -2,7 +2,8 @@
 import re
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
-from .calendar_ranges import MONTHS
+from .calendar_ranges import MONTHS, hungarian_month_day
+from calendar import monthrange
 
 _PERIODS = {"ma":"today", "mára":"today", "holnap":"tomorrow", "holnapra":"tomorrow",
             "hétvégén":"weekend", "jövő héten":"next_week", "a jövő héten":"next_week"}
@@ -18,11 +19,25 @@ def agenda_args(text, now):
     if text == "mi van mára":
         return {"period":"today"}
     # Standalone named-event queries require the full title-search window.
-    named = re.fullmatch(r'mikor lesznek (?:a |az )?(.+?) események (?:a )?naptár(?:amban|ban)(?:,? és mi a helyszínük)?', text)
+    named = re.fullmatch(r'mikor lesznek (?:a |az )?(.+?) események(?: (?:a )?naptár(?:amban|ban))?(?:,? és mi a helyszínük)?', text)
     if named:
         title = named.group(1).strip(' "„”')
         if title and not re.search(r'\b(?:következő|összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b', title):
             return {"period":"search", "title":title}
+    # Explicit bounded named-event search, independent of previous turns.
+    bounded = re.fullmatch(r'mikor lesznek (?:a |az )?(.+?) események (?:a )?következő (egy|két|kettő|három|négy|[1-9]|1[0-2]) hónapban', text)
+    if bounded:
+        title, word = bounded.groups()
+        if not re.search(r'\b(?:következő|összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b', title):
+            count = {"egy":1,"két":2,"kettő":2,"három":3,"négy":4}.get(word)
+            if count is None:
+                count = int(word)
+            first = now.date()
+            index = first.month - 1 + count
+            year, month = first.year + index // 12, index % 12 + 1
+            after = date(year, month, min(first.day, monthrange(year, month)[1]))
+            return {"period":"range","start_date":first.isoformat(),
+                    "last_day_inclusive":(after-timedelta(days=1)).isoformat(),"title":title.strip(' "„”')}
     # A bare "mi van/lesz a következő N hétben/napban" is an agenda
     # idiom. Keep the match anchored so unrelated questions are not intercepted.
     relative = re.fullmatch(
@@ -60,6 +75,12 @@ def agenda_args(text, now):
             count = int(word)
         first = now.date()
         return {"period":"range","start_date":first.isoformat(),"last_day_inclusive":(first+timedelta(days=7*count-1)).isoformat()}
+    try:
+        concrete = hungarian_month_day(value, now)
+    except ValueError:
+        concrete = None
+    if concrete is not None:
+        return {"period":"day","date":concrete.isoformat()}
     if value in _PERIODS:
         return {"period":_PERIODS[value]}
     if value in _MONTHS:
