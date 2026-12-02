@@ -262,3 +262,16 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask("Töröld a holnapi eseményről szóló emléket!")
         self.assertEqual(len(self.managed), 1)
         self.assertEqual(self.calls, [])
+
+    async def test_memory_audit_title_reaches_calendar_not_manage(self):
+        phrase="Töröld a naptárból a holnapi Memória audit próba eseményt!"
+        await self.ask(phrase)
+        self.assertEqual(self.managed, [])
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.calls[0]["text"], phrase)
+
+    async def test_explicit_memory_object_not_calendar(self):
+        phrase="Töröld a naptárban szereplő eseményről szóló emléket!"
+        await self.ask(phrase)
+        self.assertEqual(self.managed, [phrase])
+        self.assertEqual(self.calls, [])
