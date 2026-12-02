@@ -403,9 +403,11 @@ class RecurrenceRuleTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     mutation.require_series_delete_confirmation(hass,"cal",parent)
             mutation.calendar_user_text.set("Megerősítem, töröld a teljes Test sorozatot a naptárból!")
+            mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
             with patch.object(mutation,"monotonic",return_value=221):
                 with self.assertRaises(ValueError):
                     mutation.require_series_delete_confirmation(hass,"cal",parent)
+            mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
             with patch.object(mutation,"monotonic",return_value=222):
                 mutation.require_series_delete_confirmation(hass,"cal",parent)
                 with self.assertRaises(ValueError):
@@ -668,3 +670,36 @@ class BetaSevenMutationTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class BetaEightSafetyTests(unittest.TestCase):
+    def test_write_kind_cannot_change(self):
+        token=mutation.calendar_turn.set({})
+        try:
+            mutation.ensure_calendar_write_allowed("update")
+            with self.assertRaises(ValueError):
+                mutation.ensure_calendar_write_allowed("create")
+            with self.assertRaises(ValueError):
+                mutation.ensure_calendar_write_allowed("delete")
+            mutation.ensure_calendar_write_allowed("update")
+            mutation.reserve_calendar_write()
+            with self.assertRaises(ValueError):
+                mutation.ensure_calendar_write_allowed("update")
+        finally:
+            mutation.calendar_turn.reset(token)
+
+    def test_confirmation_cannot_be_replayed_in_same_turn(self):
+        hass=types.SimpleNamespace(data={})
+        parent={"id":"master","etag":"v1","summary":"Test"}
+        token=mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
+        utterance=mutation.calendar_user_text.set("Megerősítem, töröld a teljes Test sorozatot a naptárból!")
+        try:
+            for _ in range(2):
+                with self.assertRaises(ValueError):
+                    mutation.require_series_delete_confirmation(hass,"cal",parent)
+            self.assertFalse(mutation.calendar_turn.get().get("write_attempted"))
+            mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
+            mutation.require_series_delete_confirmation(hass,"cal",parent)
+        finally:
+            mutation.calendar_user_text.reset(utterance)
+            mutation.calendar_turn.reset(token)
