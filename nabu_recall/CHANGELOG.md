@@ -1,3 +1,9 @@
+## 3.1.0-beta.9 — HA-integráció
+
+- Havi és név szerinti naptárlekérdezések bővített magyar nyelvi felismerése.
+- Naptár/memória útvonal javítása a HA-integrációban; a szerver változatlan.
+- A beta.8 írási védelme változatlan.
+
 ## 3.1.0-beta.8 — HA-integráció
 
 - Egy kéréshez egy művelettípus; a hibás paraméterek korrigálhatók, más műveletre váltás nem engedélyezett.
