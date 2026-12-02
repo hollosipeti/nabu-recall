@@ -15,6 +15,8 @@ def calendar_read_question(text):
         return False
     if re.search(r"\b(?:naptár\w*|naptáresemény\w*)\b", text):
         return True
+    if re.fullmatch(r"(?:és )?mikor (?:lesznek|lesz|van|kezdődik) .+? esemény(?:ek)?(?: .+)?", text):
+        return True
     # Explicit next appointments and calendar occurrences, not arbitrary future facts.
     return bool(re.match(r"^(?:és )?mikor (?:lesz|van|kezdődik) (?:a |az )?következő (?:névnap|születésnap|körmös|fodrász|vízóra[- ]leolvasás|villanyóra[- ]leolvasás)\b", text)
                 or re.match(r"^mikor kell leolvasni (?:a |az )?(?:vízórát|villanyórát)\b", text))
