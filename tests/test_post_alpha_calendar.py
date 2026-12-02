@@ -763,5 +763,89 @@ class BetaNineAgendaTests(unittest.TestCase):
         partial={**correct,"calendars_queried":["calendar.a"],"calendars_failed":["calendar.b"]}
         self.assertTrue(agenda.agenda_result_matches(args,partial,NOW,["calendar.a","calendar.b"]))
         self.assertIn("hiányos",agenda.format_agenda(partial,TZ))
+
+class Alpha32GoogleCreateTests(unittest.IsolatedAsyncioTestCase):
+    setUp = HTTPTests.setUp
+    reply = HTTPTests.reply
+    plan = HTTPTests.plan
+
+    def set_response(self, all_day=False):
+        from unittest.mock import patch
+        fixed_id="0123456789abcdef0123456789abcdef"
+        p=patch.object(google,"uuid4",return_value=types.SimpleNamespace(hex=fixed_id))
+        p.start()
+        self.addCleanup(p.stop)
+        start,end=(NOW.date(),NOW.date()+timedelta(days=2)) if all_day else (NOW,NOW+timedelta(hours=1))
+        key="date" if all_day else "dateTime"
+        item={"id":fixed_id,"summary":"Próba","status":"confirmed","start":{key:start.isoformat()},"end":{key:end.isoformat()}}
+        return item,start,end
+
+    async def test_single_post_and_exact_confirmation(self):
+        item,start,end=self.set_response()
+        self.plan(self.reply(200,item))
+        result=await google.create_google_event(None,self.target,"Próba",start,end)
+        self.assertEqual(result["status"],"created")
+        self.assertFalse(result["recovered_by_readback"])
+        self.assertTrue(result["ha_sync_confirmed"])
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["POST"])
+        self.assertEqual(self.session.request.call_args.kwargs["json"],{k:v for k,v in item.items() if k!="status"})
+        self.coordinator.async_refresh.assert_awaited_once()
+
+    async def test_all_day_exclusive_end(self):
+        item,start,end=self.set_response(all_day=True)
+        self.plan(self.reply(201,item))
+        result=await google.create_google_event(None,self.target,"Próba",start,end)
+        self.assertEqual(result["status"],"created")
+        self.assertEqual(self.session.request.call_args.kwargs["json"]["end"],{"date":end.isoformat()})
+
+    async def test_timeout_readback_same_id_no_second_post(self):
+        item,start,end=self.set_response()
+        self.plan(TimeoutError(),self.reply(200,item))
+        result=await google.create_google_event(None,self.target,"Próba",start,end)
+        self.assertTrue(result["recovered_by_readback"])
+        calls=self.session.request.call_args_list
+        self.assertEqual([c.args[0] for c in calls],["POST","GET"])
+        self.assertTrue(calls[1].args[1].endswith("/"+item["id"]))
+        self.assertEqual(calls[0].kwargs["json"]["id"],item["id"])
+
+    async def test_conflict_readback_exact_match(self):
+        item,start,end=self.set_response()
+        self.plan(self.reply(409),self.reply(200,item))
+        result=await google.create_google_event(None,self.target,"Próba",start,end)
+        self.assertTrue(result["recovered_by_readback"])
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["POST","GET"])
+
+    async def test_unknown_outcome_blocks_retry(self):
+        item,start,end=self.set_response()
+        self.plan(TimeoutError(),self.reply(404))
+        turn=mutation.calendar_turn.set({})
+        try:
+            with self.assertRaisesRegex(ValueError,"nem igazolt"):
+                await google.create_google_event(None,self.target,"Próba",start,end)
+            with self.assertRaisesRegex(ValueError,"további naptárírás"):
+                await google.create_google_event(None,self.target,"Próba",start,end)
+            self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["POST","GET"])
+        finally:
+            mutation.calendar_turn.reset(turn)
+
+    async def test_wrong_readback_never_accepted(self):
+        item,start,end=self.set_response()
+        for changed in ({"id":"other"},{"summary":"Más"},{"status":"cancelled"},{"end":item["start"]},{"recurrence":["RRULE:FREQ=DAILY"]}):
+            with self.subTest(changed=changed):
+                self.session.request.reset_mock()
+                self.plan(TimeoutError(),self.reply(200,{**item,**changed}))
+                with self.assertRaisesRegex(ValueError,"nem igazolt"):
+                    await google.create_google_event(None,self.target,"Próba",start,end)
+                self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["POST","GET"])
+
+    async def test_sync_failure_does_not_retry_confirmed_post(self):
+        item,start,end=self.set_response()
+        self.coordinator.async_refresh.side_effect=RuntimeError("HA offline")
+        self.plan(self.reply(200,item))
+        result=await google.create_google_event(None,self.target,"Próba",start,end)
+        self.assertEqual(result["status"],"created")
+        self.assertFalse(result["ha_sync_confirmed"])
+        self.assertEqual(self.session.request.call_count,1)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
