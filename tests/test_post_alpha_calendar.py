@@ -592,5 +592,33 @@ class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(agenda.agenda_args("Mikor lesznek a Recall teszt események a naptárban, és kapcsold fel a lámpát!",NOW))
         self.assertIsNone(agenda.agenda_args("Mikor lesznek a következő események a naptárban?",NOW))
 
+
+class BetaFiveRegressionTests(unittest.TestCase):
+    def test_explicit_days(self):
+        for question, expected in [
+            ("Mi van a naptárban december 17-én?", "2026-12-17"),
+            ("Mi van a naptárban 2026. december 17-én?", "2026-12-17"),
+            ("Mi van a naptárban december 16-án?", "2026-12-16"),
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(agenda.agenda_args(question, NOW),
+                    {"period":"day","date":expected})
+
+    def test_named_query_without_calendar_word(self):
+        self.assertEqual(agenda.agenda_args("Mikor lesznek a Recall teszt események?", NOW),
+                         {"period":"search","title":"recall teszt"})
+
+    def test_named_two_months(self):
+        self.assertEqual(agenda.agenda_args("Mikor lesznek a Recall teszt események a következő két hónapban?", NOW),
+                         {"period":"range","start_date":"2026-12-01",
+                          "last_day_inclusive":"2027-01-31","title":"recall teszt"})
+
+    def test_single_day_inclusive_window(self):
+        start, end = logic.query_window("range", NOW, start_date="2026-12-17", end_date="2026-12-18")
+        self.assertEqual((end.date()-start.date()).days, 1)
+
+    def test_no_interception_of_compound_action(self):
+        self.assertIsNone(agenda.agenda_args("Mikor lesznek a Recall teszt események, és kapcsold fel a lámpát!",NOW))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
