@@ -193,7 +193,34 @@ def validate_recurrence(rule, start):
     return ";".join(f"{key}={value}" for key, value in parts.items())
 
 
-async def edit_event(hass, entity, values, now, google=None):
+def event_identity(event):
+    return (event.uid, event.recurrence_id, event.summary, event.start, event.end, event.rrule)
+
+
+def find_event_candidates(events, values, now):
+    day = iso_day(values["date"])
+    title = normalize_title(values["title"])
+    if not title:
+        raise ValueError("Hiányzó eseménynév")
+    return [event for event in events if normalize_title(event.summary) == title
+            and (event.start.astimezone(now.tzinfo).date()
+                 if isinstance(event.start, datetime) else event.start) == day]
+
+
+def select_event_candidate(matches, values, now):
+    day = iso_day(values["date"])
+    if len(matches) > 1 and "original_start" in values:
+        requested = parse_bound(values["original_start"], day, now.tzinfo)
+        if explicit_original_time(calendar_user_text.get(), requested, now.tzinfo):
+            matches = [event for event in matches if event.start == requested]
+    elif len(matches) == 1 and "original_start" in values:
+        matches = [event for event in matches if event.start == parse_bound(values["original_start"], day, now.tzinfo)]
+    if len(matches) != 1:
+        raise ValueError("Az esemény nem található vagy nem egyértelmű; pontosíts")
+    return matches[0]
+
+
+async def edit_event(hass, entity, values, now, google=None, expected_identity=None):
     ensure_calendar_write_allowed(values.get('action'))
     scope = values.get('scope', 'single')
     text = normalize_title(calendar_user_text.get() or '')
@@ -224,23 +251,10 @@ async def edit_event(hass, entity, values, now, google=None):
     day = iso_day(values["date"])
     start = datetime.combine(day, time.min, now.tzinfo)
     end = start + timedelta(days=1)
-    title = normalize_title(values["title"])
-    if not title:
-        raise ValueError("Hiányzó eseménynév")
     events = await entity.async_get_events(hass, start, end)
-    matches = [event for event in events
-               if normalize_title(event.summary) == title
-               and (event.start.astimezone(now.tzinfo).date()
-                    if isinstance(event.start, datetime) else event.start) == day]
-    if len(matches) > 1 and "original_start" in values:
-        requested = parse_bound(values["original_start"], day, now.tzinfo)
-        if explicit_original_time(calendar_user_text.get(), requested, now.tzinfo):
-            matches = [event for event in matches if event.start == requested]
-    elif len(matches) == 1 and "original_start" in values:
-        matches = [event for event in matches if event.start == parse_bound(values["original_start"], day, now.tzinfo)]
-    if len(matches) != 1:
-        raise ValueError("Az esemény nem található vagy nem egyértelmű; pontosíts")
-    event = matches[0]
+    event = select_event_candidate(find_event_candidates(events, values, now), values, now)
+    if expected_identity is not None and event_identity(event) != expected_identity:
+        raise ValueError("Az esemény időközben megváltozott; kérdezd le újra")
     if not event.uid or not event.uid.strip():
         raise ValueError("Az eseménynek nincs használható azonosítója")
     if event.rrule and not event.recurrence_id:
