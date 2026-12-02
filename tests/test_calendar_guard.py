@@ -41,3 +41,11 @@ class CalendarGuardTests(unittest.IsolatedAsyncioTestCase):
             async def async_provide_llm_data(self,*args,**kwargs): pass
         with guard.calendar_tool_scope(Chat()):
             self.assertEqual(len(api.tools),1)
+
+    def test_successful_correction_supersedes_validation_error(self):
+        def result(error):
+            return SimpleNamespace(role="tool_result",tool_name="nabu_recall__calendar_edit",
+                result=SimpleNamespace(error=error,data={"error":"validation"} if error else {"status":"updated"}))
+        self.assertIsNone(guard.calendar_write_error([result(True),result(False)]))
+        self.assertIsNotNone(guard.calendar_write_error([result(False),result(True)]))
+        self.assertEqual(guard.calendar_write_error([result(True)]),"validation")
