@@ -620,5 +620,51 @@ class BetaFiveRegressionTests(unittest.TestCase):
     def test_no_interception_of_compound_action(self):
         self.assertIsNone(agenda.agenda_args("Mikor lesznek a Recall teszt események, és kapcsold fel a lámpát!",NOW))
 
+
+class BetaSevenMutationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_short_original_time_and_move_preserves_duration(self):
+        e,_ = fixture()
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+            await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-01",
+                "original_start":"08:00","new_start":"15:00"},NOW,google=object())
+            self.assertEqual(backend.call_args.args[4],NOW.replace(hour=15))
+            self.assertEqual(backend.call_args.args[5],NOW.replace(hour=16))
+
+    async def test_preflight_failure_then_single_write(self):
+        e,_ = fixture()
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]),async_delete_event=AsyncMock())
+        token = mutation.calendar_turn.set({})
+        args = {"action":"delete","title":"Test","date":"2026-12-01"}
+        try:
+            with self.assertRaises(ValueError):
+                await mutation.edit_event(None,entity,{**args,"original_start":"25:00"},NOW)
+            self.assertFalse(mutation.calendar_turn.get().get("write_attempted"))
+            await mutation.edit_event(None,entity,{**args,"original_start":"08:00"},NOW)
+            with self.assertRaises(ValueError):
+                await mutation.edit_event(None,entity,args,NOW)
+            entity.async_delete_event.assert_awaited_once()
+        finally:
+            mutation.calendar_turn.reset(token)
+
+    async def test_unknown_write_outcome_blocks_retry(self):
+        e,_ = fixture()
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]),async_delete_event=AsyncMock(side_effect=TimeoutError()))
+        token = mutation.calendar_turn.set({})
+        args = {"action":"delete","title":"Test","date":"2026-12-01"}
+        try:
+            with self.assertRaises(TimeoutError):
+                await mutation.edit_event(None,entity,args,NOW)
+            with self.assertRaises(ValueError):
+                await mutation.edit_event(None,entity,args,NOW)
+            entity.async_delete_event.assert_awaited_once()
+        finally:
+            mutation.calendar_turn.reset(token)
+
+    def test_dst_local_time_rejected(self):
+        for day in (date(2026,3,29),date(2026,10,25)):
+            with self.assertRaises(ValueError):
+                mutation.parse_bound("02:30",day,TZ)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
