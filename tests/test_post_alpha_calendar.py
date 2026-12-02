@@ -668,8 +668,6 @@ class BetaSevenMutationTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 mutation.parse_bound("02:30",day,TZ)
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
 
 
 class BetaEightSafetyTests(unittest.TestCase):
@@ -703,3 +701,67 @@ class BetaEightSafetyTests(unittest.TestCase):
         finally:
             mutation.calendar_user_text.reset(utterance)
             mutation.calendar_turn.reset(token)
+
+
+class BetaNineAgendaTests(unittest.TestCase):
+    def test_all_months_all_possessive_forms_and_year_rollover(self):
+        from calendar import monthrange
+        for year in (2026, 2027, 2028):
+            for current in (1, 6, 12):
+                now = NOW.replace(year=year, month=current, day=2)
+                for name, month in agenda._MONTHS.items():
+                    y = year + (month < current)
+                    expected = {"period":"range", "start_date":date(y,month,1).isoformat(),
+                        "last_day_inclusive":date(y,month,monthrange(y,month)[1]).isoformat()}
+                    for noun in ("programjaink", "programjaim", "programjaitok", "programok", "eseményeink", "események"):
+                        with self.subTest(now=now, month=name, noun=noun):
+                            self.assertEqual(agenda.agenda_args(f"Milyen {noun} vannak {name}?", now), expected)
+
+    def test_explicit_year_and_leap_month(self):
+        self.assertEqual(agenda.agenda_args("Milyen programjaink vannak 2028. februárban?",NOW),
+            {"period":"range","start_date":"2028-02-01","last_day_inclusive":"2028-02-29"})
+
+    def test_short_dates_and_same_day_interval(self):
+        for phrase in ("Mi van a naptárban 17-én?", "Mi van beírva a naptárba 17-ére?", "Milyen programjaink vannak 17-én?"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(agenda.agenda_args(phrase,NOW),{"period":"day","date":"2026-12-17"})
+        for now, day in ((NOW.replace(day=20),"2027-01-17"),(NOW.replace(month=4,day=2),"2026-04-17")):
+            self.assertEqual(agenda.agenda_args("Mi van a naptárban 17-én?",now)["date"],day)
+        self.assertEqual(agenda.agenda_args("Mi van a naptárban december 17-től december 17-ig?",NOW),
+            {"period":"range","start_date":"2026-12-17","last_day_inclusive":"2026-12-17"})
+        self.assertEqual(agenda.agenda_args("Mi van a naptárban december 30-tól január 3-ig?",NOW),
+            {"period":"range","start_date":"2026-12-30","last_day_inclusive":"2027-01-03"})
+        self.assertIsNone(agenda.agenda_args("Mi van a naptárban december 18-tól december 16-ig?",NOW))
+        self.assertIsNone(agenda.agenda_args("Mi van a naptárban 32-én?",NOW))
+
+    def test_named_event_singular_plural_existence(self):
+        for text in ("Mikor lesz a próba esemény?", "Mikor lesznek a próba események?", "Van még próba nevű esemény a naptárban?"):
+            with self.subTest(text=text):
+                self.assertEqual(agenda.agenda_args(text,NOW),{"period":"search","title":"próba"})
+
+    def test_does_not_intercept_mixed_noncalendar_or_memory_requests(self):
+        for text in ("Milyen programjaink vannak januárban, és hány fok van a nappaliban?",
+            "Milyen programok lesznek januárban a tévében?", "Milyen idő lesz januárban?",
+            "Mi a kedvenc italom?", "Jegyezd meg, hogy januárban lesz egy próba esemény!",
+            "Töröld a holnapi próba eseményt!", "Kapcsold fel a lámpát!",
+            "Mikor lesz a próba esemény, és hány fok van a nappaliban?",
+            "Mikor lesznek a következő események a naptárban?"):
+            with self.subTest(text=text):
+                self.assertIsNone(agenda.agenda_args(text,NOW))
+
+    def test_verified_result_rejects_wrong_period_window_title_and_missing_calendar(self):
+        args={"period":"range","start_date":"2027-01-01","last_day_inclusive":"2027-01-31"}
+        correct={"period":"range","range_start":"2027-01-01T00:00:00+01:00",
+            "range_end":"2027-02-01T00:00:00+01:00","title_filter":None,
+            "calendars_queried":["calendar.a","calendar.b"],"calendars_failed":[],"events":[],"event_count":0}
+        self.assertTrue(agenda.agenda_result_matches(args,correct,NOW,["calendar.a","calendar.b"]))
+        for change in ({"period":"next"},{"range_start":"2026-12-01T00:00:00+01:00"},
+                       {"range_end":"2027-01-16T00:00:00+01:00"},{"title_filter":"Recall teszt"},
+                       {"calendars_queried":["calendar.a"]},{"event_count":1}):
+            with self.subTest(change=change):
+                self.assertFalse(agenda.agenda_result_matches(args,{**correct,**change},NOW,["calendar.a","calendar.b"]))
+        partial={**correct,"calendars_queried":["calendar.a"],"calendars_failed":["calendar.b"]}
+        self.assertTrue(agenda.agenda_result_matches(args,partial,NOW,["calendar.a","calendar.b"]))
+        self.assertIn("hiányos",agenda.format_agenda(partial,TZ))
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
