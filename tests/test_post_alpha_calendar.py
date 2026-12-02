@@ -4,7 +4,7 @@ import pathlib
 import sys
 import types
 import unittest
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from zoneinfo import ZoneInfo
 from unittest.mock import AsyncMock, patch
 
@@ -529,10 +529,10 @@ class RecurringHTTPTests(HTTPTests):
     async def test_split_create_error_does_not_trim(self):
         self.recurring_fixture()
         self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),
-                  self.reply(200,{"items":self.prior}),self.reply(500))
+                  self.reply(200,{"items":self.prior}),self.reply(500),self.reply(404))
         with self.assertRaisesRegex(ValueError,"eredeti változatlan"):
             await self.execute({"scope":"following","new_title":"New"})
-        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","POST"])
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","POST","GET"])
 
     async def test_split_trim_failure_reports_partial(self):
         self.recurring_fixture()
@@ -540,10 +540,11 @@ class RecurringHTTPTests(HTTPTests):
             self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),
                       self.reply(200,{"items":self.prior}),
                       self.reply(200,{**self.item,"id":"abcdef","summary":"New","recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=4"]}),
-                      self.reply(412))
+                      self.reply(412),self.reply(200,self.parent))
             with self.assertRaisesRegex(ValueError,"Részleges művelet"):
                 await self.execute({"scope":"following","new_title":"New"})
-        self.assertEqual(self.session.request.call_count,6)
+        self.assertEqual(self.session.request.call_count,7)
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list if c.args[0]!="GET"],["POST","PATCH"])
 
     async def test_delete_following_trims_only(self):
         self.recurring_fixture()
@@ -553,6 +554,84 @@ class RecurringHTTPTests(HTTPTests):
         self.assertEqual(result["status"],"deleted")
         self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH"])
 
+
+    async def test_alpha2_first_slot_rename_uses_parent_patch(self):
+        self.recurring_fixture()
+        self.parent["start"]=dict(self.item["start"],timeZone="Europe/Budapest")
+        self.parent["end"]=dict(self.item["end"],timeZone="Europe/Budapest")
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),self.reply(200,{**self.parent,"summary":"New"}))
+        result=await self.execute({"scope":"following","new_title":"New"})
+        self.assertEqual(result["status"],"updated")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","PATCH"])
+        self.assertTrue(self.session.request.call_args.args[1].endswith("/master"))
+        self.assertEqual(self.session.request.call_args.kwargs["json"],{"summary":"New"})
+
+    async def test_alpha2_first_slot_delete_retains_confirmation(self):
+        self.recurring_fixture()
+        self.parent["start"]=dict(self.item["start"],timeZone="Europe/Budapest")
+        self.parent["end"]=dict(self.item["end"],timeZone="Europe/Budapest")
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}))
+        with self.assertRaisesRegex(ValueError,"megerősítés"):
+            await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET"])
+
+    async def test_alpha2_first_slot_move_preserves_rule_and_duration(self):
+        self.recurring_fixture()
+        self.parent["start"]=dict(self.item["start"],timeZone="Europe/Budapest")
+        self.parent["end"]=dict(self.item["end"],timeZone="Europe/Budapest")
+        start=self.event.start+timedelta(hours=1)
+        end=start+timedelta(hours=1)
+        updated={**self.parent,"start":{"dateTime":start.isoformat(),"timeZone":"Europe/Budapest"},"end":{"dateTime":end.isoformat(),"timeZone":"Europe/Budapest"}}
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),self.reply(200,updated))
+        result=await self.execute({"scope":"following","new_start":start.isoformat()},start,end,"Test")
+        self.assertEqual(result["start"],start.isoformat())
+        self.assertEqual(result["end"],end.isoformat())
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","PATCH"])
+
+    async def test_alpha2_trim_readback_normalized_rule(self):
+        self.recurring_fixture()
+        with patch.object(google,"uuid4",return_value=types.SimpleNamespace(hex="abcdef")):
+            created={**self.item,"id":"abcdef","summary":"New","recurrence":["RRULE:COUNT=4;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU;WKST=MO"]}
+            trimmed={**self.parent,"recurrence":["RRULE:COUNT=2;BYDAY=TU;FREQ=WEEKLY;INTERVAL=1"]}
+            self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),self.reply(200,{"items":self.prior}),self.reply(200,created),TimeoutError(),self.reply(200,trimmed))
+            result=await self.execute({"scope":"following","new_title":"New"})
+        self.assertEqual(result["status"],"updated")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","POST","PATCH","GET"])
+
+    async def test_alpha2_trim_readback_count_to_until_verified_instances(self):
+        self.recurring_fixture()
+        until=(self.event.start.astimezone(timezone.utc)-timedelta(seconds=1)).strftime("%Y%m%dT%H%M%SZ")
+        trimmed={**self.parent,"recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL="+until]}
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),self.reply(200,{"items":self.prior}),self.reply(200,trimmed),self.reply(200,trimmed),self.reply(200,{"items":self.prior}))
+        result=await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertEqual(result["status"],"deleted")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH","GET","GET"])
+
+    async def test_alpha2_trim_readback_extra_instance_rejected(self):
+        self.recurring_fixture()
+        until=(self.event.start.astimezone(timezone.utc)+timedelta(days=1)).strftime("%Y%m%dT%H%M%SZ")
+        trimmed={**self.parent,"recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL="+until]}
+        self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),self.reply(200,{"items":self.prior}),self.reply(200,trimmed),self.reply(200,trimmed),self.reply(200,{"items":[*self.prior,self.item]}))
+        with self.assertRaisesRegex(ValueError,"törlése nem igazolt"):
+            await self.execute({"scope":"following","action":"delete"},summary="Test")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","PATCH","GET","GET"])
+
+    async def test_alpha2_create_timeout_readback_before_trim(self):
+        self.recurring_fixture()
+        with patch.object(google,"uuid4",return_value=types.SimpleNamespace(hex="abcdef")):
+            created={**self.item,"id":"abcdef","summary":"New","recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=4"]}
+            trimmed={**self.parent,"recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=2"]}
+            self.plan(self.reply(200,self.item),self.reply(200,self.parent),self.reply(200,{"items":[self.parent]}),self.reply(200,{"items":self.prior}),TimeoutError(),self.reply(200,created),self.reply(200,trimmed))
+            result=await self.execute({"scope":"following","new_title":"New"})
+        self.assertEqual(result["status"],"updated")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET","GET","GET","POST","GET","PATCH"])
+
+    def test_alpha2_recurrence_equivalence_is_conservative(self):
+        expected=["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=2"]
+        self.assertTrue(google.same_recurrence(["RRULE:COUNT=2;INTERVAL=1;FREQ=WEEKLY;WKST=MO"],expected,NOW))
+        self.assertEqual(google.provider_rule("FREQ=WEEKLY;WKST=MO;BYDAY=TU;COUNT=2",NOW),expected[0][6:])
+        for rule in (["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=3"],["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=2;WKST=SU"],["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=2","EXDATE:20261208T150000Z"]):
+            self.assertFalse(google.same_recurrence(rule,expected,NOW))
 
 class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_split_uses_actual_eight_count(self):
