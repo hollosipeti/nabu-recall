@@ -65,16 +65,19 @@ CALENDAR_DESTINATION = re.compile(
 def calendar_action(text):
     if not isinstance(text, str):
         return False
-    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra))\b", text, re.I):
+    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
+        return False
+    # Explicit memory targets must not be reclassified just because they mention a date.
+    if re.search(r"\b(?:emlék(?:et|eket|re|ről|ben|ből|emet|eimet|einket)|memóri[áa]\w*)\b", text, re.I):
         return False
     if CALENDAR_DESTINATION.search(text):
         return True
-    # A dated event or explicitly identified occurrence is not a memory target.
-    # Explicit memory references retain their existing handling.
-    if re.search(r"\b(?:emlék\w*|memóri\w*)\b", text, re.I):
-        return False
+    # Explicit event objects belong to the calendar, even without the word 'naptár'.
+    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat)\b", text, re.I):
+        if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
+            return True
     return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
-                and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|holnap|következő|sorozat\w*)\b", text, re.I))
+                and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|mai|holnap|holnapi|holnapután|holnaputáni|tegnap|tegnapi|következő|sorozat\w*)\b", text, re.I))
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
