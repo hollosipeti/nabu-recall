@@ -69,3 +69,20 @@ class CalendarRoutingTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertFalse(action(phrase))
         self.assertTrue(action("Töröld az Emlék eseményt a naptárból!"))
+
+    def test_memory_word_in_calendar_title(self):
+        action=get_agent_calendar_action()
+        for verb in ("Töröld", "Módosítsd", "Javítsd", "Nevezd át", "Tedd át"):
+            for title in ("Memória audit próba", "Memóriateszt", "Emlék", "Memória karbantartás"):
+                for destination in ("", "a naptárból "):
+                    phrase=f"{verb} {destination}a holnapi {title} eseményt!"
+                    with self.subTest(phrase=phrase):
+                        self.assertTrue(action(phrase))
+
+    def test_explicit_memory_target_with_calendar_words(self):
+        action=get_agent_calendar_action()
+        for phrase in ("Töröld a naptárban szereplő eseményről szóló emléket!",
+                       "Töröld a memóriából a naptárban szereplő próba eseményt!",
+                       "Jegyezd meg, hogy a naptárban van egy Memória audit esemény!"):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(action(phrase))
