@@ -1,3 +1,9 @@
+## 3.1.0-beta.7 — HA-integráció
+
+- Egyértelmű helyi időpontok normalizálása az esemény módosításakor; óraátállítási bizonytalanság elutasítása.
+- Írási foglalás a tényleges szolgáltatás/provider művelet előtt; hibás előkészítés javítható, bizonytalan írás nem ismételhető.
+- Sikeres korrigált írás után a korábbi hiba nem írja felül a választ.
+
 ## 3.1.0-beta.6 — HA-integráció
 
 - Telepítő engedélyezett beta ágai és verzióellenőrző tesztek frissítve.
