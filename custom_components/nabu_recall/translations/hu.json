@@ -26,7 +26,8 @@
         "title": "Nabu Recall – beállítások",
         "description": "Válaszd ki az alapértelmezett írási naptárat. Üresen hagyva is lekérdezhetők az Assist számára engedélyezett naptárak.",
         "data": {
-          "calendar_entity": "Alapértelmezett naptár"
+          "calendar_entity": "Alapértelmezett naptár",
+          "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése"
         }
       }
     },

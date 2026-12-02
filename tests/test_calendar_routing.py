@@ -51,3 +51,21 @@ class CalendarRoutingTests(unittest.TestCase):
     def test_not_reclassified_as_durable_learning(self):
         source=(ROOT/"nabu_recall/ai.py").read_text()
         self.assertIn("calendar event creation requests are not durable memories",source)
+
+    def test_ha_dated_and_undated_event_actions_not_memory_commands(self):
+        action=get_agent_calendar_action()
+        for verb in ("Töröld", "Módosítsd", "Javítsd", "Nevezd át", "Tedd át"):
+            for day in ("mai", "holnapi", "holnaputáni", "tegnapi", "január 7-i", "következő", ""):
+                phrase=f"{verb} a {day} próba eseményt!"
+                with self.subTest(phrase=phrase):
+                    self.assertTrue(action(phrase))
+        for phrase in ("Töröld a holnapi eseményről szóló emléket!",
+            "Töröld a memóriából a holnapi próba eseményt!",
+            "Jegyezd meg, hogy holnap próba esemény lesz!",
+            "Mentsd el, hogy holnap próba esemény lesz!",
+            "Töröld a kedvenc tesztitalomra vonatkozó emléket!",
+            "Töröld a szerszámos ládámra vonatkozó adatot!",
+            "Kapcsold fel a lámpát!"):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(action(phrase))
+        self.assertTrue(action("Töröld az Emlék eseményt a naptárból!"))

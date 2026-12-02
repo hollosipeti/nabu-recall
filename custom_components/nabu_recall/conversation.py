@@ -11,6 +11,7 @@ from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
+from .calendar_mutation import calendar_user_text, calendar_turn
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
 import re
 
@@ -64,9 +65,19 @@ CALENDAR_DESTINATION = re.compile(
 def calendar_action(text):
     if not isinstance(text, str):
         return False
-    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra))\b", text, re.I):
+    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
         return False
-    return bool(CALENDAR_DESTINATION.search(text))
+    # Explicit memory targets must not be reclassified just because they mention a date.
+    if re.search(r"\b(?:emlék(?:et|eket|re|ről|ben|ből|emet|eimet|einket)|memóri[áa]\w*)\b", text, re.I):
+        return False
+    if CALENDAR_DESTINATION.search(text):
+        return True
+    # Explicit event objects belong to the calendar, even without the word 'naptár'.
+    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat)\b", text, re.I):
+        if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
+            return True
+    return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
+                and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|mai|holnap|holnapi|holnapután|holnaputáni|tegnap|tegnapi|következő|sorozat\w*)\b", text, re.I))
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -95,6 +106,23 @@ class RecallAgent(ConversationEntity):
         await super().async_will_remove_from_hass()
 
     async def async_process(self, user_input):
+        token = calendar_user_text.set(user_input.text)
+        try:
+            from homeassistant.components.conversation.chat_log import current_chat_log
+            chat = current_chat_log.get()
+        except (ImportError, LookupError):
+            chat = None
+        state = {'conversation_id': getattr(chat, 'conversation_id', None) or user_input.conversation_id,
+                 'user_id': getattr(user_input.context, 'user_id', None),
+                 'device_id': user_input.device_id}
+        turn_token = calendar_turn.set(state)
+        try:
+            return await self._process_turn(user_input)
+        finally:
+            calendar_turn.reset(turn_token)
+            calendar_user_text.reset(token)
+
+    async def _process_turn(self, user_input):
         opts = self.entry.data
         upstream = opts["upstream"]
         if upstream in (self.entity_id, user_input.agent_id):
@@ -189,11 +217,12 @@ class RecallAgent(ConversationEntity):
         except ImportError:
             chat = None
         verify = calendar_read_question(user_input.text)
+        verify_write = calendar_action(user_input.text)
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
-        with calendar_tool_scope(chat):
-            with suppress_nested_text() if verify and chat is not None else _passthrough():
+        with calendar_tool_scope(chat) as write_error:
+            with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
                     conversation_id=user_input.conversation_id,
@@ -201,17 +230,21 @@ class RecallAgent(ConversationEntity):
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
         answer = extract_spoken_answer(result)
-        if verify and chat is not None:
+        if chat is not None:
             contents = chat.content[start:]
-            if not fresh_calendar_result(contents) and not has_write(contents):
-                answer = "A naptárból most nem kaptam ellenőrzött, friss választ."
+            correction = write_error(contents)
+            if correction is None and verify:
+                if not fresh_calendar_result(contents) and not has_write(contents):
+                    correction = "A naptárból most nem kaptam ellenőrzött, friss választ."
+            if correction is not None:
+                answer = correction
                 result.response.async_set_speech(answer)
                 # Replace the last assistant text so subsequent turns cannot reuse it.
                 from dataclasses import replace
                 if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
                     chat.content[-1] = replace(chat.content[-1], content=answer)
             listener = getattr(chat, "delta_listener", None)
-            if listener is not None:
+            if listener is not None and (verify or verify_write):
                 listener(chat, {"role": "assistant", "content": answer})
         self.hass.async_create_background_task(
             self._log(bridge, user_input.text, answer,

@@ -1,3 +1,58 @@
+## 3.2.0 — 2026-12-02 (hivatalos HA-integráció; APP 3.0.1)
+
+- A 3.0.0 ALFA óta végzett fejlesztések összefoglaló fő kiadása, az élesben ellenőrzött alpha.2 futási kódjával.
+- Közös CalendarEngine, friss közvetlen napirendi lekérdezések, automatikus naptárválasztás, opcionális Google API és ismétlődő sorozatok kezelése.
+- Írási zárolás, hatókör- és jogosultságellenőrzés, sorozattörlési megerősítés, ETag és bizonytalan sorozatkettéválasztás utáni visszaolvasás.
+- Az APP 3.0.1, adatbázis, kettős memória és HA OpenAI Instructions változatlan. A dokumentáció aktualizálva.
+- Éles alpha.2 ellenőrzés: 8/8 célzott sorozatkezelési teszt; az általános 41-es tesztsorozatból a felhasználó egy téves AI-területazonosítást jelzett. A teljes SQLCipher-regresszió külön ellenőrzendő. Nem minden Google-eseménytípus és RRULE támogatott.
+
+## 3.2.0-alpha.2 — kísérleti HA-integráció
+
+- Az első eredeti alkalomtól a kiválasztott sorozat közvetlen módosítása; teljes törlésnél a megerősítés megmarad.
+- Sorozatkettéválasztás: szemantikus RRULE-ellenőrzés, bizonytalan POST/PATCH után pontos ID szerinti GET, szükség esetén a véges régi sorozat alkalmainak ellenőrzése.
+- Nincs automatikus ismételt írás vagy bizonytalan visszagörgetés. HTTP-státusz naplózása azonosítók és személyes adatok nélkül.
+- Az APP és a memória változatlan.
+
+## 3.2.0-alpha.1 — kísérleti HA-integráció
+
+- Közös CalendarEngine, változatlan eszköznevek és memória.
+- Egyértelmű esemény esetén automatikus naptárválasztás.
+- Opt-in Google egyedi eseménylétrehozás: egy POST, bizonytalan eredménynél pontos ID szerinti GET.
+- Ismétlődő létrehozás és natív HA műveletek korábbi útvonala megmarad.
+
+## 3.1.0-beta.9 — HA-integráció
+
+- Havi és név szerinti naptárlekérdezések bővített magyar nyelvi felismerése.
+- Naptár/memória útvonal javítása a HA-integrációban; a szerver változatlan.
+- A beta.8 írási védelme változatlan.
+
+## 3.1.0-beta.8 — HA-integráció
+
+- Egy kéréshez egy művelettípus; a hibás paraméterek korrigálhatók, más műveletre váltás nem engedélyezett.
+- Hatókör-eltérés és hiányzó sorozattörlési megerősítés után további írás tiltott ugyanabban a kérésben.
+- Az írási foglalás továbbra is közvetlenül a tényleges módosítás előtt történik.
+
+## 3.1.0-beta.7 — HA-integráció
+
+- Egyértelmű helyi időpontok normalizálása az esemény módosításakor; óraátállítási bizonytalanság elutasítása.
+- Írási foglalás a tényleges szolgáltatás/provider művelet előtt; hibás előkészítés javítható, bizonytalan írás nem ismételhető.
+- Sikeres korrigált írás után a korábbi hiba nem írja felül a választ.
+
+## 3.1.0-beta.6 — HA-integráció
+
+- Telepítő engedélyezett beta ágai és verzióellenőrző tesztek frissítve.
+- A naptári period sémaparaméter opcionális, egyértelmű hiányzó érték normalizálása az eszközben. Két további eszközszintű regressziós teszt.
+- APP és AI-utasítások tulajdonjoga változatlan.
+
+## 3.1.0-beta.5 — HA-integráció, fejlesztési ág
+
+- A hiányzó naptári `period` paraméter egyértelmű dátum, teljes tartomány vagy cím alapján normalizálható.
+- Konkrét nap és önálló név szerinti eseménykeresés közvetlen, friss lekérdezéssel; nevesített kéthónapos keresés támogatása.
+- Dátummal azonosított naptári eseményművelet elkülönítése a memóriaműveletektől, bővített frissesség-ellenőrzés.
+- Öt új offline regressziós teszt; futtatási eredmény még nem igazolt.
+- APP, adatbázis, Google Calendar írási mechanizmus és HA OpenAI Instructions változatlan. A naptári és Nabu-specifikus AI-utasítások továbbra is a repóban vannak.
+- Éles HA-ellenőrzés szükséges. Visszaállítási alap: `beta-3.1.0-4-baseline`.
+
 ## 3.0.1
 
 Közvetlen, friss lekérdezés többhetes időszakokra és további természetes napirendi kérdésekre. Egyértelmű heti STT-hibák kezelése kizárólag naptári összefüggésben. Pontosabb saját naptáreszköz-utasítások, beszélgetésre korlátozott natív naptáreszköz-szűrés és friss lekérdezés ellenőrzése egyértelmű naptárkérdéseknél. A naptári írás, törlés és a memóriatárolás változatlan. Éles ellenőrzés szükséges.

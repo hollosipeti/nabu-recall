@@ -26,7 +26,8 @@
         "title": "Nabu Recall settings",
         "description": "Choose a default write calendar. Assist-exposed calendars remain readable without a default.",
         "data": {
-          "calendar_entity": "Default calendar"
+          "calendar_entity": "Default calendar",
+          "google_calendar_edit": "Enable experimental Google Calendar editing"
         }
       }
     },

@@ -3,12 +3,20 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-| Komponens | Legfrissebb, élesben ellenőrzött verzió |
+| Komponens | Aktuális fő kiadás |
 | --- | --- |
-| Nabu Recall HAOS alkalmazás (APP) | **3.0.0** |
-| Nabu Recall HA-integráció | **3.0.0** |
+| Nabu Recall HAOS alkalmazás (APP) | **3.0.1** |
+| Nabu Recall HA-integráció | **3.2.0** |
 
-**Kifejezetten magyar nyelvű, AI-alapú tartós beszélgetési memória Home Assistant Assist alá.** A meglévő OpenAI Conversation ügynök eszközvezérlését megtartja, kiegészíti történeti visszakereséssel és tartós emlékekkel.
+**Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant Assist hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
+
+## Újdonságok a 3.2.0 fő kiadásban
+
+- **Google Calendar bővítés (opcionális):** egyedi események áthelyezése, átnevezése és törlése, ismétlődő események létrehozása, egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő sorozatrész kezelése.
+- **Calendar Engine:** közös végrehajtómotor a naptári olvasáshoz, létrehozáshoz és módosításhoz. Az AI értelmezi a természetes nyelvi kérést; a Python-réteg azonosítja az eseményt, ellenőrzi a paramétereket, jogosultságokat és végrehajtja a műveletet.
+- **Több naptár:** közös lekérdezés és egyértelmű eseménynél automatikus naptárválasztás. Bizonytalan vagy hiányos keresésnél nem történik automatikus módosítás.
+- **Friss naptári adatok:** egyértelmű magyar napirendi kérdéseknél közvetlen, AI nélküli lekérdezés, összetett kéréseknél a meglévő OpenAI ügynök eszközei.
+- **Írási biztonság:** friss azonosítás, naptárankénti zárolás, egy kéréshez egy logikai írási művelet, ETag-alapú Google módosítások, bizonytalan létrehozás és sorozatkettéválasztás után célzott visszaolvasás. Nincs vak automatikus újraírás; részleges tranzakció továbbra is lehetséges, amelyet a rendszer jelez.
 
 ## Dokumentáció
 
@@ -23,7 +31,24 @@
 
 A Nabu Recall memóriával egészíti ki a Home Assistant meglévő, OpenAI-alapú beszédasszisztensét. A lámpák és más eszközök vezérlése a korábban beállított asszisztensen keresztül működik tovább. A Nabu Recall segít korábbi beszélgetésekre visszaemlékezni és fontos tényeket hosszabb időre megjegyezni.
 
-![default](Pics/folyamatabra2.png)
+Az alábbi szöveges folyamatábra a 3.2.0 működését szemlélteti:
+
+```mermaid
+flowchart TD
+    A[HA Assist - magyar kérés] --> B[Nabu Recall HA-integráció]
+    B --> C{Egyértelmű napirendi kérdés?}
+    C -->|Igen| D[Friss közvetlen naptárlekérdezés]
+    C -->|Nem| E[Memóriavisszakeresés és OpenAI Conversation]
+    E <--> F[APP: 45 napos napló és tartós memória]
+    E --> G[HA eszközvezérlés]
+    E --> H[Calendar Engine]
+    H --> I[HA naptár vagy opcionális Google API]
+    D --> J[Magyar válasz]
+    G --> J
+    I --> J
+```
+
+A memóriafeldolgozás és naplózás külön háttérfolyamatként is működhet; az ábra a fő kérés-válasz útvonalakat mutatja.
 
 Két külön telepítendő része van:
 
@@ -138,7 +163,17 @@ Az APP és a HA-integráció egymástól függetlenül frissíthető. Nem kell m
 2. Ha a **HA-integráció** kapott új, a GitHub `main` ágán ténylegesen elérhető verziót, futtasd újra a 3.2. pont telepítőparancsát, majd indítsd újra a HA Core-t.
 3. Ellenőrizd a két verziószámot, a memóriaadatokat, az eszközvezérlést és (ha be van állítva) a naptárt.
 
-A frissítéseihez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni.
+A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni.
+
+### Visszaállítás
+
+A telepítő a lecserélt integráció könyvtárát a `/config/nabu_recall_backups` alatt megőrzi. Az élesben tesztelt alpha.2 ágra az alábbi paranccsal is visszatérhetsz:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.2.0-2/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh alpha-3.2.0-2
+```
+
+Utána HA Core újraindítása. A telepítő nem változtatja meg a memóriaadatbázist, az APP konfigurációját vagy az OpenAI Instructions mezőt. Az integráció visszaállítása nem vonja vissza a már végrehajtott naptári módosításokat.
 
 ## 5. Adatok, memória és titkosítás
 
@@ -198,19 +233,21 @@ A 2.0.1-es alkalmazástól a **Web UI → Memóriakezelés → Forgó memória �
 - Az előnézet megmutatja a kiválasztott sorok pontos tartalmát; külön megerősítés és jelölőnégyzet szükséges. Egyszerre legfeljebb 40 párbeszéd végleg törölhető.
 - **Nem archiválás, nincs alkalmazáson belüli visszaállítás.** A kijelölt bejegyzések az aktív titkosított adatbázisból törlődnek. A SQLite WAL-t a rendszer ellenőrzőpontozza; régebbi HA biztonsági mentésekben ettől még megmaradhatnak a korábbi adatok.
 
-## 9. Nabu Recall AI-utasítások: csak a repóban
+## 9. AI-utasítások és felelősségi körök
 
-A Nabu Recall memória- és válaszadási utasításait az integráció saját `custom_components/nabu_recall/repo_instructions.py` fájlja tartalmazza, és automatikusan továbbítja a meglévő OpenAI Conversation ügynöknek. **A Home Assistantban nem kell kézzel másolni vagy szerkeszteni a Nabu Recall promptját.**
+A Nabu Recall saját, memóriával kapcsolatos válaszadási utasításait az integráció `custom_components/nabu_recall/repo_instructions.py` fájlja tartalmazza, és automatikusan továbbítja a meglévő OpenAI Conversation ügynöknek. **A Home Assistantban nem kell kézzel másolni vagy szerkeszteni a Nabu Recall promptját.**
 
 A naptáreszközök külön utasításai a `custom_components/nabu_recall/llm.py`, a memóriafeldolgozásé a `nabu_recall/ai.py` részei, szintén a GitHubon verziózva. Az [utasítások forrástérképe](NABU_RECALL_PROMPT.md) az összes aktív fájlt és a telepítési helyüket mutatja.
 
-Az eredeti Home Assistant OpenAI Conversation ügynöknek továbbra is van saját szerkeszthető általános rendszerutasítása. A Nabu Recall azt nem törli vagy írja át.
+Az általános viselkedés, magyar beszédstílus, TTS-formátum, otthoni preferenciák és HA-eszközazonosítás szabályait az eredeti **OpenAI Conversation → Instructions** mezőben kezeld. A Nabu Recall azt nem törli vagy írja át. A memória- és naptárspecifikus szabályokat ne duplikáld ott. Nem létező helyiséget az AI ne helyettesítsen másik helyiséggel; csak valós neveket, aliasokat és egyértelmű fordításokat fogadjon el.
+
+## 10. Intelligens naptárkezelés
 
 ### Beállítás
 
 - Nyisd meg: Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás / Beállítások → **Naptár (opcionális)**. Válassz egy naptár-entitást (pl. `calendar.esemenyek`). Ha üresen hagyod, az Assist számára engedélyezett naptárak olvashatók.
 - A meglévő OpenAI Conversation ügynöknél legyen engedélyezve a Home Assistant **Assist (eszközvezérlés)** LLM API.
-- A kiválasztott naptárt nem szükséges külön kitenni (Expose) a natív Assist naptáreszköznek. Ha korábban kitetted, az eszközütközések elkerüléséhez vedd ki a natív Assist-kitettségből. Ettől a naptár és a Nabu Recall hozzáférése nem törlődik.
+- Az alapértelmezett naptárt a Recall akkor is kezeli, ha nincs külön Assist számára kitett entitásként megjelölve. A további naptárakat az Assist-kitettséggel engedélyezheted. A Recall a saját naptáreszközei mellett szűri az ütköző natív naptáreszközöket.
 
 ### Működés és példák
 
@@ -235,37 +272,41 @@ Ha egy időzített eseményhez nincs befejezés vagy időtartam megadva, az alap
 
 A 3.0.0 egyértelmű időszakos napirendi kérdéseknél közvetlenül, AI nélkül kérdezi le a naptárat. A Nabu Recall az alapértelmezett és az Assist számára engedélyezett naptárakat kezeli.
 
-### Google Calendar – támogatott műveletek és korlátok
+### Google Calendar – kibővített kezelés
 
-A Google Calendar Home Assistant-integrációján keresztül a Nabu Recall képes eseményeket lekérdezni, létrehozni és törölni. **Meglévő esemény közvetlen módosítása vagy áthelyezése nem támogatott.** Ez a HA naptárintegrációjának korlátja, nem a Google Calendar webes felületének vagy a Nabu Recall nyelvi feldolgozásának hibája.
+A natív HA naptáreszközök a provider által támogatott műveleteket használják. A 3.2.0 külön, alapértelmezésben kikapcsolt Google API-bővítése a Home Assistant meglévő Google Calendar integrációjának OAuth-munkamenetét használja.
 
-Az alábbi természetes magyar mondatok a 2026. november 27-i gyakorlati tesztsorozatból származnak. A relatív dátumok mindig a kérés időpontjához igazodnak.
+**Engedélyezés:** Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás / Beállítások → **Kísérleti Google Naptár-módosítás engedélyezése**. A felirat a beállítófelületen továbbra is ezt a nevet viseli. Működő, írható Google-naptár szükséges. Szűrt vagy csak olvasható naptár, nem támogatott HA-belső API vagy hiányzó jogosultság esetén a bővítés nem alkalmazható. Nem kell külön API-kulcsot vagy új OAuth-tokent megadni a Recallnak.
 
-| Mit szeretnél? | Hangutasítás | Működés |
+| Művelet | Természetes magyar hangutasítás | Feltétel |
 | --- | --- | --- |
-| Programok lekérdezése | „Mi van a naptárban a következő két hétben?” | Támogatott |
-| Új időzített esemény | „Holnap délután kettőtől háromig legyen Nabu tesztmegbeszélés.” | Támogatott |
-| Új egész napos esemény | „December ötödikére egész napos eseményként írd be, hogy Tesztnap.” | Támogatott |
-| Esemény kezdete | „Mikor kezdődik a műszaki ellenőrzés?” | Támogatott |
-| Esemény törlése | „Töröld a naptárból a december ötödikei Tesztnapot!” | Sikeresen tesztelve |
-| Esemény áthelyezése | „Tedd át a műszaki ellenőrzést délelőtt tíz órára!” | Nem támogatott |
-| Pontos dátummal megadott áthelyezés | „Tedd át a december elsejei műszaki ellenőrzést délelőtt tíz órára!” | Nem támogatott |
+| Lekérdezés | Mi van a naptárban a következő két hétben? | Elérhető naptár |
+| Új esemény | Írd be holnap 14 órára, hogy próba, egyórás időtartammal! | Írható naptár |
+| Áthelyezés | Tedd át a holnapi próba eseményt 15 órára! | Natív módosítási képesség vagy Google-bővítés |
+| Átnevezés | Nevezd át a holnapi próba eseményt megbeszélésre! | Ugyanaz |
+| Törlés | Töröld a holnapi megbeszélés eseményt! | Törölhető naptár |
+| Ismétlődés | Minden kedden 16 órakor legyen próba, összesen hat alkalommal! | Google-bővítés |
+| Egy alkalom módosítása | Tedd át a december 15-i próba eseményt 17 órára! | Google-bővítés ismétlődő eseménynél |
+| Teljes sorozat átnevezése | Nevezd át a teljes próba sorozatot műszaki ellenőrzésre! | Egyértelmű azonosítás, Google-bővítés |
+| Ettől az alkalomtól | December 22-től kezdve tedd át a próba sorozat alkalmait 17 órára! | Google-bővítés, támogatott ismétlődési szabály |
+| Jövőbeli alkalmak törlése | Január 5-től kezdve töröld a próba sorozat alkalmait! | Google-bővítés |
+| Teljes sorozat törlése | Töröld a teljes próba sorozatot! | Külön megerősítés szükséges |
 
-Az áthelyezési tesztben az asszisztens helyesen azonosította az eseményt és megőrizte a 30 perces időtartamot, de a naptár elutasította a műveletet: „A naptár nem támogatja a kért műveletet”. Ilyenkor a Google Naptár saját felületén módosítsd az eseményt. A Nabu Recall nem helyettesíti automatikusan a módosítást törléssel és újralétrehozással.
+A dátumos példák szemléltető jellegűek; mindig a tényleges esemény dátumát add meg. A rendszer az esemény nevét és eredeti dátumát használja azonosításra, szükség esetén az eredeti kezdőidőt is. A módosítás alapértelmezésben megtartja az esemény időtartamát.
 
-**Fontos a kérés egyértelmű megfogalmazása.** A „Töröld a december ötödikei Tesztnapot!” mondat a tesztben tévesen memóriatörlési visszaigazolást eredményezett. A „Töröld a naptárból a december ötödikei Tesztnapot!” kérés viszont sikeresen törölte a naptáreseményt. Törléskor ezért célszerű kimondani, hogy a naptárból szeretnéd törölni az eseményt. A naptári események és a tartós emlékek külön kezelendők.
+**Sorozat kettéválasztása:** a korábbi alkalmak megmaradnak, az új kezdőponttól új sorozat jön létre, a régi sorozat lezárul. Ha a kiválasztott alkalom már az eredeti első alkalom, a rendszer közvetlenül a kiválasztott sorozatot módosítja. Teljes törléskor a megerősítés megmarad.
 
-Egy teljes ismétlődő eseménysorozat módosítása vagy törlése nem támogatott. Más HA-naptárintegrációk képességei eltérhetnek.
+**Korlátok és biztonság:** nem minden RRULE, kivételt tartalmazó sorozat, meghívottas esemény vagy speciális Google-eseménytípus kezelhető automatikusan. Szerkezeti átütemezésnél a kivételes alkalmak megőrzése érdekében a rendszer visszautasíthatja a kérést. Kettéválasztáskor több API-művelet szükséges: ez nem atomi Google-tranzakció. Bizonytalan eredménynél a Recall ellenőrzi a tényleges állapotot, és ha nem tudja igazolni, részleges vagy bizonytalan műveletet jelez. Ilyenkor ellenőrizd a Google Naptárat, és ne ismételd meg vakon a parancsot.
 
-#### A naptár képességeinek ellenőrzése
+#### A natív naptár képességeinek ellenőrzése
 
-A Home Assistant **Fejlesztői eszközök → Sablonok** felületén futtasd az alábbi sablont (szükség esetén cseréld ki az entitásazonosítót):
+A Home Assistant Fejlesztői eszközök → Sablonok felületén:
 
 ```jinja
 {{ state_attr('calendar.esemenyek', 'supported_features') }}
 ```
 
-A tesztelt Google Calendar entitás eredménye **3**, vagyis a létrehozás (1) és a törlés (2) támogatott, a módosítás (4) nem. Ezek összeadható képességjelzők; a lekérdezés nem része ennek a három jelzőnek. A 7-es érték mindhárom írási művelet támogatását jelzi.
+A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 3-as érték nem támogat natív módosítást; a 7-es mindhárom műveletet támogatja. Az opcionális Recall Google-bővítés ettől külön ellenőrzi a Google-naptár tényleges alkalmasságát.
 
 ## 11. Gyakorlati példák
 
@@ -287,8 +328,10 @@ A tesztelt Google Calendar entitás eredménye **3**, vagyis a létrehozás (1) 
 | Az asszisztens nem emlékszik | A Web UI-n megjelent-e a tartós emlék? Van-e OpenAI API-hiba az alkalmazás naplójában? |
 | Az eszközvezérlés nem működik | Az integrációnál a megfelelő, korábban működő OpenAI Conversation ügynök van-e kiválasztva? |
 | Naptári esemény nem jön létre | Van-e kiválasztott naptár, engedélyezett-e az Assist LLM API, és megadtad-e a szükséges dátumot (időzített eseménynél kezdési időt is)? A naptár támogatja-e az eseménylétrehozást? |
-| A Google Naptár eseménye nem helyezhető át | Ellenőrizd a `supported_features` értéket. Ha 3, a közvetlen módosítás nem támogatott; használd a Google Naptár saját felületét. |
-| A kibővített naptárfunkciók nem működnek | Ellenőrizd a HA-integráció verzióját: ezekhez a 2.0.2-es javítás szükséges. Az APP 2.0.1 verziója önmagában nem elegendő. |
+| A Google Naptár eseménye nem helyezhető át | Ellenőrizd a Google-bővítés kapcsolóját, a naptár írhatóságát, a HA-integráció verzióját és a pipeline-naplót. |
+| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 3.2.0 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
+| Részleges naptári művelet | Ellenőrizd a tényleges naptárállapotot; ne ismételd meg automatikusan az írást. |
+| Másik helyiség szenzorértékét kapod | Ellenőrizd a HA területneveket, aliasokat és az OpenAI Instructions eszközazonosítási szabályait. |
 
 További részletek: [Változásnapló](nabu_recall/CHANGELOG.md).
 

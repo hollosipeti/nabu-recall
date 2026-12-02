@@ -15,6 +15,8 @@ def calendar_read_question(text):
         return False
     if re.search(r"\b(?:naptár\w*|naptáresemény\w*)\b", text):
         return True
+    if re.fullmatch(r"(?:és )?mikor (?:lesznek|lesz|van|kezdődik) .+? esemény(?:ek)?(?: .+)?", text):
+        return True
     # Explicit next appointments and calendar occurrences, not arbitrary future facts.
     return bool(re.match(r"^(?:és )?mikor (?:lesz|van|kezdődik) (?:a |az )?következő (?:névnap|születésnap|körmös|fodrász|vízóra[- ]leolvasás|villanyóra[- ]leolvasás)\b", text)
                 or re.match(r"^mikor kell leolvasni (?:a |az )?(?:vízórát|villanyórát)\b", text))
@@ -30,6 +32,25 @@ def has_write(contents):
     return any(getattr(item, "role", None) == "tool_result"
                and getattr(item, "tool_name", None) in _WRITES for item in contents)
 
+def calendar_write_error(contents):
+    """Report the actual rejected operation, not a model's claim of success."""
+    results = [getattr(item, "result", None) for item in contents
+               if getattr(item, "role", None) == "tool_result"
+               and getattr(item, "tool_name", None) in _WRITES]
+    failed = [r for r in results if getattr(r, "error", False)]
+    if not failed:
+        return None
+    # Only errors before the one verified mutation can be superseded.
+    if results and not getattr(results[-1], "error", True):
+        return None
+    data = getattr(failed[0], "data", {})
+    message = data.get("error") if isinstance(data, dict) else None
+    message = message if isinstance(message, str) and message else "A naptári művelet nem igazolt."
+    if any(not getattr(r, "error", True) for r in results):
+        return "Egy naptári művelet sikerült, a további nem. " + message
+    return message
+
+
 @contextmanager
 def calendar_tool_scope(chat_log):
     """Filter only the current chat's API object, after HA prepares its tools.
@@ -38,7 +59,7 @@ def calendar_tool_scope(chat_log):
     original tool list, even if the upstream request fails.
     """
     if chat_log is None:
-        yield
+        yield calendar_write_error
         return
     original = chat_log.async_provide_llm_data
     own = chat_log.__dict__.get("async_provide_llm_data")
@@ -54,7 +75,7 @@ def calendar_tool_scope(chat_log):
                 api.tools = after
     chat_log.async_provide_llm_data = provide
     try:
-        yield
+        yield calendar_write_error
     finally:
         for api, before in reversed(changed):
             api.tools = before
