@@ -16,7 +16,7 @@ class MainlineReleaseTests(unittest.TestCase):
         script=(ROOT/"nabu_recall"/"run.sh").read_text(encoding="utf-8")
         self.assertIn("DB_PATH=/data/recall.sqlite3",script)
         manifest=(ROOT/"custom_components"/"nabu_recall"/"manifest.json").read_text(encoding="utf-8")
-        self.assertIn('"version":"3.1.0-beta.8"',manifest)
+        self.assertIn('"version":"3.1.0-beta.9"',manifest)
         self.assertIn('"domain":"nabu_recall"',manifest)
 
     def test_server_version(self):
