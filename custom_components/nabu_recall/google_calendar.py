@@ -1,4 +1,5 @@
 """Opt-in Google Calendar extension; reuse the loaded HA Google OAuth session."""
+import logging
 from datetime import datetime, time, timedelta, timezone
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -6,6 +7,7 @@ from urllib.parse import quote
 
 from .calendar_mutation import parse_bound, validate_recurrence
 
+_LOGGER = logging.getLogger(__name__)
 _BASE = "https://www.googleapis.com/calendar/v3/calendars/"
 
 
@@ -140,13 +142,21 @@ def series_update_bounds(parent, event, values, start, end):
     return new_start, _add_duration(new_start, duration)
 
 
+def provider_rule(rule, start):
+    """Accept Google's explicit RFC5545 default week start without widening user rules."""
+    parts = rule.upper().split(";")
+    if parts.count("WKST=MO") == 1:
+        parts.remove("WKST=MO")
+    return validate_recurrence(";".join(parts), start)
+
+
 def series_rule(parent, values, new_start):
     """Only alter recurrence explicitly, or shift a simple weekly day pattern."""
     old = parent.get("recurrence", [])
     if len(old) != 1 or not old[0].startswith("RRULE:"):
         raise ValueError("Összetett ismétlődés időzítése nem módosítható automatikusan")
     old_start = _local_bound(parent, "start")
-    rule = validate_recurrence(old[0][6:], old_start)
+    rule = provider_rule(old[0][6:], old_start)
     if "new_rrule" in values:
         return ["RRULE:" + validate_recurrence(values["new_rrule"], new_start)]
     parts = dict(part.split("=", 1) for part in rule.split(";"))
@@ -169,7 +179,7 @@ def split_rules(parent, pivot, prior_count, values, start):
     old = parent.get("recurrence", [])
     if len(old) != 1 or not old[0].startswith("RRULE:"):
         raise ValueError("Összetett ismétlődési szabály nem választható ketté")
-    rule = validate_recurrence(old[0][6:], base)
+    rule = provider_rule(old[0][6:], base)
     parts = dict(p.split("=", 1) for p in rule.split(";"))
     if prior_count < 1:
         raise ValueError("Az első alkalomtól a teljes sorozat módosítandó")
@@ -226,6 +236,63 @@ async def refresh_result(entity):
         return False
 
 
+def recurrence_signature(rules, start):
+    """Normalize only the supported RRULE subset and equivalent defaults."""
+    if not isinstance(rules, list) or len(rules) != 1 or not rules[0].upper().startswith("RRULE:"):
+        raise ValueError("Nem támogatott ismétlődési válasz")
+    parsed = dict(p.split("=", 1) for p in provider_rule(rules[0][6:], start).split(";"))
+    parsed.setdefault("INTERVAL", "1")
+    if parsed["FREQ"] == "WEEKLY":
+        parsed.setdefault("BYDAY", ("MO","TU","WE","TH","FR","SA","SU")[start.weekday()])
+    return {k: ",".join(sorted(v.split(","))) for k, v in parsed.items()}
+
+
+def same_recurrence(actual, expected, start):
+    if actual == expected:
+        return True
+    try:
+        return recurrence_signature(actual, start) == recurrence_signature(expected, start)
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+async def verify_trimmed_series(request, parent_url, item, parent, old_rule, slots):
+    """Prove the old series has exactly its retained occurrences; no writes."""
+    base = _local_bound(parent, "start")
+    if (item.get("id") != parent["id"] or item.get("iCalUID") != parent["iCalUID"]
+            or item.get("status") == "cancelled" or item.get("summary", "") != parent.get("summary", "")
+            or _local_bound(item, "start") != base or _local_bound(item, "end") != _local_bound(parent, "end")):
+        raise ValueError("A régi sorozat azonossága eltér")
+    if same_recurrence(item.get("recurrence"), old_rule, base):
+        return
+    actual = recurrence_signature(item.get("recurrence"), base)
+    expected = recurrence_signature(old_rule, base)
+    if not ("COUNT" in actual or "UNTIL" in actual):
+        raise ValueError("A régi sorozat nem véges")
+    if "COUNT" in actual and int(actual["COUNT"]) != len(slots):
+        raise ValueError("A régi sorozat darabszáma eltér")
+    if {k:v for k,v in actual.items() if k not in ("COUNT", "UNTIL")} != {k:v for k,v in expected.items() if k not in ("COUNT", "UNTIL")}:
+        raise ValueError("A régi sorozat szabálya eltér")
+    found = set()
+    params = {"showDeleted":"true", "maxResults":2500}
+    for _ in range(10):
+        page = await request("GET", parent_url + "/instances", params=dict(params))
+        for occurrence in page.get("items", []):
+            original = _bound(occurrence.get("originalStartTime", {}))
+            if (occurrence.get("recurringEventId") != parent["id"] or original not in slots
+                    or occurrence.get("status") == "cancelled" or _bound(occurrence["start"]) != original
+                    or original in found):
+                raise ValueError("A régi sorozat alkalmai eltérnek")
+            found.add(original)
+        token = page.get("nextPageToken")
+        if not token:
+            if found != slots:
+                raise ValueError("A régi sorozat alkalmai hiányosak")
+            return
+        params["pageToken"] = token
+    raise ValueError("A régi sorozat ellenőrzése nem teljes")
+
+
 async def split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now):
     """Create the continuation first, then trim the original, never retry unknown writes."""
     pivot = _bound(instance["originalStartTime"])
@@ -267,26 +334,38 @@ async def split_google_series(request, url, entity, parent, instance, event, val
         body = continuation_body(parent, values, start, end, summary, new_rule)
         new_id = body["id"]
         reserve_calendar_write()
-        try:
-            created = await request("POST", url, json=body)
+        def verify_created(created):
             if (created.get("id") != new_id or created.get("status") == "cancelled"
                     or _bound(created["start"]) != start or _bound(created["end"]) != end
-                    or created.get("summary","") != summary or created.get("recurrence") != new_rule):
+                    or created.get("summary", "") != summary
+                    or not same_recurrence(created.get("recurrence"), new_rule, start)):
                 raise ValueError("A létrehozás visszaigazolása eltér")
-        except Exception:
-            await refresh_result(entity)
-            raise ValueError("Az új sorozat létrehozása nem igazolt. Az eredeti változatlan; ellenőrizd az esetleges új sorozatot, ne ismételd meg automatikusan.") from None
+        try:
+            verify_created(await request("POST", url, json=body))
+        except Exception as exc:
+            _LOGGER.warning("Calendar split: continuation POST unverified (%s); reading exact ID", type(exc).__name__)
+            try:
+                verify_created(await request("GET", url + "/" + quote(new_id, safe="")))
+            except Exception:
+                await refresh_result(entity)
+                raise ValueError("Az új sorozat létrehozása nem igazolt. Az eredeti változatlan; ellenőrizd az esetleges új sorozatot, ne ismételd meg automatikusan.") from None
     if new_id is None:
         reserve_calendar_write()
     try:
         trimmed = await request("PATCH", parent_url, headers={"If-Match":parent["etag"]}, json={"recurrence":old_rule})
-        if trimmed.get("id") != parent["id"] or trimmed.get("recurrence") != old_rule or trimmed.get("status") == "cancelled":
+        if (trimmed.get("id") != parent["id"] or trimmed.get("status") == "cancelled"
+                or not same_recurrence(trimmed.get("recurrence"), old_rule, base)):
             raise ValueError("A lezárás visszaigazolása eltér")
-    except Exception:
-        await refresh_result(entity)
-        if new_id:
-            raise ValueError("Részleges művelet: az új sorozat létrejött, a régi lezárása nem igazolt. Lehetnek duplikációk; ellenőrizd a naptárt, ne ismételd meg.") from None
-        raise ValueError("A jövőbeli alkalmak törlése nem igazolt; ellenőrizd a naptárt.") from None
+    except Exception as exc:
+        _LOGGER.warning("Calendar split: trim PATCH unverified (%s); reading exact parent", type(exc).__name__)
+        try:
+            current = await request("GET", parent_url)
+            await verify_trimmed_series(request, parent_url, current, parent, old_rule, slots)
+        except Exception:
+            await refresh_result(entity)
+            if new_id:
+                raise ValueError("Részleges művelet: az új sorozat létrejött, a régi lezárása nem igazolt. Lehetnek duplikációk; ellenőrizd a naptárt, ne ismételd meg.") from None
+            raise ValueError("A jövőbeli alkalmak törlése nem igazolt; ellenőrizd a naptárt.") from None
     synced = await refresh_result(entity)
     return {"status":"deleted" if new_id is None else "updated", "scope":"following",
             "title":summary, "start":start.isoformat(), "end":end.isoformat(),
@@ -315,11 +394,13 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
         async with session.request(method, address, headers=headers,
                                    timeout=ClientTimeout(total=20), allow_redirects=False, **kwargs) as response:
             if response.status == 412:
+                _LOGGER.warning("Calendar Google %s: HTTP 412", method)
                 raise ValueError("Az esemény időközben megváltozott; kérdezd le újra")
             if method == "DELETE" and response.status == 204:
                 return None
             if response.status != 200 and not (method == "POST" and response.status == 201):
-                raise ValueError("A Google Naptár nem igazolta a műveletet")
+                _LOGGER.warning("Calendar Google %s: HTTP %s", method, response.status)
+                raise ValueError(f"A Google Naptár nem igazolta a műveletet (HTTP {response.status})")
             return await response.json()
     if recurring:
         # HA Google calendar maps CalendarEvent.recurrence_id to Google event.id,
@@ -372,9 +453,17 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             if _bound(instance["originalStartTime"]) != event.start:
                 raise ValueError("Az átütemezéshez változatlan eredeti alkalom szükséges")
             if scope == "following":
-                return await split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now)
+                pivot = _bound(instance["originalStartTime"])
+                base = _local_bound(parent, "start")
+                if pivot < base or (pivot < now if isinstance(pivot, datetime) else pivot < now.date()):
+                    raise ValueError("A kettéválasztás kezdete nem lehet múltbeli vagy a sorozat előtti")
+                if pivot > base:
+                    return await split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now)
+                # Following from the first original slot is the entire selected parent.
+                scope = "series"
             start, end = series_update_bounds(parent, event, values, start, end)
-            expected_recurrence = series_rule(parent, values, start)
+            expected_recurrence = (series_rule(parent, values, start)
+                if any(k in values for k in ("new_start", "new_end", "new_rrule")) else parent["recurrence"])
         else:
             start, end = _bound(item["start"]), _bound(item["end"])
             expected_recurrence = item.get("recurrence")
@@ -407,7 +496,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if (updated.get("id") != item["id"] or updated.get("status") == "cancelled"
             or _bound(updated["start"]) != start or _bound(updated["end"]) != end
             or updated.get("summary", "") != summary
-            or (scope == "series" and updated.get("recurrence") != expected_recurrence)
+            or (scope == "series" and not same_recurrence(updated.get("recurrence"), expected_recurrence, start))
             or (recurring and scope == "single" and (updated.get("recurringEventId") != item.get("recurringEventId")
                 or _bound(updated.get("originalStartTime", {})) != _bound(item["originalStartTime"])))
             or ("location" in body and updated.get("location", "") != body["location"])):
