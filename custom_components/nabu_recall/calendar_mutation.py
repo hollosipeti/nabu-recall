@@ -20,6 +20,7 @@ def require_series_delete_confirmation(hass, calendar_id, item):
     turn = calendar_turn.get()
     if not turn or not turn.get('conversation_id') or hass is None:
         raise ValueError('A sorozat törléséhez azonos beszélgetésben megerősítés szükséges')
+    ensure_calendar_write_allowed()
     text = normalize_title(calendar_user_text.get() or '')
     title = normalize_title(item.get('summary', ''))
     key = (turn['conversation_id'], turn.get('user_id'), turn.get('device_id'))
@@ -36,14 +37,32 @@ def require_series_delete_confirmation(hass, calendar_id, item):
     if not title:
         raise ValueError('A sorozat címe hiányzik')
     pending[key] = (now + 120, expected)
+    block_calendar_write()
     raise ValueError(f'A teljes {item["summary"]} sorozat törléséhez két percen belül mondd: Megerősítem, töröld a teljes {item["summary"]} sorozatot a naptárból!')
 
 
-def reserve_calendar_write():
+def ensure_calendar_write_allowed(operation=None):
+    """Keep one logical operation per turn; allow only pre-write corrections."""
+    turn = calendar_turn.get()
+    if turn is None:
+        return
+    if turn.get('write_blocked') or turn.get('write_attempted'):
+        raise ValueError('Ebben a kérésben további naptárírás nem engedélyezett')
+    if operation is not None:
+        if turn.setdefault('write_operation', operation) != operation:
+            raise ValueError('A kért naptárművelet nem változtatható meg ugyanabban a kérésben')
+
+
+def block_calendar_write():
     turn = calendar_turn.get()
     if turn is not None:
-        if turn.get('write_attempted'):
-            raise ValueError('Egy kérésben csak egy naptárírás engedélyezett')
+        turn['write_blocked'] = True
+
+
+def reserve_calendar_write():
+    ensure_calendar_write_allowed()
+    turn = calendar_turn.get()
+    if turn is not None:
         turn['write_attempted'] = True
 
 
@@ -175,6 +194,7 @@ def validate_recurrence(rule, start):
 
 
 async def edit_event(hass, entity, values, now, google=None):
+    ensure_calendar_write_allowed(values.get('action'))
     scope = values.get('scope', 'single')
     text = normalize_title(calendar_user_text.get() or '')
     series_requested = bool(re.search(r'\b(?:osszes|teljes|egesz|minden alkalom|valamennyi)\b', text))
@@ -195,6 +215,7 @@ async def edit_event(hass, entity, values, now, google=None):
             and normalize_title(values.get('title', ''))):
         scope = values['scope'] = 'following'
     if scope != requested_scope:
+        block_calendar_write()
         raise ValueError('Pontosítsd: egy alkalom, ettől az alkalomtól, vagy a teljes sorozat?')
     if scope == 'following' and split_day is not None and iso_day(values["date"]) != split_day:
         raise ValueError('A sorozat kettéválasztásának dátuma eltér a kérésben megadott naptól')
