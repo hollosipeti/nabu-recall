@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window, resolve_day
 from .calendar_ranges import all_day_bounds, title_matches
-from .calendar_mutation import edit_event, reserve_calendar_write, calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text
+from .calendar_mutation import edit_event, ensure_calendar_write_allowed, reserve_calendar_write, calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text
 from .google_calendar import google_target
 
 _LOGGER = logging.getLogger(__name__)
@@ -123,6 +123,7 @@ class EditCalendarTool(Tool):
     async def async_call(self, hass, tool_input, llm_context):
         try:
             values = self.parameters(tool_input.tool_args)
+            ensure_calendar_write_allowed(values["action"])
             calendars = available_calendars(hass, llm_context, self.entity_id)
             target = select_calendar(calendars, values["calendar"])
             info = calendars[target]
@@ -291,6 +292,7 @@ class CreateCalendarTool(Tool):
                          llm_context: LLMContext) -> ToolResult:
         try:
             values = self.parameters(tool_input.tool_args)
+            ensure_calendar_write_allowed("create")
             title = values["title"].strip()
             if not title:
                 raise ValueError("Hiányzó eseménynév")
