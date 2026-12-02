@@ -40,6 +40,9 @@ def calendar_write_error(contents):
     failed = [r for r in results if getattr(r, "error", False)]
     if not failed:
         return None
+    # Only errors before the one verified mutation can be superseded.
+    if results and not getattr(results[-1], "error", True):
+        return None
     data = getattr(failed[0], "data", {})
     message = data.get("error") if isinstance(data, dict) else None
     message = message if isinstance(message, str) and message else "A naptári művelet nem igazolt."
