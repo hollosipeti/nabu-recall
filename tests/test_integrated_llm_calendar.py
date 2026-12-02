@@ -595,5 +595,119 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             calendar_user_text.reset(utterance)
             calendar_turn.reset(turn)
 
+
+    async def test_beta9_january_multiple_calendars_and_adjacent_spillover(self):
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        self.states.append(SimpleNamespace(entity_id="calendar.second", name="Másik", state="off", attributes={"supported_features":1}))
+        self.hass.exposed.add("calendar.second")
+        async def read(domain, service, data, **kwargs):
+            self.services.calls.append((domain,service,data,kwargs))
+            return {"calendar.test":{"events":[
+                {"summary":"Decemberi próba","start":"2026-12-03T10:00:00+01:00","end":"2026-12-03T11:00:00+01:00"},
+                {"summary":"Recall januári teszt","start":"2027-01-07T10:00:00+01:00","end":"2027-01-07T11:00:00+01:00"},
+                {"summary":"Februári próba","start":"2027-02-01","end":"2027-02-02"}]},
+                "calendar.second":{"events":[{"summary":"Vízóra","start":"2027-01-10","end":"2027-01-14"}]}}
+        self.services.async_call=read
+        now=datetime(2026,12,2,16,21,tzinfo=TZ)
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            text=await direct_agenda(self.hass,self.entry,SimpleNamespace(text="Milyen programjaink vannak januárban?",context=None))
+        self.assertIn("2027. január 7.",text)
+        self.assertIn("január 13.",text)
+        self.assertIn("Vízóra",text)
+        self.assertNotIn("Decemberi próba",text)
+        self.assertNotIn("Februári próba",text)
+        sent=self.services.calls[-1][2]
+        self.assertEqual(set(sent["entity_id"]),{"calendar.test","calendar.second"})
+        self.assertEqual(sent["start_date_time"],"2027-01-01T00:00:00+01:00")
+        self.assertEqual(sent["end_date_time"],"2027-02-01T00:00:00+01:00")
+
+    async def test_beta9_named_single_event_fresh_search_and_empty_after_delete(self):
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from unittest.mock import AsyncMock
+        read=AsyncMock(return_value={"calendar.test":{"events":[
+            {"summary":"Próba","start":"2026-12-03T18:00:00+01:00","end":"2026-12-03T19:00:00+01:00"},
+            {"summary":"Más esemény","start":"2026-12-03T17:00:00+01:00","end":"2026-12-03T18:00:00+01:00"}]}})
+        self.services.async_call=read
+        now=datetime(2026,12,2,16,22,tzinfo=TZ)
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            result=await direct_agenda(self.hass,self.entry,SimpleNamespace(text="Mikor lesz a próba esemény?",context=None))
+            self.assertIn("18:00",result)
+            self.assertNotIn("Más esemény",result)
+            read.return_value={"calendar.test":{"events":[]}}
+            result=await direct_agenda(self.hass,self.entry,SimpleNamespace(text="Van még próba nevű esemény a naptárban?",context=None))
+            self.assertIn("0 találat",result)
+        self.assertEqual(read.await_count,2)
+
+    async def test_beta9_bad_month_result_rejected_not_paraphrased(self):
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from unittest.mock import AsyncMock
+        wrong=self.library.ToolResult(data={"period":"next","title_filter":None,"events":[],"event_count":0})
+        with patch.object(self.library.QueryCalendarTool,"async_call",new_callable=AsyncMock,return_value=wrong):
+            text=await direct_agenda(self.hass,self.entry,SimpleNamespace(text="Milyen programjaink vannak januárban?",context=None))
+        self.assertEqual(text,"A naptárat most nem sikerült lekérdezni.")
+    async def test_beta9_full_create_move_query_delete_roundtrip(self):
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        from unittest.mock import AsyncMock
+        stored = {}
+        now = datetime(2026,12,2,16,21,tzinfo=TZ)
+        async def service(domain, action, payload, **kwargs):
+            self.services.calls.append((domain,action,payload,kwargs))
+            if action == "create_event":
+                self.assertFalse(stored)
+                stored["id"] = SimpleNamespace(uid="id",summary=payload["summary"],
+                    start=datetime.fromisoformat(payload["start_date_time"]),
+                    end=datetime.fromisoformat(payload["end_date_time"]),
+                    recurrence_id=None,rrule=None,description=None,location=None)
+            elif action == "get_events":
+                return {"calendar.test":{"events":[{"summary":e.summary,"start":e.start.isoformat(),
+                    "end":e.end.isoformat()} for e in stored.values()]}}
+            else:
+                self.fail("unexpected service")
+        async def get_events(hass,start,end):
+            return [e for e in stored.values() if e.start < end and e.end > start]
+        async def update(uid,payload,recurrence_id=None):
+            e=stored[uid]
+            e.summary=payload["summary"]
+            e.start=payload["dtstart"]
+            e.end=payload["dtend"]
+        async def delete(uid,recurrence_id=None):
+            del stored[uid]
+        entity=SimpleNamespace(supported_features=7,async_get_events=AsyncMock(side_effect=get_events),
+            async_update_event=AsyncMock(side_effect=update),async_delete_event=AsyncMock(side_effect=delete))
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        self.states[0].attributes["supported_features"]=7
+        self.services.async_call=service
+        async def turn(tool,args,text):
+            state=calendar_turn.set({})
+            utterance=calendar_user_text.set(text)
+            try:
+                return await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+            finally:
+                calendar_user_text.reset(utterance)
+                calendar_turn.reset(state)
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            tools=self.get_tools().tools
+            created=await turn(tools[1],{"title":"Próba","date":"holnap","start_hour":17,"duration_minutes":60},
+                "Írd be a naptárba holnap délután 5 órára, hogy próba, egyórás időtartammal!")
+            self.assertFalse(created.error,created.data)
+            edit={"action":"update","calendar":"calendar.test","title":"Próba","date":"2026-12-03",
+                "original_start":"17:00","new_start":"18:00"}
+            moved=await turn(tools[2],edit,"Tedd át a holnapi próba eseményt este 6 órára!")
+            self.assertFalse(moved.error,moved.data)
+            self.assertEqual(stored["id"].start.hour,18)
+            self.assertEqual(stored["id"].end.hour,19)
+            text=await direct_agenda(self.hass,self.entry,SimpleNamespace(text="Mikor lesz a próba esemény?",context=None))
+            self.assertIn("18:00 – 19:00",text)
+            removed=await turn(tools[2],{"action":"delete","calendar":"calendar.test","title":"Próba","date":"2026-12-03"},
+                "Töröld a holnapi próba eseményt!")
+            self.assertFalse(removed.error,removed.data)
+            text=await direct_agenda(self.hass,self.entry,SimpleNamespace(text="Van még próba nevű esemény a naptárban?",context=None))
+            self.assertIn("0 találat",text)
+            self.assertFalse(stored)
+        entity.async_update_event.assert_awaited_once()
+        entity.async_delete_event.assert_awaited_once()
+        self.assertEqual(sum(call[1]=="create_event" for call in self.services.calls),1)
+
 if __name__ == "__main__":
     unittest.main()
