@@ -1,3 +1,10 @@
+## 3.2.0-alpha.1 — kísérleti HA-integráció
+
+- Közös CalendarEngine, változatlan eszköznevek és memória.
+- Egyértelmű esemény esetén automatikus naptárválasztás.
+- Opt-in Google egyedi eseménylétrehozás: egy POST, bizonytalan eredménynél pontos ID szerinti GET.
+- Ismétlődő létrehozás és natív HA műveletek korábbi útvonala megmarad.
+
 ## 3.1.0-beta.9 — HA-integráció
 
 - Havi és név szerinti naptárlekérdezések bővített magyar nyelvi felismerése.
