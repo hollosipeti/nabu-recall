@@ -1,3 +1,9 @@
+## 3.1.0-beta.6 — HA-integráció
+
+- Telepítő engedélyezett beta ágai és verzióellenőrző tesztek frissítve.
+- A naptári period sémaparaméter opcionális, egyértelmű hiányzó érték normalizálása az eszközben. Két további eszközszintű regressziós teszt.
+- APP és AI-utasítások tulajdonjoga változatlan.
+
 ## 3.1.0-beta.5 — HA-integráció, fejlesztési ág
 
 - A hiányzó naptári `period` paraméter egyértelmű dátum, teljes tartomány vagy cím alapján normalizálható.
