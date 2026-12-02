@@ -182,7 +182,17 @@ class QueryCalendarTool(Tool):
     async def async_call(self, hass: HomeAssistant, tool_input: ToolInput,
                          llm_context: LLMContext) -> ToolResult:
         try:
-            values = self.parameters(tool_input.tool_args)
+            raw = dict(tool_input.tool_args)
+            if "period" not in raw:
+                if raw.get("date") and not (raw.get("start_date") or raw.get("last_day_inclusive")):
+                    raw["period"] = "day"
+                elif raw.get("start_date") and raw.get("last_day_inclusive") and not raw.get("date"):
+                    raw["period"] = "range"
+                elif raw.get("title") and not any(raw.get(k) for k in ("date", "start_date", "last_day_inclusive")):
+                    raw["period"] = "search"
+                else:
+                    raise ValueError("Hiányzó vagy nem egyértelmű lekérdezési időszak")
+            values = self.parameters(raw)
             period = values["period"]
             calendars = available_calendars(hass, llm_context, self.entity_id)
             if period == "calendars":
