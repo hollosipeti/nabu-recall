@@ -18,8 +18,6 @@
 - **Friss naptári adatok:** egyértelmű magyar napirendi kérdéseknél közvetlen, AI nélküli lekérdezés, összetett kéréseknél a meglévő OpenAI ügynök eszközei.
 - **Írási biztonság:** friss azonosítás, naptárankénti zárolás, egy kéréshez egy logikai írási művelet, ETag-alapú Google módosítások, bizonytalan létrehozás és sorozatkettéválasztás után célzott visszaolvasás. Nincs vak automatikus újraírás; részleges tranzakció továbbra is lehetséges, amelyet a rendszer jelez.
 
-A 3.2.0 a 2026. december 2-án élesben kipróbált 3.2.0-alpha.2 futási kódjára épül. Az APP és az adatbázis az alpha.2-höz képest nem változik. A célzott sorozatkezelési tesztek és az általános regresszió a fejlesztői felhasználói tesztelés szerint sikeresek voltak, egy nem létező helyiség hibás AI-azonosítását kivéve. Ez nem jelent minden HA-verzióra vagy naptárproviderre kiterjedő tanúsítást.
-
 ## Dokumentáció
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
