@@ -1,3 +1,9 @@
+## 3.1.0-beta.8 — HA-integráció
+
+- Egy kéréshez egy művelettípus; a hibás paraméterek korrigálhatók, más műveletre váltás nem engedélyezett.
+- Hatókör-eltérés és hiányzó sorozattörlési megerősítés után további írás tiltott ugyanabban a kérésben.
+- Az írási foglalás továbbra is közvetlenül a tényleges módosítás előtt történik.
+
 ## 3.1.0-beta.7 — HA-integráció
 
 - Egyértelmű helyi időpontok normalizálása az esemény módosításakor; óraátállítási bizonytalanság elutasítása.
