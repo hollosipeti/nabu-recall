@@ -421,3 +421,44 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     return {"status": "updated", "scope": scope, "title": summary, "start": start.isoformat(),
             "end": end.isoformat(), "provider": "google",
             "ha_sync_confirmed": synced}
+
+
+async def create_google_event(hass, target, title, start, end):
+    """One single-event insert, with exact-ID readback on uncertain outcome."""
+    from aiohttp import ClientTimeout
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    from .calendar_mutation import reserve_calendar_write
+    entity, auth, calendar_id = target
+    event_id = uuid4().hex
+    url = _BASE + quote(calendar_id, safe="") + "/events"
+    def bound(value):
+        return {"dateTime": value.isoformat()} if isinstance(value, datetime) else {"date": value.isoformat()}
+    body = {"id": event_id, "summary": title, "start": bound(start), "end": bound(end)}
+    session = async_get_clientsession(hass)
+    async def request(method, address, **kwargs):
+        headers = {"Authorization": "Bearer " + await auth.async_get_access_token()}
+        async with session.request(method, address, headers=headers,
+                timeout=ClientTimeout(total=20), allow_redirects=False, **kwargs) as response:
+            if response.status not in (200, 201):
+                raise ValueError("A Google Naptár nem igazolta a létrehozást")
+            return await response.json()
+    def verify(item):
+        if (item.get("id") != event_id or item.get("summary") != title
+                or item.get("status") != "confirmed" or item.get("recurrence")
+                or item.get("recurringEventId") or item.get("eventType", "default") != "default"
+                or _bound(item["start"]) != start or _bound(item["end"]) != end):
+            raise ValueError("A létrehozás visszaigazolása eltér")
+    reserve_calendar_write()
+    recovered = False
+    try:
+        verify(await request("POST", url, json=body))
+    except Exception:
+        try:
+            verify(await request("GET", url + "/" + quote(event_id, safe="")))
+            recovered = True
+        except Exception:
+            await refresh_result(entity)
+            raise ValueError("A létrehozás nem igazolt; ellenőrizd a naptárt, ne ismételd meg automatikusan.") from None
+    synced = await refresh_result(entity)
+    return {"status": "created", "provider": "google", "event_id": event_id,
+            "recovered_by_readback": recovered, "ha_sync_confirmed": synced}
