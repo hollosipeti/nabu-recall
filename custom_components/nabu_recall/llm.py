@@ -94,10 +94,10 @@ class EditCalendarTool(Tool):
     title = "Modify or delete one existing calendar event"
     description = (
         "Only for an explicit edit or delete request. Supply the exact original title, "
-        "calendar and original ISO day from a fresh query. Ambiguous matches are rejected. "
+        "calendar and original ISO day from a fresh query. Omit original_start when the title and day identify one event; never use the destination time as original_start. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. For a split without a user-requested recurrence change omit new_rrule: the backend derives the remaining COUNT from the real parent, not query results. Hungarian date phrases like december 24-től kezdve indicate following scope. Never retry a partially completed split. A series deletion requires the user to repeat the confirmation phrase in the same conversation. Never retry a rejected write in the same turn. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. For a split without a user-requested recurrence change omit new_rrule: the backend derives the remaining COUNT from the real parent, not query results. Hungarian date phrases like december 24-től kezdve indicate following scope. Never retry a partially completed split. A series deletion requires the user to repeat the confirmation phrase in the same conversation. A rejected pre-write validation may be corrected once using fresh data; never retry a write with an unknown outcome. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
@@ -122,7 +122,6 @@ class EditCalendarTool(Tool):
 
     async def async_call(self, hass, tool_input, llm_context):
         try:
-            reserve_calendar_write()
             values = self.parameters(tool_input.tool_args)
             calendars = available_calendars(hass, llm_context, self.entity_id)
             target = select_calendar(calendars, values["calendar"])
@@ -291,7 +290,6 @@ class CreateCalendarTool(Tool):
     async def async_call(self, hass: HomeAssistant, tool_input: ToolInput,
                          llm_context: LLMContext) -> ToolResult:
         try:
-            reserve_calendar_write()
             values = self.parameters(tool_input.tool_args)
             title = values["title"].strip()
             if not title:
@@ -355,9 +353,11 @@ class CreateCalendarTool(Tool):
                     rule = validate_recurrence(rule, start)
                     event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule})
                     entity.async_set_context(llm_context.context)
+                    reserve_calendar_write()
                     await entity.async_create_event(**event)
                     actual["rrule"] = rule
                 else:
+                    reserve_calendar_write()
                     await hass.services.async_call(
                         "calendar", "create_event", payload,
                         blocking=True, context=llm_context.context,
