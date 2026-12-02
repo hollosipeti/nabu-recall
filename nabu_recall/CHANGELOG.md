@@ -1,3 +1,12 @@
+## 3.1.0-beta.5 — HA-integráció, fejlesztési ág
+
+- A hiányzó naptári `period` paraméter egyértelmű dátum, teljes tartomány vagy cím alapján normalizálható.
+- Konkrét nap és önálló név szerinti eseménykeresés közvetlen, friss lekérdezéssel; nevesített kéthónapos keresés támogatása.
+- Dátummal azonosított naptári eseményművelet elkülönítése a memóriaműveletektől, bővített frissesség-ellenőrzés.
+- Öt új offline regressziós teszt; futtatási eredmény még nem igazolt.
+- APP, adatbázis, Google Calendar írási mechanizmus és HA OpenAI Instructions változatlan. A naptári és Nabu-specifikus AI-utasítások továbbra is a repóban vannak.
+- Éles HA-ellenőrzés szükséges. Visszaállítási alap: `beta-3.1.0-4-baseline`.
+
 ## 3.0.1
 
 Közvetlen, friss lekérdezés többhetes időszakokra és további természetes napirendi kérdésekre. Egyértelmű heti STT-hibák kezelése kizárólag naptári összefüggésben. Pontosabb saját naptáreszköz-utasítások, beszélgetésre korlátozott natív naptáreszköz-szűrés és friss lekérdezés ellenőrzése egyértelmű naptárkérdéseknél. A naptári írás, törlés és a memóriatárolás változatlan. Éles ellenőrzés szükséges.
