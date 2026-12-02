@@ -136,6 +136,19 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.entry.options = {"calendar_entity": "calendar.test"}
         self.assertEqual(len(self.get_tools().tools), 2)
 
+    async def test_date_only_query_normalized(self):
+        tool = self.get_tools().tools[0]
+        result = await tool.async_call(self.hass, SimpleNamespace(tool_args={"date":"2026-11-28"}), self.ctx)
+        self.assertFalse(result.error)
+        self.assertEqual(result.data["period"], "day")
+        self.assertEqual(result.data["event_count"], 1)
+
+    async def test_missing_period_ambiguous_rejected(self):
+        tool = self.get_tools().tools[0]
+        result = await tool.async_call(self.hass, SimpleNamespace(tool_args={"start_date":"2026-11-28"}), self.ctx)
+        self.assertTrue(result.error)
+        self.assertFalse(self.services.calls)
+
     async def test_weekend_read_filters_friday_all_day(self):
         tool = self.get_tools().tools[0]
         result = await tool.async_call(
