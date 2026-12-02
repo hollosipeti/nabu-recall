@@ -709,5 +709,168 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         entity.async_delete_event.assert_awaited_once()
         self.assertEqual(sum(call[1]=="create_event" for call in self.services.calls),1)
 
+
+    def setup_auto_edit(self):
+        """Two exposed calendars, one matching event, one empty by default."""
+        from unittest.mock import AsyncMock
+        now = datetime(2026, 12, 2, 16, tzinfo=TZ)
+        start = datetime(2026, 12, 3, 10, tzinfo=TZ)
+        event = SimpleNamespace(uid="event-one", summary="Próba", start=start,
+            end=start.replace(hour=11), recurrence_id=None, rrule=None)
+        self.states[0].attributes["supported_features"] = 7
+        self.states.append(SimpleNamespace(entity_id="calendar.second", name="Másik", state="off", attributes={"supported_features":7}))
+        self.hass.exposed.add("calendar.second")
+        empty = SimpleNamespace(supported_features=7, async_get_events=AsyncMock(return_value=[]),
+            async_update_event=AsyncMock(), async_delete_event=AsyncMock())
+        match = SimpleNamespace(supported_features=7, async_get_events=AsyncMock(return_value=[event]),
+            async_update_event=AsyncMock(), async_delete_event=AsyncMock())
+        self.hass.data["calendar"] = SimpleNamespace(get_entity={"calendar.test":empty,"calendar.second":match}.get)
+        return now,event,empty,match
+
+    async def auto_edit_call(self, now, args, text="Töröld a holnapi Próba eseményt!", retry=None):
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set(text)
+        tool=self.library.EditCalendarTool("calendar.test")
+        try:
+            with patch.object(self.library.dt_util,"now",return_value=now):
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                if retry is not None:
+                    second=await tool.async_call(self.hass,SimpleNamespace(tool_args=retry),self.ctx)
+                    self.assertTrue(second.error,second.data)
+                return result
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
+    async def test_engine_auto_delete_unique_other_calendar_and_blocks_second_write(self):
+        now,event,empty,match=self.setup_auto_edit()
+        args={"action":"delete","title":"Próba","date":"holnapi"}
+        result=await self.auto_edit_call(now,args,retry={**args,"calendar":"calendar.second"})
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(result.data["calendar"],"calendar.second")
+        match.async_delete_event.assert_awaited_once_with(event.uid,recurrence_id=None)
+        empty.async_delete_event.assert_not_awaited()
+        self.assertEqual(empty.async_get_events.await_count,1)
+        self.assertEqual(match.async_get_events.await_count,2)
+
+    async def test_engine_auto_move_preserves_duration(self):
+        now,event,empty,match=self.setup_auto_edit()
+        result=await self.auto_edit_call(now,{"action":"update","title":"Próba","date":"holnap","new_start":"15:00"},
+            "Tedd át a holnapi Próba eseményt délután három órára!")
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(result.data["start"],"2026-12-03T15:00:00+01:00")
+        self.assertEqual(result.data["end"],"2026-12-03T16:00:00+01:00")
+        match.async_update_event.assert_awaited_once()
+        empty.async_update_event.assert_not_awaited()
+
+    async def test_engine_ambiguous_calendars_block_retry(self):
+        now,event,empty,match=self.setup_auto_edit()
+        empty.async_get_events.return_value=[SimpleNamespace(**{**vars(event),"uid":"event-two"})]
+        args={"action":"delete","title":"Próba","date":"holnap"}
+        result=await self.auto_edit_call(now,args,retry={**args,"calendar":"calendar.second"})
+        self.assertTrue(result.error,result.data)
+        match.async_delete_event.assert_not_awaited()
+        empty.async_delete_event.assert_not_awaited()
+
+    async def test_engine_explicit_time_disambiguates_across_calendars(self):
+        now,event,empty,match=self.setup_auto_edit()
+        empty.async_get_events.return_value=[SimpleNamespace(**{**vars(event),"uid":"event-two","start":event.start.replace(hour=12),"end":event.end.replace(hour=13)})]
+        args={"action":"delete","title":"Próba","date":"holnap","original_start":"10:00"}
+        result=await self.auto_edit_call(now,args,"Töröld a holnap 10 órakor kezdődő Próba eseményt!")
+        self.assertFalse(result.error,result.data)
+        match.async_delete_event.assert_awaited_once()
+        empty.async_delete_event.assert_not_awaited()
+
+    async def test_engine_invented_time_does_not_disambiguate(self):
+        now,event,empty,match=self.setup_auto_edit()
+        empty.async_get_events.return_value=[SimpleNamespace(**{**vars(event),"uid":"event-two","start":event.start.replace(hour=12),"end":event.end.replace(hour=13)})]
+        args={"action":"delete","title":"Próba","date":"holnap","original_start":"10:00"}
+        result=await self.auto_edit_call(now,args)
+        self.assertTrue(result.error,result.data)
+        match.async_delete_event.assert_not_awaited()
+        empty.async_delete_event.assert_not_awaited()
+
+    async def test_engine_unavailable_or_failed_calendar_prevents_automatic_write(self):
+        now,event,empty,match=self.setup_auto_edit()
+        args={"action":"delete","title":"Próba","date":"holnap"}
+        self.states[0].state="unavailable"
+        result=await self.auto_edit_call(now,args,retry={**args,"calendar":"calendar.second"})
+        self.assertTrue(result.error,result.data)
+        match.async_get_events.assert_not_awaited()
+        self.states[0].state="off"
+        empty.async_get_events.side_effect=RuntimeError("Calendar offline")
+        result=await self.auto_edit_call(now,args,retry={**args,"calendar":"calendar.second"})
+        self.assertTrue(result.error,result.data)
+        match.async_delete_event.assert_not_awaited()
+
+    async def test_engine_rechecks_selected_identity(self):
+        now,event,empty,match=self.setup_auto_edit()
+        match.async_get_events.side_effect=[[event],[SimpleNamespace(**{**vars(event),"uid":"replacement"})]]
+        result=await self.auto_edit_call(now,{"action":"delete","title":"Próba","date":"holnap"})
+        self.assertTrue(result.error,result.data)
+        self.assertIn("megváltozott",result.data["error"])
+        match.async_delete_event.assert_not_awaited()
+
+    async def test_engine_no_automatic_write_when_title_not_in_utterance(self):
+        now,event,empty,match=self.setup_auto_edit()
+        result=await self.auto_edit_call(now,{"action":"delete","title":"Próba","date":"holnap"},"Töröld a holnapi másik eseményt!")
+        self.assertTrue(result.error,result.data)
+        match.async_get_events.assert_not_awaited()
+        match.async_delete_event.assert_not_awaited()
+
+    async def test_engine_read_only_target_not_bypassed(self):
+        now,event,empty,match=self.setup_auto_edit()
+        match.supported_features=0
+        result=await self.auto_edit_call(now,{"action":"delete","title":"Próba","date":"holnap"})
+        self.assertTrue(result.error,result.data)
+        match.async_delete_event.assert_not_awaited()
+        empty.async_delete_event.assert_not_awaited()
+
+    async def test_engine_unexposed_calendar_not_searched(self):
+        now,event,empty,match=self.setup_auto_edit()
+        self.hass.exposed.clear()
+        result=await self.auto_edit_call(now,{"action":"delete","title":"Próba","date":"holnap"})
+        self.assertTrue(result.error,result.data)
+        match.async_get_events.assert_not_awaited()
+        match.async_delete_event.assert_not_awaited()
+
+    async def test_engine_read_and_control_permissions_enforced(self):
+        from unittest.mock import AsyncMock
+        now,event,empty,match=self.setup_auto_edit()
+        module=ModuleType("homeassistant.auth.permissions.const")
+        module.POLICY_CONTROL="control"
+        module.POLICY_READ="read"
+        self.ctx.context=SimpleNamespace(user_id="fictional-user")
+        for denied in (("calendar.test","read"),("calendar.second","control")):
+            self.hass.auth=SimpleNamespace(async_get_user=AsyncMock(return_value=SimpleNamespace(
+                permissions=SimpleNamespace(check_entity=lambda eid,policy:(eid,policy)!=denied))))
+            with patch.dict(sys.modules,{module.__name__:module}):
+                result=await self.auto_edit_call(now,{"action":"delete","title":"Próba","date":"holnap"})
+                self.assertTrue(result.error,result.data)
+            match.async_delete_event.assert_not_awaited()
+
+    async def test_engine_opt_in_google_create_and_no_native_duplicate(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package import calendar_engine
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        now=datetime(2026,12,2,16,tzinfo=TZ)
+        tool=self.library.CreateCalendarTool("calendar.test",True)
+        args={"title":"Próba","date":"holnap","start_hour":17,"duration_minutes":60}
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("Írd be holnap 17 órára a Próba eseményt a naptárba!")
+        try:
+            with patch.object(self.library.dt_util,"now",return_value=now), patch.object(self.library,"google_target",return_value=(object(),object(),"g")), patch.object(calendar_engine,"create_google_event",new_callable=AsyncMock,return_value={"status":"created","provider":"google"}) as backend:
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertFalse(result.error,result.data)
+                self.assertEqual(result.data["provider"],"google")
+                backend.assert_awaited_once()
+                self.assertEqual(backend.call_args.args[3].hour,17)
+                self.assertEqual(backend.call_args.args[4].hour,18)
+                self.assertEqual(self.services.calls,[])
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
 if __name__ == "__main__":
     unittest.main()
