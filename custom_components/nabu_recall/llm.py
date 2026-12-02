@@ -167,7 +167,7 @@ class QueryCalendarTool(Tool):
     annotations = _READ
     integration = _DOMAIN
     parameters = probatio.Schema({
-        probatio.Required("period"): probatio.In(
+        probatio.Optional("period"): probatio.In(
             ["today", "tomorrow", "weekend", "week", "next", "day", "next_week", "range", "search", "calendars", "upcoming"]),
         probatio.Optional("calendar"): str,
         probatio.Optional("date"): str,
