@@ -15,10 +15,14 @@ CALENDAR_DESTINATION = re.compile(
 def calendar_action(text):
     if not isinstance(text, str):
         return False
-    # An explicit "remember that..." is a memory fact even if it mentions a calendar.
-    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra))\b", text, re.I):
+    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
+        return False
+    if re.search(r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből)\b", text, re.I):
+        return False
+    if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", text, re.I):
         return False
     return bool(CALENDAR_DESTINATION.search(text))
+
 
 def operation_kind(text):
     if not isinstance(text, str) or len(text) > 2000:
