@@ -1,3 +1,10 @@
+## 3.2.0-alpha.2 — kísérleti HA-integráció
+
+- Az első eredeti alkalomtól a kiválasztott sorozat közvetlen módosítása; teljes törlésnél a megerősítés megmarad.
+- Sorozatkettéválasztás: szemantikus RRULE-ellenőrzés, bizonytalan POST/PATCH után pontos ID szerinti GET, szükség esetén a véges régi sorozat alkalmainak ellenőrzése.
+- Nincs automatikus ismételt írás vagy bizonytalan visszagörgetés. HTTP-státusz naplózása azonosítók és személyes adatok nélkül.
+- Az APP és a memória változatlan.
+
 ## 3.2.0-alpha.1 — kísérleti HA-integráció
 
 - Közös CalendarEngine, változatlan eszköznevek és memória.
