@@ -66,6 +66,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.fresh = False
 
         self.calls = []
+        self.managed = []
         self.logged = []
         self.tasks = []
         self.context = (
@@ -110,6 +111,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     raise ConnectionError("simulated outage")
                 return parent.context
             async def manage(self, utterance, conversation_id):
+                parent.managed.append(utterance)
                 return {"status": "confirmed", "message": "Rendben."}
             async def log(self, user, assistant, cid):
                 parent.logged.append((user, assistant, cid))
@@ -140,7 +142,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "re": re, "Bridge": FakeBridge,
             "async_get_clientsession": lambda hass: None,
             "conversation": FakeConversation(),
-            "calendar_action": lambda text: False,
+            "calendar_action": __import__("test_calendar_routing").get_agent_calendar_action(),
             "extract_precise": extract_precise,
             "extract_current_preference": extract_current_preference,
             "compose_instructions": compose_instructions,
@@ -251,3 +253,12 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         result = await self.ask("Mikor lesz a következő körmös?")
         self.assertIn("nem kaptam ellenőrzött", extract_spoken_answer(result))
         self.assertEqual(len(self.calls),3)
+
+    async def test_holnapi_delete_never_reaches_memory_bridge(self):
+        await self.ask("Töröld a holnapi próba eseményt!")
+        self.assertEqual(self.managed, [])
+        self.assertEqual(len(self.calls), 1)
+        self.calls.clear()
+        await self.ask("Töröld a holnapi eseményről szóló emléket!")
+        self.assertEqual(len(self.managed), 1)
+        self.assertEqual(self.calls, [])
