@@ -67,7 +67,14 @@ def calendar_action(text):
         return False
     if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra))\b", text, re.I):
         return False
-    return bool(CALENDAR_DESTINATION.search(text))
+    if CALENDAR_DESTINATION.search(text):
+        return True
+    # A dated event or explicitly identified occurrence is not a memory target.
+    # Explicit memory references retain their existing handling.
+    if re.search(r"\b(?:emlék\w*|memóri\w*)\b", text, re.I):
+        return False
+    return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
+                and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|holnap|következő|sorozat\w*)\b", text, re.I))
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
