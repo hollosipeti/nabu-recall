@@ -67,8 +67,11 @@ def calendar_action(text):
         return False
     if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
         return False
-    # Explicit memory targets must not be reclassified just because they mention a date.
-    if re.search(r"\b(?:emlék(?:et|eket|re|ről|ben|ből|emet|eimet|einket)|memóri[áa]\w*)\b", text, re.I):
+    # Explicit memory destination or a memory object at the end of the
+    # command is distinct from a calendar event whose title contains "memória".
+    if re.search(r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből)\b", text, re.I):
+        return False
+    if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", text, re.I):
         return False
     if CALENDAR_DESTINATION.search(text):
         return True
