@@ -12,14 +12,11 @@
 
 ## Újdonságok a 3.2.0 fő kiadásban
 
-A 3.0.0 ALFA óta végzett beta és alpha fejlesztések összefoglalása:
-
+- **Google Calendar bővítés (opcionális):** egyedi események áthelyezése, átnevezése és törlése, ismétlődő események létrehozása, egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő sorozatrész kezelése.
 - **Calendar Engine:** közös végrehajtómotor a naptári olvasáshoz, létrehozáshoz és módosításhoz. Az AI értelmezi a természetes nyelvi kérést; a Python-réteg azonosítja az eseményt, ellenőrzi a paramétereket, jogosultságokat és végrehajtja a műveletet.
 - **Több naptár:** közös lekérdezés és egyértelmű eseménynél automatikus naptárválasztás. Bizonytalan vagy hiányos keresésnél nem történik automatikus módosítás.
-- **Friss naptári adatok:** egyértelmű magyar napirendi kérdéseknél közvetlen, AI nélküli lekérdezési gyorsút; összetett kéréseknél a meglévő OpenAI ügynök eszközei.
-- **Google Calendar bővítés (opcionális):** egyedi események áthelyezése, átnevezése és törlése, ismétlődő események létrehozása, egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő sorozatrész kezelése.
+- **Friss naptári adatok:** egyértelmű magyar napirendi kérdéseknél közvetlen, AI nélküli lekérdezés, összetett kéréseknél a meglévő OpenAI ügynök eszközei.
 - **Írási biztonság:** friss azonosítás, naptárankénti zárolás, egy kéréshez egy logikai írási művelet, ETag-alapú Google módosítások, bizonytalan létrehozás és sorozatkettéválasztás után célzott visszaolvasás. Nincs vak automatikus újraírás; részleges tranzakció továbbra is lehetséges, amelyet a rendszer jelez.
-- **Kettős memória:** a meglévő 45 napos forgó napló, tartós emlékek, SQLCipher-adatbázis és Web UI megmarad.
 
 A 3.2.0 a 2026. december 2-án élesben kipróbált 3.2.0-alpha.2 futási kódjára épül. Az APP és az adatbázis az alpha.2-höz képest nem változik. A célzott sorozatkezelési tesztek és az általános regresszió a fejlesztői felhasználói tesztelés szerint sikeresek voltak, egy nem létező helyiség hibás AI-azonosítását kivéve. Ez nem jelent minden HA-verzióra vagy naptárproviderre kiterjedő tanúsítást.
 
