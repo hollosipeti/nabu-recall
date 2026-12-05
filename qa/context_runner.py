@@ -77,7 +77,7 @@ def messages(case, composer=compose_instructions, profile="alpha2"):
     history = case["history"]
     if profile == "stable":
         history = [{**item, "content": "(no response)"}
-                   if item["role"] == "assistant" and "\\n[Verified memory operation" in item["content"]
+                   if item["role"] == "assistant" and "\n[Verified memory operation" in item["content"]
                    else item for item in history]
     return [{"role":"system","content":prompt}, *history,
             {"role":"user","content":case["query"]}]
