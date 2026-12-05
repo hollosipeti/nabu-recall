@@ -138,12 +138,6 @@ Nyisd meg egy másik lapon: **Beállítások → Alkalmazások → Nabu Recall �
 
 ![default](Pics/hostname.png)
 
-Az integráció `url` mezőjébe ezt írd:
-
-```text
-http://HOSTNAME:8765
-```
-
 A `HOSTNAME` szót cseréld ki **pontosan** a Nabu Recall alkalmazásnál kijelzett Hostname értékre. Például ha a Hostname `abc123-nabu-recall`, akkor a cím `http://abc123-nabu-recall:8765`. **Ez csak szemléltető példa, nem a te rendszered valós címe.**
 
 ### Token:
