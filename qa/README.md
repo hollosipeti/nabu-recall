@@ -18,4 +18,15 @@ A JSON jelentés commitot, modellt, ismétlést, esetazonosítót, elvárt és k
 
 Ez **szintetikus feleletválasztós upstream kontextusteszt**, nem teljes rendszerregresszió. Nem teszteli a retrieval, tanulás, HA ChatLog, naptár vagy eszközvezérlés tényleges működését. Az előzményeket és a visszakeresett adatot a fixture adja. Az eredmény nem használható önmagában a 99%-os éles pontosság igazolására. A 90 eset sablonvariáció, nem 90 független szemantikai kategória.
 
-A stabil összehasonlításhoz ugyanazt a teszteszközt és az adott verzió tényleges kontextusépítését kell használni; a mostani fixture az alpha.2 módosítási rekordját tartalmazza. A baseline adapter, teljes end-to-end harness és költségkeret még nincs kész. Ne tekintsük az API-hívási időt teljes Assist-válaszidőnek.
+A stabil összehasonlításhoz ugyanazt a teszteszközt és az adott verzió tényleges kontextusépítését kell használni; a mostani fixture az alpha.2 módosítási rekordját tartalmazza. A stabil fixture adapter elkészült; a teljes end-to-end harness és költségkeret még nincs kész. Ne tekintsük az API-hívási időt teljes Assist-válaszidőnek.
+
+
+## Páros összehasonlítás
+
+```sh
+python qa/context_runner.py --baseline-root /path/to/stable-checkout
+```
+
+Alapértelmezésben ez is dry-run: 540 tervezett hívás. A --execute és --model kapcsolóval indítható. A stabil checkout saját repo_instructions.py modulját használja, és a fixture-ben az alpha.2 ellenőrzött műveletrekordját a korábbi HA-ban lehetséges (no response) válaszra cseréli. Ez **modellezett**, nem ténylegesen rögzített stabil ChatLog. A retrieval-context mindkét ágon azonos fixture. Az eltérő HA/OpenAI Responses API viselkedését, cache-hatást és tényleges késleltetést nem modellezi.
+
+A report tartalmazza mindkét commitot, a corpus hash-t, az esetenkénti romlást/javulást és az értékelhetetlen hibákat. Nem helyettesíti a teljes rendszer összehasonlítását. Csak megbízható saját checkoutot adj meg, mert Python modult importál belőle.
