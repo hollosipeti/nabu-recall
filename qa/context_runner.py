@@ -106,6 +106,10 @@ def additional_cases():
                        "expected":old if scenario=="both" else UNKNOWN,"options":[old,new,UNKNOWN]}
 
 
+def natural_cases():
+    return json.loads((ROOT / "qa/hungarian_natural.json").read_text(encoding="utf-8"))
+
+
 def messages(case, composer=compose_instructions, profile="alpha2"):
     # Restricted answer format enables exact scoring. This is a semantic
     # multiple-choice probe, not a natural speech quality measurement.
@@ -204,6 +208,7 @@ def compare(baseline, candidate):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model")
+    parser.add_argument("--natural-hu", action="store_true", help="Run the curated Hungarian dialogue cases only")
     parser.add_argument("--extended",action="store_true",help="Include 240 additional synthetic context probes")
     parser.add_argument("--baseline-root",help="Local checkout of stable version; enables paired fixture comparison")
     parser.add_argument("--repeats",type=int,default=3)
@@ -211,7 +216,9 @@ def main():
     parser.add_argument("--execute",action="store_true",help="Explicitly allow paid API requests")
     parser.add_argument("--output",default="qa-context-results.json")
     args = parser.parse_args()
-    selected = list(cases()) + (list(additional_cases()) if args.extended else [])
+    selected = natural_cases() if args.natural_hu else list(cases()) + (list(additional_cases()) if args.extended else [])
+    if args.natural_hu and args.extended:
+        parser.error("--natural-hu and --extended are separate suites")
     if not 1<=args.repeats<=10 or args.limit<0:
         parser.error("invalid repeats or limit")
     if args.limit:

@@ -50,3 +50,7 @@ A --mutate --learn kombináció az első felhasználói állítást a tényleges
 ## Kibővített kontextuskorpusz
 
 A context_runner.py --extended kapcsolóval 330 szintetikus esetet vizsgál (90 eredeti, 90 tulajdonlás, 90 preferencia, 60 személyazonosság). Három ismétlés és két verzió esetén 1980 tervezett hívás. A default továbbra is 90 eset. A kibővített esetek csak a kontextusrunnerben használhatók, nem a retrieval_runner teljes életciklusában. A sablonvariációk nem független statisztikai minták, és az éles naptár/HA-műveleteket nem fedik le. A stabil profil az extended esetek generikus visszaigazolásait nem alakítja át; a két verzió összevetése itt az eltérő repóutasításokra korlátozódik.
+
+## Természetes magyar kontextuspróba
+
+A --natural-hu külön 20 kézzel szerkesztett többfordulós esetet futtat, nem a sablonkorpusz újabb változatát. Alapértelmezésben dry-run; három ismétlés és két verzió esetén 120 tervezett hívás. A fixture a visszakeresett állapotot előre rögzíti, ezért nem teszteli a tényleges tanulást, STT-t vagy HA-eszközfeloldást. A kétértelmű kérdésben a teljes helylista vagy pontosítás a helyes válasz. A feleletválasztós pontszám nem természetes hangválasz-minőség.

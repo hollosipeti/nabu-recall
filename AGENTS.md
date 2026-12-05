@@ -9,6 +9,8 @@
 6. Ne állj meg szükségtelen részjóváhagyásokért egy már egyeztetett fejlesztés során. A ténylegesen végrehajtott munkát, commitokat, CI-naplót és nyitott hibákat dokumentáld; függő tesztet ne nevezd PASS-nak. Éles adatot és eszközt engedély nélkül ne módosíts.
 7. Természetes magyar nyelvű, tömör hangválasz; sikert csak ellenőrzött végrehajtás után jelezz. A tervek és szándékok hasznos tartós emlékek lehetnek, nem tekintendők önmagukban hibának. A tervezett változás nem azonos a végrehajtott változással.
 
+8. A magyar nyelv önálló minőségi kapu. Természetes, ragozott, ellipszises, szabad szórendű és önjavító többfordulós beszéd, ékezet- és STT-eltérések, magyar-angol HA nevek kötelező tesztterületek. A nyelvi normalizálás nem változtathatja meg a jelentést vagy a személyazonosságot. Ne követelj pontos szövegegyezést általános szemantikai tanulásnál; a determinisztikus szűk útvonalak és strukturált invariánsok maradjanak egzaktak.
+
 ## Architektúra és határok
 - HA-integráció: custom_components/nabu_recall; APP: nabu_recall. Két külön telepített komponens. Az eredeti HA OpenAI Conversation upstream ügynök és natív eszközvezérlés megmarad.
 - Általános viselkedés, stílus, háztartási és eszközvezérlési utasítások kizárólag a HA OpenAI Instructions mezőben; ne duplikáld a kódban. Nabu-specifikus memória- és naptárszabályok a repóban; lásd NABU_RECALL_PROMPT.md.

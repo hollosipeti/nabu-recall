@@ -101,3 +101,21 @@ class ContextRunnerTests(unittest.TestCase):
             self.assertEqual(runner.main(),0)
             call.assert_not_called()
             self.assertIn('"planned_calls": 1980',output.call_args.args[0])
+
+
+    def test_curated_hungarian_suite(self):
+        cases = runner.natural_cases()
+        self.assertEqual(len(cases),20)
+        self.assertEqual(len({c["id"] for c in cases}),20)
+        self.assertGreaterEqual(len({c["category"] for c in cases}),10)
+        for c in cases:
+            self.assertIn(c["expected"],c["options"])
+            self.assertGreaterEqual(len(c["options"]),2)
+            self.assertEqual(runner.messages(c)[-1]["content"],c["query"])
+            self.assertEqual(len(c["history"]),4)
+
+    def test_curated_hungarian_dry_run(self):
+        with patch("sys.argv",["context_runner.py","--natural-hu","--baseline-root","unused"]), patch.object(runner,"run") as call, patch("builtins.print") as output:
+            self.assertEqual(runner.main(),0)
+            call.assert_not_called()
+            self.assertIn('"planned_calls": 120',output.call_args.args[0])
