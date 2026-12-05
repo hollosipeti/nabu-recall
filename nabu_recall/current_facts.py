@@ -58,3 +58,16 @@ def authoritative_preferences(query, memories):
             continue
         result.append(item)
     return result
+
+
+def current_ownership_question(query):
+    """Narrow standalone current ownership read, not history or a mixed action.
+
+    Do not enumerate object names. Outside this form keep semantic retrieval.
+    """
+    if not isinstance(query, str) or HISTORY.search(query):
+        return False
+    return bool(re.fullmatch(
+        r"\s*(?:milyen|melyik|hány)\s+(?:(?:most|jelenleg)\s+)?"
+        r"[\w-]+(?:am|em|om|öm|aim|eim|im)\s+(?:van|vannak)"
+        r"(?:\s+(?:most|jelenleg))?[?!. ]*", query, re.I))
