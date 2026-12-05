@@ -123,7 +123,19 @@ async def manage(request):
                 return web.json_response({"status": "not_found", "message": "Mire módosítsam az emléket? Add meg az új értéket."})
             if not changed:
                 message = "Ez az információ már szerepel a memóriában."
-            return web.json_response({"status": "confirmed", "action": action, "message": message})
+            # Only committed, validated changes are authoritative. Keep the
+            # spoken response and existing bridge fields backward compatible.
+            prior = {m["id"]: m["fact"] for m in memories}
+            effects = []
+            if changed:
+                for op in checked:
+                    if op["action"] in ("update", "delete"):
+                        before = prior[op["id"]]
+                        after = op["fact"].strip() if op["action"] == "update" else None
+                        if before != after:
+                            effects.append({"action": op["action"], "before": before, "after": after})
+            return web.json_response({"status": "confirmed", "action": action,
+                                      "message": message, "effects": effects})
         except Exception as exc:
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
