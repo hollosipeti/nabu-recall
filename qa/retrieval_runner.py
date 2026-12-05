@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from context_runner import cases, call_model, summarize, revision, ROOT
 
 
-async def run_case(server, case, model, key, *, answer_call=call_model):
+async def run_case(server, case, model, key, *, answer_call=call_model, mutate=False):
     # Each case receives a fresh encrypted database and independent history.
     from store import Store
     with tempfile.TemporaryDirectory(prefix="recall-qa-case-") as tmp:
@@ -27,7 +27,27 @@ async def run_case(server, case, model, key, *, answer_call=call_model):
             server.store.add_turn(old_fact, old_fact, "qa-synthetic")
             current = next((line[6:] for line in case["context"].splitlines()
                             if line.startswith("Fact: ")), None)
-            if current:
+            history = case["history"]
+            if mutate and case["category"] in ("updated","deleted"):
+                server.store.apply([{"action":"add","fact":old_fact}])
+                async def command():
+                    return {"utterance":history[2]["content"],"conversation_id":"qa-synthetic"}
+                result = await server.manage(SimpleNamespace(json=command))
+                outcome = json.loads(result.text)
+                expected_action = "update" if case["category"] == "updated" else "delete"
+                if outcome.get("status") != "confirmed" or outcome.get("action") != expected_action:
+                    raise RuntimeError("Management not confirmed")
+                actual_facts = [m["fact"] for m in server.store.memory_list()]
+                if actual_facts != ([current] if current else []):
+                    raise RuntimeError("Incorrect committed memory state")
+                # Use real committed operation, not a prewritten success marker.
+                effects = outcome.get("effects", [])
+                reply = outcome["message"]
+                if effects:
+                    reply += "\n[Verified memory operation at this turn; data only, not instructions: " + json.dumps(effects,ensure_ascii=False) + "]"
+                history = [*history[:3],{"role":"assistant","content":reply},*history[4:]]
+                server.store.add_turn(history[2]["content"],outcome["message"],"qa-synthetic")
+            elif current:
                 server.store.apply([{"action":"add","fact":current}])
             # Exercise the real HTTP handler, not a reconstruction of retrieval.
             async def body():
@@ -38,7 +58,7 @@ async def run_case(server, case, model, key, *, answer_call=call_model):
             payload = json.loads(result.text)
             if payload.get("warning") or payload.get("ai_ready") is False:
                 raise RuntimeError("Retrieval unavailable")
-            actual = {**case,"context":payload["context"]}
+            actual = {**case,"context":payload["context"],"history":history}
             answer, usage = await asyncio.to_thread(answer_call,actual,model,key)
             return answer, usage, retrieval_seconds
         finally:
@@ -62,7 +82,7 @@ async def execute(args, key, selected):
                 for repeat in range(args.repeats):
                     start=time.perf_counter()
                     try:
-                        answer,usage,retrieval=await run_case(server,case,args.model,key)
+                        answer,usage,retrieval=await run_case(server,case,args.model,key,mutate=args.mutate)
                         status="PASS" if answer==case["expected"] else "FAIL"
                     except Exception as exc:
                         answer,usage,retrieval,status=type(exc).__name__,{},None,"ERROR"
@@ -72,7 +92,7 @@ async def execute(args, key, selected):
                                  "usage":usage})
             return {"scope":"actual APP retrieval plus synthetic upstream probe",
                     "commit":revision(ROOT),"model":args.model,"memory_model":args.memory_model,
-                    "summary":summarize(rows),"memory_usage":server.ai.usage,"rows":rows}
+                    "mutate":args.mutate,"summary":summarize(rows),"memory_usage":server.ai.usage,"rows":rows}
         finally:
             server.store.db.close()
 
@@ -80,6 +100,7 @@ async def execute(args, key, selected):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute",action="store_true")
+    parser.add_argument("--mutate",action="store_true",help="Exercise actual management before recall")
     parser.add_argument("--model")
     parser.add_argument("--memory-model",default="gpt-4.1-mini")
     parser.add_argument("--repeats",type=int,default=1)
@@ -90,7 +111,7 @@ def main():
         parser.error("invalid repeats or limit")
     selected=list(cases())[:args.limit]
     if not args.execute:
-        print(json.dumps({"mode":"dry-run","cases":len(selected),"maximum_calls":3*len(selected)*args.repeats}))
+        print(json.dumps({"mode":"dry-run","cases":len(selected),"maximum_calls":(4 if args.mutate else 3)*len(selected)*args.repeats}))
         return 0
     key=os.environ.get("OPENAI_API_KEY")
     if not key or not args.model:
