@@ -349,3 +349,37 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.manage_outcome = {"status":"error", "message":"Nem sikerült.", "effects":[{"action":"delete","before":"synthetic"}]}
         await self.ask("Töröld a kulcs emlékét!")
         self.assertEqual(chat.content[-1].content, "Nem sikerült.")
+
+
+    async def test_mixed_memory_live_queries_preserve_both_requests(self):
+        # Actual wrapper routing; the upstream model and HA services are mocked.
+        self.context = "Fact: A próbakulcs a kamrában van."
+        memory_questions = (
+            "Hol van a próbakulcs",
+            "Milyen multiméterem van",
+            "Hogyan iszom a kávémat",
+            "Mi a kedvenc italom",
+            "Milyen színű a próbadoboz",
+        )
+        live_questions = (
+            "mi van holnap a naptárban?",
+            "mi van ma a naptárban?",
+            "milyen események lesznek a hétvégén?",
+            "hány fok van a garázsban?",
+            "mennyi a nappali hőmérséklete?",
+            "kapcsold fel a dolgozószobai lámpát!",
+        )
+        for first in memory_questions:
+            for second in live_questions:
+                phrase = first + ", és " + second
+                with self.subTest(phrase=phrase):
+                    self.active_chat()
+                    self.calls.clear()
+                    self.managed.clear()
+                    self.fresh = True
+                    await self.ask(phrase)
+                    self.assertEqual(self.managed, [])
+                    self.assertEqual(len(self.calls), 1)
+                    self.assertEqual(self.calls[0]["text"], phrase)
+                    self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
+                    self.assertEqual(self.calls[0]["conversation_id"],"same-conversation")
