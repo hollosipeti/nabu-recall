@@ -99,3 +99,37 @@ class RetrievalRunnerTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(server.store,old_store)
         finally:
             server.ai=old_ai
+
+
+    async def test_real_learning_then_update_or_delete(self):
+        class LearningAI(AllAI):
+            async def learn(self, turns, memories):
+                return [{"action":"add","fact":turns[0]["user_text"],"source_turn":turns[0]["id"]}]
+            async def manage(self, utterance, kind, memories, recent_user_statement=None):
+                self.source = memories[0]["source_turn"]
+                if kind == "update":
+                    return [{"action":"update","id":memories[0]["id"],"fact":"A próbakulcs a kamrában van."}]
+                return [{"action":"delete","id":memories[0]["id"]}]
+        old_ai, old_store = server.ai, server.store
+        server.ai=LearningAI()
+        try:
+            for case in list(cases())[:2]:
+                result=await run_case(server,case,"mock","",answer_call=lambda c,m,k:(c["expected"],{}),mutate=True,learn=True)
+                self.assertEqual(result[0],case["expected"])
+                self.assertEqual(server.ai.source,1)
+                self.assertIs(server.store,old_store)
+        finally:
+            server.ai=old_ai
+
+    async def test_wrong_learned_fact_cannot_pass(self):
+        class BadAI(AllAI):
+            async def learn(self, turns, memories):
+                return [{"action":"add","fact":"A próbakulcs a padláson van."}]
+        old_ai, old_store = server.ai, server.store
+        server.ai=BadAI()
+        try:
+            with self.assertRaisesRegex(RuntimeError,"Incorrect learned memory"):
+                await run_case(server,next(iter(cases())),"mock","",mutate=True,learn=True)
+            self.assertIs(server.store,old_store)
+        finally:
+            server.ai=old_ai
