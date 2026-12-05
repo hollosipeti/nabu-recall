@@ -30,3 +30,12 @@ python qa/context_runner.py --baseline-root /path/to/stable-checkout
 Alapértelmezésben ez is dry-run: 540 tervezett hívás. A --execute és --model kapcsolóval indítható. A stabil checkout saját repo_instructions.py modulját használja, és a fixture-ben az alpha.2 ellenőrzött műveletrekordját a korábbi HA-ban lehetséges (no response) válaszra cseréli. Ez **modellezett**, nem ténylegesen rögzített stabil ChatLog. A retrieval-context mindkét ágon azonos fixture. Az eltérő HA/OpenAI Responses API viselkedését, cache-hatást és tényleges késleltetést nem modellezi.
 
 A report tartalmazza mindkét commitot, a corpus hash-t, az esetenkénti romlást/javulást és az értékelhetetlen hibákat. Nem helyettesíti a teljes rendszer összehasonlítását. Csak megbízható saját checkoutot adj meg, mert Python modult importál belőle.
+
+
+## APP-visszakeresési mérés
+
+```sh
+python qa/retrieval_runner.py
+```
+
+Alapértelmezésben három eset, legfeljebb kilenc tervezett API-hívás, hálózati hívás nélkül. Függőségek: az APP requirements.txt csomagjai. Fizetős futtatáshoz explicit --execute --model MODEL szükséges, OPENAI_API_KEY környezeti változóval. Esetenként új ideiglenes titkosított adatbázis készül; a tényleges server.recall dolgozik, a végső válasz továbbra is szintetikus upstream próba. A tanulás, explicit írási útvonal, tényleges HA és teljes Assist válaszidő még nincs lefedve. A runner nem nyit portot és nem érint éles adatbázist.
