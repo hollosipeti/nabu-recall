@@ -56,3 +56,46 @@ class RetrievalRunnerTests(unittest.IsolatedAsyncioTestCase):
         with patch("sys.argv",["retrieval_runner.py"]), patch("retrieval_runner.execute") as call:
             self.assertEqual(main(),0)
             call.assert_not_called()
+
+
+    async def test_real_mutations_precede_recall(self):
+        class MutationAI(AllAI):
+            async def manage(self, utterance, kind, memories, recent_user_statement=None):
+                self.kind = kind
+                if kind == "update":
+                    return [{"action":"update","id":memories[0]["id"],"fact":"A próbakulcs a kamrában van."}]
+                return [{"action":"delete","id":memories[0]["id"]}]
+        old_ai = server.ai
+        old_store = server.store
+        server.ai = MutationAI()
+        seen = []
+        def answer(case, model, key):
+            seen.append((case["context"], case["history"][3]["content"]))
+            return case["expected"], {}
+        try:
+            for case in list(cases())[:2]:
+                await run_case(server,case,"mock","",answer_call=answer,mutate=True)
+                self.assertIs(server.store,old_store)
+            self.assertIn("Fact: A próbakulcs a kamrában van.",seen[0][0])
+            self.assertIn("Verified memory operation",seen[0][1])
+            self.assertIn('"action": "update"',seen[0][1])
+            self.assertNotIn("Fact:",seen[1][0])
+            self.assertIn('"action": "delete"',seen[1][1])
+        finally:
+            server.ai=old_ai
+
+    async def test_wrong_mutation_never_scores_success(self):
+        class WrongAI(AllAI):
+            async def manage(self, utterance, kind, memories, recent_user_statement=None):
+                return [{"action":"update","id":memories[0]["id"],"fact":"A próbakulcs a padláson van."}]
+        old_ai=server.ai
+        old_store=server.store
+        server.ai=WrongAI()
+        try:
+            def answer(*args):
+                self.fail("Incorrect DB state must not reach scoring")
+            with self.assertRaisesRegex(RuntimeError,"Incorrect committed memory state"):
+                await run_case(server,next(iter(cases())),"mock","",answer_call=answer,mutate=True)
+            self.assertIs(server.store,old_store)
+        finally:
+            server.ai=old_ai
