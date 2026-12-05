@@ -1,0 +1,75 @@
+"""Learning provenance regression with real SQLCipher and a simulated model."""
+import asyncio
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nabu_recall"))
+from store import Store
+_IMPORT_DB = tempfile.TemporaryDirectory()
+os.environ.setdefault("DB_PATH", str(Path(_IMPORT_DB.name) / "import.sqlite3"))
+import server
+
+
+class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Store(Path(self.tmp.name) / "test.sqlite3")
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(self.store.db.close)
+
+    async def run_worker(self, operations):
+        class AI:
+            async def learn(self, turns, memories):
+                return operations
+        with patch.object(server, "store", self.store), patch.object(server, "ai", AI()), patch.object(server, "lock", asyncio.Lock()):
+            await server.process_pending()
+
+    async def test_distinct_sources_and_skipped_last_turn(self):
+        a = self.store.add_turn("A próbadoboz piros.", "Értem.")
+        b = self.store.add_turn("A tesztmérő kék.", "Értem.")
+        c = self.store.add_turn("Mi van ma a naptárban?", "Nincs esemény.")
+        await self.run_worker([
+            {"action":"add", "fact":"A próbadoboz piros.", "source_turn":a},
+            {"action":"add", "fact":"A tesztmérő kék.", "source_turn":b},
+            {"action":"add", "fact":"Ellenőrizetlen forrás.", "source_turn":c},
+        ])
+        rows = {r["fact"]:r["source_turn"] for r in self.store.memory_list()}
+        self.assertEqual(rows, {"A próbadoboz piros.":a, "A tesztmérő kék.":b, "Ellenőrizetlen forrás.":None})
+        self.assertEqual(self.store.pending(), [])
+
+    async def test_missing_and_invalid_sources_do_not_invent_provenance(self):
+        self.store.add_turn("A próbadoboz piros.", "Értem.")
+        self.store.add_turn("A tesztmérő kék.", "Értem.")
+        await self.run_worker([
+            {"action":"add", "fact":"A próbadoboz piros."},
+            {"action":"add", "fact":"A tesztmérő kék.", "source_turn":99999},
+            {"action":"add", "fact":"Harmadik tény.", "source_turn":True},
+        ])
+        self.assertEqual(len(self.store.memory_list()), 3)
+        self.assertTrue(all(r["source_turn"] is None for r in self.store.memory_list()))
+
+    async def test_single_learnable_source_ignores_skipped_turn(self):
+        a = self.store.add_turn("A próbadoboz piros.", "Értem.")
+        self.store.add_turn("Mi van ma a naptárban?", "Nincs esemény.")
+        await self.run_worker([{"action":"add", "fact":"A próbadoboz piros."}])
+        self.assertEqual(self.store.memory_list()[0]["source_turn"], a)
+
+    async def test_update_changes_source_not_other_memory(self):
+        a = self.store.add_turn("A próbadoboz piros.", "Értem.")
+        self.store.apply([{"action":"add", "fact":"A próbadoboz piros."}], a)
+        self.store.processed([a])
+        mid = self.store.memory_list()[0]["id"]
+        b = self.store.add_turn("A próbadoboz zöld lett.", "Értem.")
+        c = self.store.add_turn("A tesztmérő kék.", "Értem.")
+        await self.run_worker([
+            {"action":"update", "id":mid, "fact":"A próbadoboz zöld.", "source_turn":b},
+            {"action":"add", "fact":"A tesztmérő kék.", "source_turn":c}
+        ])
+        rows = {r["id"]:r for r in self.store.memory_list()}
+        self.assertEqual(rows[mid]["source_turn"], b)
+        self.assertEqual(rows[mid]["fact"], "A próbadoboz zöld.")
+        self.assertEqual(len(rows), 2)
