@@ -41,6 +41,21 @@ def suppress_nested_text():
         chat_log.delta_listener = listener
 
 
+def record_direct_reply(agent_id, answer):
+    """Preserve direct replies in the active HA log without replaying tools."""
+    try:
+        from homeassistant.components.conversation.chat_log import (
+            AssistantContent, current_chat_log,
+        )
+        chat = current_chat_log.get()
+    except (ImportError, LookupError):
+        return
+    if chat is None:
+        return
+    chat.async_add_assistant_content_without_tools(
+        AssistantContent(agent_id=agent_id, content=answer))
+
+
 def extract_spoken_answer(result):
     """Read Home Assistant IntentResponse speech in dict or attribute form."""
     response = getattr(result, "response", None)
@@ -153,6 +168,7 @@ class RecallAgent(ConversationEntity):
                 from homeassistant.helpers import intent
                 response = intent.IntentResponse(language=user_input.language)
                 spoken = outcome.get("message") or "Ez nem egyértelmű memóriaművelet."
+                record_direct_reply(self.entity_id, spoken)
                 if followup and outcome.get("status") == "confirmed":
                     try:
                         context = await bridge.recall(user_input.text)
@@ -185,6 +201,7 @@ class RecallAgent(ConversationEntity):
             from homeassistant.helpers import intent
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech(agenda)
+            record_direct_reply(self.entity_id, agenda)
             result = conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id or "")
             self.hass.async_create_background_task(self._log(bridge, user_input.text, agenda, result.conversation_id), "Nabu Recall: store live agenda")
             return result
@@ -202,6 +219,7 @@ class RecallAgent(ConversationEntity):
             from homeassistant.helpers import intent
             response = intent.IntentResponse(language=user_input.language)
             response.async_set_speech(exact_answer)
+            record_direct_reply(self.entity_id, exact_answer)
             result = conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id or "")
             self.hass.async_create_background_task(
