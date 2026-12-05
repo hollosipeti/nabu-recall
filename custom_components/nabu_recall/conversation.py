@@ -82,8 +82,27 @@ def remember_invalidated_facts(chat, outcome):
     chat._nabu_invalidated_facts = tuple(old[-32:])
 
 
+def history_candidates(chat):
+    """Bounded plain-text history; do not send tools, attachments or current input."""
+    if chat is None:
+        return []
+    last_user = max((i for i, item in enumerate(chat.content)
+                     if getattr(item, "role", None) == "user"), default=len(chat.content))
+    result = []
+    for i in range(max(0, last_user - 12), last_user):
+        item = chat.content[i]
+        role = getattr(item, "role", None)
+        text = getattr(item, "content", None)
+        if role not in ("user", "assistant") or not isinstance(text, str) or not 0 < len(text) <= 500:
+            continue
+        if any(getattr(item, key, None) for key in ("tool_calls", "native", "attachments", "thinking_content")):
+            continue
+        result.append({"id": i, "role": role, "text": text})
+    return result
+
+
 @contextmanager
-def scoped_memory_history(chat, memory):
+def scoped_memory_history(chat, memory, selected_ids=(), candidates=()):
     """Temporarily mask exact obsolete text for current authoritative reads.
 
     Keep indices, tool calls/results, current input and original log intact.
@@ -96,12 +115,13 @@ def scoped_memory_history(chat, memory):
                                       "CURRENT CONFIRMED DURABLE FACTS ONLY."))
     # General mixed/history requests are not safe to mask without an
     # authoritative current-only retrieval signal.
-    if not current_only:
+    if not current_only and not selected_ids:
         yield
         return
     originals = []
     invalid = getattr(chat, "_nabu_invalidated_facts", ())
-    no_current = not any(line.startswith("Fact: ") for line in memory.splitlines())
+    allowed = {item["id"]: item["text"] for item in candidates if item["role"] == "assistant"}
+    selected = {i for i in selected_ids if type(i) is int} if isinstance(selected_ids, list) else set()
     try:
         # Keep the latest user utterance. HA adds it before agent dispatch.
         last_user = max((i for i, item in enumerate(chat.content)
@@ -114,13 +134,15 @@ def scoped_memory_history(chat, memory):
             if (getattr(item, "tool_calls", None) or getattr(item, "native", None)
                     or getattr(item, "attachments", None) or getattr(item, "thinking_content", None)):
                 continue
-            if not any(value in text.casefold() for value in invalid):
+            semantic_mask = role == "assistant" and i in selected and allowed.get(i) == text
+            if not semantic_mask and (not current_only or not any(value in text.casefold() for value in invalid)):
                 continue
             # Only exact obsolete statements are masked, not all prior messages.
             # An empty authoritative retrieval alone does not identify a target.
-            masked = text
-            for value in invalid:
-                masked = re.sub(re.escape(value), "[historical value omitted]", masked, flags=re.I)
+            masked = "[Historical assistant statement omitted for current-memory lookup.]" if semantic_mask else text
+            if not semantic_mask:
+                for value in invalid:
+                    masked = re.sub(re.escape(value), "[historical value omitted]", masked, flags=re.I)
             if masked != text and is_dataclass(item):
                 replacement = _replace_content(item, content=masked)
                 originals.append((i, item, replacement))
@@ -284,7 +306,13 @@ class RecallAgent(ConversationEntity):
             self.hass.async_create_background_task(self._log(bridge, user_input.text, agenda, result.conversation_id), "Nabu Recall: store live agenda")
             return result
         try:
-            memory = await bridge.recall(user_input.text)
+            from homeassistant.components.conversation.chat_log import current_chat_log
+            recall_chat = current_chat_log.get()
+        except (ImportError, LookupError):
+            recall_chat = None
+        candidates = history_candidates(recall_chat)
+        try:
+            memory = await bridge.recall(user_input.text, active_history=candidates)
         except Exception:
             memory = ""
             _LOGGER.warning("Nabu Recall lookup unavailable; original agent continues")
@@ -320,7 +348,7 @@ class RecallAgent(ConversationEntity):
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
-        with scoped_memory_history(chat, memory), calendar_tool_scope(chat) as write_error:
+        with scoped_memory_history(chat, memory, getattr(bridge, "obsolete_history_ids", []), candidates), calendar_tool_scope(chat) as write_error:
             with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,

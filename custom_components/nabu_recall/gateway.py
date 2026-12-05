@@ -20,8 +20,13 @@ class Bridge:
     async def ping(self):
         return (await self.post("ping", {})).get("ok") is True
 
-    async def recall(self, query):
-        return (await self.post("recall", {"query": query}, timeout=20)).get("context", "")
+    async def recall(self, query, active_history=None):
+        payload = {"query": query}
+        if active_history:
+            payload["active_history"] = active_history
+        result = await self.post("recall", payload, timeout=20)
+        self.obsolete_history_ids = result.get("obsolete_history_ids", [])
+        return result.get("context", "")
 
     async def manage(self, utterance, conversation_id=""):
         return await self.post("manage", {"utterance": utterance, "conversation_id": conversation_id}, timeout=25)

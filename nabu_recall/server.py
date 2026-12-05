@@ -15,6 +15,7 @@ from journal_time import journal_window, in_window
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
+from current_facts import HISTORY
 
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
@@ -213,6 +214,17 @@ async def process_pending():
 async def recall(request):
     data = await request.json()
     query = data.get("query", "")
+    supplied_history = data.get("active_history", [])
+    active_history = []
+    if isinstance(supplied_history, list):
+        for item in supplied_history[-12:]:
+            if (isinstance(item, dict) and type(item.get("id")) is int
+                    and 0 <= item["id"] < 10000
+                    and item.get("role") in ("user", "assistant")
+                    and isinstance(item.get("text"), str)
+                    and 0 < len(item["text"]) <= 500):
+                active_history.append({"id": item["id"], "role": item["role"],
+                                       "text": item["text"]})
     if not isinstance(query, str) or len(query) > 4000:
         raise web.HTTPBadRequest()
     if ai is None:
@@ -265,7 +277,16 @@ async def recall(request):
         if not turns and not memories and time_range is None and not ownership:
             state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
             return web.json_response({"context": ""})
-        selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+        if active_history and (turns or memories or ownership):
+            selection = await ai.recall(query, turns, memories, active_history=active_history)
+        else:
+            selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+        mask = selection.get("obsolete_history_ids", [])
+        allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
+        mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
+        # Explicit historical queries never suppress active conversation history.
+        if time_range is not None or HISTORY.search(query):
+            mask = []
         tids = set(x for x in selection.get("turn_ids", []) if type(x) is int)
         mids = set(x for x in selection.get("memory_ids", []) if type(x) is int)
         LOG.info("Recall selection: durable_ids=%s, journal_ids=%s",
@@ -287,7 +308,7 @@ async def recall(request):
         lines += ["Fact: " + x["fact"] for x in selected_memories]
         lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
                   for x in selected_turns]
-        return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 or ownership else ""})
+        return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 or ownership else "", "obsolete_history_ids": mask})
     except OpenAIRequestError as exc:
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"
         LOG.warning("Recall failed: %s", exc)

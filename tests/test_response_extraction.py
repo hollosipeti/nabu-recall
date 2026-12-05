@@ -66,6 +66,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.fresh = False
         self.manage_outcome = {"status": "confirmed", "message": "Rendben."}
         self.upstream_history = []
+        self.history_candidates = []
+        self.mask_ids = []
 
         self.calls = []
         self.managed = []
@@ -109,7 +111,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         class FakeBridge:
             def __init__(self, *args):
                 pass
-            async def recall(self, text):
+            async def recall(self, text, active_history=None):
+                parent.history_candidates = active_history or []
+                self.obsolete_history_ids = parent.mask_ids
                 if parent.fail:
                     raise ConnectionError("simulated outage")
                 return parent.context
@@ -164,7 +168,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         turn = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_process_turn")
         record = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "record_direct_reply")
         helpers = [node for node in TREE.body if isinstance(node, ast.FunctionDef)
-                   and node.name in ("remember_invalidated_facts", "scoped_memory_history")]
+                   and node.name in ("remember_invalidated_facts", "scoped_memory_history", "history_candidates")]
         exec(compile(ast.Module(body=[record, *helpers, method, turn], type_ignores=[]),
                      str(SOURCE), "exec"), namespace)
         Agent._process_turn = namespace["_process_turn"]
@@ -434,3 +438,28 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.context = "Previous conversation: A kulcs a garázsban van."
         await self.ask("Hol volt régen a kulcs?")
         self.assertIs(self.upstream_history[-1][1],stale)
+
+
+    async def test_semantic_mask_uses_only_original_assistant_snapshot(self):
+        from dataclasses import dataclass
+        @dataclass(frozen=True)
+        class Message:
+            role: str
+            content: str
+        chat = self.active_chat()
+        old_user = Message("user", "Mi volt a kulcs régi helye?")
+        stale = Message("assistant", "A garázsban keresd.")
+        other = Message("assistant", "A lámpa fel van kapcsolva.")
+        current = Message("user", "Hol keressem most a kulcsot?")
+        chat.content.extend([old_user, stale, other, current])
+        self.context = "Fact: A kulcs a kamrában van."
+        self.mask_ids = [1, 2, 4, 99, True, "3"]
+        await self.ask(current.content)
+        seen = self.upstream_history[-1]
+        self.assertIs(seen[1], old_user)
+        self.assertNotIn("garázsban", seen[2].content)
+        self.assertIs(seen[3], other)
+        self.assertIs(seen[4], current)
+        self.assertIs(chat.content[2], stale)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual([x["id"] for x in self.history_candidates], [1,2,3])
