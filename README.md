@@ -351,7 +351,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 | Az eszközvezérlés nem működik | Az integrációnál a megfelelő, korábban működő OpenAI Conversation ügynök van-e kiválasztva? |
 | Naptári esemény nem jön létre | Van-e kiválasztott naptár, engedélyezett-e az Assist LLM API, és megadtad-e a szükséges dátumot (időzített eseménynél kezdési időt is)? A naptár támogatja-e az eseménylétrehozást? |
 | A Google Naptár eseménye nem helyezhető át | Ellenőrizd a Google-bővítés kapcsolóját, a naptár írhatóságát, a HA-integráció verzióját és a pipeline-naplót. |
-| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 3.2.0 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
+| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 3.3.0 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
 | Részleges naptári művelet | Ellenőrizd a tényleges naptárállapotot; ne ismételd meg automatikusan az írást. |
 | Másik helyiség szenzorértékét kapod | Ellenőrizd a HA területneveket, aliasokat és az OpenAI Instructions eszközazonosítási szabályait. |
 
