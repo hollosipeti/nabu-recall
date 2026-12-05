@@ -1,3 +1,11 @@
+## 3.3.0-alpha.1 — 2026-12-05 (HA-integráció és APP)
+
+- Naptár és memória útvonalválasztás javítása (MA-05).
+- Tanulási kötegenként ellenőrzött, emlékenkénti forrásazonosító (MA-02).
+- Egyértelmű aktuális tulajdonlási kérdések elkülönítése a naplótól (MA-06).
+- Adatbázisséma, titkosítás és 45 napos napló változatlan.
+- Kísérleti kiadás, éles ellenőrzés szükséges.
+
 ## 3.2.0 — 2026-12-02 (hivatalos HA-integráció; APP 3.0.1)
 
 - A 3.0.0 ALFA óta végzett fejlesztések összefoglaló fő kiadása, az élesben ellenőrzött alpha.2 futási kódjával.
