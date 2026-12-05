@@ -275,7 +275,7 @@ async def recall(request):
         lines += ["Fact: " + x["fact"] for x in selected_memories]
         lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
                   for x in selected_turns]
-        return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 else ""})
+        return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 or ownership else ""})
     except OpenAIRequestError as exc:
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"
         LOG.warning("Recall failed: %s", exc)
