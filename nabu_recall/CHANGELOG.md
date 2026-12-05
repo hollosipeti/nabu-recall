@@ -1,3 +1,8 @@
+## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
+
+- Ellenőrzött régi értékek célzott, ideiglenes maszkolása az aktív HA kontextusban, kizárólag aktuális tényekre szűkített visszakeresésnél. Eredeti napló, eszközhívások és aktuális kérés megőrzése.
+- Szűk kísérlet: parafrázisok, általános helylekérdezések és új beszélgetésben előhívott történeti tények még nem garantáltan kezeltek. Élő szemantikai mérés szükséges.
+
 ## 3.3.0-alpha.3 — 2026-12-05 (HA tesztjelölt)
 
 - A közvetlen memóriaválasz csak a tényleges visszaigazolást teszi a HA ChatLog-ba; a bridge nyers módosítási rekordja nem kerül automatikusan a HA feliratkozókhoz.

@@ -139,6 +139,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                       if isinstance(node, ast.AsyncFunctionDef)
                       and node.name == "async_process")
         namespace = {
+            "_replace_content": __import__("dataclasses").replace,
+            "is_dataclass": __import__("dataclasses").is_dataclass,
+            "contextmanager": __import__("contextlib").contextmanager,
             "calendar_user_text": calendar_user_text,
             "calendar_turn": calendar_turn,
             "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),
@@ -160,7 +163,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         }
         turn = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_process_turn")
         record = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "record_direct_reply")
-        exec(compile(ast.Module(body=[record, method, turn], type_ignores=[]),
+        helpers = [node for node in TREE.body if isinstance(node, ast.FunctionDef)
+                   and node.name in ("remember_invalidated_facts", "scoped_memory_history")]
+        exec(compile(ast.Module(body=[record, *helpers, method, turn], type_ignores=[]),
                      str(SOURCE), "exec"), namespace)
         Agent._process_turn = namespace["_process_turn"]
         self.agent = Agent()
@@ -400,3 +405,32 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chat.content[-1].content,"Töröltem.")
         self.assertEqual(self.logged[0][1],"Töröltem.")
         self.assertEqual(self.calls,[])
+
+
+    async def test_authoritative_read_masks_only_verified_obsolete_text_temporarily(self):
+        from dataclasses import dataclass
+        @dataclass(frozen=True)
+        class Message:
+            role: str
+            content: str
+        chat = self.active_chat()
+        stale = Message("assistant", "A kulcs a garázsban van. A kávé egy cukorral jó.")
+        other = Message("assistant", "A lámpa fel van kapcsolva.")
+        chat.content.extend([stale, other])
+        self.manage_outcome = {"status":"confirmed", "message":"Módosítottam.",
+            "effects":[{"action":"update","before":"A kulcs a garázsban van.","after":"A kulcs a kamrában van."}]}
+        await self.ask("Javítsd ki: a kulcs a kamrában van!")
+        question = Message("user", "Hol van a kulcs?")
+        chat.content.append(question)
+        self.context = "CURRENT OWNERSHIP LOOKUP.\nFact: A kulcs a kamrában van."
+        await self.ask(question.content)
+        seen = self.upstream_history[-1]
+        self.assertNotIn("garázsban", seen[1].content)
+        self.assertIn("A kávé egy cukorral jó.", seen[1].content)
+        self.assertIs(seen[2], other)
+        self.assertIs(seen[-1], question)
+        self.assertIs(chat.content[1], stale)
+        self.assertEqual(len(self.calls),1)
+        self.context = "Previous conversation: A kulcs a garázsban van."
+        await self.ask("Hol volt régen a kulcs?")
+        self.assertIs(self.upstream_history[-1][1],stale)

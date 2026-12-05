@@ -1,5 +1,6 @@
 """Transparent wrapper retaining the actual assistant speech and device control."""
 import logging
+from dataclasses import replace as _replace_content, is_dataclass
 from contextlib import contextmanager, nullcontext as _passthrough
 from homeassistant.components import conversation
 from homeassistant.components.conversation import ConversationEntity
@@ -56,6 +57,79 @@ def record_direct_reply(agent_id, answer):
     # the actual spoken acknowledgement, never the bridge's internal effects.
     chat.async_add_assistant_content_without_tools(
         AssistantContent(agent_id=agent_id, content=answer))
+
+
+def remember_invalidated_facts(chat, outcome):
+    """Keep only verified old values in this conversation's private state."""
+    if chat is None or outcome.get("status") != "confirmed":
+        return
+    effects = outcome.get("effects")
+    if not isinstance(effects, list):
+        return
+    old = list(getattr(chat, "_nabu_invalidated_facts", ()))
+    for effect in effects:
+        if not isinstance(effect, dict) or effect.get("action") not in ("update", "delete"):
+            continue
+        before = effect.get("before")
+        after = effect.get("after")
+        if isinstance(before, str) and before.strip() and before != after:
+            value = before.strip().rstrip(".!?").casefold()
+            if value and value not in old:
+                old.append(value)
+        if isinstance(after, str):
+            value = after.strip().rstrip(".!?").casefold()
+            old = [x for x in old if x != value]
+    chat._nabu_invalidated_facts = tuple(old[-32:])
+
+
+@contextmanager
+def scoped_memory_history(chat, memory):
+    """Temporarily mask exact obsolete text for current authoritative reads.
+
+    Keep indices, tool calls/results, current input and original log intact.
+    Do not guess paraphrases or remove a whole conversational turn.
+    """
+    if chat is None or not isinstance(memory, str) or not memory:
+        yield
+        return
+    current_only = memory.startswith(("CURRENT OWNERSHIP LOOKUP.",
+                                      "CURRENT CONFIRMED DURABLE FACTS ONLY."))
+    # General mixed/history requests are not safe to mask without an
+    # authoritative current-only retrieval signal.
+    if not current_only:
+        yield
+        return
+    originals = []
+    invalid = getattr(chat, "_nabu_invalidated_facts", ())
+    no_current = not any(line.startswith("Fact: ") for line in memory.splitlines())
+    try:
+        # Keep the latest user utterance. HA adds it before agent dispatch.
+        last_user = max((i for i, item in enumerate(chat.content)
+                         if getattr(item, "role", None) == "user"), default=len(chat.content))
+        for i, item in enumerate(chat.content[:last_user]):
+            role = getattr(item, "role", None)
+            text = getattr(item, "content", None)
+            if role not in ("user", "assistant") or not isinstance(text, str):
+                continue
+            if (getattr(item, "tool_calls", None) or getattr(item, "native", None)
+                    or getattr(item, "attachments", None) or getattr(item, "thinking_content", None)):
+                continue
+            if not any(value in text.casefold() for value in invalid):
+                continue
+            # Only exact obsolete statements are masked, not all prior messages.
+            # An empty authoritative retrieval alone does not identify a target.
+            masked = text
+            for value in invalid:
+                masked = re.sub(re.escape(value), "[historical value omitted]", masked, flags=re.I)
+            if masked != text and is_dataclass(item):
+                replacement = _replace_content(item, content=masked)
+                originals.append((i, item, replacement))
+                chat.content[i] = replacement
+        yield
+    finally:
+        for i, original, replacement in originals:
+            if i < len(chat.content) and chat.content[i] is replacement:
+                chat.content[i] = original
 
 
 def extract_spoken_answer(result):
@@ -170,6 +244,8 @@ class RecallAgent(ConversationEntity):
                 from homeassistant.helpers import intent
                 response = intent.IntentResponse(language=user_input.language)
                 spoken = outcome.get("message") or "Ez nem egyértelmű memóriaművelet."
+                from homeassistant.components.conversation.chat_log import current_chat_log
+                remember_invalidated_facts(current_chat_log.get(), outcome)
                 record_direct_reply(self.entity_id, spoken)
                 if followup and outcome.get("status") == "confirmed":
                     try:
@@ -244,7 +320,7 @@ class RecallAgent(ConversationEntity):
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
-        with calendar_tool_scope(chat) as write_error:
+        with scoped_memory_history(chat, memory), calendar_tool_scope(chat) as write_error:
             with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
