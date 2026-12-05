@@ -160,6 +160,21 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.data["period"], "day")
         self.assertEqual(result.data["event_count"], 1)
 
+    async def test_live_mixed_request_date_alias_matches_canonical_period(self):
+        tool = self.get_tools().tools[0]
+        for alias in ("today", "tomorrow"):
+            canonical = await tool.async_call(self.hass, SimpleNamespace(tool_args={"period":alias}), self.ctx)
+            self.assertFalse(canonical.error)
+            expected = self.services.calls[-1][2]
+            for args in ({"date":alias}, {"period":"day","date":alias}, {"date":alias.upper()}):
+                with self.subTest(args=args):
+                    before = len(self.services.calls)
+                    result = await tool.async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
+                    self.assertFalse(result.error)
+                    self.assertEqual(result.data, canonical.data)
+                    self.assertEqual(self.services.calls[-1][2], expected)
+                    self.assertEqual(len(self.services.calls), before+1)
+
     async def test_missing_period_ambiguous_rejected(self):
         tool = self.get_tools().tools[0]
         result = await tool.async_call(self.hass, SimpleNamespace(tool_args={"start_date":"2026-11-28"}), self.ctx)
