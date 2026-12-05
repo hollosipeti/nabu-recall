@@ -39,3 +39,6 @@ python qa/retrieval_runner.py
 ```
 
 Alapértelmezésben három eset, legfeljebb kilenc tervezett API-hívás, hálózati hívás nélkül. Függőségek: az APP requirements.txt csomagjai. Fizetős futtatáshoz explicit --execute --model MODEL szükséges, OPENAI_API_KEY környezeti változóval. Esetenként új ideiglenes titkosított adatbázis készül; a tényleges server.recall dolgozik, a végső válasz továbbra is szintetikus upstream próba. A tanulás, explicit írási útvonal, tényleges HA és teljes Assist válaszidő még nincs lefedve. A runner nem nyit portot és nem érint éles adatbázist.
+
+
+A --mutate kapcsolóval a módosított és törölt esetekben a tényleges server.manage fut le a visszakeresés előtt. A runner ellenőrzi a visszaigazolást és a teljes aktuális adatbázisállapotot; hibás állapot nem kaphat helyes válaszért PASS minősítést. Az aktív kontextus módosítási rekordja a tényleges szerverválaszból származik. A történeti eset változatlanul előre feltöltött adatbázissal indul. Legfeljebb négy API-hívás/eset. Ez még nem teljes HA vagy automatikus tanulási teszt.
