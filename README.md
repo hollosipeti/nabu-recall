@@ -19,7 +19,7 @@
 - **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. Mindkét komponenst frissítsd 3.3.0-ra.
 - **Ellenőrzés:** a kiadás alapjául szolgáló alpha.4 CI-je 414/414 PASS, Docker-build és import PASS; a tulajdonos két élő HA tesztkörében 29/29 PASS. Észlelt gyorsulás, de azonos feltételű páros késleltetés- és tokenmérés még nincs. Az eredmény nem általános 100%-os AI-pontossági garancia.
 
-## Megmaradt 3.2.0 naptári képességek
+## Bővitett 3.2.0 naptári képességek
 
 - **Google Calendar bővítés (opcionális):** egyedi események áthelyezése, átnevezése és törlése, ismétlődő események létrehozása, egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő sorozatrész kezelése.
 - **Calendar Engine:** közös végrehajtómotor a naptári olvasáshoz, létrehozáshoz és módosításhoz. Az AI értelmezi a természetes nyelvi kérést; a Python-réteg azonosítja az eseményt, ellenőrzi a paramétereket, jogosultságokat és végrehajtja a műveletet.
@@ -223,6 +223,7 @@ A modell alapbeállítása `gpt-4.1-mini`. Ezt csak akkor változtasd meg, ha tu
 
 ## 8. Hogyan használd a memóriát?
 
+Alapvető, hogy érthetően, egyértelmű utasításokkal beszéljünk az asszisztensel. 
 Nem minden beszélgetésből lesz tartós emlék: az AI a később is hasznos információkat választja ki. Az automatikus háttérfeldolgozás nem feltétlenül azonnali. Ha fontos egy adat, kérd kifejezetten a megjegyzését.
 
 Személyhez kötött információknál érdemes megnevezni, hogy kiről van szó. A változást is fogalmazd meg egyértelműen: „Vettem még egy biciklit” nem ugyanaz, mint „Lecseréltem a biciklimet”. A példamondatokat nem kell szó szerint használni.
