@@ -64,6 +64,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.calendar_user_text = calendar_user_text
         self.chat_context = ContextVar('test_chat', default=None)
         self.fresh = False
+        self.manage_outcome = {"status": "confirmed", "message": "Rendben."}
+        self.upstream_history = []
 
         self.calls = []
         self.managed = []
@@ -96,6 +98,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 parent.assertEqual(parent.calendar_turn.get()["conversation_id"], kwargs["conversation_id"])
                 chat = parent.chat_context.get()
                 if chat is not None:
+                    parent.upstream_history.append(list(chat.content))
                     await chat.async_provide_llm_data()
                     if parent.fresh:
                         chat.content.append(SimpleNamespace(role='tool_result', tool_name='nabu_recall__calendar_query', result=SimpleNamespace(error=False)))
@@ -112,7 +115,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 return parent.context
             async def manage(self, utterance, conversation_id):
                 parent.managed.append(utterance)
-                return {"status": "confirmed", "message": "Rendben."}
+                return parent.manage_outcome
             async def log(self, user, assistant, cid):
                 parent.logged.append((user, assistant, cid))
 
@@ -156,7 +159,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "_passthrough": nullcontext,
         }
         turn = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_process_turn")
-        exec(compile(ast.Module(body=[method, turn], type_ignores=[]),
+        record = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "record_direct_reply")
+        exec(compile(ast.Module(body=[record, method, turn], type_ignores=[]),
                      str(SOURCE), "exec"), namespace)
         Agent._process_turn = namespace["_process_turn"]
         self.agent = Agent()
@@ -166,6 +170,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         helpers.intent = SimpleNamespace(IntentResponse=IntentResponse)
         chat_module = ModuleType("homeassistant.components.conversation.chat_log")
         chat_module.current_chat_log = self.chat_context
+        chat_module.AssistantContent = lambda **kw: SimpleNamespace(role="assistant", **kw)
         self.patch = patch.dict(sys.modules, {
             "homeassistant": ha, "homeassistant.helpers": helpers,
             "homeassistant.components.conversation.chat_log": chat_module})
@@ -275,3 +280,52 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask(phrase)
         self.assertEqual(self.managed, [phrase])
         self.assertEqual(self.calls, [])
+
+
+    def active_chat(self):
+        class Chat:
+            llm_api = None
+            def __init__(self):
+                self.content = [SimpleNamespace(role="system", content="system")]
+            def async_add_assistant_content_without_tools(self, item):
+                self.content.append(item)
+            async def async_provide_llm_data(self):
+                pass
+        chat = Chat()
+        self.chat_context.set(chat)
+        return chat
+
+    async def test_memory_mutations_are_visible_to_next_upstream_turn(self):
+        chat = self.active_chat()
+        old = SimpleNamespace(role="assistant", content="A kulcs a garázsban van.")
+        chat.content.append(old)
+        for phrase, reply in (
+            ("Javítsd ki: a kulcs a kamrában van!", "A kulcs helyét kamrára módosítottam."),
+            ("Töröld a kulcs emlékét!", "A kulcs emlékét töröltem."),
+        ):
+            chat.content.append(SimpleNamespace(role="user", content=phrase))
+            self.manage_outcome = {"status":"confirmed", "message":reply}
+            result = await self.ask(phrase)
+            self.assertEqual(extract_spoken_answer(result), reply)
+            self.assertEqual(chat.content[-1].content, reply)
+        await self.ask("Hol van a kulcs?")
+        self.assertIn(old, self.upstream_history[-1])
+        self.assertEqual(self.upstream_history[-1][-1].content, "A kulcs emlékét töröltem.")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.managed), 2)
+
+    async def test_failed_management_records_actual_failure(self):
+        chat = self.active_chat()
+        self.manage_outcome = {"status":"error", "message":"Nem sikerült ellenőrizni."}
+        result = await self.ask("Töröld a kulcs emlékét!")
+        self.assertEqual(chat.content[-1].content, extract_spoken_answer(result))
+        self.assertEqual(chat.content[-1].content, "Nem sikerült ellenőrizni.")
+        self.assertFalse(self.calls)
+
+    async def test_direct_preference_is_visible_without_upstream_call(self):
+        chat = self.active_chat()
+        self.context = "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: Bodor Zalán kedvenc gyümölcse a mangó."
+        result = await self.ask("Mi Bodor Zalán kedvenc gyümölcse?")
+        self.assertEqual(chat.content[-1].content, extract_spoken_answer(result))
+        self.assertIn("mangó", chat.content[-1].content)
+        self.assertFalse(self.calls)
