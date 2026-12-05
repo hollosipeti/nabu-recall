@@ -1,3 +1,10 @@
+## 3.3.0-alpha.2 — 2026-12-05 (fejlesztői kiadás)
+
+- Egyértelmű angol relatív naptárnapok normalizálása.
+- Közvetlen válaszok rögzítése a HA aktív ChatLog objektumában.
+- Ellenőrzött módosítási és törlési hatások átadása az aktív kontextusnak.
+- Adatbázisséma változatlan; szemantikai és teljesítményellenőrzés még szükséges. Nem stabil kiadás.
+
 ## 3.3.0-alpha.1 — 2026-12-05 (HA-integráció és APP)
 
 - Naptár és memória útvonalválasztás javítása (MA-05).
