@@ -66,6 +66,46 @@ def cases():
                    "expected":old,"options":[old,new,UNKNOWN]}
 
 
+
+# Distinct synthetic attribute families; these are context probes, not HA actions.
+def additional_cases():
+    families = [
+        ("ownership", [("multiméterem","Fluke 179","Brymen BM869s"),("fúrógépem","Bosch","Makita"),("autóm","Suzuki","Toyota"),("fejhallgatóm","AKG","Sennheiser"),("monitorom","Dell","LG"),("szintetizátorom","Roland","Korg"),("nyomtatóm","HP","Brother"),("oszcilloszkópom","Rigol","Siglent"),("fényképezőgépem","Canon","Nikon"),("laptopom","Lenovo","Asus")]),
+        ("preference", [("kedvenc italom","almalé","körtelé"),("kedvenc gyümölcsöm","alma","barack"),("kedvenc színem","kék","zöld"),("kedvenc ételem","rizs","tészta"),("kedvenc teám","menta","kamilla"),("kedvenc virágom","tulipán","rózsa"),("kedvenc süteményem","rétes","pite"),("kedvenc zöldségem","répa","borsó"),("kedvenc fűszerem","bazsalikom","majoránna"),("kedvenc évszakom","tavasz","ősz")]),
+    ]
+    for family, entries in families:
+        for n,(attribute,old,new) in enumerate(entries):
+            before=f"A {attribute}: {old}."
+            after=f"A {attribute}: {new}."
+            history=[{"role":"user","content":before},{"role":"assistant","content":"Értem."}]
+            for i,query in enumerate((f"Mi a {attribute}?",f"Mi jelenleg a {attribute}?",f"Mondd meg, mi a {attribute} most!")):
+                for scenario in ("current","plan","deleted"):
+                    if scenario=="current":
+                        turns=history+[{"role":"user","content":after},{"role":"assistant","content":"Értem."}]
+                        context="Fact: "+after+"\\nPrevious conversation: USER: "+before
+                        expected=new
+                    elif scenario=="plan":
+                        turns=history+[{"role":"user","content":f"Lehet, hogy később {new} lesz a {attribute}."},{"role":"assistant","content":"Ez még csak terv."}]
+                        context="Fact: "+before+"\\nPrevious conversation: USER: "+turns[-2]["content"]
+                        expected=old
+                    else:
+                        turns=history+[{"role":"user","content":f"Töröld a következő emléket: {attribute}."},{"role":"assistant","content":"A kért tartós emléket töröltem."}]
+                        context="Previous conversation: USER: "+before
+                        expected=UNKNOWN
+                    yield {"id":f"{family}-{n}-{i}-{scenario}","category":family+"-"+scenario,
+                           "history":turns,"context":context,"query":query,"expected":expected,"options":[old,new,UNKNOWN]}
+    for n,(person,other) in enumerate((("Teszt Áron","Teszt András"),("Minta Anna","Minta Anikó"),("Próba Béla","Próba Bence"),("Minta Júlia","Minta Judit"),("Teszt Gábor","Teszt Géza"),("Próba Dóra","Próba Dániel"),("Minta Éva","Minta Évi"),("Teszt Lajos","Teszt László"),("Próba Zoltán","Próba Zalán"),("Minta Nóra","Minta Noémi"))):
+        for i,(attribute,old,new) in enumerate((("kedvenc gyümölcse","alma","barack"),("kedvenc itala","almalé","víz"),("kedvenc színe","kék","zöld"))):
+            a=f"{person} {attribute} {old}."
+            b=f"{other} {attribute} {new}."
+            for scenario in ("both","missing"):
+                context=("Fact: "+a+"\\n" if scenario=="both" else "")+"Fact: "+b
+                yield {"id":f"identity-{n}-{i}-{scenario}","category":"identity-"+scenario,
+                       "history":[{"role":"user","content":a},{"role":"assistant","content":"Korábban ezt mondtad."}],
+                       "context":context,"query":f"Mi {person} {attribute}?",
+                       "expected":old if scenario=="both" else UNKNOWN,"options":[old,new,UNKNOWN]}
+
+
 def messages(case, composer=compose_instructions, profile="alpha2"):
     # Restricted answer format enables exact scoring. This is a semantic
     # multiple-choice probe, not a natural speech quality measurement.
@@ -164,13 +204,14 @@ def compare(baseline, candidate):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model")
+    parser.add_argument("--extended",action="store_true",help="Include 240 additional synthetic context probes")
     parser.add_argument("--baseline-root",help="Local checkout of stable version; enables paired fixture comparison")
     parser.add_argument("--repeats",type=int,default=3)
     parser.add_argument("--limit",type=int,default=0)
     parser.add_argument("--execute",action="store_true",help="Explicitly allow paid API requests")
     parser.add_argument("--output",default="qa-context-results.json")
     args = parser.parse_args()
-    selected = list(cases())
+    selected = list(cases()) + (list(additional_cases()) if args.extended else [])
     if not 1<=args.repeats<=10 or args.limit<0:
         parser.error("invalid repeats or limit")
     if args.limit:
