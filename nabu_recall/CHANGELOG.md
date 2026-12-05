@@ -1,3 +1,12 @@
+## 3.3.0 — 2026-12-05 (fő kiadás, APP és HA-integráció)
+
+- A tesztelt alpha.4 futási logikája változatlan, mindkét komponens 3.3.0; stabil APP stage, eredeti repository-identitás.
+- Aktív HA-kontextus célzott ideiglenes maszkolása igazolt elavult értékekhez; szemantikai javaslatok a meglévő retrieval-hívásból, rövid aktív előzményekkel. Történeti válaszok elkülönítése aktuális tulajdonlási kérdéseknél.
+- Tanulási forrásazonosítás, aktuális tulajdonlási védelem, naptár/memória útvonal és relatív dátumjavítás. A 3.2.0 naptárfunkciói megmaradnak.
+- Egyenkénti hangos tartósemlék-törlés, változatlan titkosított adatbázis, kulcs, slug és integrációs domain. Külön teszt APP megőrizhető.
+- Alpha.4: 414/414 automatizált teszt, Docker/import PASS; 29/29 tulajdonosi élő HA-teszt, észlelt gyorsulás. Objektív páros teljesítmény- és nagy mintás szemantikai mérés nincs; tulajdonosi jóváhagyással kiadott változat.
+- README, APP DOCS, prompttérkép, QA és fejlesztői átadás aktualizálva.
+
 ## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
 
 - Szemantikai maszkolási javaslatok a meglévő visszakeresési hívásban, maximum 12 rövid aktív üzenet; ellenőrzött indexek és eredeti ChatLog visszaállítása. Történeti válaszok elkülönítésének szűk kísérlete. Élő HA mérés még szükséges.

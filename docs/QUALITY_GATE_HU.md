@@ -28,3 +28,7 @@ Első cél: alpha.1 éles célzott regresszió; utána verziózott 300–500 mag
 ## Magyar nyelvi minőségi kapu
 
 A meglévő pontossági célértékek minden releváns magyar kategóriára külön érvényesek. Kötelező a természetes többfordulós beszéd, birtokos ragozás, szórend, visszautalás, tagadás, helyesbítés, időbeliség, bizonytalanság, STT-eltérés, személyek megkülönböztetése és vegyes magyar-angol entitásnév. Azonos jelentésű parafrázis ne legyen automatikusan hibás; téves aktuális állapot, személy vagy mellékhatás viszont hiba. A szintetikus feleletválasztós kontextuspróba nem bizonyítja a valós magyar STT-t vagy tanulást. A qa/hungarian_natural.json első kézzel szerkesztett 20 esete önálló, még nem élőben mért részhalmaz.
+
+## 3.3.0 kiadási bizonyítékok
+
+Alpha.4: 414/414 determinisztikus teszt, Docker-build/import PASS, tulajdonosi élő HA-teszt 29/29 PASS. Észlelt sebességnövekedés, de nincs azonos feltételű páros teljesítménymérés vagy teljes 300–500 esetes élő szemantikai mérés. A tulajdonos a főkiadást kérte; ez nem jelenti e nyitott mérési célok teljesítését. A további kiadásokra a minőségi kapu változatlan.

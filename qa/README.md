@@ -54,3 +54,7 @@ A context_runner.py --extended kapcsolóval 330 szintetikus esetet vizsgál (90 
 ## Természetes magyar kontextuspróba
 
 A --natural-hu külön 20 kézzel szerkesztett többfordulós esetet futtat, nem a sablonkorpusz újabb változatát. Alapértelmezésben dry-run; három ismétlés és két verzió esetén 120 tervezett hívás. A fixture a visszakeresett állapotot előre rögzíti, ezért nem teszteli a tényleges tanulást, STT-t vagy HA-eszközfeloldást. A kétértelmű kérdésben a teljes helylista vagy pontosítás a helyes válasz. A feleletválasztós pontszám nem természetes hangválasz-minőség.
+
+## 3.3.0 állapot
+
+A runner szintetikus profiljai nem modellezik az alpha.4 teljes HA ChatLog maszkolási útvonalát. A tényleges runtime tesztjei külön a tests/ könyvtárban vannak. Alpha.4 CI 414/414, tulajdonosi HA teszt 29/29; nagy mintás élő mérés és páros teljesítménymérés még nincs. A runner nem használható ezek igazolásaként.
