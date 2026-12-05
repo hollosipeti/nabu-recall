@@ -119,7 +119,9 @@ def scoped_memory_history(chat, memory, selected_ids=(), candidates=()):
         yield
         return
     originals = []
-    invalid = getattr(chat, "_nabu_invalidated_facts", ())
+    durable_values = [line[6:].strip().rstrip(".!?").casefold() for line in memory.splitlines() if line.startswith("Fact: ")]
+    invalid = tuple(value for value in getattr(chat, "_nabu_invalidated_facts", ())
+                    if not any(value in fact for fact in durable_values))
     allowed = {item["id"]: item["text"] for item in candidates if item["role"] == "assistant"}
     selected = {i for i in selected_ids if type(i) is int} if isinstance(selected_ids, list) else set()
     try:
@@ -266,8 +268,11 @@ class RecallAgent(ConversationEntity):
                 from homeassistant.helpers import intent
                 response = intent.IntentResponse(language=user_input.language)
                 spoken = outcome.get("message") or "Ez nem egyértelmű memóriaművelet."
-                from homeassistant.components.conversation.chat_log import current_chat_log
-                remember_invalidated_facts(current_chat_log.get(), outcome)
+                try:
+                    from homeassistant.components.conversation.chat_log import current_chat_log
+                    remember_invalidated_facts(current_chat_log.get(), outcome)
+                except (ImportError, LookupError):
+                    pass
                 record_direct_reply(self.entity_id, spoken)
                 if followup and outcome.get("status") == "confirmed":
                     try:

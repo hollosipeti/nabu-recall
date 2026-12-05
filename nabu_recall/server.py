@@ -277,7 +277,7 @@ async def recall(request):
         if not turns and not memories and time_range is None and not ownership:
             state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
             return web.json_response({"context": ""})
-        if active_history and (turns or memories or ownership):
+        if active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
             selection = await ai.recall(query, turns, memories, active_history=active_history)
         else:
             selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
@@ -285,7 +285,7 @@ async def recall(request):
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
         # Explicit historical queries never suppress active conversation history.
-        if time_range is not None or HISTORY.search(query):
+        if time_range is not None or HISTORY.search(query) or not (turns or memories):
             mask = []
         tids = set(x for x in selection.get("turn_ids", []) if type(x) is int)
         mids = set(x for x in selection.get("memory_ids", []) if type(x) is int)

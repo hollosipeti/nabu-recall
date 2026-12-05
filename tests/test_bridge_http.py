@@ -40,6 +40,7 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         app=web.Application(middlewares=[server.authorization])
         app.router.add_post("/bridge/turn",server.log_turn)
         app.router.add_post("/bridge/manage",server.manage)
+        app.router.add_post("/bridge/recall",server.recall)
         self.client=TestClient(TestServer(app))
         await self.client.start_server()
     async def asyncTearDown(self):
@@ -240,3 +241,45 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["status"], "error")
         self.assertNotIn("effects", body)
         self.assertEqual({m["fact"] for m in server.store.memory_list()}, {"A","B"})
+
+
+    async def test_history_mask_ids_validated_at_authenticated_bridge(self):
+        class RecallAI:
+            def __init__(self):
+                self.calls = []
+            async def search_terms(self, query):
+                self.calls.append("search")
+                return ["próbakulcs"]
+            async def recall(self, query, turns, memories, active_history=None):
+                self.calls.append(("recall", active_history))
+                return {"turn_ids": [], "memory_ids": [m["id"] for m in memories],
+                        "obsolete_history_ids": [1, 2, 2, 3, 99, True, "2"]}
+        server.store.apply([{"action":"add","fact":"A próbakulcs a kamrában van."}])
+        server.ai = RecallAI()
+        history = [{"id":1,"role":"user","text":"Hol volt a próbakulcs?"},
+                   {"id":2,"role":"assistant","text":"A garázsban keresd."},
+                   {"id":3,"role":"tool_result","text":"not eligible"},
+                   {"id":4,"role":"assistant","text":"x"*501}]
+        status, body = await self.post("recall", {"query":"Hol van a próbakulcs?",
+                                                  "active_history":history})
+        self.assertEqual(status, 200)
+        self.assertIn("Fact: A próbakulcs a kamrában van.", body["context"])
+        self.assertEqual(body["obsolete_history_ids"], [2])
+        self.assertEqual(server.ai.calls, ["search", ("recall", history[:2])])
+        server.ai.calls.clear()
+        _, body = await self.post("recall", {"query":"Hol volt korábban a próbakulcs?",
+                                              "active_history":history})
+        self.assertEqual(body["obsolete_history_ids"], [])
+        self.assertEqual(server.ai.calls, ["search", ("recall", None)])
+
+    async def test_empty_current_ownership_does_not_add_model_call(self):
+        class EmptyAI:
+            async def search_terms(self, query):
+                return ["próbaműszer"]
+            async def recall(self, *args, **kwargs):
+                raise AssertionError("Empty ownership must skip selection")
+        server.ai = EmptyAI()
+        _, body = await self.post("recall", {"query":"Milyen próbaműszerem van?",
+                 "active_history":[{"id":1,"role":"assistant","text":"Régi műszer."}]})
+        self.assertTrue(body["context"].startswith("CURRENT OWNERSHIP LOOKUP."))
+        self.assertEqual(body["obsolete_history_ids"], [])
