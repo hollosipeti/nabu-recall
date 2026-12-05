@@ -36,3 +36,9 @@
 
 ## Alpha.4 átadás
 - Állandó HA ág: alpha-3.3.0; jelölt: candidate-3.3.0-alpha.4. A f5c8a90 commit CI-je 413/413 PASS (47527124511). A jelölt szemantikai kontextusmaszkolást és célzott történeti válasz elkülönítést tartalmaz. Élő B4, D3–D5 és vegyes kérések ellenőrzése szükséges. Egyenkénti törlés kötelező. További funkcióbővítés előtt célzott HA teszt. Nem stabil kiadás.
+
+## 2026-12-05 — Alpha.4 élő HA mérföldkő
+- A ténylegesen telepített állandó fejlesztési csatorna `alpha-3.3.0-3`, Supervisor ID `f4e5f567`, slug `f4e5f567_nabu_recall`. A korábbi `alpha-3.3.0` elnevezés nem a telepített APP csatornája; jövőben ne hozzunk létre új APP-ot verziónként.
+- Runtime commit `9d3a0601b03b8de7020ef6b6ecd8afb70513a070`, CI 47527616178: 414/414 PASS, Docker/import PASS.
+- Felhasználói élő teszt 2026-12-05: A1–A6 és B1–B6 mind PASS (12/12). Aktív beszélgetésen belüli kulcshely-módosítás, történeti lekérdezés és aktuális visszaolvasás; egyetlen multiméter-emlék mentése, törlése, történeti visszaidézése és aktuális lekérdezése mind sikeres. Ez célzott teszt, nem általános szemantikai vagy teljesítménygarancia.
+- Következő: változatlan alpha.4 mellett más emléktípusok, vegyes HA/naptár kérések és válaszidők ellenőrzése. Stabil main érintetlen. Tartós emlék törlése kizárólag egyesével.
