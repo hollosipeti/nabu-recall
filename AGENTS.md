@@ -1,0 +1,31 @@
+# Nabu Recall – kötelező fejlesztői útmutató (ember és AI)
+
+## Nem alku tárgya
+1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
+2. Feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Mérd a medián és p95 végponti késleltetést, a háttértanulás áteresztőképességét, az API-hívásszámot és tokenhasználatot. Mérési zajt ismétléssel különíts el. Igazolt romlás esetén javíts vagy vond vissza a módosítást; ne engedj stabil kiadást.
+3. Nulla ismert kritikus hiba, nulla igazolt regresszió, minden determinisztikus teszt PASS. Új hibához előbb reprodukciós teszt; tilos a tesztet a hibás kódhoz gyengíteni. A 100%-os automatizált teszt nem jelent 100%-os élő AI-pontosságot.
+4. Csak indokolt, ellenőrzött, mérhetően hasznos változtatást végezz. Gyors, megbízható, rugalmas, egyszerű megoldások; kerülendő a szabályhalmozás, a konkrét tesztszavakra optimalizálás és az indokolatlan új architektúra.
+5. A stabil main ág védett fejlesztési alap. Külön ág, minden funkcionális változtatás verziózva; érintett APP és integráció verziója, changelog, telepítő és verziótesztek konzisztensen aktualizálandók. Stabil kiadás csak tulajdonosi jóváhagyással, igazolt tesztekkel. A korábbi állapot és visszaállítás megőrzendő.
+6. Ne állj meg szükségtelen részjóváhagyásokért egy már egyeztetett fejlesztés során. A ténylegesen végrehajtott munkát, commitokat, CI-naplót és nyitott hibákat dokumentáld; függő tesztet ne nevezd PASS-nak. Éles adatot és eszközt engedély nélkül ne módosíts.
+7. Természetes magyar nyelvű, tömör hangválasz; sikert csak ellenőrzött végrehajtás után jelezz. A tervek és szándékok hasznos tartós emlékek lehetnek, nem tekintendők önmagukban hibának. A tervezett változás nem azonos a végrehajtott változással.
+
+## Architektúra és határok
+- HA-integráció: custom_components/nabu_recall; APP: nabu_recall. Két külön telepített komponens. Az eredeti HA OpenAI Conversation upstream ügynök és natív eszközvezérlés megmarad.
+- Általános viselkedés, stílus, háztartási és eszközvezérlési utasítások kizárólag a HA OpenAI Instructions mezőben; ne duplikáld a kódban. Nabu-specifikus memória- és naptárszabályok a repóban; lásd NABU_RECALL_PROMPT.md.
+- Kettős memória: 45 napos verbatim, kereshető forgó napló és lejárat nélküli tartós tények, preferenciák, tervek. A történeti napló nem igazol aktuális törölt/módosított tényt. Törölt tartós emlék nem tanulható újra korábbi asszisztensválaszból; új felhasználói állítás viszont új tényt alapozhat meg. A napló történeti visszakeresése maradjon használható.
+- Titkosított SQLCipher 0.6.2, /data/recall.sqlite3, hozzá tartozó helyi kulcs. A mentéshez adatbázis és kulcs együtt szükséges; hiányzó/hibás kulcs esetén tilos az adatbázist újrainicializálni. Slug nabu_recall és meglévő adatút megőrzendő. Banki adatok és hitelesítési titkok nem kerülhetnek tartós tárba. Közös háztartási hangasszisztens, nem hitelesített személyazonosság-tár.
+- Az AI jelentést értelmez, a Python ellenőrzi és hajtja végre az írást. Naptárhoz friss adat, pontos eseményazonosítás, ellenőrzött eredmény; opcionális Google API meglévő OAuth-munkamenettel. Nincs vak ismételt írás. Egyes számú lámpakérés nem indokol teljes area-vezérlést.
+- Vegyes kérésekben a memória, naptár, natív HA művelet egymástól elkülönítve kezelendő. Az esemény címe ne válasszon téves műveleti útvonalat.
+
+## Forrástérkép
+- conversation.py (HA): wrapper, explicit memóriaművelet, recall, upstream, naplózás. gateway.py: APP bridge (a tényleges fájlt ellenőrizd a repóban).
+- repo_instructions.py: Nabu válaszadási szabályok; llm.py: naptár LLM-eszközök; calendar_engine.py, calendar_mutation.py, google_calendar.py, calendar_guard.py: naptári végrehajtás és ellenőrzés.
+- APP server.py: bridge, process_pending, recall, manage; ai.py: learn, manage, recall, search_terms, usage; store.py: SQL-tranzakciók, tárolás, keresés; encryption.py: SQLCipher; policy.py, learning_source.py, current_facts.py: tanulási és aktuális tények védelme; journal_time.py: időhatárok; maintenance.py, journal_delete.py: karbantartás és naplóvédelem; dashboard.py: UI.
+- .github/workflows/tests.yml: Python 3.12, függőségek, compileall, teljes unittest, HAOS Docker build és import. A helyi parancs: PYTHONPATH=nabu_recall python -m unittest discover -s tests -v. Valódi SQLCipher szükséges. A tesztadat mesterséges, API-titok és éles adat tilos a repóban.
+- APP config.yaml, run.sh, Dockerfile, requirements.txt; HA manifest.json; install_integration.sh kizárólag a HA-integrációt cseréli, mentés /config/nabu_recall_backups alatt. APP külön frissítendő. Lásd docs/SAFE_CLEANUP_HU.md.
+
+## Átadási állapot – 2026-12-05
+- Stabil main: HA 3.2.0, APP 3.0.1; 369/369 CI, run 46942807140, commit 550198d.
+- alpha-3.3.0-1: HA és APP 3.3.0-alpha.1; 380/380 CI, run 47502721298, commit 080e08a. MA-05 naptárcím útvonal, MA-02 kötegenkénti forrásazonosító, MA-06 szűk aktuális tulajdonlási védelem, MA-04 SQLCipher regresszió. A modell forrásválasztásának szemantikai helyessége nem garantált; hiányzó/érvénytelen többturnusos forrás ismeretlen. Régi forrásadatok nem javítandók találgatással. A source_turn azonosítók esetleges újrahasználatát és az explicit módosítások provenienciáját külön vizsgálni kell. Az aktív Assist-kontextus és az összetett kérdések élő tesztje hátravan. A CI szimulált AI-val is dolgozik; nem élő pontosságmérés.
+- Következő: biztonságos APP/HA együttes staging és visszaállítás, éles célzott regresszió; QA Runner külön fejlesztői eszközként; azonos magyar 300–500 esetes készlet és ismétlések; teljesítmény baseline, majd alpha.2; karbantartás/időbeli érvényesség alpha.3. Ne indíts nagy refaktort mért indok nélkül.
+- A minőségi célértékek, mérési protokoll: docs/QUALITY_GATE_HU.md. Minden későbbi AI előbb olvassa a tényleges branch/commit állapotát és a releváns forrásokat; ez a dokumentum nem helyettesíti a kód ellenőrzését.
