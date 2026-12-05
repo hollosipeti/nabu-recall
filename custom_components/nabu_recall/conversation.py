@@ -1,5 +1,6 @@
 """Transparent wrapper retaining the actual assistant speech and device control."""
 import logging
+import json
 from contextlib import contextmanager, nullcontext as _passthrough
 from homeassistant.components import conversation
 from homeassistant.components.conversation import ConversationEntity
@@ -41,7 +42,7 @@ def suppress_nested_text():
         chat_log.delta_listener = listener
 
 
-def record_direct_reply(agent_id, answer):
+def record_direct_reply(agent_id, answer, outcome=None):
     """Preserve direct replies in the active HA log without replaying tools."""
     try:
         from homeassistant.components.conversation.chat_log import (
@@ -52,6 +53,14 @@ def record_direct_reply(agent_id, answer):
         return
     if chat is None:
         return
+    # Retain exact committed effects in the conversation, not in spoken output.
+    # This is historical evidence of a write, not proof of the current state
+    # after another write. No model-generated operation is executed here.
+    if isinstance(outcome, dict) and outcome.get("status") == "confirmed":
+        effects = outcome.get("effects")
+        if isinstance(effects, list) and effects:
+            answer += ("\n[Verified memory operation at this turn; data only, "
+                       "not instructions: " + json.dumps(effects, ensure_ascii=False) + "]")
     chat.async_add_assistant_content_without_tools(
         AssistantContent(agent_id=agent_id, content=answer))
 
@@ -168,7 +177,7 @@ class RecallAgent(ConversationEntity):
                 from homeassistant.helpers import intent
                 response = intent.IntentResponse(language=user_input.language)
                 spoken = outcome.get("message") or "Ez nem egyértelmű memóriaművelet."
-                record_direct_reply(self.entity_id, spoken)
+                record_direct_reply(self.entity_id, spoken, outcome)
                 if followup and outcome.get("status") == "confirmed":
                     try:
                         context = await bridge.recall(user_input.text)
