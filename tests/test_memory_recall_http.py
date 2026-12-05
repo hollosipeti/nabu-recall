@@ -216,6 +216,61 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         payload = await response.json()
         self.assertIn("Reolink kamera a garázs fölött", payload["context"])
 
+    async def test_current_ownership_after_historical_readback(self):
+        class AllAI:
+            async def search_terms(self, query):
+                return ["multiméter", "Fluke"]
+            async def recall(self, query, turns, memories):
+                return {"turn_ids": [t["id"] for t in turns],
+                        "memory_ids": [m["id"] for m in memories]}
+        server.ai = AllAI()
+        server.store.add_turn("A multiméterem Fluke 179.", "Értem.")
+        server.store.apply([{"action":"add", "fact":"A multiméter Fluke 179."}])
+        server.store.remove_memory(server.store.memory_list()[0]["id"])
+        headers = {"X-Recall-Token":"test-bridge-token"}
+        async def recall(query):
+            response = await self.client.post("/bridge/recall", json={"query":query}, headers=headers)
+            self.assertEqual(response.status, 200)
+            return (await response.json())["context"]
+        history = await recall("Milyen multiméterem volt korábban?")
+        self.assertIn("Fluke 179", history)
+        server.store.add_turn("Milyen multiméterem volt korábban?", "Fluke 179.")
+        for query in ("Milyen multiméterem van jelenleg?", "Milyen multiméterem van?"):
+            context = await recall(query)
+            self.assertNotIn("Fluke 179", context)
+            self.assertIn("CURRENT OWNERSHIP LOOKUP", context)
+        self.assertEqual(server.store.memory_list(), [])
+        self.assertEqual(len(server.store.recent_turns()), 2)
+        server.store.apply([{"action":"add", "fact":"A multiméter Brymen BM869s."}])
+        context = await recall("Milyen multiméterem van most?")
+        self.assertIn("Brymen BM869s", context)
+        self.assertNotIn("Fluke 179", context)
+
+    async def test_current_ownership_without_candidates_has_explicit_context(self):
+        class NoSelectionAI:
+            async def search_terms(self, query):
+                return ["multiméter"]
+            async def recall(self, query, turns, memories):
+                raise AssertionError("No candidates; selection unnecessary")
+        server.ai = NoSelectionAI()
+        response = await self.client.post("/bridge/recall",
+            json={"query":"Milyen multiméterem van jelenleg?"},
+            headers={"X-Recall-Token":"test-bridge-token"})
+        context = (await response.json())["context"]
+        self.assertIn("CURRENT OWNERSHIP LOOKUP", context)
+        self.assertIn("unknown", context)
+
+    def test_ownership_filter_is_narrow(self):
+        from current_facts import current_ownership_question
+        for query in ("Milyen autóm van?", "Milyen multimétereim vannak?", "Hány műszerem van jelenleg?", "Milyen multiméterem van most?"):
+            with self.subTest(query=query):
+                self.assertTrue(current_ownership_question(query))
+        for query in ("Milyen autóm volt korábban?", "Milyen multiméterem van, és mi van a naptárban?",
+                      "Milyen multiméterem van és kapcsold fel a lámpát!", "Milyen programom van holnap?",
+                      "Milyen idő van?", "Mit mondtam tegnap a multiméteremről?"):
+            with self.subTest(query=query):
+                self.assertFalse(current_ownership_question(query))
+
 
 if __name__ == "__main__":
     unittest.main()
