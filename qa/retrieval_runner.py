@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from context_runner import cases, call_model, summarize, revision, ROOT
 
 
-async def run_case(server, case, model, key, *, answer_call=call_model, mutate=False):
+async def run_case(server, case, model, key, *, answer_call=call_model, mutate=False, learn=False):
     # Each case receives a fresh encrypted database and independent history.
     from store import Store
     with tempfile.TemporaryDirectory(prefix="recall-qa-case-") as tmp:
@@ -24,12 +24,20 @@ async def run_case(server, case, model, key, *, answer_call=call_model, mutate=F
         server.store = Store(pathlib.Path(tmp) / "synthetic.sqlite3")
         try:
             old_fact = case["history"][0]["content"]
-            server.store.add_turn(old_fact, old_fact, "qa-synthetic")
+            source_id = server.store.add_turn(old_fact, old_fact, "qa-synthetic")
             current = next((line[6:] for line in case["context"].splitlines()
                             if line.startswith("Fact: ")), None)
             history = case["history"]
+            if learn:
+                await server.process_pending()
+                learned = server.store.memory_list()
+                # Exact synthetic fixture contract, not general semantic equivalence.
+                if (len(learned) != 1 or learned[0]["fact"].rstrip(". ") != old_fact.rstrip(". ")
+                        or learned[0]["source_turn"] != source_id or server.store.pending()):
+                    raise RuntimeError("Incorrect learned memory or provenance")
             if mutate and case["category"] in ("updated","deleted"):
-                server.store.apply([{"action":"add","fact":old_fact}])
+                if not learn:
+                    server.store.apply([{"action":"add","fact":old_fact}])
                 async def command():
                     return {"utterance":history[2]["content"],"conversation_id":"qa-synthetic"}
                 result = await server.manage(SimpleNamespace(json=command))
@@ -48,7 +56,10 @@ async def run_case(server, case, model, key, *, answer_call=call_model, mutate=F
                 history = [*history[:3],{"role":"assistant","content":reply},*history[4:]]
                 server.store.add_turn(history[2]["content"],outcome["message"],"qa-synthetic")
             elif current:
-                server.store.apply([{"action":"add","fact":current}])
+                if learn:
+                    server.store.apply_confirmed_batch([{"action":"update","id":learned[0]["id"],"fact":current}])
+                else:
+                    server.store.apply([{"action":"add","fact":current}])
             # Exercise the real HTTP handler, not a reconstruction of retrieval.
             async def body():
                 return {"query":case["query"]}
@@ -82,7 +93,7 @@ async def execute(args, key, selected):
                 for repeat in range(args.repeats):
                     start=time.perf_counter()
                     try:
-                        answer,usage,retrieval=await run_case(server,case,args.model,key,mutate=args.mutate)
+                        answer,usage,retrieval=await run_case(server,case,args.model,key,mutate=args.mutate,learn=args.learn)
                         status="PASS" if answer==case["expected"] else "FAIL"
                     except Exception as exc:
                         answer,usage,retrieval,status=type(exc).__name__,{},None,"ERROR"
@@ -92,7 +103,7 @@ async def execute(args, key, selected):
                                  "usage":usage})
             return {"scope":"actual APP retrieval plus synthetic upstream probe",
                     "commit":revision(ROOT),"model":args.model,"memory_model":args.memory_model,
-                    "mutate":args.mutate,"summary":summarize(rows),"memory_usage":server.ai.usage,"rows":rows}
+                    "mutate":args.mutate,"learn":args.learn,"summary":summarize(rows),"memory_usage":server.ai.usage,"rows":rows}
         finally:
             server.store.db.close()
 
@@ -101,6 +112,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute",action="store_true")
     parser.add_argument("--mutate",action="store_true",help="Exercise actual management before recall")
+    parser.add_argument("--learn",action="store_true",help="Exercise actual learning before management and recall")
     parser.add_argument("--model")
     parser.add_argument("--memory-model",default="gpt-4.1-mini")
     parser.add_argument("--repeats",type=int,default=1)
@@ -109,9 +121,11 @@ def main():
     args=parser.parse_args()
     if not 1<=args.repeats<=10 or not 1<=args.limit<=90:
         parser.error("invalid repeats or limit")
+    if args.learn and not args.mutate:
+        parser.error("--learn requires --mutate")
     selected=list(cases())[:args.limit]
     if not args.execute:
-        print(json.dumps({"mode":"dry-run","cases":len(selected),"maximum_calls":(4 if args.mutate else 3)*len(selected)*args.repeats}))
+        print(json.dumps({"mode":"dry-run","cases":len(selected),"maximum_calls":(3+int(args.mutate)+int(args.learn))*len(selected)*args.repeats}))
         return 0
     key=os.environ.get("OPENAI_API_KEY")
     if not key or not args.model:
