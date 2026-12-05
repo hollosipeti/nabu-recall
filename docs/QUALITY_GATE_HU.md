@@ -5,8 +5,8 @@
 - Nulla ismert kritikus hiba (adatvesztés, téves írás/törlés, hamis sikerjelzés, titkosítás sérülése).
 - A teljes korábbi determinisztikus regressziós készlet és az új reprodukciós tesztek 100%-a sikeres; tesztek gyengítése nem elfogadható.
 - SQLCipher és APP konténerellenőrzés kötelező.
-- Azonos kiinduló adatokkal, modellbeállításokkal és kérdésekkel összehasonlított funkciónkénti eredmények; igazolt romlás esetén nincs stabil kiadás.
-- Válaszidő (medián, p95), tokenek és API-hívások mérése; indokolatlan romlás nem elfogadható.
+- Azonos kiinduló adatokkal, modellbeállításokkal és kérdésekkel összehasonlított funkciónkénti eredmények; a korábbi kiadásnál rosszabb funkcionális eredmény NEM elfogadott; igazolt romlás esetén nincs stabil kiadás.
+- A feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Válaszidő (medián, p95), tanulási áteresztőképesség, tokenek és API-hívások mérése azonos feltételekkel; igazolt romlás esetén javítás vagy visszavonás. Mérési zajt ismétléssel különíts el.
 - Stabil main ág védelme, változtatások külön fejlesztési ágon, verziózva.
 
 ## Javasolt AI-minőségi célok
