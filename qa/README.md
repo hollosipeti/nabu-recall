@@ -45,3 +45,8 @@ A --mutate kapcsolóval a módosított és törölt esetekben a tényleges serve
 
 
 A --mutate --learn kombináció az első felhasználói állítást a tényleges process_pending tanulási workerrel dolgozza fel, ellenőrzi a tartós tényt, a source_turn azonosítót és a függő naplóbejegyzések feldolgozását. Csak ezután engedi a módosítást vagy törlést. A történeti esetben a későbbi értéket továbbra is determinisztikus adatbázismódosítás állítja be. Az exact fixture-egyezés szigorúbb, mint a szemantikai azonosság: helyes parafrázis is eltérésként jelenhet meg, ezért ez nem általános tanulási pontosságmérés. Legfeljebb öt tervezett API-hívás/eset. A runner nem használ éles memóriát.
+
+
+## Kibővített kontextuskorpusz
+
+A context_runner.py --extended kapcsolóval 330 szintetikus esetet vizsgál (90 eredeti, 90 tulajdonlás, 90 preferencia, 60 személyazonosság). Három ismétlés és két verzió esetén 1980 tervezett hívás. A default továbbra is 90 eset. A kibővített esetek csak a kontextusrunnerben használhatók, nem a retrieval_runner teljes életciklusában. A sablonvariációk nem független statisztikai minták, és az éles naptár/HA-műveleteket nem fedik le. A stabil profil az extended esetek generikus visszaigazolásait nem alakítja át; a két verzió összevetése itt az eltérő repóutasításokra korlátozódik.
