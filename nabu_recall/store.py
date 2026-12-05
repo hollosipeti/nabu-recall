@@ -227,15 +227,18 @@ class Store:
             if not isinstance(op, dict):
                 continue
             action = op.get("action")
+            fact_source = op.get("source_turn", source_turn)
+            if type(fact_source) is not int:
+                fact_source = None
             fact = str(op.get("fact", "")).strip()[:1500]
             if action == "add" and fact:
                 self.db.execute(
                     "INSERT OR IGNORE INTO memories(created,updated,fact,source_turn) VALUES(?,?,?,?)",
-                    (now, now, fact, source_turn))
+                    (now, now, fact, fact_source))
             elif action == "update" and fact and type(op.get("id")) is int:
                 self.db.execute(
                     "UPDATE memories SET fact=?,updated=?,source_turn=? WHERE id=?",
-                    (fact, now, source_turn, op["id"]))
+                    (fact, now, fact_source, op["id"]))
             elif action == "delete" and type(op.get("id")) is int:
                 self.db.execute("DELETE FROM memories WHERE id=?", (op["id"],))
 
