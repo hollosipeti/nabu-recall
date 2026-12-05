@@ -20,6 +20,9 @@
 
 ## Dokumentáció
 
+- **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
+- **Fejlesztési ág: 3.3.0-alpha.1** (APP és HA-integráció). A fenti fő kiadási táblázat a stabil main állapotát jelzi. Az alpha külön APP-repozitóriumból tesztelhető: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-1`. Ez külön Supervisor APP-azonosító és külön adatkönyvtár, nem helyben történő APP-frissítés. Ne töröld a stabil APP-ot. Mentés után állítsd le a stabil APP-ot, telepítsd az alpha APP-ot, konfiguráld saját bridge tokennel és ellenőrizd az indulását. A HA integráció telepítőjét az alpha ágról futtasd, a bridge URL/token értékét az alpha APP-hoz igazítsd. Új, üres tesztadatbázissal tesztelj. Visszaállítás: alpha leállítása, stabil APP indítása, main integráció telepítése és korábbi bridge URL/token helyreállítása, Core újraindítása. A stabil adatbázist ne másold át ellenőrizetlenül.
+
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
 
