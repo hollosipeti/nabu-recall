@@ -165,6 +165,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         Agent._process_turn = namespace["_process_turn"]
         self.agent = Agent()
         self.process = namespace["async_process"]
+        self.direct_agenda = namespace["direct_agenda"]
         ha = ModuleType("homeassistant")
         helpers = ModuleType("homeassistant.helpers")
         helpers.intent = SimpleNamespace(IntentResponse=IntentResponse)
@@ -383,3 +384,35 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(self.calls[0]["text"], phrase)
                     self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
                     self.assertEqual(self.calls[0]["conversation_id"],"same-conversation")
+
+
+    async def test_mixed_agenda_preserves_memory_on_success_and_failure(self):
+        phrase = "Hogyan iszom a kávémat, és mi van holnap a naptárban?"
+        for agenda in ("Holnap 10 órakor próba esemény.", "A naptárat most nem sikerült lekérdezni."):
+            with self.subTest(agenda=agenda):
+                self.active_chat()
+                self.calls.clear()
+                self.managed.clear()
+                self.direct_agenda.reset_mock()
+                async def local(hass, entry, user):
+                    if user.text == "mi van holnap a naptárban":
+                        return agenda
+                    return None
+                self.direct_agenda.side_effect = local
+                self.context = "Fact: A kávémat egy cukorral iszom."
+                result = await self.ask(phrase)
+                self.assertEqual(len(self.calls),1)
+                self.assertEqual(self.calls[0]["text"],"Hogyan iszom a kávémat?")
+                self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
+                self.assertIn("Do not query or modify the calendar",self.calls[0]["extra_system_prompt"])
+                self.assertEqual(self.managed,[])
+                self.assertEqual(self.direct_agenda.await_count,2)
+                self.assertEqual(extract_spoken_answer(result),"Az eredeti asszisztens válasza. "+agenda)
+
+    async def test_mixed_unrecognized_agenda_keeps_original_upstream(self):
+        self.active_chat()
+        self.direct_agenda.return_value = None
+        phrase = "Hogyan iszom a kávémat, és mi van holnap a naptárban?"
+        await self.ask(phrase)
+        self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.calls[0]["text"],phrase)
