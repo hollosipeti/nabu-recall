@@ -142,7 +142,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "calendar_user_text": calendar_user_text,
             "calendar_turn": calendar_turn,
             "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),
-            "re": re, "Bridge": FakeBridge,
+            "re": re, "Bridge": FakeBridge, "json": __import__("json"),
             "async_get_clientsession": lambda hass: None,
             "conversation": FakeConversation(),
             "calendar_action": __import__("test_calendar_routing").get_agent_calendar_action(),
@@ -329,3 +329,23 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chat.content[-1].content, extract_spoken_answer(result))
         self.assertIn("mangó", chat.content[-1].content)
         self.assertFalse(self.calls)
+
+
+    async def test_verified_effects_are_context_only_and_retained_next_turn(self):
+        chat = self.active_chat()
+        effects = [{"action":"update", "before":"A kulcs a garázsban van.", "after":"A kulcs a kamrában van."}]
+        self.manage_outcome = {"status":"confirmed", "message":"Módosítottam.", "effects":effects}
+        result = await self.ask("Javítsd ki: a kulcs a kamrában van!")
+        self.assertEqual(extract_spoken_answer(result), "Módosítottam.")
+        self.assertIn("A kulcs a kamrában van.", chat.content[-1].content)
+        self.assertIn("A kulcs a garázsban van.", chat.content[-1].content)
+        await self.ask("Hol van a kulcs?")
+        self.assertIn("Verified memory operation", self.upstream_history[-1][-1].content)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.logged[0][1], "Módosítottam.")
+
+    async def test_unconfirmed_effects_do_not_enter_context(self):
+        chat = self.active_chat()
+        self.manage_outcome = {"status":"error", "message":"Nem sikerült.", "effects":[{"action":"delete","before":"synthetic"}]}
+        await self.ask("Töröld a kulcs emlékét!")
+        self.assertEqual(chat.content[-1].content, "Nem sikerült.")
