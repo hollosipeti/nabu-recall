@@ -42,3 +42,9 @@
 - Runtime commit `9d3a0601b03b8de7020ef6b6ecd8afb70513a070`, CI 47527616178: 414/414 PASS, Docker/import PASS.
 - Felhasználói élő teszt 2026-12-05: A1–A6 és B1–B6 mind PASS (12/12). Aktív beszélgetésen belüli kulcshely-módosítás, történeti lekérdezés és aktuális visszaolvasás; egyetlen multiméter-emlék mentése, törlése, történeti visszaidézése és aktuális lekérdezése mind sikeres. Ez célzott teszt, nem általános szemantikai vagy teljesítménygarancia.
 - Következő: változatlan alpha.4 mellett más emléktípusok, vegyes HA/naptár kérések és válaszidők ellenőrzése. Stabil main érintetlen. Tartós emlék törlése kizárólag egyesével.
+
+## Alpha.4 — második élő tesztkör
+- Felhasználói eredmény: C1–C4, C6, D1–D7, E1 PASS (13/13); C5, E2–E4 nem tesztelt. Összesen két körben 25/25 elvégzett teszt PASS, 4 nem tesztelt. Nincs PARTIAL vagy FAIL.
+- Automatikusan tanult preferencia változása, több független emlék, egyenkénti törlés és történeti visszaidézés utáni aktuális lekérdezés, vegyes memória+szenzor lekérdezés sikeres.
+- Felhasználó észlelt sebességnövekedést; összehasonlítható időmérés még nincs, ezért nem számszerűsített teljesítményjavulás.
+- A működő alpha.4 runtime változatlan. A fennmaradó négy teszt és a stabil alapverzióhoz viszonyított regressziós/performance ellenőrzés szükséges a kiadási döntéshez.
