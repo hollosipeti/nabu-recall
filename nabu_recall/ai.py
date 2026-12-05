@@ -99,7 +99,7 @@ class AI:
             "Ignore assistant pleasantries, guesses, and casual reactions as memories. "
             "Do not overwrite uncertain or ambiguous information. "
             "Return JSON object with operations array, each with action add, update or delete, "
-            "fact string and an integer id for update/delete. Empty array means no durable facts. "
+            "fact string and an integer id for update/delete. For every add/update include source_turn, the integer ID of the USER turn that directly supports the fact or change. Never choose an assistant answer or unrelated turn. If multiple turns support a fact, use the latest directly supporting USER assertion. Empty array means no durable facts. "
             "Use Hungarian."
         )
         # The model needs content and stable IDs, not SQL bookkeeping fields.
