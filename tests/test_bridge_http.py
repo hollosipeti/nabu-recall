@@ -204,3 +204,39 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["status"], "confirmed")
         self.assertEqual(len(server.store.memory_list()), 1)
         self.assertFalse(server.ai.calls)
+
+
+    async def test_committed_effects_update_delete_same_id(self):
+        before = "A próbakulcs a garázsban van."
+        after = "A próbakulcs a kamrában van."
+        server.store.apply([{"action":"add","fact":before}])
+        mid = server.store.memory_list()[0]["id"]
+        server.ai = FakeAI([{"action":"update","id":mid,"fact":after}])
+        _, body = await self.post("manage", {"utterance":"Javítsd ki: a próbakulcs a kamrában van!"})
+        self.assertEqual(body["status"], "confirmed")
+        self.assertEqual(body["effects"], [{"action":"update","before":before,"after":after}])
+        self.assertEqual(server.store.memory_list()[0]["fact"], after)
+        server.ai = FakeAI([{"action":"delete","id":mid}])
+        _, body = await self.post("manage", {"utterance":"Töröld a próbakulcs emlékét!"})
+        self.assertEqual(body["status"], "confirmed")
+        self.assertEqual(body["effects"], [{"action":"delete","before":after,"after":None}])
+        self.assertEqual(server.store.memory_list(), [])
+
+    async def test_effects_exclude_unchanged_member_of_batch(self):
+        server.store.apply([{"action":"add","fact":"A"}, {"action":"add","fact":"B"}])
+        ids = {m["fact"]:m["id"] for m in server.store.memory_list()}
+        server.ai = FakeAI([{"action":"update","id":ids["A"],"fact":"A"},
+                            {"action":"update","id":ids["B"],"fact":"C"}])
+        _, body = await self.post("manage", {"utterance":"Javítsd ki a két adatot!"})
+        self.assertEqual(body["status"], "confirmed")
+        self.assertEqual(body["effects"], [{"action":"update","before":"B","after":"C"}])
+        self.assertEqual({m["fact"] for m in server.store.memory_list()}, {"A","C"})
+
+    async def test_failed_transaction_never_emits_effects(self):
+        server.store.apply([{"action":"add","fact":"A"}, {"action":"add","fact":"B"}])
+        ids = {m["fact"]:m["id"] for m in server.store.memory_list()}
+        server.ai = FakeAI([{"action":"update","id":ids["A"],"fact":"B"}])
+        _, body = await self.post("manage", {"utterance":"Javítsd ki az emléket!"})
+        self.assertEqual(body["status"], "error")
+        self.assertNotIn("effects", body)
+        self.assertEqual({m["fact"] for m in server.store.memory_list()}, {"A","B"})
