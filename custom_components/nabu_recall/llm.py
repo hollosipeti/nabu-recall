@@ -74,7 +74,7 @@ class QueryCalendarTool(Tool):
     title = "Query Nabu Recall calendars"
     description = (
         "Read live events from all exposed calendars, or one explicitly requested calendar. "
-        "Use range with inclusive ISO dates for a specified month or interval; day with the user's exact date expression; next_week for next Monday through Sunday. "
+        "Use period today or tomorrow for those relative days; date is for day with the user's exact date expression. Use range with inclusive ISO dates for a specified month or interval; next_week for next Monday through Sunday. "
         "Use next only for the first unfiltered event; upcoming for semantic categories or synonyms (45 days, all candidates). "
         "Use search for named events (literal title substring, 365 days). Upcoming is for unfiltered semantic candidates; a title with upcoming is treated as search. For explicit time limits use range. Never report unrelated events. "
         "Use actual event meaning, not calendar name. Report complete display_time and partial failures. Multi-day events last from date through last_day_inclusive, not the whole month. "
@@ -99,6 +99,16 @@ class QueryCalendarTool(Tool):
                          llm_context: LLMContext) -> ToolResult:
         try:
             raw = dict(tool_input.tool_args)
+            # Accept an unambiguous day alias in the date field, as observed
+            # in live mixed memory/calendar requests. Never reinterpret ranges.
+            date_alias = raw.get("date")
+            if (isinstance(date_alias, str)
+                    and raw.get("period", "day") == "day"
+                    and not any(k in raw for k in ("start_date", "last_day_inclusive"))):
+                alias = {"today": "today", "tomorrow": "tomorrow"}.get(date_alias.strip().casefold())
+                if alias:
+                    raw["period"] = alias
+                    del raw["date"]
             if "period" not in raw:
                 if raw.get("date") and not (raw.get("start_date") or raw.get("last_day_inclusive")):
                     raw["period"] = "day"
