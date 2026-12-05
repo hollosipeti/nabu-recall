@@ -175,8 +175,15 @@ async def process_pending():
                               1 for x in safe if x.get("action") == "delete")
                 if blocked:
                     LOG.warning("Blocked %d unauthorized/bulk memory deletions", blocked)
-                store.apply_learning_batch(
-                    safe, [x["id"] for x in pending], pending[-1]["id"])
+                # Only learnable USER turns can be provenance. A missing or
+                # invalid multi-turn attribution is unknown, not the last row.
+                source_ids = {row["id"] for row in learnable}
+                for op in safe:
+                    source = op.get("source_turn")
+                    if type(source) is not int or source not in source_ids:
+                        source = next(iter(source_ids)) if len(source_ids) == 1 else None
+                    op["source_turn"] = source
+                store.apply_learning_batch(safe, [x["id"] for x in pending])
                 skipped = len(pending) - len(learnable)
                 state["last_learn"] = (
                     f"{len(pending)} párbeszéd feldolgozva, {len(safe)} memória-művelet, "
