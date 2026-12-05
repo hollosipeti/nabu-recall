@@ -49,3 +49,32 @@ class ContextRunnerTests(unittest.TestCase):
         with patch("sys.argv", ["context_runner.py"]), patch.object(runner, "run") as call:
             self.assertEqual(runner.main(), 0)
             call.assert_not_called()
+
+
+    def test_baseline_profile_uses_baseline_prompt_and_missing_reply(self):
+        case = next(iter(runner.cases()))
+        original = runner.messages(case)
+        baseline = runner.messages(case, composer=lambda p,c:"baseline "+p+" "+c, profile="stable")
+        self.assertTrue(baseline[0]["content"].startswith("baseline"))
+        self.assertIn("(no response)", [m["content"] for m in baseline])
+        self.assertNotIn("(no response)", [m["content"] for m in original])
+        self.assertEqual(original[-1], baseline[-1])
+        self.assertEqual(runner.messages(case), original)
+
+    def test_comparison_exposes_regressions_even_if_total_unchanged(self):
+        def row(id,status):
+            return {"id":id,"repeat":0,"category":"updated","expected":"new",
+                    "status":status,"seconds":1.0}
+        old = [row("a","PASS"),row("b","FAIL"),row("c","ERROR")]
+        new = [row("a","FAIL"),row("b","PASS"),row("c","PASS")]
+        result = runner.compare(old,new)
+        self.assertEqual(result["regressions"], [["a",0]])
+        self.assertEqual(result["improvements"], [["b",0]])
+        self.assertEqual(result["inconclusive_errors"], [["c",0]])
+
+    def test_comparison_rejects_mismatched_corpus(self):
+        row = {"id":"a","repeat":0,"category":"updated","expected":"new","status":"PASS","seconds":1}
+        for invalid in ([], [row,row], [{**row,"expected":"different"}], [{**row,"id":"b"}]):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    runner.compare([row],invalid)
