@@ -78,3 +78,26 @@ class ContextRunnerTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
                     runner.compare([row],invalid)
+
+
+    def test_extended_corpus_is_unique_and_has_expected_categories(self):
+        base = list(runner.cases())
+        extended = list(runner.additional_cases())
+        self.assertEqual(len(extended),240)
+        self.assertEqual(len({c["id"] for c in base+extended}),330)
+        for family in ("ownership","preference"):
+            for scenario in ("current","plan","deleted"):
+                self.assertEqual(sum(c["category"]==family+"-"+scenario for c in extended),30)
+        for scenario in ("both","missing"):
+            self.assertEqual(sum(c["category"]=="identity-"+scenario for c in extended),30)
+        for c in extended:
+            self.assertIn(c["expected"],c["options"])
+            if c["category"].endswith(("-deleted","-missing")):
+                self.assertEqual(c["expected"],runner.UNKNOWN)
+            self.assertEqual(runner.messages(c)[-1]["content"],c["query"])
+
+    def test_extended_dry_run_never_executes(self):
+        with patch("sys.argv",["context_runner.py","--extended","--baseline-root","unused"]), patch.object(runner,"run") as call, patch("builtins.print") as output:
+            self.assertEqual(runner.main(),0)
+            call.assert_not_called()
+            self.assertIn('"planned_calls": 1980',output.call_args.args[0])
