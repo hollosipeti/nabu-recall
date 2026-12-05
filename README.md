@@ -21,7 +21,7 @@
 ## Dokumentáció
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Fejlesztési ág: 3.3.0-alpha.3** (APP és HA-integráció). A fenti fő kiadási táblázat a stabil main állapotát jelzi. Az alpha külön APP-repozitóriumból tesztelhető: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Ez külön Supervisor APP-azonosító és külön adatkönyvtár, nem helyben történő APP-frissítés. Ne töröld a stabil APP-ot. Mentés után állítsd le a stabil APP-ot, telepítsd az alpha APP-ot, konfiguráld saját bridge tokennel és ellenőrizd az indulását. A HA integráció telepítőjét az alpha ágról futtasd, a bridge URL/token értékét az alpha APP-hoz igazítsd. Új, üres tesztadatbázissal tesztelj. Visszaállítás: alpha leállítása, stabil APP indítása, main integráció telepítése és korábbi bridge URL/token helyreállítása, Core újraindítása. A stabil adatbázist ne másold át ellenőrizetlenül.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0`** (aktuális tesztjelölt: 3.3.0-alpha.3). Az éles main APP-tól külön Supervisor APP, külön /data, külön SQLCipher kulcs és tesztemlékek. Egyszer add hozzá az alkalmazásboltban: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0`. A következő alpha/beta verziókat ezen a változatlan repository URL-en, a meglévő APP frissítésével telepítsd; ne adj hozzá verziónként új repositoryt, ne töröld az APP-ot. Az APP slug és adatút állandó. Frissítés előtt készíts mentést a fejlesztői APP-ról. A korábbi verziózott alpha ágak archivált tesztjelöltek, nem frissítési csatornák. A régi alpha APP adatai nem költöznek automatikusan az új repositoryhoz. Ne töröld a régi alpha APP-ot, amíg az adatmegőrzést nem ellenőrizted. Éles adatbázist ne másolj a teszt APP-ba. Egyszerre csak a kiválasztott APP fusson; az integráció bridge URL/token értéke az adott APP-ra mutasson. A stabil main visszaállítása: teszt APP leállítása, stabil APP indítása, main integráció telepítése, korábbi bridge URL/token visszaállítása, Core újraindítása.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
@@ -167,6 +167,14 @@ Az APP és a HA-integráció egymástól függetlenül frissíthető. Nem kell m
 3. Ellenőrizd a két verziószámot, a memóriaadatokat, az eszközvezérlést és (ha be van állítva) a naptárt.
 
 A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni.
+
+A fejlesztői APP frissítése a HA alkalmazásbolt frissítésével, majd a meglévő APP Update gombjával történik. A fejlesztői integráció frissítése külön:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.3.0/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh alpha-3.3.0
+ha core restart
+```
+
 
 ### Visszaállítás
 

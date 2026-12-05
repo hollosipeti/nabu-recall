@@ -11,6 +11,8 @@
 
 8. A magyar nyelv önálló minőségi kapu. Természetes, ragozott, ellipszises, szabad szórendű és önjavító többfordulós beszéd, ékezet- és STT-eltérések, magyar-angol HA nevek kötelező tesztterületek. A nyelvi normalizálás nem változtathatja meg a jelentést vagy a személyazonosságot. Ne követelj pontos szövegegyezést általános szemantikai tanulásnál; a determinisztikus szűk útvonalak és strukturált invariánsok maradjanak egzaktak.
 
+9. Állandó HA tesztcsatorna: alpha-3.3.0, repository URL https://github.com/hollosipeti/nabu-recall#alpha-3.3.0. A stabil main és a teszt APP adatbázisa, kulcsa, beállításai külön maradnak. A teszt APP slug és repository URL soha ne változzon a verzióemeléseknél; HA felületéről frissíthető maradjon. A fejlesztés történhet ideiglenes jelölt ágon, de a HA tesztcsatornára csak igazolt CI után kerüljön fast-forward frissítés; régi ágak és commitok megőrzendők. Új jelölt ne igényeljen új APP telepítést. Az integrációt külön kell frissíteni. Éles main csak jóváhagyás után.
+
 ## Architektúra és határok
 - HA-integráció: custom_components/nabu_recall; APP: nabu_recall. Két külön telepített komponens. Az eredeti HA OpenAI Conversation upstream ügynök és natív eszközvezérlés megmarad.
 - Általános viselkedés, stílus, háztartási és eszközvezérlési utasítások kizárólag a HA OpenAI Instructions mezőben; ne duplikáld a kódban. Nabu-specifikus memória- és naptárszabályok a repóban; lásd NABU_RECALL_PROMPT.md.
