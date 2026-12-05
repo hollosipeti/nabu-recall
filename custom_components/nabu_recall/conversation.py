@@ -124,6 +124,10 @@ def scoped_memory_history(chat, memory, selected_ids=(), candidates=()):
                     if not any(value in fact for fact in durable_values))
     allowed = {item["id"]: item["text"] for item in candidates if item["role"] == "assistant"}
     selected = {i for i in selected_ids if type(i) is int} if isinstance(selected_ids, list) else set()
+    # Previously answered history queries cannot establish present ownership.
+    # Identity rather than index survives appended turns; keep only bounded
+    # references to actual assistant content in this ChatLog.
+    historical = getattr(chat, "_nabu_historical_answers", ()) if current_only else ()
     try:
         # Keep the latest user utterance. HA adds it before agent dispatch.
         last_user = max((i for i, item in enumerate(chat.content)
@@ -136,7 +140,7 @@ def scoped_memory_history(chat, memory, selected_ids=(), candidates=()):
             if (getattr(item, "tool_calls", None) or getattr(item, "native", None)
                     or getattr(item, "attachments", None) or getattr(item, "thinking_content", None)):
                 continue
-            semantic_mask = role == "assistant" and i in selected and allowed.get(i) == text
+            semantic_mask = role == "assistant" and ((i in selected and allowed.get(i) == text) or any(item is old for old in historical))
             if not semantic_mask and (not current_only or not any(value in text.casefold() for value in invalid)):
                 continue
             # Only exact obsolete statements are masked, not all prior messages.
@@ -363,6 +367,17 @@ class RecallAgent(ConversationEntity):
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
         answer = extract_spoken_answer(result)
         if chat is not None:
+            # Only explicit history-only questions; mixed requests and live
+            # tool calls must not be classified as historical answers.
+            if (memory.startswith("RETRIEVED HISTORICAL DATA.")
+                    and re.fullmatch(r"\s*(?:miről beszélgettünk|mit beszéltünk|mit mondtam|mit mondtál)\s+(?:korábban|régebben|múltkor|tegnap)\b[^?!;,]*[?!. ]*", user_input.text, re.I)
+                    and not re.search(r"\b(?:és|most|jelenleg|illetve)\b", user_input.text, re.I)):
+                prior = list(getattr(chat, "_nabu_historical_answers", ()))
+                prior.extend(item for item in chat.content[start:]
+                             if getattr(item, "role", None) == "assistant"
+                             and getattr(item, "content", None)
+                             and not any(getattr(item, key, None) for key in ("tool_calls", "native", "thinking_content")))
+                chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
             correction = write_error(contents)
             if correction is None and verify:

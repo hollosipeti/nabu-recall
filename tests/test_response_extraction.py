@@ -463,3 +463,27 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(chat.content[2], stale)
         self.assertEqual(len(self.calls), 1)
         self.assertEqual([x["id"] for x in self.history_candidates], [1,2,3])
+
+
+    async def test_history_answer_is_not_current_ownership_evidence(self):
+        from dataclasses import dataclass
+        @dataclass(frozen=True)
+        class Message:
+            role: str
+            content: str
+        chat = self.active_chat()
+        old = Message("assistant", "Korábban a Brymen és Fluke műszerekről beszéltünk.")
+        chat._nabu_historical_answers = (old,)
+        unrelated = Message("assistant", "A lámpa világít.")
+        user = Message("user", "Milyen műszereim vannak jelenleg?")
+        chat.content.extend([old, unrelated, user])
+        self.context = "CURRENT OWNERSHIP LOOKUP. No current fact."
+        await self.ask(user.content)
+        seen = self.upstream_history[-1]
+        self.assertNotIn("Brymen", seen[1].content)
+        self.assertIs(seen[2], unrelated)
+        self.assertIs(seen[3], user)
+        self.assertIs(chat.content[1], old)
+        self.assertEqual(len(self.calls), 1)
+        self.active_chat()
+        self.assertFalse(hasattr(self.chat_context.get(), "_nabu_historical_answers"))

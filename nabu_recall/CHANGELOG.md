@@ -1,5 +1,6 @@
 ## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
 
+- Szemantikai maszkolási javaslatok a meglévő visszakeresési hívásban, maximum 12 rövid aktív üzenet; ellenőrzött indexek és eredeti ChatLog visszaállítása. Történeti válaszok elkülönítésének szűk kísérlete. Élő HA mérés még szükséges.
 - Ellenőrzött régi értékek célzott, ideiglenes maszkolása az aktív HA kontextusban, kizárólag aktuális tényekre szűkített visszakeresésnél. Eredeti napló, eszközhívások és aktuális kérés megőrzése.
 - Szűk kísérlet: parafrázisok, általános helylekérdezések és új beszélgetésben előhívott történeti tények még nem garantáltan kezeltek. Élő szemantikai mérés szükséges.
 
