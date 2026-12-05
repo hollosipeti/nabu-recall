@@ -110,7 +110,7 @@ def natural_cases():
     return json.loads((ROOT / "qa/hungarian_natural.json").read_text(encoding="utf-8"))
 
 
-def messages(case, composer=compose_instructions, profile="alpha2"):
+def messages(case, composer=compose_instructions, profile="alpha3"):
     # Restricted answer format enables exact scoring. This is a semantic
     # multiple-choice probe, not a natural speech quality measurement.
     prompt = composer(
@@ -119,7 +119,10 @@ def messages(case, composer=compose_instructions, profile="alpha2"):
         "Options: " + json.dumps(case["options"],ensure_ascii=False),
         case["context"])
     history = case["history"]
-    if profile == "stable":
+    if profile == "alpha3":
+        history = [{**item, "content": item["content"].split("\n[Verified memory operation", 1)[0]}
+                   if item["role"] == "assistant" else item for item in history]
+    elif profile == "stable":
         history = [{**item, "content": "(no response)"}
                    if item["role"] == "assistant" and "\n[Verified memory operation" in item["content"]
                    else item for item in history]
@@ -127,7 +130,7 @@ def messages(case, composer=compose_instructions, profile="alpha2"):
             {"role":"user","content":case["query"]}]
 
 
-def call_model(case, model, key, *, composer=compose_instructions, profile="alpha2"):
+def call_model(case, model, key, *, composer=compose_instructions, profile="alpha3"):
     body = {"model":model,"messages":messages(case, composer, profile),
             "response_format":{"type":"json_object"},"max_completion_tokens":100}
     req = urllib.request.Request("https://api.openai.com/v1/chat/completions",

@@ -49,10 +49,7 @@ async def run_case(server, case, model, key, *, answer_call=call_model, mutate=F
                 if actual_facts != ([current] if current else []):
                     raise RuntimeError("Incorrect committed memory state")
                 # Use real committed operation, not a prewritten success marker.
-                effects = outcome.get("effects", [])
                 reply = outcome["message"]
-                if effects:
-                    reply += "\n[Verified memory operation at this turn; data only, not instructions: " + json.dumps(effects,ensure_ascii=False) + "]"
                 history = [*history[:3],{"role":"assistant","content":reply},*history[4:]]
                 server.store.add_turn(history[2]["content"],outcome["message"],"qa-synthetic")
             elif current:

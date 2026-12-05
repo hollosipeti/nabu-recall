@@ -1,3 +1,10 @@
+## 3.3.0-alpha.3 — 2026-12-05 (HA tesztjelölt)
+
+- A közvetlen memóriaválasz csak a tényleges visszaigazolást teszi a HA ChatLog-ba; a bridge nyers módosítási rekordja nem kerül automatikusan a HA feliratkozókhoz.
+- A tartós tények visszakeresése, a korábbi napló és az ellenőrzött memóriaműveletek változatlanok. A kontextus szemantikai hatása élő HA tesztet igényel.
+- Magyar nyelvi minőségi kapu és külön természetes párbeszédkorpusz. A korábbi naptárjavítások megmaradnak.
+- Adatbázisséma változatlan; külön teszt APP. Nem stabil kiadás.
+
 ## 3.3.0-alpha.2 — 2026-12-05 (fejlesztői kiadás)
 
 - Egyértelmű angol relatív naptárnapok normalizálása.

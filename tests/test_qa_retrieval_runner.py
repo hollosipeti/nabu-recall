@@ -77,10 +77,10 @@ class RetrievalRunnerTests(unittest.IsolatedAsyncioTestCase):
                 await run_case(server,case,"mock","",answer_call=answer,mutate=True)
                 self.assertIs(server.store,old_store)
             self.assertIn("Fact: A próbakulcs a kamrában van.",seen[0][0])
-            self.assertIn("Verified memory operation",seen[0][1])
-            self.assertIn('"action": "update"',seen[0][1])
+            self.assertNotIn("Verified memory operation",seen[0][1])
+            self.assertIn("módosítottam",seen[0][1])
             self.assertNotIn("Fact:",seen[1][0])
-            self.assertIn('"action": "delete"',seen[1][1])
+            self.assertIn("töröltem",seen[1][1])
         finally:
             server.ai=old_ai
 

@@ -287,8 +287,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             llm_api = None
             def __init__(self):
                 self.content = [SimpleNamespace(role="system", content="system")]
+                self.published = []
             def async_add_assistant_content_without_tools(self, item):
                 self.content.append(item)
+                self.published.append(item.content)
             async def async_provide_llm_data(self):
                 pass
         chat = Chat()
@@ -331,16 +333,19 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.calls)
 
 
-    async def test_verified_effects_are_context_only_and_retained_next_turn(self):
+    async def test_verified_effects_not_published_and_current_context_retained(self):
         chat = self.active_chat()
         effects = [{"action":"update", "before":"A kulcs a garázsban van.", "after":"A kulcs a kamrában van."}]
         self.manage_outcome = {"status":"confirmed", "message":"Módosítottam.", "effects":effects}
         result = await self.ask("Javítsd ki: a kulcs a kamrában van!")
         self.assertEqual(extract_spoken_answer(result), "Módosítottam.")
-        self.assertIn("A kulcs a kamrában van.", chat.content[-1].content)
-        self.assertIn("A kulcs a garázsban van.", chat.content[-1].content)
+        self.assertEqual(chat.content[-1].content, "Módosítottam.")
+        self.assertEqual(chat.published, ["Módosítottam."])
+        self.context = "Fact: A kulcs a kamrában van."
         await self.ask("Hol van a kulcs?")
-        self.assertIn("Verified memory operation", self.upstream_history[-1][-1].content)
+        self.assertEqual(self.upstream_history[-1][-1].content, "Módosítottam.")
+        self.assertIn(self.context, self.calls[0]["extra_system_prompt"])
+        self.assertNotIn("A kulcs a garázsban van.", self.calls[0]["extra_system_prompt"])
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.logged[0][1], "Módosítottam.")
 
@@ -383,3 +388,15 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(self.calls[0]["text"], phrase)
                     self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
                     self.assertEqual(self.calls[0]["conversation_id"],"same-conversation")
+
+
+    async def test_deleted_internal_fact_never_copied_to_public_history(self):
+        chat = self.active_chat()
+        self.manage_outcome = {"status":"confirmed", "message":"Töröltem.",
+                               "effects":[{"action":"delete","before":"synthetic-private-old-value","after":None}]}
+        result = await self.ask("Töröld a próbaadatot!")
+        self.assertEqual(extract_spoken_answer(result),"Töröltem.")
+        self.assertEqual(chat.published,["Töröltem."])
+        self.assertEqual(chat.content[-1].content,"Töröltem.")
+        self.assertEqual(self.logged[0][1],"Töröltem.")
+        self.assertEqual(self.calls,[])

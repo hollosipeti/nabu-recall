@@ -26,7 +26,8 @@ class ContextRunnerTests(unittest.TestCase):
         self.assertEqual(messages[0]["role"], "system")
         self.assertIn(case["context"], messages[0]["content"])
         self.assertEqual(messages[-1], {"role":"user","content":case["query"]})
-        self.assertEqual(messages[1:-1], case["history"])
+        self.assertEqual(runner.messages(case, profile="alpha2")[1:-1], case["history"])
+        self.assertNotIn("Verified memory operation", str(messages[1:-1]))
 
     def test_runner_counts_failures_and_errors_without_hiding_them(self):
         cases = list(runner.cases())[:3]
