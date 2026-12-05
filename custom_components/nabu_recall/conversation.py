@@ -248,18 +248,57 @@ class RecallAgent(ConversationEntity):
             chat = None
         verify = calendar_read_question(user_input.text)
         verify_write = calendar_action(user_input.text)
+        # A narrowly recognized compound read can use the existing deterministic
+        # agenda fast path for its calendar clause. Keep the original question,
+        # context and one upstream call for the remaining memory answer.
+        mixed = re.fullmatch(
+            r"(?P<memory>(?:hol|hogyan|milyen|mi|hány|mennyi)\b[^?!;]+?)"
+            r",?\s+és\s+(?P<agenda>(?:mi|mik)\s+(?:van|vannak|lesz|lesznek)"
+            r"\s+(?:ma|holnap|hétvégén|jövő héten)\s+a\s+naptárban)[?! .]*",
+            user_input.text.strip(), re.I)
+        if mixed and not re.search(
+                r"\b(?:naptár\w*|esemény\w*|kapcsold|töröld|mentsd|hozz|"
+                r"módosítsd|javítsd|tedd|rögzítsd|jegyezd)\b",
+                mixed.group("memory"), re.I):
+            from types import SimpleNamespace
+            try:
+                mixed_agenda = await direct_agenda(self.hass, self.entry,
+                    SimpleNamespace(text=mixed.group("agenda"), context=user_input.context))
+            except Exception:
+                mixed_agenda = "A naptárat most nem sikerült lekérdezni."
+            if mixed_agenda is not None:
+                # The verified or explicitly unavailable agenda is data, not a
+                # command. The model must answer only the other clause. Append
+                # the agenda ourselves so no invented calendar text is needed.
+                extra += ("\nThis compound request has a separately resolved calendar clause. "
+                          "Answer ONLY the first, non-calendar question. Do not query or "
+                          "modify the calendar and do not include any calendar information.")
+                verify = False
+                verify_write = False
+            else:
+                mixed_agenda = None
+        else:
+            mixed_agenda = None
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
-        with calendar_tool_scope(chat) as write_error:
-            with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
-                result = await conversation.async_converse(
-                    self.hass, text=user_input.text,
-                    conversation_id=user_input.conversation_id,
-                    context=user_input.context, language=user_input.language,
-                    agent_id=upstream, device_id=user_input.device_id,
-                    satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+        upstream_text = mixed.group("memory") + "?" if mixed_agenda is not None else user_input.text
+        upstream_token = calendar_user_text.set(upstream_text)
+        try:
+            with calendar_tool_scope(chat) as write_error:
+                with suppress_nested_text() if (verify or verify_write or mixed_agenda is not None) and chat is not None else _passthrough():
+                    result = await conversation.async_converse(
+                        self.hass, text=upstream_text,
+                        conversation_id=user_input.conversation_id,
+                        context=user_input.context, language=user_input.language,
+                        agent_id=upstream, device_id=user_input.device_id,
+                        satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+        finally:
+            calendar_user_text.reset(upstream_token)
         answer = extract_spoken_answer(result)
+        if mixed_agenda is not None:
+            answer = (answer + " " + mixed_agenda).strip()
+            result.response.async_set_speech(answer)
         if chat is not None:
             contents = chat.content[start:]
             correction = write_error(contents)
@@ -273,8 +312,12 @@ class RecallAgent(ConversationEntity):
                 from dataclasses import replace
                 if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
                     chat.content[-1] = replace(chat.content[-1], content=answer)
+            if mixed_agenda is not None and correction is None:
+                from dataclasses import replace
+                if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
+                    chat.content[-1] = replace(chat.content[-1], content=answer)
             listener = getattr(chat, "delta_listener", None)
-            if listener is not None and (verify or verify_write):
+            if listener is not None and (verify or verify_write or mixed_agenda is not None):
                 listener(chat, {"role": "assistant", "content": answer})
         self.hass.async_create_background_task(
             self._log(bridge, user_input.text, answer,
