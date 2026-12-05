@@ -42,3 +42,6 @@ Alapértelmezésben három eset, legfeljebb kilenc tervezett API-hívás, háló
 
 
 A --mutate kapcsolóval a módosított és törölt esetekben a tényleges server.manage fut le a visszakeresés előtt. A runner ellenőrzi a visszaigazolást és a teljes aktuális adatbázisállapotot; hibás állapot nem kaphat helyes válaszért PASS minősítést. Az aktív kontextus módosítási rekordja a tényleges szerverválaszból származik. A történeti eset változatlanul előre feltöltött adatbázissal indul. Legfeljebb négy API-hívás/eset. Ez még nem teljes HA vagy automatikus tanulási teszt.
+
+
+A --mutate --learn kombináció az első felhasználói állítást a tényleges process_pending tanulási workerrel dolgozza fel, ellenőrzi a tartós tényt, a source_turn azonosítót és a függő naplóbejegyzések feldolgozását. Csak ezután engedi a módosítást vagy törlést. A történeti esetben a későbbi értéket továbbra is determinisztikus adatbázismódosítás állítja be. Az exact fixture-egyezés szigorúbb, mint a szemantikai azonosság: helyes parafrázis is eltérésként jelenhet meg, ezért ez nem általános tanulási pontosságmérés. Legfeljebb öt tervezett API-hívás/eset. A runner nem használ éles memóriát.
