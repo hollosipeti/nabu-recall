@@ -331,9 +331,9 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 | „Jegyezd meg, hogy a próbadobozban három kék ceruza van.” | Mentés és megerősítés |
 | „Hány ceruza van a próbadobozban?” | A mentett információ alapján válaszol |
 | „Javítsd: most négy piros ceruza van benne.” | A korábbi tény célzott módosítása |
-| „Tedd a tejet a bevásárlólistára.” | A bevásárlólista frissítése, nem új tartós emlék |
+| „Add a tejet a bevásárlólistához.” | A bevásárlólista frissítése, nem új tartós emlék |
 | „Kapcsold le a nappali lámpáját.” | A már működő OpenAI Conversation ügynök intézi |
-| „Írd be holnap kilencre, hogy próba esemény.” | Az integráció naptáreszköze létrehozza az eseményt, ha a naptár be van állítva |
+| „Írd be a naptárba, holnap kilencre, hogy próba esemény.” | Az integráció naptáreszköze létrehozza az eseményt, ha a naptár be van állítva |
 
 ## 12. Gyors hibakeresés
 
