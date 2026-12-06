@@ -163,6 +163,7 @@ Válaszd ki az új események alapértelmezett naptárát. Az Assist számára e
 - Új beszélgetésben: „Hogy hívják a tesztállatomat?”
 - Ellenőrizd a Web UI **Tartós emlékek** és **45 napos napló** nézeteit.
 - Próbálj ki egy megszokott lámpavezérlési parancsot is.
+- Beszélj átgondoltan, érthetően.
 
 ## 4. Frissítés
 
