@@ -234,19 +234,20 @@ A technikai részletek az [AI-utasítások dokumentációjában](NABU_RECALL_PRO
 
 ### Működés és példák
 
-| Mit szeretnél? | Példamondat || --- | --- | --- |
-| Mai programok | „Mi van mára a naptáramban?” | 2.0.0-tól |
-| Következő esemény | „Mi lesz a következő programom?” | 2.0.0-tól |
-| Konkrét nap vagy hétvége | „Van valami programom a hétvégén?” | 2.0.0-tól |
-| Időzített esemény | „Írd be a naptáramba, hogy holnap háromtól négyig megbeszélésem lesz.” | 2.0.0-tól |
-| Jövő hét | „Milyen programjaim lesznek jövő héten?” | 2.0.2 |
-| Tetszőleges időszak | „Van valami programom a következő két hétben?” | 2.0.2 |
-| Teljes hónap | „Milyen elfoglaltságaim lesznek decemberben?” | 2.0.2 |
-| Két megadott dátum között | „Mi van a naptáramban november 28. és december 8. között?” | 2.0.2 |
-| Név szerinti keresés | „Mikor megyek fogorvoshoz, és meddig tart?” | 2.0.2 |
-| Egész napos esemény | „December 6-án egész nap szabadságon leszek. Írd be a naptáramba!” | 2.0.2 |
-| Többnapos esemény | „December 11-től 14-ig szabadságon leszek. Írd be a naptáramba!” | 2.0.2 |
-| Éjfélen átnyúló esemény | „December 9-én este tizenegytől másnap hajnali egyig karbantartás lesz. Írd be a naptáramba!” | 2.0.2 |
+| Mit szeretnél? | Példamondat |
+| --- | --- |
+| Mai programok | „Mi van mára a naptáramban?” |
+| Következő esemény | „Mi lesz a következő programom?” |
+| Konkrét nap vagy hétvége | „Van valami programom a hétvégén?” |
+| Időzített esemény | „Írd be a naptáramba, hogy holnap háromtól négyig megbeszélésem lesz.” |
+| Jövő hét | „Milyen programjaim lesznek jövő héten?” |
+| Tetszőleges időszak | „Van valami programom a következő két hétben?” |
+| Teljes hónap | „Milyen elfoglaltságaim lesznek decemberben?” |
+| Két megadott dátum között | „Mi van a naptáramban november 28. és december 8. között?” |
+| Név szerinti keresés | „Mikor megyek fogorvoshoz, és meddig tart?” |
+| Egész napos esemény | „December 6-án egész nap szabadságon leszek. Írd be a naptáramba!” |
+| Többnapos esemény | „December 11-től 14-ig szabadságon leszek. Írd be a naptáramba!” |
+| Éjfélen átnyúló esemény | „December 9-én este tizenegytől másnap hajnali egyig karbantartás lesz. Írd be a naptáramba!” |
 
 A jövő hét hétfőtől vasárnapig tart; a következő két hét a mai naptól számított 14 naptári nap. A két konkrét dátum között kért lekérdezésnél mindkét határnap beleszámít. A név szerinti keresés alapértelmezésben 365 napra előre keres a naptári események címében; megadható szűkebb időszak is.
 
