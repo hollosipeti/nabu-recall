@@ -251,13 +251,13 @@ A jövő hét hétfőtől vasárnapig tart; a következő két hét a mai naptó
 
 Ha egy időzített eseményhez nincs befejezés vagy időtartam megadva, az alapértelmezés 30 perc. Ha hiányzik a szükséges dátum vagy időpont, illetve ellentmondás van a kérésben, az asszisztensnek pontosítást kell kérnie. Fontos eseménynél mindig ellenőrizd a tényleges naptárbejegyzést.
 
-A 3.0.0 egyértelmű időszakos napirendi kérdéseknél közvetlenül, AI nélkül kérdezi le a naptárat. A Nabu Recall az alapértelmezett és az Assist számára engedélyezett naptárakat kezeli.
+Egyértelmű időszakos napirendi kérdéseknél közvetlenül, AI nélkül kérdezi le a naptárat.
 
 ### Google Calendar – kibővített kezelés
 
-A natív HA naptáreszközök a provider által támogatott műveleteket használják. A 3.2.0 külön, alapértelmezésben kikapcsolt Google API-bővítése a Home Assistant meglévő Google Calendar integrációjának OAuth-munkamenetét használja.
+A Home Assistant meglévő Google Calendar integrációjának OAuth-munkamenetét használja.
 
-**Engedélyezés:** Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás / Beállítások → **Kísérleti Google Naptár-módosítás engedélyezése**. A felirat a beállítófelületen továbbra is ezt a nevet viseli. Működő, írható Google-naptár szükséges. Szűrt vagy csak olvasható naptár, nem támogatott HA-belső API vagy hiányzó jogosultság esetén a bővítés nem alkalmazható. Nem kell külön API-kulcsot vagy új OAuth-tokent megadni a Recallnak.
+**Engedélyezés:** Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás / Beállítások → **Google Naptár-módosítás engedélyezése**. Működő, írható Google-naptár szükséges. Szűrt vagy csak olvasható naptár, nem támogatott HA-belső API vagy hiányzó jogosultság esetén a bővítés nem alkalmazható. Nem kell külön API-kulcsot vagy új OAuth-tokent megadni a Recallnak.
 
 | Művelet | Természetes magyar hangutasítás | Feltétel |
 | --- | --- | --- |
@@ -273,11 +273,11 @@ A natív HA naptáreszközök a provider által támogatott műveleteket haszná
 | Jövőbeli alkalmak törlése | Január 5-től kezdve töröld a próba sorozat alkalmait! | Google-bővítés |
 | Teljes sorozat törlése | Töröld a teljes próba sorozatot! | Külön megerősítés szükséges |
 
-A dátumos példák szemléltető jellegűek; mindig a tényleges esemény dátumát add meg. A rendszer az esemény nevét és eredeti dátumát használja azonosításra, szükség esetén az eredeti kezdőidőt is. A módosítás alapértelmezésben megtartja az esemény időtartamát.
+A dátumos példák szemléltető jellegűek; mindig a tényleges esemény dátumát add meg. A rendszer az esemény nevét és eredeti dátumát használja azonosításra, szükség esetén az eredeti kezdőidőt is. A módosítás alapértelmezésben megtartja az esemény időtartamát. Utasításkor legyünk egyértelműek!
 
 **Sorozat kettéválasztása:** a korábbi alkalmak megmaradnak, az új kezdőponttól új sorozat jön létre, a régi sorozat lezárul. Ha a kiválasztott alkalom már az eredeti első alkalom, a rendszer közvetlenül a kiválasztott sorozatot módosítja. Teljes törléskor a megerősítés megmarad.
 
-**Korlátok és biztonság:** nem minden RRULE, kivételt tartalmazó sorozat, meghívottas esemény vagy speciális Google-eseménytípus kezelhető automatikusan. Szerkezeti átütemezésnél a kivételes alkalmak megőrzése érdekében a rendszer visszautasíthatja a kérést. Kettéválasztáskor több API-művelet szükséges: ez nem atomi Google-tranzakció. Bizonytalan eredménynél a Recall ellenőrzi a tényleges állapotot, és ha nem tudja igazolni, részleges vagy bizonytalan műveletet jelez. Ilyenkor ellenőrizd a Google Naptárat, és ne ismételd meg vakon a parancsot.
+**Korlátok és biztonság:** nem minden RRULE, kivételt tartalmazó sorozat, meghívottas esemény vagy speciális Google-eseménytípus kezelhető automatikusan. Szerkezeti átütemezésnél a kivételes alkalmak megőrzése érdekében a rendszer visszautasíthatja a kérést. Kettéválasztáskor több API-művelet szükséges. Bizonytalan eredménynél a Recall ellenőrzi a tényleges állapotot, és ha nem tudja igazolni, részleges vagy bizonytalan műveletet jelez. Ilyenkor ellenőrizd a Google Naptárat, és ne ismételd meg vakon a parancsot. Utasításkor legyünk egyértelműek!
 
 #### A natív naptár képességeinek ellenőrzése
 
