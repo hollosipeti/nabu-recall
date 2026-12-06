@@ -135,11 +135,9 @@ Válaszd ki az új események alapértelmezett naptárát. Az Assist számára e
 
 ![default](Pics/voicea.png)
 
-6. A **Conversation agent** (Beszélgetési ügynök) legördülő mezőben a **Nabu Recall – memória** lehetőséget válaszd ki az eddig használt OpenAI Conversation helyett. Ez elengedhetetlen: amíg a Conversation agent mezőben a régi OpenAI
+6. A **Conversation agent** (Beszélgetési ügynök) legördülő mezőben a **Nabu Recall – memória** lehetőséget válaszd ki az eddig használt OpenAI Conversation helyett. Ez elengedhetetlen: amíg a Conversation agent mezőben a régi OpenAI Conversation ügynök szerepel, az Assist megkerüli a Nabu Recall memóriáját. A régi OpenAI Conversation ügynököt **nem szabad törölni**: az integráció azt használja a háttérben a válaszadáshoz és az eszközvezérléshez.
 
-![default](Pics/enablecal1.png)
-
-7. Conversation ügynök szerepel, az Assist megkerüli a Nabu Recall memóriáját. A régi OpenAI Conversation ügynököt **nem szabad törölni**: az integráció azt használja a háttérben a válaszadáshoz és az eszközvezérléshez.
+![default](Pics/convagent.png)
 
 **Ellenőrzés:** mondd az Assistnak, hogy „Jegyezd meg, hogy a próbadoboz a polcon van”, majd új beszélgetésben kérdezd meg: „Hol van a próbadoboz?” A mentést a Nabu Recall Web UI-n is ellenőrizheted.
 
@@ -158,27 +156,7 @@ Az APP és a HA-integráció egymástól függetlenül frissíthető. Nem kell m
 2. Ha a **HA-integráció** kapott új, a GitHub `main` ágán ténylegesen elérhető verziót, futtasd újra a 3.2. pont telepítőparancsát, majd indítsd újra a HA Core-t.
 3. Ellenőrizd a két verziószámot, a memóriaadatokat, az eszközvezérlést és (ha be van állítva) a naptárt.
 
-A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni. A 3.4.0 mindkét komponensét frissítsd. Előtte ellenőrzött HA-mentés szükséges, az APP adatbázisával, kulcsával és konfigurációjával együtt.
-
-**Áttérés a fejlesztői APP-ról az élesre:** állítsd le a fejlesztői APP-ot, frissítsd a meglévő stabil APP-ot, indítsd el, telepítsd a main integrációt és állítsd vissza a stabil APP saját Hostname és bridge token beállításait (az integráció konfigurációjában). Core újraindítása után ellenőrizd az éles emlékeket. A teszt APP-ot és adatait hagyd meg. Ha a frissítés nem jelenik meg, futtasd: `ha store reload`, majd `ha apps list`.
-
-A fejlesztői APP frissítése a HA alkalmazásbolt frissítésével, majd a meglévő APP Update gombjával történik. A fejlesztői integráció frissítése külön:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.3.0-3/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh alpha-3.3.0-3
-ha core restart
-```
-
-
-### Visszaállítás
-
-A telepítő a lecserélt integráció könyvtárát a `/config/nabu_recall_backups` alatt megőrzi. A korábbi stabil 3.2.0 integrációhoz az alábbi paranccsal térhetsz vissza (a hozzá tartozó APP 3.0.1, amelynek visszaállításához a frissítés előtti HA-mentés szükséges):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh stable-3.2.0-before-3.3.0
-```
-
-Utána HA Core újraindítása. A telepítő nem változtatja meg a memóriaadatbázist, az APP konfigurációját vagy az OpenAI Instructions mezőt. Az integráció visszaállítása nem vonja vissza a már végrehajtott naptári módosításokat.
+A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni. 
 
 ## 5. Adatok, memória és titkosítás
 
