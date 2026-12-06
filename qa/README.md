@@ -54,3 +54,12 @@ A context_runner.py --extended kapcsolóval 330 szintetikus esetet vizsgál (90 
 ## Természetes magyar kontextuspróba
 
 A --natural-hu külön 20 kézzel szerkesztett többfordulós esetet futtat, nem a sablonkorpusz újabb változatát. Alapértelmezésben dry-run; három ismétlés és két verzió esetén 120 tervezett hívás. A fixture a visszakeresett állapotot előre rögzíti, ezért nem teszteli a tényleges tanulást, STT-t vagy HA-eszközfeloldást. A kétértelmű kérdésben a teljes helylista vagy pontosítás a helyes válasz. A feleletválasztós pontszám nem természetes hangválasz-minőség.
+
+## Szakaszonkénti teljesítmény (3.4.0-alpha.1)
+
+```sh
+python qa/perf_summary.py app.log core.log > baseline.json
+python qa/perf_summary.py new-app.log new-core.log --baseline baseline.json > candidate.json
+```
+
+Csak a mérési időablak naplóját add meg, ne duplikáld az APP és Core sorokat. A HA loggerben a custom_components.nabu_recall INFO szint szükséges. A riport nem tartalmaz kérdésszöveget. Azonos modell, tesztadat és kérdéssorrend, legalább 20 ismétlés kategóriánként ajánlott. A p95 nearest-rank; a különböző státuszok nem keverednek. Az API stage count a mért kísérleteket, NR_USAGE a szolgáltatói válaszokat jelzi, nem az upstream HA modell tokenjeit. A returned státusz nem szemantikai PASS. A mérés STT/TTS nélkül történik; nincs időadatokból automatikus funkcionális minősítés. A mérési naplók nyers fájljai egyéb HA adatokat is tartalmazhatnak; megosztás előtt szűrd NR_PERF/NR_USAGE sorokra.
