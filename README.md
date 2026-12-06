@@ -68,7 +68,7 @@ Az alkalmazás és az integráció frissítése külön történik; a 3.4.0 kiad
 | Beállítás | Mit adj meg? |
 | --- | --- |
 | `openai_api_key` | OpenAI Platform API-kulcs |
-| `openai_model` | Alapérték: `gpt-4.1-mini`; módosítása nem szükséges |
+| `openai_model` | Alapérték: `gpt-6-luna` |
 | `bridge_token` | Legalább 32 karakteres véletlen belső token; generálás **terminálban:** `openssl rand -hex 32` |
 | `dashboard_password` | Jelszó a **Web UI diagnosztika megnyitásához** |
 
@@ -103,11 +103,11 @@ Ezután **indítsd újra a Home Assistant Core-t** (a terminálból: `ha core re
 
 ![default](Pics/integration.png)
 
-### Beszélgetési ügynök:
+### A, Beszélgetési ügynök:
 
 Válaszd ki azt az **OpenAI Conversation** ügynököt, amellyel eddig is vezérelted a Home Assistantot. Például egy „HUN” nevű, már működő OpenAI Conversation ügynököt. Az ügynök a Home Assistantban **beszélgetési entitásként** (`conversation.…`) szerepel. A Nabu Recall ezt fogja használni a válaszadáshoz és az eszközvezérléshez, tehát **ne töröld vagy cseréld le ezt a meglévő ügynököt**.
 
-### URL Cím:
+### B, URL Cím:
 
 Nyisd meg egy másik lapon: **Beállítások → Alkalmazások → Nabu Recall → Információ**. Itt keresd a **Hostname** értékét: ez az alkalmazás *belső hálózati neve*, nem a Home Assistant általános hostneve vagy IP-címe.
 
@@ -115,15 +115,15 @@ Nyisd meg egy másik lapon: **Beállítások → Alkalmazások → Nabu Recall �
 
 A `HOSTNAME` szót cseréld ki **pontosan** a Nabu Recall alkalmazásnál kijelzett Hostname értékre. Például ha a Hostname `abc123-nabu-recall`, akkor a cím `http://abc123-nabu-recall:8765`. **Ez csak szemléltető példa, nem a te rendszered valós címe.**
 
-### Token:
+### C, Token:
 
 Másold be a Nabu Recall alkalmazás **Konfiguráció** lapján, a **3.1. pontban** beállított `bridge_token` értékét.
 
-### Alapértelmezett naptár (opcionális)
+### D, Alapértelmezett naptár (opcionális)
 
 Válaszd ki az új események alapértelmezett naptárát. Az Assist számára engedélyezett további naptárak automatikusan lekérdezhetők; kifejezetten megnevezett írható naptárba is lehet eseményt létrehozni.
 
-A naptárak kezeléséhez engedélyezned kell a naptárak módosítását:
+### E, A naptárak kezeléséhez engedélyezned kell a naptárak módosítását:
 
 ![default](Pics/enablecal1.png)
 ![default](Pics/enablecal2.png)
