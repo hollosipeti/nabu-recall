@@ -125,7 +125,7 @@ Másold be a Nabu Recall alkalmazás **Konfiguráció** lapján, a **3.1. pontba
 
 Válaszd ki az új események alapértelmezett naptárát. Az Assist számára engedélyezett további naptárak automatikusan lekérdezhetők; kifejezetten megnevezett írható naptárba is lehet eseményt létrehozni.
 
-### E, A naptárak kezeléséhez engedélyezned kell a naptárak módosítását:
+### Ez után a naptárak kezeléséhez engedélyezned kell a naptárak módosítását:
 
 ![default](Pics/enablecal1.png)
 ![default](Pics/enablecal2.png)
