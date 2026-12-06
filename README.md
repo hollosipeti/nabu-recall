@@ -214,13 +214,15 @@ A 2.0.1-es alkalmazástól a **Web UI → Memóriakezelés → Forgó memória �
 - Az előnézet megmutatja a kiválasztott sorok pontos tartalmát; külön megerősítés és jelölőnégyzet szükséges. Egyszerre legfeljebb 40 párbeszéd végleg törölhető.
 - **Nem archiválás, nincs alkalmazáson belüli visszaállítás.** A kijelölt bejegyzések az aktív titkosított adatbázisból törlődnek. A SQLite WAL-t a rendszer ellenőrzőpontozza; régebbi HA biztonsági mentésekben ettől még megmaradhatnak a korábbi adatok.
 
-## 9. AI-utasítások és felelősségi körök
+## 9. AI-utasítások
 
-A Nabu Recall saját, memóriával kapcsolatos válaszadási utasításait az integráció `custom_components/nabu_recall/repo_instructions.py` fájlja tartalmazza, és automatikusan továbbítja a meglévő OpenAI Conversation ügynöknek. **A Home Assistantban nem kell kézzel másolni vagy szerkeszteni a Nabu Recall promptját.**
+A Nabu Recall a memória és a naptár működéséhez szükséges AI-utasításokat automatikusan kezeli. Ezeket nem kell kézzel bemásolni vagy módosítani a Home Assistantban.
 
-A naptáreszközök külön utasításai a `custom_components/nabu_recall/llm.py`, a memóriafeldolgozásé a `nabu_recall/ai.py` részei, szintén a GitHubon verziózva. Az [utasítások forrástérképe](NABU_RECALL_PROMPT.md) az összes aktív fájlt és a telepítési helyüket mutatja.
+Az asszisztens általános viselkedését, nyelvét, beszédstílusát, valamint az otthon vezérlésével kapcsolatos egyedi szabályokat továbbra is a Home Assistant **OpenAI Conversation → Instructions** mezőjében állíthatod be.
 
-Az általános viselkedés, magyar beszédstílus, TTS-formátum, otthoni preferenciák és HA-eszközazonosítás szabályait az eredeti **OpenAI Conversation → Instructions** mezőben kezeld. A Nabu Recall azt nem törli vagy írja át. A memória- és naptárspecifikus szabályokat ne duplikáld ott. Nem létező helyiséget az AI ne helyettesítsen másik helyiséggel; csak valós neveket, aliasokat és egyértelmű fordításokat fogadjon el.
+A Nabu Recall a meglévő felhasználói utasításokat nem törli és nem írja felül. A memória- és naptárkezelés saját utasításait nem szükséges itt megismételni.
+
+A technikai részletek az [AI-utasítások dokumentációjában](NABU_RECALL_PROMPT.md) találhatók.
 
 ## 10. Intelligens naptárkezelés
 
