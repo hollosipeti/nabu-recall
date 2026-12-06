@@ -366,6 +366,3 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
 
 Licenc: MIT.
-
-## Visszaállítás 3.3.0-ra
-A frissítés előtti HA APP-mentés visszaállítása után a main telepítővel a `stable-3.3.0-before-3.4.0` ág integrációját telepítsd. Az adatbázis és kulcs együtt mentendő.
