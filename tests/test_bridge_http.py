@@ -88,6 +88,29 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(server.ai.calls,["search","recall"])
             self.assertIn("A próbadoboz piros.",body["context"])
 
+    async def test_confirmed_change_survives_selector_omission(self):
+        class SelectOld:
+            async def search_terms(self, query):
+                return ["kalapács"]
+            async def recall(self, query, turns, memories, **kwargs):
+                return {"turn_ids":[old_id], "memory_ids":[]}
+        old_id = server.store.add_turn("Van egy piros nyelű kalapácsom a garázsban.", "Értem.")
+        change_id = server.store.add_turn("Töröld a piros nyelű kalapáccsal kapcsolatos tartós emlékedet!", "A kért tartós emléket töröltem.")
+        server.store.add_turn("Töröld a tesztkulcs emlékét!", "A kért tartós emléket töröltem.")
+        server.store.add_turn("Töröld a kalapács emlékét!", "Nem sikerült egyértelműen azonosítani az emléket.")
+        server.ai = SelectOld()
+        status, body = await self.post("recall", {"query":"Hol van a piros nyelű kalapácsom?"})
+        self.assertEqual(status, 200)
+        self.assertIn("CONFIRMED HISTORICAL MEMORY CHANGES", body["context"])
+        self.assertIn(f"journal ID {change_id}", body["context"])
+        self.assertNotIn("tesztkulcs", body["context"])
+        self.assertNotIn("Nem sikerült", body["context"])
+        self.assertIn("Van egy piros nyelű kalapácsom", body["context"])
+        status, body = await self.post("recall", {"query":"Mit mondtam korábban a kalapácsomról?"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("CONFIRMED HISTORICAL MEMORY CHANGES", body["context"])
+        self.assertIn("Van egy piros nyelű kalapácsom", body["context"])
+
     async def test_auth(self):
         status,_=await self.post("manage",{"utterance":"Töröld mindet"},False)
         self.assertEqual(status,401)

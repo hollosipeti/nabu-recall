@@ -21,7 +21,7 @@
 ## Dokumentáció
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (aktuális tesztjelölt: 3.4.0-alpha.6). Az éles main APP-tól külön Supervisor APP, külön /data, külön SQLCipher kulcs és tesztemlékek. Egyszer add hozzá az alkalmazásboltban: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A következő alpha/beta verziókat ezen a változatlan repository URL-en, a meglévő APP frissítésével telepítsd; ne adj hozzá verziónként új repositoryt, ne töröld az APP-ot. Az APP slug és adatút állandó. Frissítés előtt készíts mentést a fejlesztői APP-ról. A korábbi verziózott alpha ágak archivált tesztjelöltek, nem frissítési csatornák. A régi alpha APP adatai nem költöznek automatikusan az új repositoryhoz. Ne töröld a régi alpha APP-ot, amíg az adatmegőrzést nem ellenőrizted. Éles adatbázist ne másolj a teszt APP-ba. Egyszerre csak a kiválasztott APP fusson; az integráció bridge URL/token értéke az adott APP-ra mutasson. A stabil main visszaállítása: teszt APP leállítása, stabil APP indítása, main integráció telepítése, korábbi bridge URL/token visszaállítása, Core újraindítása.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (aktuális tesztjelölt: 3.4.0-alpha.7). Az éles main APP-tól külön Supervisor APP, külön /data, külön SQLCipher kulcs és tesztemlékek. Egyszer add hozzá az alkalmazásboltban: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A következő alpha/beta verziókat ezen a változatlan repository URL-en, a meglévő APP frissítésével telepítsd; ne adj hozzá verziónként új repositoryt, ne töröld az APP-ot. Az APP slug és adatút állandó. Frissítés előtt készíts mentést a fejlesztői APP-ról. A korábbi verziózott alpha ágak archivált tesztjelöltek, nem frissítési csatornák. A régi alpha APP adatai nem költöznek automatikusan az új repositoryhoz. Ne töröld a régi alpha APP-ot, amíg az adatmegőrzést nem ellenőrizted. Éles adatbázist ne másolj a teszt APP-ba. Egyszerre csak a kiválasztott APP fusson; az integráció bridge URL/token értéke az adott APP-ra mutasson. A stabil main visszaállítása: teszt APP leállítása, stabil APP indítása, main integráció telepítése, korábbi bridge URL/token visszaállítása, Core újraindítása.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
@@ -348,11 +348,11 @@ További részletek: [Változásnapló](nabu_recall/CHANGELOG.md).
 
 Licenc: MIT.
 
-## Teljesítménymérés (3.4.0-alpha.6)
+## Teljesítménymérés (3.4.0-alpha.7)
 
 A referencia a változatlan alpha.4/3.3.0 működés mérőpontokkal. Az APP naplóban NR_PERF és NR_USAGE, HA Core naplóban NR_PERF sorok INFO szinten. A teljes Assist hangpipeline STT/TTS ideje nincs benne. Azonos tesztadat, modell, kérdés és előzmény, ismétlések, medián/p95. A mérőkód nem ad új AI-hívást. A későbbi optimalizálásokhoz ez a mérési alap.
 
-A 3.4.0-alpha.6 az alpha.1 mérési infrastruktúrát megtartja; az APP OpenAI-kapcsolatainak újrahasználatát vezeti be. A gyorsulást élő méréssel kell ellenőrizni.
+A 3.4.0-alpha.7 az alpha.1 mérési infrastruktúrát megtartja; az APP OpenAI-kapcsolatainak újrahasználatát vezeti be. A gyorsulást élő méréssel kell ellenőrizni.
 
 Az alpha.3 a háttértanulás közös zárolását kötegenként engedi el; a már várakozó műveletek két köteg között haladhatnak. Egyetlen kötegen belül a zárolás továbbra is védi a memória konzisztenciáját.
 
@@ -361,3 +361,5 @@ Alpha.4: a hibás tanulási válasz nem számít üres sikeres tanulásnak; a na
 Alpha.5: magyar kérdőszavak írásjel nélküli tanulási előszűrése és explicit budapesti napló-időablak tesztek. Nincs Calendar Engine vagy adatbázis módosítás.
 
 Alpha.6: szűk Fast Path egyértelmű helyiségvilágítási parancsokra és jelen idejű hőmérsékletkérdésekre. A HA továbbra is az eredeti kérést dolgozza fel, a memória nem szolgáltat érzékelőértéket. Egyedi és vegyes kérések a teljes keresési útvonalon maradnak.
+
+Alpha.7: a meglévő naplójelöltekből a kereséshez illeszkedő visszaigazolt emlékműveletek külön történeti bizonyítékként kerülnek átadásra. A forgó napló változatlan. Élő szemantikai ellenőrzés szükséges.

@@ -18,6 +18,7 @@ from management import operation_kind, validate_batch, previous_context, context
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
+from journal_evidence import relevant_confirmed_changes
 
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
@@ -68,7 +69,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.6'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.7'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -77,7 +78,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.6"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.7"})
 
 async def log_turn(request):
     data = await request.json()
@@ -343,6 +344,15 @@ async def recall(request):
                          "Do not attribute facts from another day to this day.")
             if not selected_turns:
                 lines.append("NO MATCHING JOURNAL ENTRIES IN REQUESTED DATE RANGE.")
+        # A selector may return an old assertion but omit its later confirmed
+        # deletion. Keep matching management evidence alongside the selection.
+        # Do not suppress unrelated facts or infer deletion from no match.
+        changes = relevant_confirmed_changes(turns, terms[:6] + local_terms[:6]) if time_range is None and not ownership and not HISTORY.search(query) else []
+        if changes:
+            lines.append("CONFIRMED HISTORICAL MEMORY CHANGES: Treat matching earlier values as obsolete. A later explicit user assertion or current durable fact may establish a new value. The change is not evidence that the object itself ceased to exist.")
+            lines.extend(f"Memory change ({x['created']}, journal ID {x['id']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}" for x in changes)
+            change_ids = {x["id"] for x in changes}
+            selected_turns = [x for x in selected_turns if x["id"] not in change_ids]
         lines += ["Fact: " + x["fact"] for x in selected_memories]
         lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
                   for x in selected_turns]

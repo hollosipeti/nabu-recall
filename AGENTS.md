@@ -66,3 +66,6 @@ Szűk tanulási kérdésfelismerés (milyen/mik), naiv journal tesztóra explici
 
 ## 3.4.0-alpha.6
 Szűk, teljes mondatos helyiségvilágítás és jelen idejű hőmérséklet Fast Path. Általános helyiségnévlista (nem háztartási entity ID); minden más szemantikai útvonal. HTTP teszt nulla APP AI hívás és negatív minták. HA eszközválasztás és Calendar Engine érintetlen. Élő A/B szükséges.
+
+## 3.4.0-alpha.7
+Élő alpha.6: 29/32 PASS; C2 ismétlés sikeres, F1/F2 törölt tény visszatért, kalapács tulajdon PASS új sessionben, hely FAIL 25 perc után. A meglévő journal-jelöltekben illeszkedő visszaigazolt módosítás/törlés bizonyítéka átadva a kiválasztó kihagyása esetén is. Nem schema/tombstone, nincs plusz AI-hívás. Lexikális jelöltkorlát és modellfüggő; élő regresszió szükséges.

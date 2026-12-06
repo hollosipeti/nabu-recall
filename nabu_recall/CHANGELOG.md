@@ -1,3 +1,9 @@
+## 3.4.0-alpha.7 — visszakeresési műveleti bizonyíték
+
+- A meglévő naplójelöltekből a keresőkifejezésre illeszkedő, visszaigazolt törlési/módosítási beszélgetések külön kontextusban megmaradnak akkor is, ha a szemantikai kiválasztó kihagyja őket.
+- A meglévő AI-visszakeresési prompt és a repo memóriaszabály a későbbi műveletek elsőbbségét tisztázza. Nincs új API-hívás, adatbázisséma, kérdésfelismerő regex vagy Calendar Engine változás.
+- Korlát: lexikális illesztés és meglévő jelöltlista, nem teljes körű szemantikai törlési garancia; a végső modell értelmezése szükséges. A naplóban nem szereplő vagy eltávolított művelet nem rekonstruálható.
+
 ## 3.4.0-alpha.6 — szűk élő HA Fast Path
 
 - Közönséges helyiségnévvel megadott, önálló világításkapcsolás és jelen idejű hőmérsékletkérdés kihagyja az APP memória-AI hívásait. Az eredeti HA kérés és élő eszközvezérlés változatlan.
