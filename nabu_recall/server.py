@@ -12,7 +12,7 @@ from ai import AI, OpenAIRequestError, LearningResponseError
 from dashboard import create_dashboard
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
-from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
+from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
@@ -68,7 +68,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.5'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.6'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -77,7 +77,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.5"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.6"})
 
 async def log_turn(request):
     data = await request.json()
@@ -270,7 +270,7 @@ async def recall(request):
     try:
         # Clear standalone agenda requests need live calendar data, not memory.
         # Mixed, historical and ambiguous requests retain the full recall path.
-        if live_agenda_only(query) or routine_control_only(query):
+        if live_agenda_only(query) or routine_control_only(query) or live_temperature_only(query):
             state["last_recall"] = "Egyértelmű élő művelet: memória-AI kihagyva."
             return web.json_response({"context": ""})
         # A local exact named preference can be answered without model-generated

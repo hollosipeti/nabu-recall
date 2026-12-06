@@ -1,3 +1,9 @@
+## 3.4.0-alpha.6 — szűk élő HA Fast Path
+
+- Közönséges helyiségnévvel megadott, önálló világításkapcsolás és jelen idejű hőmérsékletkérdés kihagyja az APP memória-AI hívásait. Az eredeti HA kérés és élő eszközvezérlés változatlan.
+- Zárt, általános helyiségnévlista; egyedi nevek, birtokos, vegyes, történeti és ütemezett kérések változatlan szemantikai útvonalon. Nincs új prompt, adatbázis vagy Calendar Engine változás.
+- Élő szemantikai és teljesítményteszt szükséges; a szabály nem igazolja az entitás létezését.
+
 ## 3.4.0-alpha.5 — magyar kérdőszavak és időablak
 
 - A milyen/mik kezdetű, írásjel nélküli kérdéseket az automatikus tanulás előszűrője is felismeri. A naplózás megmarad; a kérdés-válasz útvonal nem változik. A milyen kezdetű felkiáltásokat is konzervatívan kihagyja.
