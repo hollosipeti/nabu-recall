@@ -7,7 +7,7 @@ Explicit commands continue to use the separate synchronous management path.
 import re
 
 _QUESTION = re.compile(
-    r"^\s*(?:mi(?:t|kor|ért)?|ki|kik|hol|hogy(?:an)?|melyik|"
+    r"^\s*(?:mi(?:t|kor|ért|lyen|k)?|ki|kik|hol|hogy(?:an)?|melyik|"
     r"mennyi|hány|van[- ]e|tudod|tudsz|emlékszel|"
     r"biztosan|más|és\s+mi)\b", re.I
 )
@@ -62,8 +62,26 @@ _LIGHT_CONTROL = re.compile(
     r"(?:lámpát|világítást|villanyt|fényt)[!.? ]*$", re.I)
 
 
+# Ordinary room nouns only, not arbitrary named objects or possessives.
+# No inferred entity, value or state: HA remains responsible for live tools.
+_ROOM = r"(?:garázs|nappali|konyhá|hálószobá|fürdőszobá|dolgozószobá|műhely|előszobá|kamrá|folyosó|padlás|pincé|mosókonyhá)"
+_ROOM_LOCATIVE = _ROOM + r"(?:ban|ben|n|on|en|ön)"
+_ROOM_LIGHT_CONTROL = re.compile(
+    r"\s*(?:kapcsold\s+(?:fel|le|be|ki)|oltsd\s+(?:el|le))\s+"
+    r"(?:a|az)\s+" + _ROOM_LOCATIVE + r"\s+(?:a|az)\s+"
+    r"(?:lámpát|világítást|villanyt|fényt)[!.? ]*", re.I)
+_LIVE_TEMPERATURE = re.compile(
+    r"\s*hány\s+fok\s+van\s+(?:a|az)\s+" + _ROOM_LOCATIVE
+    + r"[?.! ]*", re.I)
+
+
 def routine_control_only(text):
-    return isinstance(text, str) and bool(_LIGHT_CONTROL.fullmatch(text))
+    return isinstance(text, str) and bool(
+        _LIGHT_CONTROL.fullmatch(text) or _ROOM_LIGHT_CONTROL.fullmatch(text))
+
+
+def live_temperature_only(text):
+    return isinstance(text, str) and bool(_LIVE_TEMPERATURE.fullmatch(text))
 
 
 def simple_preference_query(text):

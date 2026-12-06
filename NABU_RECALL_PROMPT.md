@@ -11,7 +11,7 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 | Explicit emlékmentés/-javítás/-törlés OpenAI-utasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.manage` | `/app/ai.py` |
 | Memóriavisszakeresés, keresőkifejezések, optimalizálási javaslatok OpenAI-utasításai | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.recall`, `AI.search_terms`, `AI.optimize_memories` | `/app/ai.py` |
 
-**A 3.3.0 HA-integráció és APP aktív forrásai.** A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
+**A 3.2.0 HA-integráció és a 3.0.1 APP aktív forrásai.** A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
 
 ## Mit szerkeszthet a felhasználó?
 
@@ -25,7 +25,7 @@ A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a 
 
 1. A Nabu Recall a kért tényeket a tartós memóriából és szükség esetén a 45 napos beszélgetési naplóból keresi.
 2. Egyértelmű aktuális kedvenc-tényeknél a megerősített tartós érték elsőbbséget kap; a régi naplóbeli állítás nem válik aktuális ténnyé.
-3. A meglévő visszakereső hívás rövid aktív előzményeket is vizsgálhat. Az ellenőrzött elavult szövegeket az integráció célzottan, ideiglenesen maszkolhatja; az eredeti ChatLog visszaáll, a történeti napló megmarad. A HA-integráció hozzáadja a repóban tárolt Nabu-válaszadási utasításokat, és átadja a kérést a meglévő OpenAI Conversation ügynöknek. Egyes strukturált vagy pontosan azonosított aktuális tényekre az integráció közvetlen választ ad.
+3. A HA-integráció hozzáadja a repóban tárolt Nabu-válaszadási utasításokat, és átadja a kérést a meglévő OpenAI Conversation ügynöknek. Egyes strukturált vagy pontosan azonosított aktuális tényekre az integráció közvetlen választ ad.
 4. Kifejezett mentés/javítás/törlés esetén a Nabu Recall külön megerősített memóriaműveletet végez. A naptári műveleteket a közös Calendar Engine hajtja végre a HA-naptár vagy az opcionális Google API segítségével; a HA-eszközvezérlést az upstream ügynök eszközei végzik. Egyértelmű napirendi kérdésnél közvetlen naptárolvasás is lehetséges.
 
 Az integráció csak a felhasználó által konfigurált upstream OpenAI Conversation ügynökkel működik. Nincs külön második telepítendő naptárszkript.

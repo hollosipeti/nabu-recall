@@ -28,15 +28,44 @@
 - .github/workflows/tests.yml: Python 3.12, függőségek, compileall, teljes unittest, HAOS Docker build és import. A helyi parancs: PYTHONPATH=nabu_recall python -m unittest discover -s tests -v. Valódi SQLCipher szükséges. A tesztadat mesterséges, API-titok és éles adat tilos a repóban.
 - APP config.yaml, run.sh, Dockerfile, requirements.txt; HA manifest.json; install_integration.sh kizárólag a HA-integrációt cseréli, mentés /config/nabu_recall_backups alatt. APP külön frissítendő. Lásd docs/SAFE_CLEANUP_HU.md.
 
-## Aktuális átadás — 2026-12-05
+## Átadási állapot – 2026-12-05
+- Stabil main: HA 3.2.0, APP 3.0.1; 369/369 CI, run 46942807140, commit 550198d.
+- alpha-3.3.0-1: HA és APP 3.3.0-alpha.1; 380/380 CI, run 47502721298, commit 080e08a. MA-05 naptárcím útvonal, MA-02 kötegenkénti forrásazonosító, MA-06 szűk aktuális tulajdonlási védelem, MA-04 SQLCipher regresszió. A modell forrásválasztásának szemantikai helyessége nem garantált; hiányzó/érvénytelen többturnusos forrás ismeretlen. Régi forrásadatok nem javítandók találgatással. A source_turn azonosítók esetleges újrahasználatát és az explicit módosítások provenienciáját külön vizsgálni kell. Az aktív Assist-kontextus és az összetett kérdések élő tesztje hátravan. A CI szimulált AI-val is dolgozik; nem élő pontosságmérés.
+- Következő: biztonságos APP/HA együttes staging és visszaállítás, éles célzott regresszió; QA Runner külön fejlesztői eszközként; azonos magyar 300–500 esetes készlet és ismétlések; teljesítmény baseline, majd alpha.2; karbantartás/időbeli érvényesség alpha.3. Ne indíts nagy refaktort mért indok nélkül.
+- A minőségi célértékek, mérési protokoll: docs/QUALITY_GATE_HU.md. Minden későbbi AI előbb olvassa a tényleges branch/commit állapotát és a releváns forrásokat; ez a dokumentum nem helyettesíti a kód ellenőrzését.
 
-- Fő kiadás: 3.3.0 APP + integráció, a tesztelt alpha.4 logikája változatlan.
-- Tesztcsatorna: alpha-3.3.0-3, Supervisor ID f4e5f567; a fejlesztői APP és adatai megőrzendők. Az alpha-3.3.0 ág nem a telepített csatorna.
-- Alpha.4 runtime commit 9d3a0601b03b8de7020ef6b6ecd8afb70513a070; CI 47527616178: 414/414, Docker/import PASS. Tulajdonosi élő teszt A1–B6 és C1–E4: 29/29 PASS (a négy jelöletlen esetet a tulajdonos külön megerősítette). Észlelt gyorsulás. Objektív páros teljesítménymérés és nagy mintás AI-mérés még nyitott; a 3.3.0 kiadást a tulajdonos ennek ismeretében kérte. A minőségi kapu elvei változatlanok.
-- Korábbi stabil mentőág: stable-3.2.0-before-3.3.0, commit 550198d80bbafe58c4d8f5a53b263ba1b9cc1cdf; APP 3.0.1, integráció 3.2.0. Az APP visszaállítása HA-mentést igényelhet.
-- További fejlesztés kizárólag indokolt mérési vagy reprodukciós eredményből; egyenkénti hangos tartósemlék-törlés kötelező. További nyitott vizsgálat: a source_turn azonosítók esetleges újrahasználata és explicit módosítások provenienciája, élő szemantikai és teljesítményteszt. Ne indíts nagy refaktort mért indok nélkül.
+## Alpha.4 átadás
+- Állandó HA ág: alpha-3.3.0; jelölt: candidate-3.3.0-alpha.4. A f5c8a90 commit CI-je 413/413 PASS (47527124511). A jelölt szemantikai kontextusmaszkolást és célzott történeti válasz elkülönítést tartalmaz. Élő B4, D3–D5 és vegyes kérések ellenőrzése szükséges. Egyenkénti törlés kötelező. További funkcióbővítés előtt célzott HA teszt. Nem stabil kiadás.
 
-## 2026-12-06 — 3.3.0 éles regressziós ellenőrzés
-- A tulajdonos visszajelzése alapján a főkiadás telepítése és az új HA OpenAI-modell beállítása után A1–A3, B1–B6, C1–C6, D1–D4, E1–E4: 23/23 PASS, nincs PARTIAL vagy FAIL. Meglévő éles memória, automatikus tanulás és aktív kontextus, garázsvilágítás és szenzorállapot, vegyes memória/HA és memória/naptár olvasás, egyedi törlés és történeti visszakeresés sikeres.
-- Összesített tulajdonosi élő teszt: alpha.4 29/29 + 3.3.0 23/23 = 52/52. Ezek célzott esetek, nem független statisztikai minták. A 3.3.0 kiadási CI 414/414, Docker/import PASS (47530457432). Objektív páros sebességmérés és nagy mintás szemantikai vizsgálat továbbra sem történt.
-- Nincs új reprodukált hiba; futási kód és verzió változatlan. Az állandó fejlesztési APP csatorna alpha-3.3.0-3 megőrzendő.
+## 2026-12-05 — Alpha.4 élő HA mérföldkő
+- A ténylegesen telepített állandó fejlesztési csatorna `alpha-3.3.0-3`, Supervisor ID `f4e5f567`, slug `f4e5f567_nabu_recall`. A korábbi `alpha-3.3.0` elnevezés nem a telepített APP csatornája; jövőben ne hozzunk létre új APP-ot verziónként.
+- Runtime commit `9d3a0601b03b8de7020ef6b6ecd8afb70513a070`, CI 47527616178: 414/414 PASS, Docker/import PASS.
+- Felhasználói élő teszt 2026-12-05: A1–A6 és B1–B6 mind PASS (12/12). Aktív beszélgetésen belüli kulcshely-módosítás, történeti lekérdezés és aktuális visszaolvasás; egyetlen multiméter-emlék mentése, törlése, történeti visszaidézése és aktuális lekérdezése mind sikeres. Ez célzott teszt, nem általános szemantikai vagy teljesítménygarancia.
+- Következő: változatlan alpha.4 mellett más emléktípusok, vegyes HA/naptár kérések és válaszidők ellenőrzése. Stabil main érintetlen. Tartós emlék törlése kizárólag egyesével.
+
+## Alpha.4 — második élő tesztkör
+- Felhasználói eredmény: C1–C4, C6, D1–D7, E1 PASS (13/13); C5, E2–E4 nem tesztelt. Összesen két körben 25/25 elvégzett teszt PASS, 4 nem tesztelt. Nincs PARTIAL vagy FAIL.
+- Automatikusan tanult preferencia változása, több független emlék, egyenkénti törlés és történeti visszaidézés utáni aktuális lekérdezés, vegyes memória+szenzor lekérdezés sikeres.
+- Felhasználó észlelt sebességnövekedést; összehasonlítható időmérés még nincs, ezért nem számszerűsített teljesítményjavulás.
+- A működő alpha.4 runtime változatlan. A fennmaradó négy teszt és a stabil alapverzióhoz viszonyított regressziós/performance ellenőrzés szükséges a kiadási döntéshez.
+
+## 3.4.0-alpha.1
+Mérési referencia, semmilyen funkcionális optimalizálás még nincs. A stabil main 3.3.0 érintetlen. Következő: referencia élő mérés, közös HTTP session, lock, hibás rekordok, kisebb hibák, fast path, teljes regresszió. Az alpha.4 29/29 és main 23/23 élő teszt. NR_PERF/NR_USAGE csak numerikus adatok, fix címkék. A ténylegesen telepített ág alpha-3.3.0-3.
+
+## 3.4.0-alpha.2
+Csak HTTP session újrahasználat és életciklus. R01 referencia alpha.1: csonka APP/Core naplók, új beszélgetés minden kérdéshez, nincs terheléses vagy active_history mérés. Élő A/B szükséges. Stabil main változatlan.
+
+## 3.4.0-alpha.3
+Kötegenkénti lock release, FIFO várakozók, atomi tanulás változatlan. Egy kötegen belül továbbra is van várakozás; nem állítjuk, hogy teljesen megszűnt. Vegyes memória+ kérdés prompt sortörés javítása. Main 3.3.0 érintetlen. R02 élő sebességmérés nem kontrollált, a journal mérete változott; a HTTP újrahasználat megtartva.
+
+## 3.4.0-alpha.4 (egyszerűsített jelölt)
+Az első, karanténos kísérlet nem kerül a telepített ágra. Alpha.3 alap, változatlan DB-séma, hibás learn válasz felismerése, pending megtartása, sanitizált napló, későbbi meglévő retry. Tartósan hibás rekord továbbra is blokkolhat. Main érintetlen.
+
+## 3.4.0-alpha.5
+Szűk tanulási kérdésfelismerés (milyen/mik), naiv journal tesztóra explicit Budapest. A milyen kezdetű felkiáltások is kimaradnak a tartós automatikus tanulásból; journal változatlan. Calendar Engine, DB és main érintetlen. Élő regresszió szükséges.
+
+## 3.4.0-alpha.6
+Szűk, teljes mondatos helyiségvilágítás és jelen idejű hőmérséklet Fast Path. Általános helyiségnévlista (nem háztartási entity ID); minden más szemantikai útvonal. HTTP teszt nulla APP AI hívás és negatív minták. HA eszközválasztás és Calendar Engine érintetlen. Élő A/B szükséges.
+
+## 3.4.0-alpha.7
+Élő alpha.6: 29/32 PASS; C2 ismétlés sikeres, F1/F2 törölt tény visszatért, kalapács tulajdon PASS új sessionben, hely FAIL 25 perc után. A meglévő journal-jelöltekben illeszkedő visszaigazolt módosítás/törlés bizonyítéka átadva a kiválasztó kihagyása esetén is. Nem schema/tombstone, nincs plusz AI-hívás. Lexikális jelöltkorlát és modellfüggő; élő regresszió szükséges.

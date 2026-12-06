@@ -55,6 +55,11 @@ A context_runner.py --extended kapcsolóval 330 szintetikus esetet vizsgál (90 
 
 A --natural-hu külön 20 kézzel szerkesztett többfordulós esetet futtat, nem a sablonkorpusz újabb változatát. Alapértelmezésben dry-run; három ismétlés és két verzió esetén 120 tervezett hívás. A fixture a visszakeresett állapotot előre rögzíti, ezért nem teszteli a tényleges tanulást, STT-t vagy HA-eszközfeloldást. A kétértelmű kérdésben a teljes helylista vagy pontosítás a helyes válasz. A feleletválasztós pontszám nem természetes hangválasz-minőség.
 
-## 3.3.0 állapot
+## Szakaszonkénti teljesítmény (3.4.0-alpha.1)
 
-A runner szintetikus profiljai nem modellezik az alpha.4 teljes HA ChatLog maszkolási útvonalát. A tényleges runtime tesztjei külön a tests/ könyvtárban vannak. Alpha.4 CI 414/414, tulajdonosi HA teszt 29/29; nagy mintás élő mérés és páros teljesítménymérés még nincs. A runner nem használható ezek igazolásaként.
+```sh
+python qa/perf_summary.py app.log core.log > baseline.json
+python qa/perf_summary.py new-app.log new-core.log --baseline baseline.json > candidate.json
+```
+
+Csak a mérési időablak naplóját add meg, ne duplikáld az APP és Core sorokat. A HA loggerben a custom_components.nabu_recall INFO szint szükséges. A riport nem tartalmaz kérdésszöveget. Azonos modell, tesztadat és kérdéssorrend, legalább 20 ismétlés kategóriánként ajánlott. A p95 nearest-rank; a különböző státuszok nem keverednek. Az API stage count a mért kísérleteket, NR_USAGE a szolgáltatói válaszokat jelzi, nem az upstream HA modell tokenjeit. A returned státusz nem szemantikai PASS. A mérés STT/TTS nélkül történik; nincs időadatokból automatikus funkcionális minősítés. A mérési naplók nyers fájljai egyéb HA adatokat is tartalmazhatnak; megosztás előtt szűrd NR_PERF/NR_USAGE sorokra.

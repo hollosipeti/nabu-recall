@@ -52,6 +52,65 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         headers={"X-Recall-Token":"unit-test-token"} if token else {}
         response=await self.client.post("/bridge/"+path,json=body,headers=headers)
         return response.status, await response.json() if response.content_type=="application/json" else {}
+    async def test_room_fast_paths_skip_both_memory_api_calls(self):
+        class NoAI:
+            def __init__(self):
+                self.calls=[]
+            async def search_terms(self, query):
+                self.calls.append("search")
+                raise AssertionError("Unexpected search")
+            async def recall(self, *args, **kwargs):
+                self.calls.append("recall")
+                raise AssertionError("Unexpected recall")
+        server.ai=NoAI()
+        for query in ("Hány fok van a garázsban?", "Kapcsold fel a garázsban a lámpát!", "Kapcsold le a konyhában a világítást!"):
+            status, body=await self.post("recall", {"query":query})
+            self.assertEqual(status,200)
+            self.assertEqual(body,{"context":""})
+        self.assertEqual(server.ai.calls,[])
+
+    async def test_mixed_and_history_keep_semantic_recall(self):
+        class RecordingAI:
+            def __init__(self):
+                self.calls=[]
+            async def search_terms(self, query):
+                self.calls.append("search")
+                return ["próbadoboz"]
+            async def recall(self, query, turns, memories, **kwargs):
+                self.calls.append("recall")
+                return {"memory_ids":[m["id"] for m in memories],"turn_ids":[]}
+        server.store.apply([{"action":"add","fact":"A próbadoboz piros."}])
+        server.ai=RecordingAI()
+        for query in ("Hány fok van a garázsban és milyen teát szeretek?", "Kapcsold fel a kedvenc lámpámat!", "Hány fok volt korábban a garázsban?"):
+            server.ai.calls.clear()
+            status, body=await self.post("recall", {"query":query})
+            self.assertEqual(status,200)
+            self.assertEqual(server.ai.calls,["search","recall"])
+            self.assertIn("A próbadoboz piros.",body["context"])
+
+    async def test_confirmed_change_survives_selector_omission(self):
+        class SelectOld:
+            async def search_terms(self, query):
+                return ["kalapács"]
+            async def recall(self, query, turns, memories, **kwargs):
+                return {"turn_ids":[old_id], "memory_ids":[]}
+        old_id = server.store.add_turn("Van egy piros nyelű kalapácsom a garázsban.", "Értem.")
+        change_id = server.store.add_turn("Töröld a piros nyelű kalapáccsal kapcsolatos tartós emlékedet!", "A kért tartós emléket töröltem.")
+        server.store.add_turn("Töröld a tesztkulcs emlékét!", "A kért tartós emléket töröltem.")
+        server.store.add_turn("Töröld a kalapács emlékét!", "Nem sikerült egyértelműen azonosítani az emléket.")
+        server.ai = SelectOld()
+        status, body = await self.post("recall", {"query":"Hol van a piros nyelű kalapácsom?"})
+        self.assertEqual(status, 200)
+        self.assertIn("CONFIRMED HISTORICAL MEMORY CHANGES", body["context"])
+        self.assertIn(f"journal ID {change_id}", body["context"])
+        self.assertNotIn("tesztkulcs", body["context"])
+        self.assertNotIn("Nem sikerült", body["context"])
+        self.assertIn("Van egy piros nyelű kalapácsom", body["context"])
+        status, body = await self.post("recall", {"query":"Mit mondtam korábban a kalapácsomról?"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("CONFIRMED HISTORICAL MEMORY CHANGES", body["context"])
+        self.assertIn("Van egy piros nyelű kalapácsom", body["context"])
+
     async def test_auth(self):
         status,_=await self.post("manage",{"utterance":"Töröld mindet"},False)
         self.assertEqual(status,401)

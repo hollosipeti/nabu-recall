@@ -1,5 +1,6 @@
 """Transparent wrapper retaining the actual assistant speech and device control."""
 import logging
+from time import perf_counter
 from dataclasses import replace as _replace_content, is_dataclass
 from contextlib import contextmanager, nullcontext as _passthrough
 from homeassistant.components import conversation
@@ -228,6 +229,7 @@ class RecallAgent(ConversationEntity):
         await super().async_will_remove_from_hass()
 
     async def async_process(self, user_input):
+        started = perf_counter()
         token = calendar_user_text.set(user_input.text)
         try:
             from homeassistant.components.conversation.chat_log import current_chat_log
@@ -243,6 +245,7 @@ class RecallAgent(ConversationEntity):
         finally:
             calendar_turn.reset(turn_token)
             calendar_user_text.reset(token)
+            _LOGGER.info("NR_PERF stage=assist_total ms=%.3f", (perf_counter()-started)*1000)
 
     async def _process_turn(self, user_input):
         opts = self.entry.data
@@ -282,7 +285,7 @@ class RecallAgent(ConversationEntity):
                     try:
                         context = await bridge.recall(user_input.text)
                         extra = compose_instructions(user_input.extra_system_prompt, context)
-                        extra += "\\nThe memory operation is already complete. Answer only the separate question; do not repeat the memory action. The original user request was: " + user_input.text
+                        extra += "\nThe memory operation is already complete. Answer only the separate question; do not repeat the memory action. The original user request was: " + user_input.text
                         with suppress_nested_text():
                             answer = await conversation.async_converse(
                                 self.hass, text=followup, conversation_id=user_input.conversation_id,
@@ -357,6 +360,7 @@ class RecallAgent(ConversationEntity):
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
+        upstream_started = perf_counter()
         with scoped_memory_history(chat, memory, getattr(bridge, "obsolete_history_ids", []), candidates), calendar_tool_scope(chat) as write_error:
             with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
@@ -365,6 +369,7 @@ class RecallAgent(ConversationEntity):
                     context=user_input.context, language=user_input.language,
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+        _LOGGER.info("NR_PERF stage=upstream ms=%.3f", (perf_counter()-upstream_started)*1000)
         answer = extract_spoken_answer(result)
         if chat is not None:
             # Only explicit history-only questions; mixed requests and live

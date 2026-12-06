@@ -4,18 +4,21 @@ import hmac
 import logging
 import os
 import time
+from contextlib import asynccontextmanager
+from functools import wraps
 from aiohttp import web
 from store import Store
-from ai import AI, OpenAIRequestError
+from ai import AI, OpenAIRequestError, LearningResponseError
 from dashboard import create_dashboard
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
-from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
+from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
+from journal_evidence import relevant_confirmed_changes
 
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
@@ -25,6 +28,34 @@ ai = AI(key, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")) if key else None
 token = os.getenv("BRIDGE_TOKEN", "")
 lock = asyncio.Lock()
 _learning_task = None
+
+def measure(stage):
+    """Fixed labels and monotonic durations; no payload or identifiers."""
+    def decorate(fn):
+        @wraps(fn)
+        async def measured(*args, **kwargs):
+            start = time.perf_counter()
+            status = "error"
+            try:
+                result = await fn(*args, **kwargs)
+                status = "returned"
+                return result
+            finally:
+                LOG.info("NR_PERF stage=%s status=%s ms=%.3f", stage, status,
+                         (time.perf_counter() - start) * 1000)
+        return measured
+    return decorate
+
+@asynccontextmanager
+async def measured_lock(stage):
+    start = time.perf_counter()
+    async with lock:
+        acquired = time.perf_counter()
+        LOG.info("NR_PERF stage=%s_wait status=acquired ms=%.3f", stage, (acquired-start)*1000)
+        try:
+            yield
+        finally:
+            LOG.info("NR_PERF stage=%s_hold status=released ms=%.3f", stage, (time.perf_counter()-acquired)*1000)
 
 
 def schedule_learning():
@@ -38,7 +69,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.0'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.7'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -47,7 +78,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.0"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.7"})
 
 async def log_turn(request):
     data = await request.json()
@@ -64,6 +95,7 @@ async def log_turn(request):
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})
 
+@measure("manage_total")
 async def manage(request):
     """Single-command operation: no bulk reset and no optimistic confirmations."""
     data = await request.json()
@@ -78,7 +110,7 @@ async def manage(request):
         return web.json_response({"status": "not_command"})
     if ai is None:
         return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
-    async with lock:
+    async with measured_lock("manage_lock"):
         try:
             relevant = store.memory_search(
                 store.memory_query_terms(utterance), limit=120)
@@ -141,13 +173,15 @@ async def manage(request):
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
 
+@measure("learning_total")
 async def process_pending():
     if not ai:
         return
-    # Queue behind an active memory operation instead of dropping this trigger.
-    # The lock serializes workers, and the first worker drains all pending turns.
-    async with lock:
-        while True:
+    # Release the shared lock between batches. asyncio.Lock serves queued
+    # waiters in FIFO order, while each batch remains atomic with respect
+    # to explicit management and dashboard maintenance.
+    while True:
+        async with measured_lock("learning_lock"):
             pending = store.pending(12)
             if not pending:
                 break
@@ -202,6 +236,10 @@ async def process_pending():
                     f"{len(pending)} párbeszéd feldolgozva, {len(safe)} memória-művelet, "
                     f"{skipped} nem tanulható párbeszéd kihagyva.")
                 LOG.info("AI extraction OK: %d turns, %d operations", len(pending), len(safe))
+            except LearningResponseError:
+                state["last_learn"] = "Hibás AI-válasz; a napló megmaradt, újrapróbálás később."
+                LOG.warning("Invalid learning response; pending retained")
+                break
             except OpenAIRequestError as exc:
                 state["last_learn"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}; újrapróbálás később."
                 LOG.warning("AI memory extraction failed; pending retained: %s", exc)
@@ -211,6 +249,7 @@ async def process_pending():
                 LOG.warning("AI memory extraction failed; pending retained: %s", type(exc).__name__)
                 break
 
+@measure("recall_total")
 async def recall(request):
     data = await request.json()
     query = data.get("query", "")
@@ -232,7 +271,7 @@ async def recall(request):
     try:
         # Clear standalone agenda requests need live calendar data, not memory.
         # Mixed, historical and ambiguous requests retain the full recall path.
-        if live_agenda_only(query) or routine_control_only(query):
+        if live_agenda_only(query) or routine_control_only(query) or live_temperature_only(query):
             state["last_recall"] = "Egyértelmű élő művelet: memória-AI kihagyva."
             return web.json_response({"context": ""})
         # A local exact named preference can be answered without model-generated
@@ -305,6 +344,15 @@ async def recall(request):
                          "Do not attribute facts from another day to this day.")
             if not selected_turns:
                 lines.append("NO MATCHING JOURNAL ENTRIES IN REQUESTED DATE RANGE.")
+        # A selector may return an old assertion but omit its later confirmed
+        # deletion. Keep matching management evidence alongside the selection.
+        # Do not suppress unrelated facts or infer deletion from no match.
+        changes = relevant_confirmed_changes(turns, terms[:6] + local_terms[:6]) if time_range is None and not ownership and not HISTORY.search(query) else []
+        if changes:
+            lines.append("CONFIRMED HISTORICAL MEMORY CHANGES: Treat matching earlier values as obsolete. A later explicit user assertion or current durable fact may establish a new value. The change is not evidence that the object itself ceased to exist.")
+            lines.extend(f"Memory change ({x['created']}, journal ID {x['id']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}" for x in changes)
+            change_ids = {x["id"] for x in changes}
+            selected_turns = [x for x in selected_turns if x["id"] not in change_ids]
         lines += ["Fact: " + x["fact"] for x in selected_memories]
         lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
                   for x in selected_turns]
@@ -340,7 +388,18 @@ async def cleanup(app):
         await app["worker"]
     except asyncio.CancelledError:
         pass
-    await app["dash_runner"].cleanup()
+    try:
+        # The coalesced learning task is separate from the periodic worker.
+        if _learning_task is not None and not _learning_task.done():
+            _learning_task.cancel()
+            try:
+                await _learning_task
+            except asyncio.CancelledError:
+                pass
+        await app["dash_runner"].cleanup()
+    finally:
+        if ai is not None:
+            await ai.close()
 
 app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)

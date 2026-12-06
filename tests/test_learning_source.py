@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nabu_recall"))
-from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
+from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from ai import AI
 
 
@@ -19,6 +19,17 @@ class LearningSourceTests(unittest.TestCase):
         ):
             with self.subTest(utterance=utterance):
                 self.assertFalse(assertion_turn(utterance))
+
+    def test_question_words_without_stt_punctuation(self):
+        for utterance in ("Milyen multimétereim vannak", "Milyen teát szeretek", "Mik a terveim"):
+            with self.subTest(utterance=utterance):
+                self.assertFalse(assertion_turn(utterance))
+        for utterance in ("Mikroszkópot vettem.", "Milyen szép ez a kép!"):
+            if utterance.startswith("Milyen"):
+                # Conservative question heuristic treats this ambiguous form as non-learnable.
+                self.assertFalse(assertion_turn(utterance))
+            else:
+                self.assertTrue(assertion_turn(utterance))
 
     def test_user_assertions_still_learnable(self):
         for utterance in (
@@ -41,6 +52,18 @@ class LearningSourceTests(unittest.TestCase):
             self.assertTrue(routine_control_only(q), q)
         for q in ("Kapcsold fel a lámpát, és mondd meg mit szerettem tegnap", "A kedvenc lámpám zöld.", "Kapcsold fel a kedvenc lámpámat", "Kapcsold le a lámpát este nyolckor", "Hol van a lámpa?"):
             self.assertFalse(routine_control_only(q), q)
+
+    def test_room_light_control_variations(self):
+        for q in ("Kapcsold fel a garázsban a lámpát!", "Kapcsold le a konyhában a világítást", "Oltsd el a műhelyben a villanyt", "Kapcsold be a nappaliban a fényt"):
+            self.assertTrue(routine_control_only(q), q)
+        for q in ("Kapcsold fel a garázsban a kedvenc lámpámat", "Kapcsold fel a garázsban a lámpát és mondd meg milyen teát szeretek", "Kapcsold le a garázsban a lámpát este nyolckor", "Kapcsold fel a szerszámosládában a lámpát"):
+            self.assertFalse(routine_control_only(q), q)
+
+    def test_live_temperature_only_narrow(self):
+        for q in ("Hány fok van a garázsban?", "Hány fok van a nappaliban", "Hány fok van a konyhában?", "Hány fok van a műhelyben?"):
+            self.assertTrue(live_temperature_only(q), q)
+        for q in ("Hány fok volt tegnap a garázsban?", "Hány fokot szeretek a hálószobában?", "Hány fok van a garázsban és milyen teát szeretek?", "Hány fok van a kedvenc szobámban?", "Hány fok van a tesztdobozban?", "Hány fok van a garázsban, ahogy tegnap mondtam?"):
+            self.assertFalse(live_temperature_only(q), q)
 
     def test_simple_preference_does_not_skip_compound_requests(self):
         self.assertTrue(simple_preference_query('Mi Teszt Orion kedvenc gyümölcse?'))

@@ -1,11 +1,40 @@
-## 3.3.0 — 2026-12-05 (fő kiadás, APP és HA-integráció)
+## 3.4.0-alpha.7 — visszakeresési műveleti bizonyíték
 
-- A tesztelt alpha.4 futási logikája változatlan, mindkét komponens 3.3.0; stabil APP stage, eredeti repository-identitás.
-- Aktív HA-kontextus célzott ideiglenes maszkolása igazolt elavult értékekhez; szemantikai javaslatok a meglévő retrieval-hívásból, rövid aktív előzményekkel. Történeti válaszok elkülönítése aktuális tulajdonlási kérdéseknél.
-- Tanulási forrásazonosítás, aktuális tulajdonlási védelem, naptár/memória útvonal és relatív dátumjavítás. A 3.2.0 naptárfunkciói megmaradnak.
-- Egyenkénti hangos tartósemlék-törlés, változatlan titkosított adatbázis, kulcs, slug és integrációs domain. Külön teszt APP megőrizhető.
-- Alpha.4: 414/414 automatizált teszt, Docker/import PASS; 29/29 tulajdonosi élő HA-teszt, észlelt gyorsulás. Objektív páros teljesítmény- és nagy mintás szemantikai mérés nincs; tulajdonosi jóváhagyással kiadott változat.
-- README, APP DOCS, prompttérkép, QA és fejlesztői átadás aktualizálva.
+- A meglévő naplójelöltekből a keresőkifejezésre illeszkedő, visszaigazolt törlési/módosítási beszélgetések külön kontextusban megmaradnak akkor is, ha a szemantikai kiválasztó kihagyja őket.
+- A meglévő AI-visszakeresési prompt és a repo memóriaszabály a későbbi műveletek elsőbbségét tisztázza. Nincs új API-hívás, adatbázisséma, kérdésfelismerő regex vagy Calendar Engine változás.
+- Korlát: lexikális illesztés és meglévő jelöltlista, nem teljes körű szemantikai törlési garancia; a végső modell értelmezése szükséges. A naplóban nem szereplő vagy eltávolított művelet nem rekonstruálható.
+
+## 3.4.0-alpha.6 — szűk élő HA Fast Path
+
+- Közönséges helyiségnévvel megadott, önálló világításkapcsolás és jelen idejű hőmérsékletkérdés kihagyja az APP memória-AI hívásait. Az eredeti HA kérés és élő eszközvezérlés változatlan.
+- Zárt, általános helyiségnévlista; egyedi nevek, birtokos, vegyes, történeti és ütemezett kérések változatlan szemantikai útvonalon. Nincs új prompt, adatbázis vagy Calendar Engine változás.
+- Élő szemantikai és teljesítményteszt szükséges; a szabály nem igazolja az entitás létezését.
+
+## 3.4.0-alpha.5 — magyar kérdőszavak és időablak
+
+- A milyen/mik kezdetű, írásjel nélküli kérdéseket az automatikus tanulás előszűrője is felismeri. A naplózás megmarad; a kérdés-válasz útvonal nem változik. A milyen kezdetű felkiáltásokat is konzervatívan kihagyja.
+- A journal_window naiv tesztóráját budapesti helyi időként kezeli; explicit UTC és 23/25 órás DST tesztek. A futó rendszer alapértelmezett időablaka nem változik.
+
+## 3.4.0-alpha.4 — egyszerűsített tanulási hibakezelés
+
+- Hibás JSON vagy hiányzó/hibás operations lista esetén a tanulás sikertelennek számít, a függő rekordok megmaradnak a következő próbára. Érvényes üres lista továbbra is sikeres.
+- Nincs új adatbázisoszlop, automatikus rekordelkülönítés vagy további AI-hívás. Tartósan hibás válasz továbbra is feltarthatja a tanulási sort; tényleges előfordulás alapján vizsgálandó.
+
+## 3.4.0-alpha.3 — kötegenkénti zárolás
+
+- A háttértanulás a teljes sor helyett egy legfeljebb 12 rekordos köteg alatt tartja a közös lockot. A kötegen belüli AI-hívások és az atomi írás változatlanok; a várakozó memóriaparancsok és karbantartás két köteg között sorra kerülhetnek.
+- Javítva a literális backslash-n a vegyes memóriaparancs utáni promptban.
+- Nem vezetünk be párhuzamos, elavult snapshotból író tanulást. Egy köteg hálózati ideje továbbra is blokkolhatja a memóriaparancsot.
+
+## 3.4.0-alpha.2 — közös HTTP kapcsolat
+
+- APP: újrahasznált aiohttp ClientSession, kérésenként változatlan total timeout, cookie-k tárolása nélkül. Leállításkor a tanuló feladat megszakítása és session lezárása. A promptok és a memóriadöntések változatlanok.
+- R01 részleges referencia után: élő összehasonlítás szükséges; gyorsulás még nem igazolt.
+
+## 3.4.0-alpha.1 — mérési referencia
+
+- Kizárólag monotón időmérés és számszerű API usage naplózás; változatlan prompt, HTTP session, timeout, lock és adatbázis.
+- NR_PERF és NR_USAGE címkék; nincs kérdésszöveg, azonosító vagy kulcs a mérési sorokban.
 
 ## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
 
