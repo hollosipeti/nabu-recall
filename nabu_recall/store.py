@@ -37,6 +37,11 @@ class Store:
             source_turn INTEGER, UNIQUE(fact));
         """)
         self.db.commit()
+        # Additive schema migration; old versions can still read the journal.
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(turns)")}
+        with self.db:
+            if "learning_failures" not in columns:
+                self.db.execute("ALTER TABLE turns ADD COLUMN learning_failures INTEGER NOT NULL DEFAULT 0")
         from maintenance import init_schema
         init_schema(self)
 
@@ -65,7 +70,21 @@ class Store:
 
     def pending(self, limit=20):
         return [dict(r) for r in self.db.execute(
-            "SELECT * FROM turns WHERE processed=0 ORDER BY id LIMIT ?", (limit,))]
+            "SELECT id,created,conversation_id,user_text,assistant_text,processed FROM turns "
+            "WHERE processed=0 AND learning_failures<3 ORDER BY id LIMIT ?", (limit,))]
+
+    def learning_failures(self, turn_id):
+        row = self.db.execute("SELECT learning_failures FROM turns WHERE id=?", (turn_id,)).fetchone()
+        return row[0] if row else 0
+
+    def mark_learning_failure(self, turn_id):
+        with self.db:
+            self.db.execute("UPDATE turns SET learning_failures=learning_failures+1 "
+                            "WHERE id=? AND processed=0", (turn_id,))
+        return self.learning_failures(turn_id)
+
+    def deferred_learning_count(self):
+        return self.db.execute("SELECT COUNT(*) FROM turns WHERE processed=0 AND learning_failures>=3").fetchone()[0]
 
     def processed(self, ids):
         if ids:

@@ -57,3 +57,6 @@ Csak HTTP session újrahasználat és életciklus. R01 referencia alpha.1: csonk
 
 ## 3.4.0-alpha.3
 Kötegenkénti lock release, FIFO várakozók, atomi tanulás változatlan. Egy kötegen belül továbbra is van várakozás; nem állítjuk, hogy teljesen megszűnt. Vegyes memória+ kérdés prompt sortörés javítása. Main 3.3.0 érintetlen. R02 élő sebességmérés nem kontrollált, a journal mérete változott; a HTTP újrahasználat megtartva.
+
+## 3.4.0-alpha.4
+Hibás learn operations válasz külön kivétel. Köteghiba után egyedi próbák, 3 egyedi formátumhiba után elkülönített, processed=0 rekord; 45 napos retention változatlan. Additív schema migration. Globális HTTP/hálózati/DB hibánál nem karanténozunk. Élő ellenőrzés szükséges. Main érintetlen.

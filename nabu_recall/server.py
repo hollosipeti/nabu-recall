@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from functools import wraps
 from aiohttp import web
 from store import Store
-from ai import AI, OpenAIRequestError
+from ai import AI, OpenAIRequestError, LearningResponseError
 from dashboard import create_dashboard
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
@@ -68,7 +68,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.3'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.4'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -77,7 +77,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.3"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.4"})
 
 async def log_turn(request):
     data = await request.json()
@@ -179,11 +179,15 @@ async def process_pending():
     # Release the shared lock between batches. asyncio.Lock serves queued
     # waiters in FIFO order, while each batch remains atomic with respect
     # to explicit management and dashboard maintenance.
+    isolate = False
     while True:
         async with measured_lock("learning_lock"):
-            pending = store.pending(12)
+            pending = store.pending(1 if isolate else 12)
             if not pending:
                 break
+            if store.learning_failures(pending[0]["id"]):
+                pending = pending[:1]
+                isolate = True
             try:
                 # A shopping-list task is an action, not durable user knowledge.
                 # Keep the complete original transcript in the 45-day journal.
@@ -235,6 +239,22 @@ async def process_pending():
                     f"{len(pending)} párbeszéd feldolgozva, {len(safe)} memória-művelet, "
                     f"{skipped} nem tanulható párbeszéd kihagyva.")
                 LOG.info("AI extraction OK: %d turns, %d operations", len(pending), len(safe))
+                isolate = False
+            except LearningResponseError:
+                # A failed batch proves nothing about individual records.
+                # Retry individual records on the error path only.
+                if len(pending) > 1:
+                    isolate = True
+                    continue
+                failures = store.mark_learning_failure(pending[0]["id"])
+                if failures >= 3:
+                    LOG.warning("Learning record deferred after repeated invalid responses")
+                    state["last_learn"] = "Egy naplóbejegyzés tanulása elkülönítve."
+                    isolate = False
+                    continue
+                state["last_learn"] = "Hibás AI-válasz; a napló megmaradt, újrapróbálás később."
+                # Keep isolation across runs by consulting persisted failure count.
+                break
             except OpenAIRequestError as exc:
                 state["last_learn"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}; újrapróbálás később."
                 LOG.warning("AI memory extraction failed; pending retained: %s", exc)

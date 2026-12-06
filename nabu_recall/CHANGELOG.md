@@ -1,3 +1,8 @@
+## 3.4.0-alpha.4 — háttértanulási hibakezelés
+
+- Hibás műveletlista nem számít üres sikeres tanulásnak. Hibás köteg után egyedi próbák; három egyedi formátumhiba után az eredeti rekord feldolgozatlanul megmarad a 45 napos naplóban, a sor továbbhalad.
+- Additív learning_failures oszlop; hálózati, HTTP és adatbázishibák nem növelik a számlálót. A normál tanulási út nem kap új API-hívást. Elkülönített rekord automatikus visszatanítása nincs.
+
 ## 3.4.0-alpha.3 — kötegenkénti zárolás
 
 - A háttértanulás a teljes sor helyett egy legfeljebb 12 rekordos köteg alatt tartja a közös lockot. A kötegen belüli AI-hívások és az atomi írás változatlanok; a várakozó memóriaparancsok és karbantartás két köteg között sorra kerülhetnek.
