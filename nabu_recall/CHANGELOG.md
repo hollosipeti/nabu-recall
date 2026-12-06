@@ -1,3 +1,10 @@
+## 3.4.0 — 2026-12-06 (fő kiadás)
+
+- Az alpha.7 futási logikája változatlan. Közös HTTP session, kötegenkénti zárolás, hibás tanulási válasz újrapróbálása, Fast Path, visszaigazolt történeti memóriaműveletek figyelembevétele.
+- Változatlan APP slug, adatbázisséma, titkosítás, Calendar Engine és integrációs domain. Frissítés előtt HA-mentés szükséges.
+- Alpha.7 CI 432/432, Docker/import PASS (47632942535), célzott élő teszt 7/7 PASS. Alpha.6 teljes teszt 29/32 PASS. Teljes alpha.7 regresszió és kontrollált páros mérés még nyitott; tulajdonosi jóváhagyással kiadott változat.
+- Visszaállítás: stable-3.3.0-before-3.4.0 és frissítés előtti HA APP-mentés. A fejlesztői csatorna alpha-3.3.0-3 változatlan.
+
 ## 3.4.0-alpha.7 — visszakeresési műveleti bizonyíték
 
 - A meglévő naplójelöltekből a keresőkifejezésre illeszkedő, visszaigazolt törlési/módosítási beszélgetések külön kontextusban megmaradnak akkor is, ha a szemantikai kiválasztó kihagyja őket.
@@ -35,6 +42,15 @@
 
 - Kizárólag monotón időmérés és számszerű API usage naplózás; változatlan prompt, HTTP session, timeout, lock és adatbázis.
 - NR_PERF és NR_USAGE címkék; nincs kérdésszöveg, azonosító vagy kulcs a mérési sorokban.
+
+## 3.3.0 — 2026-12-05 (fő kiadás, APP és HA-integráció)
+
+- A tesztelt alpha.4 futási logikája változatlan, mindkét komponens 3.3.0; stabil APP stage, eredeti repository-identitás.
+- Aktív HA-kontextus célzott ideiglenes maszkolása igazolt elavult értékekhez; szemantikai javaslatok a meglévő retrieval-hívásból, rövid aktív előzményekkel. Történeti válaszok elkülönítése aktuális tulajdonlási kérdéseknél.
+- Tanulási forrásazonosítás, aktuális tulajdonlási védelem, naptár/memória útvonal és relatív dátumjavítás. A 3.2.0 naptárfunkciói megmaradnak.
+- Egyenkénti hangos tartósemlék-törlés, változatlan titkosított adatbázis, kulcs, slug és integrációs domain. Külön teszt APP megőrizhető.
+- Alpha.4: 414/414 automatizált teszt, Docker/import PASS; 29/29 tulajdonosi élő HA-teszt, észlelt gyorsulás. Objektív páros teljesítmény- és nagy mintás szemantikai mérés nincs; tulajdonosi jóváhagyással kiadott változat.
+- README, APP DOCS, prompttérkép, QA és fejlesztői átadás aktualizálva.
 
 ## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
 
