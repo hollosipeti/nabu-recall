@@ -164,7 +164,6 @@ A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő me
 - **Tartós memória:** a fontosnak kiválasztott tények nem járnak le automatikusan. Egyenként módosíthatók vagy törölhetők.
 - **Közös használat:** a memória az asszisztenst használó családtagok között közös; a rendszer nem azonosítja biztosan, ki beszél hozzá.
 - **Titkosítás:** a memóriaadatbázis SQLCipherrel titkosított.
-- **Biztonsági mentés:** a titkosított adatbázist és a hozzá tartozó kulcsot együtt kell menteni. [Biztonsági mentési útmutató](docs/SAFE_CLEANUP_HU.md).
 - **Figyelmeztetés:** ne taníts be az asszisztensnek fontos, érzékeny személyes információkat (például jelszavakat, hozzáférési kulcsokat, pénzügyi vagy személyazonosító adatokat). A memória közös, a feldolgozás pedig OpenAI API-hívásokat is használ.
 
 ## 6. Web UI — a memória megtekintése és kezelése
