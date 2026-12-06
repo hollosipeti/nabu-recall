@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from functools import wraps
 from aiohttp import web
 from store import Store
-from ai import AI, OpenAIRequestError
+from ai import AI, OpenAIRequestError, LearningResponseError
 from dashboard import create_dashboard
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
@@ -68,7 +68,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.3'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.4'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -77,7 +77,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.3"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.4"})
 
 async def log_turn(request):
     data = await request.json()
@@ -235,6 +235,10 @@ async def process_pending():
                     f"{len(pending)} párbeszéd feldolgozva, {len(safe)} memória-művelet, "
                     f"{skipped} nem tanulható párbeszéd kihagyva.")
                 LOG.info("AI extraction OK: %d turns, %d operations", len(pending), len(safe))
+            except LearningResponseError:
+                state["last_learn"] = "Hibás AI-válasz; a napló megmaradt, újrapróbálás később."
+                LOG.warning("Invalid learning response; pending retained")
+                break
             except OpenAIRequestError as exc:
                 state["last_learn"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}; újrapróbálás később."
                 LOG.warning("AI memory extraction failed; pending retained: %s", exc)

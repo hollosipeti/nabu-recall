@@ -1,3 +1,8 @@
+## 3.4.0-alpha.4 — egyszerűsített tanulási hibakezelés
+
+- Hibás JSON vagy hiányzó/hibás operations lista esetén a tanulás sikertelennek számít, a függő rekordok megmaradnak a következő próbára. Érvényes üres lista továbbra is sikeres.
+- Nincs új adatbázisoszlop, automatikus rekordelkülönítés vagy további AI-hívás. Tartósan hibás válasz továbbra is feltarthatja a tanulási sort; tényleges előfordulás alapján vizsgálandó.
+
 ## 3.4.0-alpha.3 — kötegenkénti zárolás
 
 - A háttértanulás a teljes sor helyett egy legfeljebb 12 rekordos köteg alatt tartja a közös lockot. A kötegen belüli AI-hívások és az atomi írás változatlanok; a várakozó memóriaparancsok és karbantartás két köteg között sorra kerülhetnek.

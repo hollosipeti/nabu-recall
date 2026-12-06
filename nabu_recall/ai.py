@@ -15,6 +15,10 @@ class OpenAIRequestError(Exception):
         super().__init__(f"OpenAI HTTP {self.status}, code={self.code}")
 
 
+class LearningResponseError(ValueError):
+    """Invalid learning response, not an empty successful result."""
+
+
 class AI:
     def __init__(self, key, model="gpt-4.1-mini"):
         self.key = key
@@ -137,8 +141,13 @@ class AI:
             "Use Hungarian."
         )
         # The model needs content and stable IDs, not SQL bookkeeping fields.
-        output = await self.json_answer(instruction, {"turns": [{k: t[k] for k in ("id", "user_text", "assistant_text") if k in t} for t in turns], "memories": [{"id": m["id"], "fact": m["fact"]} for m in memories]})
-        return output.get("operations", []) if isinstance(output.get("operations"), list) else []
+        try:
+            output = await self.json_answer(instruction, {"turns": [{k: t[k] for k in ("id", "user_text", "assistant_text") if k in t} for t in turns], "memories": [{"id": m["id"], "fact": m["fact"]} for m in memories]})
+        except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+            raise LearningResponseError("Invalid learning response") from exc
+        if not isinstance(output, dict) or not isinstance(output.get("operations"), list):
+            raise LearningResponseError("Invalid learning operation list")
+        return output["operations"]
 
     async def manage(self, utterance, kind, memories, recent_user_statement=None):
         prompt = (
