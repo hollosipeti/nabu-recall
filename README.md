@@ -24,17 +24,33 @@ Az alábbi szöveges folyamatábra a fő kérésútvonalait szemlélteti:
 
 ```mermaid
 flowchart TD
-    A[HA Assist - magyar kérés] --> B[Nabu Recall HA-integráció]
-    B --> C{Egyértelmű napirendi kérdés?}
-    C -->|Igen| D[Friss közvetlen naptárlekérdezés]
-    C -->|Nem| E[Memóriavisszakeresés és OpenAI Conversation]
-    E <--> F[APP: 45 napos napló és tartós memória]
-    E --> G[HA eszközvezérlés]
-    E --> H[Calendar Engine]
-    H --> I[HA naptár vagy opcionális Google API]
-    D --> J[Magyar válasz]
-    G --> J
-    I --> J
+    A[HA Assist - felhasználói kérés] --> B[Nabu Recall HA-integráció]
+
+    B --> C{Kérés típusa}
+    C -->|Explicit memóriaművelet| D[Memória mentése, módosítása, törlése]
+    C -->|Egyértelmű napirendi kérdés| E[Közvetlen naptárlekérdezés]
+    C -->|Egyéb kérés| F[Memóriavisszakeresés]
+
+    D <--> M[APP: 45 napos napló és tartós memória]
+    F <--> M
+
+    F --> G{Közvetlen memóriaválasz lehetséges?}
+    G -->|Igen| H[Fast Path]
+    G -->|Nem| I[OpenAI Conversation]
+
+    I --> J[Általános válaszadás]
+    I --> K[HA-eszközvezérlés]
+    I --> L[Calendar Engine - HA vagy Google API]
+
+    D --> R[Magyar válasz]
+    E --> R
+    H --> R
+    J --> R
+    K --> R
+    L --> R
+
+    R -.-> N[Naplózás és háttértanulás]
+    N --> M
 ```
 
 A memóriafeldolgozás és naplózás külön háttérfolyamatként is működhet; az ábra a fő kérés-válasz útvonalakat mutatja.
