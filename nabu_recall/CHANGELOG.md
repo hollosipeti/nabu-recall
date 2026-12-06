@@ -1,3 +1,8 @@
+## 3.4.0-alpha.2 — közös HTTP kapcsolat
+
+- APP: újrahasznált aiohttp ClientSession, kérésenként változatlan total timeout, cookie-k tárolása nélkül. Leállításkor a tanuló feladat megszakítása és session lezárása. A promptok és a memóriadöntések változatlanok.
+- R01 részleges referencia után: élő összehasonlítás szükséges; gyorsulás még nem igazolt.
+
 ## 3.4.0-alpha.1 — mérési referencia
 
 - Kizárólag monotón időmérés és számszerű API usage naplózás; változatlan prompt, HTTP session, timeout, lock és adatbázis.

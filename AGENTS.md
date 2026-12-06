@@ -51,3 +51,6 @@
 
 ## 3.4.0-alpha.1
 Mérési referencia, semmilyen funkcionális optimalizálás még nincs. A stabil main 3.3.0 érintetlen. Következő: referencia élő mérés, közös HTTP session, lock, hibás rekordok, kisebb hibák, fast path, teljes regresszió. Az alpha.4 29/29 és main 23/23 élő teszt. NR_PERF/NR_USAGE csak numerikus adatok, fix címkék. A ténylegesen telepített ág alpha-3.3.0-3.
+
+## 3.4.0-alpha.2
+Csak HTTP session újrahasználat és életciklus. R01 referencia alpha.1: csonka APP/Core naplók, új beszélgetés minden kérdéshez, nincs terheléses vagy active_history mérés. Élő A/B szükséges. Stabil main változatlan.

@@ -20,6 +20,17 @@ class AI:
         self.key = key
         self.model = model
         self.usage = {}
+        self._session = None
+
+    def _client(self):
+        # Lazy creation in the running event loop, not at module import.
+        if self._session is None or self._session.closed:
+            self._session = aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar())
+        return self._session
+
+    async def close(self):
+        if self._session is not None and not self._session.closed:
+            await self._session.close()
 
     async def json_answer(self, instruction, payload, timeout=25):
         operation = ("search_terms" if "terms array only" in instruction else
@@ -44,24 +55,24 @@ class AI:
                 {"role": "system", "content": instruction + "\nRespond with a valid JSON object only."},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
         }
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as session:
-            async with session.post(
-                "https://api.openai.com/v1/chat/completions", json=req,
-                headers={"Authorization": "Bearer " + self.key}) as response:
-                if response.status >= 400:
-                    # Never print response bodies, prompts, credentials or user text.
-                    error_code = "unknown"
-                    try:
-                        body = await response.json()
-                        detail = body.get("error", {}) if isinstance(body, dict) else {}
-                        if isinstance(detail, dict):
-                            candidate = detail.get("code") or detail.get("type")
-                            if isinstance(candidate, str) and candidate.replace("_", "").replace("-", "").isalnum():
-                                error_code = candidate[:80]
-                    except (aiohttp.ContentTypeError, ValueError):
-                        pass
-                    raise OpenAIRequestError(response.status, error_code)
-                result = await response.json()
+        async with self._client().post(
+            "https://api.openai.com/v1/chat/completions", json=req,
+            headers={"Authorization": "Bearer " + self.key},
+            timeout=aiohttp.ClientTimeout(total=timeout)) as response:
+            if response.status >= 400:
+                # Never print response bodies, prompts, credentials or user text.
+                error_code = "unknown"
+                try:
+                    body = await response.json()
+                    detail = body.get("error", {}) if isinstance(body, dict) else {}
+                    if isinstance(detail, dict):
+                        candidate = detail.get("code") or detail.get("type")
+                        if isinstance(candidate, str) and candidate.replace("_", "").replace("-", "").isalnum():
+                            error_code = candidate[:80]
+                except (aiohttp.ContentTypeError, ValueError):
+                    pass
+                raise OpenAIRequestError(response.status, error_code)
+            result = await response.json()
         # Record only aggregate provider-reported usage, never prompt contents.
         operation = ("search_terms" if "terms array only" in instruction else
                      "recall" if "turn_ids" in instruction else

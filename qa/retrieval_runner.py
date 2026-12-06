@@ -102,7 +102,10 @@ async def execute(args, key, selected):
                     "commit":revision(ROOT),"model":args.model,"memory_model":args.memory_model,
                     "mutate":args.mutate,"learn":args.learn,"summary":summarize(rows),"memory_usage":server.ai.usage,"rows":rows}
         finally:
-            server.store.db.close()
+            try:
+                await server.ai.close()
+            finally:
+                server.store.db.close()
 
 
 def main():

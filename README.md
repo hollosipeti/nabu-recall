@@ -21,7 +21,7 @@
 ## Dokumentáció
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (aktuális tesztjelölt: 3.4.0-alpha.1). Az éles main APP-tól külön Supervisor APP, külön /data, külön SQLCipher kulcs és tesztemlékek. Egyszer add hozzá az alkalmazásboltban: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A következő alpha/beta verziókat ezen a változatlan repository URL-en, a meglévő APP frissítésével telepítsd; ne adj hozzá verziónként új repositoryt, ne töröld az APP-ot. Az APP slug és adatút állandó. Frissítés előtt készíts mentést a fejlesztői APP-ról. A korábbi verziózott alpha ágak archivált tesztjelöltek, nem frissítési csatornák. A régi alpha APP adatai nem költöznek automatikusan az új repositoryhoz. Ne töröld a régi alpha APP-ot, amíg az adatmegőrzést nem ellenőrizted. Éles adatbázist ne másolj a teszt APP-ba. Egyszerre csak a kiválasztott APP fusson; az integráció bridge URL/token értéke az adott APP-ra mutasson. A stabil main visszaállítása: teszt APP leállítása, stabil APP indítása, main integráció telepítése, korábbi bridge URL/token visszaállítása, Core újraindítása.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (aktuális tesztjelölt: 3.4.0-alpha.2). Az éles main APP-tól külön Supervisor APP, külön /data, külön SQLCipher kulcs és tesztemlékek. Egyszer add hozzá az alkalmazásboltban: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A következő alpha/beta verziókat ezen a változatlan repository URL-en, a meglévő APP frissítésével telepítsd; ne adj hozzá verziónként új repositoryt, ne töröld az APP-ot. Az APP slug és adatút állandó. Frissítés előtt készíts mentést a fejlesztői APP-ról. A korábbi verziózott alpha ágak archivált tesztjelöltek, nem frissítési csatornák. A régi alpha APP adatai nem költöznek automatikusan az új repositoryhoz. Ne töröld a régi alpha APP-ot, amíg az adatmegőrzést nem ellenőrizted. Éles adatbázist ne másolj a teszt APP-ba. Egyszerre csak a kiválasztott APP fusson; az integráció bridge URL/token értéke az adott APP-ra mutasson. A stabil main visszaállítása: teszt APP leállítása, stabil APP indítása, main integráció telepítése, korábbi bridge URL/token visszaállítása, Core újraindítása.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
@@ -348,6 +348,8 @@ További részletek: [Változásnapló](nabu_recall/CHANGELOG.md).
 
 Licenc: MIT.
 
-## Teljesítménymérés (3.4.0-alpha.1)
+## Teljesítménymérés (3.4.0-alpha.2)
 
 A referencia a változatlan alpha.4/3.3.0 működés mérőpontokkal. Az APP naplóban NR_PERF és NR_USAGE, HA Core naplóban NR_PERF sorok INFO szinten. A teljes Assist hangpipeline STT/TTS ideje nincs benne. Azonos tesztadat, modell, kérdés és előzmény, ismétlések, medián/p95. A mérőkód nem ad új AI-hívást. A későbbi optimalizálásokhoz ez a mérési alap.
+
+A 3.4.0-alpha.2 az alpha.1 mérési infrastruktúrát megtartja; az APP OpenAI-kapcsolatainak újrahasználatát vezeti be. A gyorsulást élő méréssel kell ellenőrizni.

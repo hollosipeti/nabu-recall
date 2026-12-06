@@ -68,7 +68,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.1'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.2'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -77,7 +77,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -373,7 +373,18 @@ async def cleanup(app):
         await app["worker"]
     except asyncio.CancelledError:
         pass
-    await app["dash_runner"].cleanup()
+    try:
+        # The coalesced learning task is separate from the periodic worker.
+        if _learning_task is not None and not _learning_task.done():
+            _learning_task.cancel()
+            try:
+                await _learning_task
+            except asyncio.CancelledError:
+                pass
+        await app["dash_runner"].cleanup()
+    finally:
+        if ai is not None:
+            await ai.close()
 
 app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)
