@@ -186,8 +186,6 @@ Az AI-javaslat nem garantáltan helyes. Jóváhagyás előtt különösen a neve
 
 A Nabu Recall saját OpenAI API-hívásokat használ a fontos emlékek kiválasztásához és visszakereséséhez. Ezekért az OpenAI Platform használati díjat számíthat fel. A már működő OpenAI Conversation ügynök API-használata ettől külön történik.
 
-A modell alapbeállítása `gpt-4.1-mini`. Ezt csak akkor változtasd meg, ha tudod, hogy a választott modell kompatibilis a memóriakezeléssel.
-
 ## 8. Hogyan használd a memóriát?
 
 Alapvető, hogy érthetően, egyértelmű utasításokkal beszéljünk az asszisztensel. 
