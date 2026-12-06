@@ -29,7 +29,13 @@ ha core restart
 
 4. Ellenőrizd mindkét verziót, a bridge URL/token beállításokat, a megőrzött memóriát, a naptárat és az eszközvezérlést.
 
-A titkosított `/data/recall.sqlite3` és `/data/recall.key` együtt mentendő. Nem kell új adatbázis. A külön fejlesztői APP (`alpha-3.3.0-3` repository ág) megmaradhat; az adatai nem azonosak az éles APP adataival. Egyszerre csak a kiválasztott APP fusson, az integráció a megfelelő Hostname:8765 címre és tokenre mutasson. Fejlesztői APP esetében a saját ág telepítőjét használd, ne a main-t.
+## Hol találhatók az emlékek?
+
+A `/data/recall.sqlite3` a SQLCipher AES-256 titkosított adatbázis, a `/data/recall.key` a hozzá tartozó kulcs. Az útvonalak a Nabu Recall APP Docker-konténerén belül értendők: a `/data` az adott APP Supervisor által kezelt, perzisztens adattárolója, nem a HA `/config` könyvtára és nem másik APP `/data` könyvtára. A szokásos File Editor, Studio Code Server és Samba-megosztások nem biztosítanak közvetlen hozzáférést ehhez a privát tárolóhoz. Az éles és a fejlesztői APP külön adatbázist és kulcsot használ. Normál APP-frissítéskor és újraindításkor az adatok megmaradnak; eltávolításkor elveszhetnek.
+
+A két fájl együtt szükséges a visszaállításhoz. Nem kell kézzel megkeresni vagy másolni őket: a Home Assistant Biztonsági mentések felületén válaszd ki a Nabu Recall APP-ot és adatait. A futó adatbázis egyszerű másolata a WAL miatt nem megbízható mentés. A mentést védd, mert a kulcsot és érzékeny APP-beállításokat is tartalmazhatja. Részletek: [biztonsági mentés és karbantartás](https://github.com/hollosipeti/nabu-recall/blob/main/docs/SAFE_CLEANUP_HU.md).
+
+Nem kell új adatbázis. A külön fejlesztői APP (`alpha-3.3.0-3` repository ág) megmaradhat; az adatai nem azonosak az éles APP adataival. Egyszerre csak a kiválasztott APP fusson, az integráció a megfelelő Hostname:8765 címre és tokenre mutasson. Fejlesztői APP esetében a saját ág telepítőjét használd, ne a main-t.
 
 ## AI és adatvédelem
 
