@@ -8,9 +8,11 @@
 | Nabu Recall HAOS alkalmazás (APP) | **3.4.0** |
 | Nabu Recall HA-integráció | **3.4.0** |
 
-**Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ. **A példában OpenAI GPT-6 Luna és Google Calendar integrációkat használunk.**
+**Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
-> **Fontos!!! A beszélgetésmemória az asszisztenst használók között közös. Ne taníts be neki fontos, érzékeny személyes információkat, például jelszavakat, hozzáférési kulcsokat, pénzügyi vagy személyazonosító adatokat. A memóriaműveletek OpenAI API-feldolgozást is igénybe vesznek. Az aszisztens alapvetően NEM tudja,hogy éppen ki beszél hozzá! Ha releváns mondjuk meg neki.**
+**A példában OpenAI GPT-6 Luna és Google Calendar integrációkat használunk.**
+
+> **Fontos!!! A beszélgetésmemória az asszisztenst használók között közös. Ne taníts be neki fontos, érzékeny személyes információkat, például jelszavakat, hozzáférési kulcsokat, pénzügyi vagy személyazonosító adatokat. A memóriaműveletek OpenAI API-feldolgozást is igénybe vesznek. Az aszisztens alapvetően NEM tudja, hogy éppen ki beszél hozzá! Ha releváns mondjuk meg neki.**
 
 # Telepítési és használati útmutató
 
@@ -48,7 +50,7 @@ Az alkalmazás és az integráció frissítése külön történik; a 3.4.0 kiad
 
 - Home Assistant OS vagy olyan Home Assistant-telepítés, amely támogatja az alkalmazásokat.
 - Már beállított, működő **OpenAI Conversation** beszélgetési ügynök a Home Assistantban. OpenAI Platform API-kulcs. (A ChatGPT-előfizetés nem helyettesíti az API-használat külön díjazását.)
-- A Home Assistant helyes időzónája (Magyarországon: **Europe/Budapest**).
+- A Home Assistant helyes időzónája.
 - Opcionálisan Google Calendar integráció
 
 ## 3. Telepítés
@@ -99,7 +101,7 @@ Ezután **indítsd újra a Home Assistant Core-t** (a terminálból: `ha core re
 
 1. Nyisd meg: **Settings > Devices & services > Add integration**.
 2. Keresd meg és válaszd ki a **Nabu Recall** integrációt.
-3. Töltsd ki a meglévő ügynök, belső URL és token mezőjét. **Opcionálisan válassz egy naptár-entitást** (pl. `calendar.esemenyek`). Ha üresen hagyod, az Assist számára engedélyezett naptárak olvashatók:
+3. Töltsd ki (A) a meglévő ügynök, (B) belső URL és (C) token mezőjét. (D) **Opcionálisan válassz egy naptár-entitást** (pl. `calendar.esemenyek`). Ha üresen hagyod, az Assist számára engedélyezett naptárak olvashatók:
 
 ![default](Pics/integration.png)
 
