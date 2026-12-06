@@ -16,7 +16,8 @@ def journal_window(query, now=None):
     if not isinstance(query, str) or not _YESTERDAY.search(query):
         return None
     clock = now or datetime.now(TZ)
-    local = clock.astimezone(TZ)
+    # A naive injected clock denotes Budapest wall time, never host time.
+    local = clock.replace(tzinfo=TZ) if clock.tzinfo is None else clock.astimezone(TZ)
     current_midnight = datetime(local.year, local.month, local.day,
                                 tzinfo=TZ)
     yesterday = current_midnight - timedelta(days=1)

@@ -1,3 +1,8 @@
+## 3.4.0-alpha.5 — magyar kérdőszavak és időablak
+
+- A milyen/mik kezdetű, írásjel nélküli kérdéseket az automatikus tanulás előszűrője is felismeri. A naplózás megmarad; a kérdés-válasz útvonal nem változik. A milyen kezdetű felkiáltásokat is konzervatívan kihagyja.
+- A journal_window naiv tesztóráját budapesti helyi időként kezeli; explicit UTC és 23/25 órás DST tesztek. A futó rendszer alapértelmezett időablaka nem változik.
+
 ## 3.4.0-alpha.4 — egyszerűsített tanulási hibakezelés
 
 - Hibás JSON vagy hiányzó/hibás operations lista esetén a tanulás sikertelennek számít, a függő rekordok megmaradnak a következő próbára. Érvényes üres lista továbbra is sikeres.

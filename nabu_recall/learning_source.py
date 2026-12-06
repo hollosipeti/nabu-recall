@@ -7,7 +7,7 @@ Explicit commands continue to use the separate synchronous management path.
 import re
 
 _QUESTION = re.compile(
-    r"^\s*(?:mi(?:t|kor|ért)?|ki|kik|hol|hogy(?:an)?|melyik|"
+    r"^\s*(?:mi(?:t|kor|ért|lyen|k)?|ki|kik|hol|hogy(?:an)?|melyik|"
     r"mennyi|hány|van[- ]e|tudod|tudsz|emlékszel|"
     r"biztosan|más|és\s+mi)\b", re.I
 )

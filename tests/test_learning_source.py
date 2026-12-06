@@ -20,6 +20,17 @@ class LearningSourceTests(unittest.TestCase):
             with self.subTest(utterance=utterance):
                 self.assertFalse(assertion_turn(utterance))
 
+    def test_question_words_without_stt_punctuation(self):
+        for utterance in ("Milyen multimétereim vannak", "Milyen teát szeretek", "Mik a terveim"):
+            with self.subTest(utterance=utterance):
+                self.assertFalse(assertion_turn(utterance))
+        for utterance in ("Mikroszkópot vettem.", "Milyen szép ez a kép!"):
+            if utterance.startswith("Milyen"):
+                # Conservative question heuristic treats this ambiguous form as non-learnable.
+                self.assertFalse(assertion_turn(utterance))
+            else:
+                self.assertTrue(assertion_turn(utterance))
+
     def test_user_assertions_still_learnable(self):
         for utterance in (
             "Próba Áron kedvenc itala a körtejuice.",

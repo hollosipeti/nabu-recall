@@ -60,3 +60,6 @@ Kötegenkénti lock release, FIFO várakozók, atomi tanulás változatlan. Egy 
 
 ## 3.4.0-alpha.4 (egyszerűsített jelölt)
 Az első, karanténos kísérlet nem kerül a telepített ágra. Alpha.3 alap, változatlan DB-séma, hibás learn válasz felismerése, pending megtartása, sanitizált napló, későbbi meglévő retry. Tartósan hibás rekord továbbra is blokkolhat. Main érintetlen.
+
+## 3.4.0-alpha.5
+Szűk tanulási kérdésfelismerés (milyen/mik), naiv journal tesztóra explicit Budapest. A milyen kezdetű felkiáltások is kimaradnak a tartós automatikus tanulásból; journal változatlan. Calendar Engine, DB és main érintetlen. Élő regresszió szükséges.
