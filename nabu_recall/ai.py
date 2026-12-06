@@ -1,6 +1,10 @@
 """OpenAI selects long-term facts, search expressions, and relevant search hits."""
 import aiohttp
 import json
+import logging
+from time import perf_counter
+
+LOG = logging.getLogger(__name__)
 
 class OpenAIRequestError(Exception):
     """Safe, sanitized HTTP diagnostics: status and API error code only."""
@@ -18,6 +22,21 @@ class AI:
         self.usage = {}
 
     async def json_answer(self, instruction, payload, timeout=25):
+        operation = ("search_terms" if "terms array only" in instruction else
+                     "recall" if "turn_ids" in instruction else
+                     "manage" if "exact memory-editing parser" in instruction else
+                     "learn" if "long-term memory for a Hungarian" in instruction else "maintenance")
+        start = perf_counter()
+        status = "error"
+        try:
+            result = await self._json_answer(instruction, payload, timeout)
+            status = "ok"
+            return result
+        finally:
+            LOG.info("NR_PERF stage=api_%s status=%s ms=%.3f", operation, status,
+                     (perf_counter() - start) * 1000)
+
+    async def _json_answer(self, instruction, payload, timeout=25):
         req = {
             "model": self.model,
             "response_format": {"type": "json_object"},
@@ -56,6 +75,10 @@ class AI:
             row["output"] += usage["completion_tokens"]
         else:
             row["unreported"] += 1
+        LOG.info("NR_USAGE operation=%s input=%d output=%d reported=%d", operation,
+                 usage.get("prompt_tokens") if type(usage.get("prompt_tokens")) is int else 0,
+                 usage.get("completion_tokens") if type(usage.get("completion_tokens")) is int else 0,
+                 int(type(usage.get("prompt_tokens")) is int and type(usage.get("completion_tokens")) is int))
         return json.loads(result["choices"][0]["message"]["content"])
 
     async def learn(self, turns, memories):

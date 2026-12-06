@@ -11,7 +11,7 @@
 
 8. A magyar nyelv önálló minőségi kapu. Természetes, ragozott, ellipszises, szabad szórendű és önjavító többfordulós beszéd, ékezet- és STT-eltérések, magyar-angol HA nevek kötelező tesztterületek. A nyelvi normalizálás nem változtathatja meg a jelentést vagy a személyazonosságot. Ne követelj pontos szövegegyezést általános szemantikai tanulásnál; a determinisztikus szűk útvonalak és strukturált invariánsok maradjanak egzaktak.
 
-9. Állandó HA tesztcsatorna: alpha-3.3.0, repository URL https://github.com/hollosipeti/nabu-recall#alpha-3.3.0. A stabil main és a teszt APP adatbázisa, kulcsa, beállításai külön maradnak. A teszt APP slug és repository URL soha ne változzon a verzióemeléseknél; HA felületéről frissíthető maradjon. A fejlesztés történhet ideiglenes jelölt ágon, de a HA tesztcsatornára csak igazolt CI után kerüljön fast-forward frissítés; régi ágak és commitok megőrzendők. Új jelölt ne igényeljen új APP telepítést. Az integrációt külön kell frissíteni. Éles main csak jóváhagyás után.
+9. Állandó HA tesztcsatorna: alpha-3.3.0-3, repository URL https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3. A stabil main és a teszt APP adatbázisa, kulcsa, beállításai külön maradnak. A teszt APP slug és repository URL soha ne változzon a verzióemeléseknél; HA felületéről frissíthető maradjon. A fejlesztés történhet ideiglenes jelölt ágon, de a HA tesztcsatornára csak igazolt CI után kerüljön fast-forward frissítés; régi ágak és commitok megőrzendők. Új jelölt ne igényeljen új APP telepítést. Az integrációt külön kell frissíteni. Éles main csak jóváhagyás után.
 
 ## Architektúra és határok
 - HA-integráció: custom_components/nabu_recall; APP: nabu_recall. Két külön telepített komponens. Az eredeti HA OpenAI Conversation upstream ügynök és natív eszközvezérlés megmarad.
@@ -48,3 +48,6 @@
 - Automatikusan tanult preferencia változása, több független emlék, egyenkénti törlés és történeti visszaidézés utáni aktuális lekérdezés, vegyes memória+szenzor lekérdezés sikeres.
 - Felhasználó észlelt sebességnövekedést; összehasonlítható időmérés még nincs, ezért nem számszerűsített teljesítményjavulás.
 - A működő alpha.4 runtime változatlan. A fennmaradó négy teszt és a stabil alapverzióhoz viszonyított regressziós/performance ellenőrzés szükséges a kiadási döntéshez.
+
+## 3.4.0-alpha.1
+Mérési referencia, semmilyen funkcionális optimalizálás még nincs. A stabil main 3.3.0 érintetlen. Következő: referencia élő mérés, közös HTTP session, lock, hibás rekordok, kisebb hibák, fast path, teljes regresszió. Az alpha.4 29/29 és main 23/23 élő teszt. NR_PERF/NR_USAGE csak numerikus adatok, fix címkék. A ténylegesen telepített ág alpha-3.3.0-3.

@@ -4,6 +4,8 @@ import hmac
 import logging
 import os
 import time
+from contextlib import asynccontextmanager
+from functools import wraps
 from aiohttp import web
 from store import Store
 from ai import AI, OpenAIRequestError
@@ -26,6 +28,34 @@ token = os.getenv("BRIDGE_TOKEN", "")
 lock = asyncio.Lock()
 _learning_task = None
 
+def measure(stage):
+    """Fixed labels and monotonic durations; no payload or identifiers."""
+    def decorate(fn):
+        @wraps(fn)
+        async def measured(*args, **kwargs):
+            start = time.perf_counter()
+            status = "error"
+            try:
+                result = await fn(*args, **kwargs)
+                status = "returned"
+                return result
+            finally:
+                LOG.info("NR_PERF stage=%s status=%s ms=%.3f", stage, status,
+                         (time.perf_counter() - start) * 1000)
+        return measured
+    return decorate
+
+@asynccontextmanager
+async def measured_lock(stage):
+    start = time.perf_counter()
+    async with lock:
+        acquired = time.perf_counter()
+        LOG.info("NR_PERF stage=%s_wait status=acquired ms=%.3f", stage, (acquired-start)*1000)
+        try:
+            yield
+        finally:
+            LOG.info("NR_PERF stage=%s_hold status=released ms=%.3f", stage, (time.perf_counter()-acquired)*1000)
+
 
 def schedule_learning():
     """Coalesce new-turn triggers into one draining worker.
@@ -38,7 +68,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.0-alpha.4'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.1'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -47,7 +77,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.0-alpha.4"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -64,6 +94,7 @@ async def log_turn(request):
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})
 
+@measure("manage_total")
 async def manage(request):
     """Single-command operation: no bulk reset and no optimistic confirmations."""
     data = await request.json()
@@ -78,7 +109,7 @@ async def manage(request):
         return web.json_response({"status": "not_command"})
     if ai is None:
         return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
-    async with lock:
+    async with measured_lock("manage_lock"):
         try:
             relevant = store.memory_search(
                 store.memory_query_terms(utterance), limit=120)
@@ -141,12 +172,13 @@ async def manage(request):
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
 
+@measure("learning_total")
 async def process_pending():
     if not ai:
         return
     # Queue behind an active memory operation instead of dropping this trigger.
     # The lock serializes workers, and the first worker drains all pending turns.
-    async with lock:
+    async with measured_lock("learning_lock"):
         while True:
             pending = store.pending(12)
             if not pending:
@@ -211,6 +243,7 @@ async def process_pending():
                 LOG.warning("AI memory extraction failed; pending retained: %s", type(exc).__name__)
                 break
 
+@measure("recall_total")
 async def recall(request):
     data = await request.json()
     query = data.get("query", "")

@@ -1,5 +1,9 @@
 """Private HAOS application HTTP bridge."""
 import aiohttp
+import logging
+from time import perf_counter
+
+LOG = logging.getLogger(__name__)
 
 class Bridge:
     def __init__(self, session, url, token):
@@ -8,6 +12,13 @@ class Bridge:
         self.headers = {"X-Recall-Token": token}
 
     async def post(self, path, payload, timeout=5):
+        started = perf_counter()
+        try:
+            return await self._post(path, payload, timeout)
+        finally:
+            LOG.info("NR_PERF stage=bridge_%s ms=%.3f", path if path in ("ping", "recall", "manage", "turn") else "other", (perf_counter()-started)*1000)
+
+    async def _post(self, path, payload, timeout):
         async with self.session.post(
             self.base + "/bridge/" + path,
             json=payload, headers=self.headers,
