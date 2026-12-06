@@ -35,3 +35,8 @@
 - Alpha.4 runtime commit 9d3a0601b03b8de7020ef6b6ecd8afb70513a070; CI 47527616178: 414/414, Docker/import PASS. Tulajdonosi élő teszt A1–B6 és C1–E4: 29/29 PASS (a négy jelöletlen esetet a tulajdonos külön megerősítette). Észlelt gyorsulás. Objektív páros teljesítménymérés és nagy mintás AI-mérés még nyitott; a 3.3.0 kiadást a tulajdonos ennek ismeretében kérte. A minőségi kapu elvei változatlanok.
 - Korábbi stabil mentőág: stable-3.2.0-before-3.3.0, commit 550198d80bbafe58c4d8f5a53b263ba1b9cc1cdf; APP 3.0.1, integráció 3.2.0. Az APP visszaállítása HA-mentést igényelhet.
 - További fejlesztés kizárólag indokolt mérési vagy reprodukciós eredményből; egyenkénti hangos tartósemlék-törlés kötelező. További nyitott vizsgálat: a source_turn azonosítók esetleges újrahasználata és explicit módosítások provenienciája, élő szemantikai és teljesítményteszt. Ne indíts nagy refaktort mért indok nélkül.
+
+## 2026-12-06 — 3.3.0 éles regressziós ellenőrzés
+- A tulajdonos visszajelzése alapján a főkiadás telepítése és az új HA OpenAI-modell beállítása után A1–A3, B1–B6, C1–C6, D1–D4, E1–E4: 23/23 PASS, nincs PARTIAL vagy FAIL. Meglévő éles memória, automatikus tanulás és aktív kontextus, garázsvilágítás és szenzorállapot, vegyes memória/HA és memória/naptár olvasás, egyedi törlés és történeti visszakeresés sikeres.
+- Összesített tulajdonosi élő teszt: alpha.4 29/29 + 3.3.0 23/23 = 52/52. Ezek célzott esetek, nem független statisztikai minták. A 3.3.0 kiadási CI 414/414, Docker/import PASS (47530457432). Objektív páros sebességmérés és nagy mintás szemantikai vizsgálat továbbra sem történt.
+- Nincs új reprodukált hiba; futási kód és verzió változatlan. Az állandó fejlesztési APP csatorna alpha-3.3.0-3 megőrzendő.
