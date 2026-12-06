@@ -53,7 +53,7 @@ flowchart TD
     N --> M
 ```
 
-A memóriafeldolgozás és naplózás külön háttérfolyamatként is működhet; az ábra a fő kérés-válasz útvonalakat mutatja.
+A Nabu Recall a kérés jellegétől függően választja ki a megfelelő feldolgozási útvonalat. Bizonyos egyértelmű memória- és naptári kérdésekre közvetlenül is válaszolhat, csökkentve ezzel a válaszidőt és az AI-hívások számát. Az általános válaszadás és az eszközvezérlés továbbra is a meglévő OpenAI Conversation ügynökön keresztül történik.
 
 Két külön telepítendő része van:
 
