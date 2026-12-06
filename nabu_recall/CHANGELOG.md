@@ -1,3 +1,9 @@
+## 3.4.0-alpha.3 — kötegenkénti zárolás
+
+- A háttértanulás a teljes sor helyett egy legfeljebb 12 rekordos köteg alatt tartja a közös lockot. A kötegen belüli AI-hívások és az atomi írás változatlanok; a várakozó memóriaparancsok és karbantartás két köteg között sorra kerülhetnek.
+- Javítva a literális backslash-n a vegyes memóriaparancs utáni promptban.
+- Nem vezetünk be párhuzamos, elavult snapshotból író tanulást. Egy köteg hálózati ideje továbbra is blokkolhatja a memóriaparancsot.
+
 ## 3.4.0-alpha.2 — közös HTTP kapcsolat
 
 - APP: újrahasznált aiohttp ClientSession, kérésenként változatlan total timeout, cookie-k tárolása nélkül. Leállításkor a tanuló feladat megszakítása és session lezárása. A promptok és a memóriadöntések változatlanok.

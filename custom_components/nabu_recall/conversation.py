@@ -285,7 +285,7 @@ class RecallAgent(ConversationEntity):
                     try:
                         context = await bridge.recall(user_input.text)
                         extra = compose_instructions(user_input.extra_system_prompt, context)
-                        extra += "\\nThe memory operation is already complete. Answer only the separate question; do not repeat the memory action. The original user request was: " + user_input.text
+                        extra += "\nThe memory operation is already complete. Answer only the separate question; do not repeat the memory action. The original user request was: " + user_input.text
                         with suppress_nested_text():
                             answer = await conversation.async_converse(
                                 self.hass, text=followup, conversation_id=user_input.conversation_id,

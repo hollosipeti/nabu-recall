@@ -54,3 +54,6 @@ Mérési referencia, semmilyen funkcionális optimalizálás még nincs. A stabi
 
 ## 3.4.0-alpha.2
 Csak HTTP session újrahasználat és életciklus. R01 referencia alpha.1: csonka APP/Core naplók, új beszélgetés minden kérdéshez, nincs terheléses vagy active_history mérés. Élő A/B szükséges. Stabil main változatlan.
+
+## 3.4.0-alpha.3
+Kötegenkénti lock release, FIFO várakozók, atomi tanulás változatlan. Egy kötegen belül továbbra is van várakozás; nem állítjuk, hogy teljesen megszűnt. Vegyes memória+ kérdés prompt sortörés javítása. Main 3.3.0 érintetlen. R02 élő sebességmérés nem kontrollált, a journal mérete változott; a HTTP újrahasználat megtartva.

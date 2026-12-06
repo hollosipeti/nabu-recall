@@ -68,7 +68,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.2'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.3'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -77,7 +77,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.2"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.3"})
 
 async def log_turn(request):
     data = await request.json()
@@ -176,10 +176,11 @@ async def manage(request):
 async def process_pending():
     if not ai:
         return
-    # Queue behind an active memory operation instead of dropping this trigger.
-    # The lock serializes workers, and the first worker drains all pending turns.
-    async with measured_lock("learning_lock"):
-        while True:
+    # Release the shared lock between batches. asyncio.Lock serves queued
+    # waiters in FIFO order, while each batch remains atomic with respect
+    # to explicit management and dashboard maintenance.
+    while True:
+        async with measured_lock("learning_lock"):
             pending = store.pending(12)
             if not pending:
                 break
