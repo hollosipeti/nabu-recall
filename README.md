@@ -8,7 +8,7 @@
 | Nabu Recall HAOS alkalmazás (APP) | **3.4.0** |
 | Nabu Recall HA-integráció | **3.4.0** |
 
-**Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
+**Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ. A példában OpenAI GPT-6 Luna és Google Calendar integrációkat használunk.
 
 ## Újdonságok a 3.4.0 fő kiadásban
 
