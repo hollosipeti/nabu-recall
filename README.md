@@ -20,7 +20,7 @@
 
 A Nabu Recall memóriával egészíti ki a Home Assistant meglévő, OpenAI-alapú beszédasszisztensét. A lámpák és más eszközök vezérlése a korábban beállított asszisztensen keresztül működik tovább. A Nabu Recall segít korábbi beszélgetésekre visszaemlékezni és fontos tényeket hosszabb időre megjegyezni.
 
-Az alábbi szöveges folyamatábra a 3.3.0 fő kérésútvonalait szemlélteti:
+Az alábbi szöveges folyamatábra a fő kérésútvonalait szemlélteti:
 
 ```mermaid
 flowchart TD
@@ -204,13 +204,13 @@ A „Jegyezd meg”, „Javítsd” és „Töröld” típusú műveletek siker
 
 A bevásárlólistához hozzáadott vagy onnan törölt tételek nem válnak automatikusan tartós emlékké; a valódi vásárlási szokásokat viszont megjegyezheti.
 
-## 8.1 Forgó memória – kiválasztott beszélgetések végleges törlése (2.0.1)
+## 8.1 Forgó memória – kiválasztott beszélgetések végleges törlése
 
-A 2.0.1-es alkalmazástól a **Web UI → Memóriakezelés → Forgó memória – kiválasztás és végleges törlés** lapon a korábbi párbeszédek kézzel kiválaszthatók és végleg törölhetők.
+**Web UI → Memóriakezelés → Forgó memória – kiválasztás és végleges törlés** lapon a korábbi párbeszédek kézzel kiválaszthatók és végleg törölhetők.
 
 - Keresés a kérdések és válaszok szövegében, dátumszűrés a Home Assistant magyar időzónájában, 40 soros lapozás.
 - Minden párbeszéd mellett pipa; az aktuális oldalon a törölhető sorok külön gombbal kijelölhetők. **Semmi nincs előre kijelölve, és nincs automatikus tesztadat-felismerés vagy -törlés.**
-- A feldolgozatlan sorok és az aktív tartós emlékek `source_turn` hivatkozásai által védett sorok nem törölhetők. Vegyes, védett tételt tartalmazó kijelölés teljes egészében elutasításra kerül.
+- A feldolgozatlan sorok és az aktív tartós emlékek által védett sorok nem törölhetők. Vegyes, védett tételt tartalmazó kijelölés teljes egészében elutasításra kerül.
 - Az előnézet megmutatja a kiválasztott sorok pontos tartalmát; külön megerősítés és jelölőnégyzet szükséges. Egyszerre legfeljebb 40 párbeszéd végleg törölhető.
 - **Nem archiválás, nincs alkalmazáson belüli visszaállítás.** A kijelölt bejegyzések az aktív titkosított adatbázisból törlődnek. A SQLite WAL-t a rendszer ellenőrzőpontozza; régebbi HA biztonsági mentésekben ettől még megmaradhatnak a korábbi adatok.
 
@@ -234,8 +234,7 @@ A technikai részletek az [AI-utasítások dokumentációjában](NABU_RECALL_PRO
 
 ### Működés és példák
 
-| Mit szeretnél? | Példamondat | HA-integráció |
-| --- | --- | --- |
+| Mit szeretnél? | Példamondat || --- | --- | --- |
 | Mai programok | „Mi van mára a naptáramban?” | 2.0.0-tól |
 | Következő esemény | „Mi lesz a következő programom?” | 2.0.0-tól |
 | Konkrét nap vagy hétvége | „Van valami programom a hétvégén?” | 2.0.0-tól |
