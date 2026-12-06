@@ -316,6 +316,9 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 | Részleges naptári művelet | Ellenőrizd a tényleges naptárállapotot; ne ismételd meg automatikusan az írást. |
 | Másik helyiség szenzorértékét kapod | Ellenőrizd a HA területneveket, aliasokat és az OpenAI Instructions eszközazonosítási szabályait. |
 
+
+
+
 ## Újdonságok a 3.4.0 fő kiadásban
 
 - Közös HTTP-kapcsolat, kötegenkénti zárolás, hibás tanulási válasz újrapróbálása, Fast Path és visszaigazolt történeti memóriaműveletek figyelembevétele.
