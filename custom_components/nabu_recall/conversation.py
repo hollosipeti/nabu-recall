@@ -11,6 +11,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
 from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope
 from .proactive_draft import Drafts, session_key, is_cancel
+from .proactive_confirmation import is_confirmation, describe, commit
+from .proactive_people import recipient_ids, display_name
 from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
@@ -261,16 +263,20 @@ class RecallAgent(ConversationEntity):
             operation = reminder_operation(user_input.text)
             key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
             draft = self._reminder_drafts.take(key)
-            if draft and is_cancel(user_input.text):
+            if draft and (is_cancel(user_input.text) or user_input.text.casefold().strip(" !?.") == "nem"):
                 from homeassistant.helpers import intent
                 response = intent.IntentResponse(language=user_input.language)
                 response.async_set_speech("Rendben, nem mentettem az emlékeztetőt.")
                 return conversation.ConversationResult(response=response, conversation_id=key[0])
+            if draft and draft["operation"] == "confirm" and is_confirmation(user_input.text):
+                return await self._confirm_reminder(user_input, key, draft["proposal"])
             if operation is not None and not calendar_action(user_input.text):
                 return await self._process_reminder(user_input, upstream, operation, key=key)
-            if draft and not calendar_action(user_input.text):
-                # Require explicitly marked continuation; unrelated commands follow the normal path.
-                if user_input.text.casefold().strip().startswith("pontosítás:"):
+            if draft and draft["operation"] == "create" and not calendar_action(user_input.text):
+                # Accept exact recipient names naturally; other clarification requires a marker.
+                names = {display_name(self.hass, person).casefold() for person in recipient_ids(self.entry.options)}
+                answer = user_input.text.casefold().strip(" !?.")
+                if re.match(r"^pontosítás\b", answer) or (draft["question"] == "Kit emlékeztessek?" and answer in names):
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
@@ -428,6 +434,7 @@ class RecallAgent(ConversationEntity):
         response = intent.IntentResponse(language=user_input.language)
         spoken = "A proaktív tesztüzem nincs engedélyezve."
         result_id = key[0] if key else user_input.conversation_id or ""
+        continue_conversation = False
         if self.entry.options.get("proactive_enabled", False):
             turn = {"entry_id": self.entry.entry_id, "operation": operation}
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
@@ -444,9 +451,17 @@ class RecallAgent(ConversationEntity):
                         context=user_input.context, language=user_input.language,
                         agent_id=upstream, device_id=user_input.device_id,
                         satellite_id=user_input.satellite_id,
-                        extra_system_prompt="Only manage the explicit test reminder. No calendar, memory or device action. Reminders are not delivered in this version.")
+                        extra_system_prompt="Only manage the explicit reminder. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation.")
                 result_id = result.conversation_id or result_id
-                if turn.get("verified"):
+                if turn.get("proposal") and not turn.get("attempted"):
+                    next_key = session_key(user_input, result_id)
+                    proposal = turn["proposal"]
+                    if self._reminder_drafts.put_confirmation(next_key, proposal):
+                        spoken = describe(self.hass, proposal)
+                        continue_conversation = True
+                    else:
+                        spoken = "A jóváhagyáshoz nem áll rendelkezésre azonosítható beszélgetés. Nem mentettem az emlékeztetőt."
+                elif turn.get("verified"):
                     spoken = {
                         "create": "A tesztemlékeztetőt elmentettem. Automatikus jelzés még nincs.",
                         "update": "A tesztemlékeztetőt módosítottam. Automatikus jelzés még nincs.",
@@ -456,7 +471,8 @@ class RecallAgent(ConversationEntity):
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
                     if self._reminder_drafts.put(next_key, operation, turn["question"], original):
-                        spoken = turn["question"] + " A válaszodat kezdd úgy: pontosítás."
+                        spoken = turn["question"] if turn["question"] == "Kit emlékeztessek?" else turn["question"] + " A válaszodat kezdd úgy: pontosítás."
+                        continue_conversation = True
                     else:
                         spoken = turn["question"] + " Kérlek, ismételd meg a teljes kérést."
                 else:
@@ -468,7 +484,25 @@ class RecallAgent(ConversationEntity):
                 reminder_turn.reset(token)
         response.async_set_speech(spoken)
         return conversation.ConversationResult(response=response,
-                                               conversation_id=(result_id if self.entry.options.get("proactive_enabled", False) else user_input.conversation_id or ""))
+                                               conversation_id=(result_id if self.entry.options.get("proactive_enabled", False) else user_input.conversation_id or ""),
+                                               continue_conversation=continue_conversation)
+
+    async def _confirm_reminder(self, user_input, key, proposal):
+        from homeassistant.helpers import intent
+        from .proactive import DOMAIN, RUNTIME_KEY
+        response = intent.IntentResponse(language=user_input.language)
+        try:
+            registry = self.hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
+            if registry is None:
+                raise RuntimeError("Registry unavailable")
+            await commit(self.hass, self.entry, registry, proposal)
+            spoken = "Az emlékeztetőt elmentettem."
+        except Exception:
+            spoken = "Az emlékeztető mentése nem igazolt. Ellenőrizd a feladatlistát."
+            _LOGGER.warning("Nabu Recall reminder confirmation not verified")
+        response.async_set_speech(spoken)
+        record_direct_reply(self.entity_id, spoken)
+        return conversation.ConversationResult(response=response, conversation_id=key[0])
 
     async def _log(self, bridge, user, assistant, conversation_id):
         try:
