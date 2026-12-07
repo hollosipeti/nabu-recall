@@ -83,13 +83,16 @@ def register_travel_create_service(hass):
             raise ServiceValidationError("Invalid or ambiguous travel task") from exc
         except Exception as exc:
             raise HomeAssistantError("Travel task not verified") from exc
-        return {"id": task_id, "status": "pending", "delivery_enabled": False} if call.return_response else None
+        return {"id": task_id, "status": "pending", "delivery_requested": call.data.get("deliver_enabled", False)} if call.return_response else None
 
     async_register_admin_service(
         hass, DOMAIN, CREATE_SERVICE, handle,
         schema=vol.Schema({
             vol.Optional("entry_id"): str,
             vol.Required("recipient"): str,
+            vol.Optional("deliver_enabled", default=False): bool,
+            vol.Optional("allow_shared_voice", default=False): bool,
+            vol.Optional("start_conversation", default=False): bool,
             vol.Required("message"): str,
             vol.Optional("origin", default="zone.home"): str,
             vol.Optional("destination"): str,
