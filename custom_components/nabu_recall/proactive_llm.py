@@ -31,6 +31,7 @@ class ReminderTool(Tool):
         probatio.Required("operation"): probatio.In(["list", "create", "update", "delete"]),
         probatio.Optional("task_id"): str,
         probatio.Optional("message"): str,
+        probatio.Optional("recipient"): str,
         probatio.Optional("at"): str,
         probatio.Optional("entity_id"): str,
         probatio.Optional("to"): str,
@@ -75,7 +76,10 @@ class ReminderTool(Tool):
                 message = values.get("message", "")
             turn["attempted"] = True
             if op == "create":
-                task_id = await registry.create(message, trigger)
+                recipient = values.get("recipient")
+                if recipient != "household" and recipient not in self.entry.options.get("proactive_people", {}):
+                    raise ValueError("A címzettet egyértelműen meg kell adni.")
+                task_id = await registry.create(message, trigger, recipient=recipient)
             elif op == "update":
                 await registry.update(task_id, message, trigger)
             else:
@@ -94,7 +98,9 @@ def reminder_tools(entry):
     return LLMTools(tools=[ReminderTool(entry)], prompt=(
         "This is an isolated explicit reminder request in TEST MODE. "
         "Use only the proactive task tool. Never create calendar events, control devices or save memories. "
-        "Ask for missing details. Stored reminder tasks are not scheduled or delivered. "
+        "Ask for missing details, including the explicitly named recipient for creation. Never infer the speaker. "
+        f"Allowed recipients (IDs and display names only): {[(key, value.get('name')) for key, value in entry.options.get('proactive_people', {}).items()]}; household means everyone. "
+        "Stored reminder tasks are not delivered. "
         "Report a change only after confirmed tool success. "
         f"Current local date/time: {dt_util.now().isoformat()}."
     ))
