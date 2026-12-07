@@ -104,3 +104,67 @@ proactive_travel_preview:
           max: 120
           mode: box
           unit_of_measurement: min
+
+proactive_travel_create:
+  name: Create travel test task
+  description: Store an explicit trip or link one timed calendar event. No external delivery.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
+    recipient:
+      required: true
+      selector:
+        entity:
+          domain: person
+    message:
+      required: true
+      selector:
+        text:
+    origin:
+      default: zone.home
+      selector:
+        text:
+    destination:
+      description: Required if the selected event has no location.
+      selector:
+        text:
+    arrival_at:
+      description: Offset-aware ISO timestamp for a standalone trip.
+      selector:
+        text:
+    calendar_entity:
+      selector:
+        entity:
+          domain: calendar
+    event_title:
+      selector:
+        text:
+    event_day:
+      selector:
+        date:
+    region:
+      default: eu
+      selector:
+        select:
+          options:
+            - us
+            - na
+            - eu
+            - il
+            - au
+    arrival_buffer:
+      selector:
+        number:
+          min: 0
+          max: 120
+          mode: box
+          unit_of_measurement: min
+    preparation:
+      selector:
+        number:
+          min: 0
+          max: 120
+          mode: box
+          unit_of_measurement: min
