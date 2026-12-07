@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from time import monotonic
 from .proactive_travel import next_travel_check, parse_arrival
 from .proactive_travel_task import evaluate_travel
+from .proactive_delivery import deliver
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event
@@ -25,6 +26,8 @@ class EventManager:
         self._travel_running = set()
         self._last_travel_check = float('-inf')
         self._travel_active = False
+        self._delivery_lock = asyncio.Lock()
+        self._recovered = False
 
     @callback
     def changed(self):
@@ -41,6 +44,9 @@ class EventManager:
                 if not self.entry.options.get("proactive_enabled", False):
                     self._clear()
                     continue
+                if not self._recovered:
+                    await self.registry.recover_interrupted_delivery()
+                    self._recovered = True
                 tasks = await self.registry.list_tasks()
                 if self._closed:
                     return
@@ -71,11 +77,27 @@ class EventManager:
         self._jobs.add(job)
         job.add_done_callback(self._jobs.discard)
 
-    async def _resolve(self, task_id, trigger, status):
+    async def _resolve(self, task_id, trigger, status, plan=None):
         try:
-            await self.registry.mark_triggered(task_id, trigger, status)
+            changed = await self.registry.mark_triggered(task_id, trigger, status, plan)
+            if changed and status == "triggered":
+                await self._deliver_once(task_id)
         except Exception:
             _LOGGER.warning("Nabu Recall proactive dry-run outcome not persisted")
+
+    async def _deliver_once(self, task_id):
+        async with self._delivery_lock:
+            if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_delivery_enabled"):
+                return
+            task = await self.registry.claim_delivery(task_id)
+            if task is None:
+                return
+            try:
+                status = await deliver(self.hass, self.entry, task)
+            except Exception:
+                status = "delivery_unknown"
+                _LOGGER.warning("Nabu Recall delivery result unknown; no retry")
+            await self.registry.finish_delivery(task_id, status)
 
     @callback
     def _subscribe(self, task_id, trigger):
@@ -155,7 +177,7 @@ class EventManager:
             if now >= arrival:
                 await self.registry.mark_triggered(task_id, trigger, "expired")
             elif status != "pending":
-                await self.registry.mark_triggered(task_id, trigger, status, plan)
+                await self._resolve(task_id, trigger, status, plan)
             else:
                 next_at = next_travel_check(now, arrival, plan)
         except Exception:
