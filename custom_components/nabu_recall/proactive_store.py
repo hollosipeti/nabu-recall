@@ -150,6 +150,8 @@ class TaskRegistry:
             task = dict(task, status="delivering", delivery_started_at=datetime.now(timezone.utc).isoformat())
             tasks[task_id] = task
             await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
             return deepcopy(task)
 
     async def finish_delivery(self, task_id, status):
@@ -162,6 +164,8 @@ class TaskRegistry:
                 return False
             tasks[task_id] = dict(task, status=status, delivery_finished_at=datetime.now(timezone.utc).isoformat())
             await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
             return True
 
     async def recover_interrupted_delivery(self):
