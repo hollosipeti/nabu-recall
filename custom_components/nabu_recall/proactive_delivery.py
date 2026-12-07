@@ -3,7 +3,7 @@ import asyncio
 from zoneinfo import ZoneInfo
 from datetime import datetime
 from homeassistant.components.assist_satellite import AssistSatelliteEntityFeature
-from .proactive_people import normalize_profiles
+from .proactive_people import recipient_ids, display_name, normalize_satellites
 from .proactive_voice_policy import voice_allowed, DEFAULT_START, DEFAULT_END
 
 
@@ -24,11 +24,11 @@ async def deliver(hass, entry, task):
     """Return submission status, not proof that a human received a message."""
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
         return "delivery_blocked"
-    profiles = normalize_profiles(entry.options.get("proactive_people", {}))
+    recipients = recipient_ids(entry.options)
     recipient = task.get("recipient")
-    profile = profiles.get(recipient)
-    if not profile:
+    if recipient not in recipients or hass.states.get(recipient) is None:
         return "delivery_blocked"
+    profile = {"name": display_name(hass, recipient)}
     tz = ZoneInfo(hass.config.time_zone)
     now = datetime.now(tz)
     message = format_message(task, profile, tz)
@@ -41,7 +41,7 @@ async def deliver(hass, entry, task):
             and (not conversation or entry.options.get("proactive_conversation_enabled"))
             and hass.services.has_service("assist_satellite", service)):
         submitted = False
-        for target in profile["satellites"]:
+        for target in normalize_satellites(entry.options.get("proactive_satellites", [])):
             if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled") or not voice_allowed(datetime.now(tz), entry.options.get("proactive_voice_start", DEFAULT_START), entry.options.get("proactive_voice_end", DEFAULT_END)):
                 break
             state = hass.states.get(target)
@@ -58,10 +58,13 @@ async def deliver(hass, entry, task):
                 break
         if submitted:
             return "submitted"
-    script = profile["notify_script"]
-    if script and hass.services.has_service("script", script.split(".", 1)[1]):
+    if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
+        return "delivery_blocked"
+    target = recipient_ids(entry.options).get(recipient)
+    state = hass.states.get(target) if target else None
+    if state is not None and state.state != "unavailable" and hass.services.has_service("notify", "send_message"):
         async with asyncio.timeout(60):
-            await hass.services.async_call("script", script.split(".", 1)[1],
-                                           {"message": message, "task_id": task["id"]}, blocking=True)
+            await hass.services.async_call("notify", "send_message",
+                                           {"entity_id": target, "message": message, "title": "Nabu Recall"}, blocking=True)
         return "submitted"
     return "delivery_blocked"
