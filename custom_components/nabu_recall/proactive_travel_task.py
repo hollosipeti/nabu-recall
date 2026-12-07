@@ -6,7 +6,8 @@ from .proactive_calendar import calendar_snapshot, revalidate_calendar
 from .proactive_travel import effective_buffers, normalize_travel_trigger, parse_arrival, quote
 
 
-async def create_travel_task(hass, entry, registry, values, context=None):
+async def build_travel_trigger(hass, entry, values, context=None):
+    """Resolve a trip without writing a task or contacting Waze."""
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_waze_enabled"):
         raise ValueError("Proactive and Waze test modes must be enabled")
     recipient = values["recipient"]
@@ -37,7 +38,12 @@ async def create_travel_task(hass, entry, registry, values, context=None):
     trigger = normalize_travel_trigger(trigger)
     if parse_arrival(trigger["arrival_at"]) <= datetime.now(timezone.utc):
         raise ValueError("Future arrival required")
-    return await registry.create(values["message"], trigger, recipient=recipient,
+    return trigger
+
+
+async def create_travel_task(hass, entry, registry, values, context=None):
+    trigger = await build_travel_trigger(hass, entry, values, context)
+    return await registry.create(values["message"], trigger, recipient=values["recipient"],
                                  allow_shared_voice=values.get("allow_shared_voice", False),
                                  deliver_enabled=values.get("deliver_enabled", False),
                                  start_conversation=values.get("start_conversation", False))
@@ -46,7 +52,7 @@ async def create_travel_task(hass, entry, registry, values, context=None):
 async def evaluate_travel(hass, entry, task):
     trigger = task["trigger"]
     recipient = task.get("recipient")
-    profiles = entry.options.get("proactive_people", {})
+    recipients = recipient_ids(entry.options)
     if not entry.options.get("proactive_waze_enabled") or recipient not in recipients:
         return "needs_review", None
     if not await revalidate_calendar(hass, entry, trigger):
