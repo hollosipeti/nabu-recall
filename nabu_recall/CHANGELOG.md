@@ -1,3 +1,10 @@
+## 4.0.0-alpha.17 — Hangutasításos utazási feladatok
+
+- Jóváhagyható utazási feladat rögzített címmel vagy HA-zónával, érkezési idővel vagy pontos, engedélyezett naptári eseménnyel. A Waze menetidő az induláshoz közel frissül, nem a modell találja ki.
+- Közös vagy eseményenként megadott időtartalék; mentés előtt naptári és konfigurációs újraellenőrzés.
+- A régi személyprofil-változó javítása a tényleges útvonal-kiértékelésben. Natív Timer parancsok kizárása a proaktív útvonalból.
+- A hangutasításos GPS-indulás, nyugtázás, halasztás és az élő HA/ESPHome ellenőrzés még nincs kész. Alpha.16 teljes CI sikeres; alpha.17 első teljes CI sikeres (47919127521), a végleges commit CI-je külön ellenőrzendő.
+
 ## 4.0.0-alpha.16 — Jóváhagyott hangutasításos emlékeztető
 
 - Időpont- és állapotváltozás-alapú tényleges emlékeztetők létrehozása külön, determinisztikus jóváhagyással, ha a kézbesítés engedélyezett.
