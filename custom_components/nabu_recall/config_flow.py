@@ -98,7 +98,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 "proactive_voice_end": end,
                 **{key: bool(user_input.get(key, False)) for key in (
                     "google_calendar_edit", "proactive_enabled", "proactive_delivery_enabled",
-                    "proactive_conversation_enabled", "proactive_waze_enabled", "proactive_voice_both")},
+                    "proactive_conversation_enabled", "proactive_waze_enabled", "proactive_voice_both", "proactive_app_edit")},
             }
             # Do not silently migrate private delivery settings into shared targets.
             if "proactive_recipients" not in opts and opts.get("proactive_people"):
