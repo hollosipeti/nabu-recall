@@ -33,13 +33,17 @@
           "proactive_people": "Proactive recipient profiles",
           "proactive_waze_enabled": "Enable Waze travel previews (test mode)",
           "proactive_delivery_enabled": "Enable proactive notifications",
-          "proactive_conversation_enabled": "Enable initiated conversations"
+          "proactive_conversation_enabled": "Enable initiated conversations",
+          "proactive_voice_start": "Automatic announcements start (HH:MM)",
+          "proactive_voice_end": "Automatic announcements end (HH:MM)",
+          "proactive_voice_both": "Announce on all selected satellites"
         }
       }
     },
     "error": {
       "invalid_calendar": "Choose a calendar entity",
-      "invalid_people": "Invalid recipient configuration"
+      "invalid_people": "Invalid recipient configuration",
+      "invalid_voice_window": "Invalid time; use HH:MM."
     }
   }
 }
