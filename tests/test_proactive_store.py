@@ -4,8 +4,14 @@ import copy
 import importlib.util
 from pathlib import Path
 import unittest
+import sys
+from types import ModuleType
 
-spec = importlib.util.spec_from_file_location("proactive_store", Path(__file__).resolve().parents[1] / "custom_components/nabu_recall/proactive_store.py")
+root = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
+package = ModuleType("_recall_registry_test")
+package.__path__ = [str(root)]
+sys.modules[package.__name__] = package
+spec = importlib.util.spec_from_file_location("_recall_registry_test.proactive_store", root / "proactive_store.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 TaskRegistry = module.TaskRegistry
@@ -64,3 +70,15 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(OSError):
             await registry.create("Test", TRIGGER)
         self.assertEqual(await registry.list_tasks(), [])
+
+
+    async def test_travel_recipient_and_outcome(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        trigger = {"type": "travel", "origin": "zone.home", "destination": "Test address", "arrival_at": "2099-01-01T18:00:00+01:00"}
+        with self.assertRaises(ValueError):
+            await registry.create("Trip", trigger)
+        task_id = await registry.create("Trip", trigger, recipient="person.test")
+        task = (await registry.list_tasks())[0]
+        self.assertTrue(await registry.mark_triggered(task_id, task["trigger"], plan={"travel_minutes": 48}))
+        self.assertFalse(await registry.mark_triggered(task_id, task["trigger"]))
+        self.assertEqual((await registry.list_tasks())[0]["travel_plan"]["travel_minutes"], 48)
