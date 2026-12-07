@@ -27,7 +27,9 @@
         "description": "Válaszd ki az alapértelmezett írási naptárat. Üresen hagyva is lekérdezhetők az Assist számára engedélyezett naptárak.",
         "data": {
           "calendar_entity": "Alapértelmezett naptár",
-          "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése"
+          "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése",
+          "proactive_enabled": "Proaktív feladatnyilvántartás engedélyezése (tesztüzem)",
+          "proactive_calendars": "Proaktív naptárak (későbbi használatra)"
         }
       }
     },
