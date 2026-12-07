@@ -1,6 +1,6 @@
 proactive_create:
   name: Create proactive test task
-  description: Store a reminder without scheduling or delivery.
+  description: Store a reminder. Delivery requires explicit task and integration opt-in.
   fields:
     entry_id:
       selector:
@@ -14,6 +14,22 @@ proactive_create:
       required: true
       selector:
         object:
+    recipient:
+      selector:
+        entity:
+          domain: person
+    deliver_enabled:
+      default: false
+      selector:
+        boolean:
+    allow_shared_voice:
+      default: false
+      selector:
+        boolean:
+    start_conversation:
+      default: false
+      selector:
+        boolean:
 proactive_list:
   name: List proactive test tasks
   description: Return stored tasks.
@@ -107,7 +123,7 @@ proactive_travel_preview:
 
 proactive_travel_create:
   name: Create travel test task
-  description: Store an explicit trip or link one timed calendar event. No external delivery.
+  description: Store an explicit trip or link one timed calendar event. Delivery requires explicit opt-in.
   fields:
     entry_id:
       selector:
@@ -122,6 +138,18 @@ proactive_travel_create:
       required: true
       selector:
         text:
+    deliver_enabled:
+      default: false
+      selector:
+        boolean:
+    allow_shared_voice:
+      default: false
+      selector:
+        boolean:
+    start_conversation:
+      default: false
+      selector:
+        boolean:
     origin:
       default: zone.home
       selector:
