@@ -30,7 +30,8 @@
           "google_calendar_edit": "Enable experimental Google Calendar editing",
           "proactive_enabled": "Enable proactive task registry (test mode)",
           "proactive_calendars": "Proactive calendars (reserved for later use)",
-          "proactive_people": "Proactive recipient profiles"
+          "proactive_people": "Proactive recipient profiles",
+          "proactive_waze_enabled": "Enable Waze travel previews (test mode)"
         }
       }
     },
