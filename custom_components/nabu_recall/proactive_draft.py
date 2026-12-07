@@ -1,5 +1,6 @@
 """Short-lived clarification state; never persisted or shared across sessions."""
 from time import monotonic
+from copy import deepcopy
 
 TTL = 120
 MAX_DRAFTS = 32
@@ -24,6 +25,17 @@ class Drafts:
             self._items.pop(next(iter(self._items)))
         self._items[key] = {"operation": operation, "question": question,
                             "original": original, "expires": monotonic() + TTL}
+        return True
+
+    def put_confirmation(self, key, proposal):
+        if not key:
+            return False
+        self._prune()
+        self._items.pop(key, None)
+        while len(self._items) >= MAX_DRAFTS:
+            self._items.pop(next(iter(self._items)))
+        self._items[key] = {"operation": "confirm", "proposal": deepcopy(proposal),
+                            "expires": monotonic() + TTL}
         return True
 
     def take(self, key):
