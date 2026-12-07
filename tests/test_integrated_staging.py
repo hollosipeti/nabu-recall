@@ -1,6 +1,7 @@
 """Single-instance staging and rollback installer safety checks."""
 from pathlib import Path
 import subprocess
+import json
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ class InstallerStagingTests(unittest.TestCase):
 
     def test_release_version(self):
         staging = (ROOT / "custom_components/nabu_recall/manifest.json").read_text()
-        self.assertIn('"version":"3.4.0"', staging)
+        self.assertRegex(json.loads(staging)["version"], r"^4\.0\.0-alpha\.\d+$")
         self.assertIn('"domain":"nabu_recall"', staging)
 
 if __name__ == "__main__":
