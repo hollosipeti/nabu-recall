@@ -8,7 +8,7 @@ from .proactive import DOMAIN, RUNTIME_KEY
 SERVICES = ("proactive_create", "proactive_list", "proactive_update", "proactive_delete")
 BASE = {vol.Optional("entry_id"): str}
 FIELDS = {vol.Required("message"): str, vol.Required("trigger"): dict}
-RECIPIENT_FIELDS = {vol.Optional("recipient"): str, vol.Optional("allow_shared_voice", default=False): bool}
+RECIPIENT_FIELDS = {vol.Optional("recipient"): str, vol.Optional("allow_shared_voice", default=False): bool, vol.Optional("deliver_enabled", default=False): bool, vol.Optional("start_conversation", default=False): bool}
 
 
 def register_services(hass):
@@ -27,10 +27,10 @@ def register_services(hass):
             if call.service in ("proactive_create", "proactive_update") and call.data["trigger"].get("type") == "travel":
                 raise ValueError("Use the dedicated travel creation action")
             if call.service == "proactive_create":
-                task_id = await registry.create(call.data["message"], call.data["trigger"], call.data.get("recipient"), call.data["allow_shared_voice"])
-                return {"id": task_id, "status": "pending", "delivery_enabled": False} if call.return_response else None
+                task_id = await registry.create(call.data["message"], call.data["trigger"], call.data.get("recipient"), call.data["allow_shared_voice"], call.data["deliver_enabled"], call.data["start_conversation"])
+                return {"id": task_id, "status": "pending", "delivery_requested": call.data.get("deliver_enabled", False)} if call.return_response else None
             if call.service == "proactive_list":
-                return {"tasks": await registry.list_tasks(), "delivery_enabled": False}
+                return {"tasks": await registry.list_tasks()}
             task_id = call.data["task_id"]
             if call.service == "proactive_update":
                 await registry.update(task_id, call.data["message"], call.data["trigger"])
