@@ -41,7 +41,8 @@
           "proactive_satellites": "Hangasszisztensek",
           "primary_satellite": "Elsődleges hangasszisztens",
           "proactive_arrival_buffer": "Érkezési tartalék",
-          "proactive_preparation": "Készülődési idő"
+          "proactive_preparation": "Készülődési idő",
+          "proactive_app_edit": "APP beállításszerkesztés engedélyezése"
         }
       },
       "notify_target": {
