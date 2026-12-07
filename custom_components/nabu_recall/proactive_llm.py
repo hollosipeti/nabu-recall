@@ -20,7 +20,7 @@ class ReminderTool(Tool):
     title = "Manage one proactive test reminder"
     integration = DOMAIN
     description = (
-        "Only for the current explicit reminder request. List before selecting a task for update/delete; "
+        "Only for the current explicit dry-run reminder request. Live-delivery tasks are managed by an administrator. List before selecting a task for update/delete; "
         "use the exact returned ID and ask if ambiguous. For create or update provide message and either "
         "an offset-aware ISO timestamp (at) or exact exposed entity_id and target state (to). "
         "Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
@@ -61,7 +61,7 @@ class ReminderTool(Tool):
                 turn["question"] = question
                 return ToolResult(data={"question": question, "saved": False})
             if op == "list":
-                tasks = await registry.list_tasks()
+                tasks = [task for task in await registry.list_tasks() if not task.get("deliver_enabled")]
                 turn["listed"] = {task["id"] for task in tasks}
                 if turn["operation"] == "list":
                     turn["verified"] = True
