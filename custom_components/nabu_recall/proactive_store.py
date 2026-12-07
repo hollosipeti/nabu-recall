@@ -3,6 +3,7 @@ import asyncio
 import re
 from datetime import datetime, timezone
 from uuid import uuid4
+from .proactive_people import normalize_recipient
 
 MAX_TASKS = 500
 
@@ -56,11 +57,14 @@ class TaskRegistry:
             tasks = await self._load()
             return [dict(task, trigger=dict(task["trigger"])) for task in tasks.values()]
 
-    async def create(self, message, trigger):
+    async def create(self, message, trigger, recipient=None, allow_shared_voice=False):
         self._require_enabled()
         if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
             raise ValueError("Invalid reminder message")
         trigger = normalize_trigger(trigger)
+        recipient = normalize_recipient(recipient)
+        if type(allow_shared_voice) is not bool:
+            raise ValueError("Invalid voice permission")
         async with self._lock:
             tasks = dict(await self._load())
             if len(tasks) >= MAX_TASKS:
@@ -69,6 +73,7 @@ class TaskRegistry:
             while task_id in tasks:
                 task_id = uuid4().hex
             task = {"id": task_id, "message": message.strip(), "trigger": trigger,
+                    "recipient": recipient, "allow_shared_voice": allow_shared_voice,
                     "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
             tasks[task_id] = task
             await self._storage.async_save({"tasks": tasks})
