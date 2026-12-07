@@ -25,15 +25,15 @@ def register_services(hass):
         try:
             if call.service == "proactive_create":
                 task_id = await registry.create(call.data["message"], call.data["trigger"])
-                return {"id": task_id, "status": "pending", "delivery_enabled": False}
+                return {"id": task_id, "status": "pending", "delivery_enabled": False} if call.return_response else None
             if call.service == "proactive_list":
                 return {"tasks": await registry.list_tasks(), "delivery_enabled": False}
             task_id = call.data["task_id"]
             if call.service == "proactive_update":
                 await registry.update(task_id, call.data["message"], call.data["trigger"])
-                return {"id": task_id, "status": "pending", "delivery_enabled": False}
+                return {"id": task_id, "status": "pending", "delivery_enabled": False} if call.return_response else None
             await registry.delete(task_id)
-            return {"id": task_id, "status": "deleted"}
+            return {"id": task_id, "status": "deleted"} if call.return_response else None
         except (ValueError, KeyError, RuntimeError, OSError) as exc:
             raise HomeAssistantError("Proactive task operation failed") from exc
 
@@ -46,4 +46,4 @@ def register_services(hass):
     for name, schema in zip(SERVICES, schemas):
         async_register_admin_service(hass, DOMAIN, name, handle,
                                      schema=vol.Schema(schema),
-                                     supports_response=SupportsResponse.ONLY)
+                                     supports_response=(SupportsResponse.ONLY if name == "proactive_list" else SupportsResponse.OPTIONAL))
