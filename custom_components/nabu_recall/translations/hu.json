@@ -33,13 +33,17 @@
           "proactive_people": "Proaktív személyek és értesítési célpontok",
           "proactive_waze_enabled": "Waze menetidő-lekérdezés engedélyezése (tesztüzem)",
           "proactive_delivery_enabled": "Proaktív értesítések engedélyezése",
-          "proactive_conversation_enabled": "Kezdeményezett beszélgetés engedélyezése"
+          "proactive_conversation_enabled": "Kezdeményezett beszélgetés engedélyezése",
+          "proactive_voice_start": "Automatikus bemondás kezdete (ÓÓ:PP)",
+          "proactive_voice_end": "Automatikus bemondás vége (ÓÓ:PP)",
+          "proactive_voice_both": "Egyszerű bemondás minden kijelölt hangasszisztensen"
         }
       }
     },
     "error": {
       "invalid_calendar": "Válassz naptár entitást",
-      "invalid_people": "Érvénytelen személykonfiguráció"
+      "invalid_people": "Érvénytelen személykonfiguráció",
+      "invalid_voice_window": "Érvénytelen időpont, ÓÓ:PP formátum szükséges."
     }
   }
 }
