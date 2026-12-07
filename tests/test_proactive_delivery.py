@@ -34,9 +34,11 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.entry = SimpleNamespace(options={
             "proactive_enabled": True, "proactive_delivery_enabled": True,
             "proactive_conversation_enabled": True,
-            "proactive_people": {"person.test": {"name": "Test", "notify_script": "script.test", "satellites": ["assist_satellite.test"]}},
+            "proactive_recipients": {"person.test": "notify.test"},
+            "proactive_satellites": ["assist_satellite.test"],
         })
-        self.states = {"person.test": SimpleNamespace(state="home"),
+        self.states = {"person.test": SimpleNamespace(state="home", attributes={"friendly_name": "Test"}),
+                       "notify.test": SimpleNamespace(state="unknown"),
                        "assist_satellite.test": SimpleNamespace(state="idle", attributes={"supported_features": 3})}
         self.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Budapest"),
                                     states=self.states, services=SimpleNamespace(
@@ -50,9 +52,9 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
         self.hass.services.async_call.assert_not_awaited()
 
-    async def test_private_defaults_to_script(self):
+    async def test_private_defaults_to_notify(self):
         self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
-        self.hass.services.async_call.assert_awaited_once_with("script", "test", {"message": "Test, Test reminder", "task_id": "test"}, blocking=True)
+        self.hass.services.async_call.assert_awaited_once_with("notify", "send_message", {"entity_id": "notify.test", "message": "Test, Test reminder", "title": "Nabu Recall"}, blocking=True)
 
     async def test_voice_idle(self):
         self.task["allow_shared_voice"] = True
@@ -66,11 +68,11 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args[:2], ("assist_satellite", "start_conversation"))
         self.assertEqual(args[2]["start_message"], "Test, Test reminder")
 
-    async def test_busy_satellite_uses_script(self):
+    async def test_busy_satellite_uses_notify(self):
         self.task["allow_shared_voice"] = True
         self.states["assist_satellite.test"].state = "listening"
         await delivery.deliver(self.hass, self.entry, self.task)
-        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("script", "test"))
+        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("notify", "send_message"))
 
     async def test_no_retry_after_unknown_result(self):
         self.task["allow_shared_voice"] = True
@@ -79,14 +81,26 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
             await delivery.deliver(self.hass, self.entry, self.task)
         self.hass.services.async_call.assert_awaited_once()
 
-    async def test_night_uses_script(self):
+    async def test_night_uses_notify(self):
         self.task["allow_shared_voice"] = True
         delivery.datetime.now.return_value = datetime(2099, 1, 1, 23, tzinfo=ZoneInfo("Europe/Budapest"))
         await delivery.deliver(self.hass, self.entry, self.task)
-        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("script", "test"))
+        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("notify", "send_message"))
 
     def test_travel_message(self):
         self.task["travel_plan"] = {"travel_minutes": 48, "departure_at": "2099-01-01T15:57:00+00:00"}
         message = delivery.format_message(self.task, {"name": "Test"}, ZoneInfo("Europe/Budapest"))
         self.assertIn("48 perc", message)
         self.assertIn("16 óra 57 perc", message)
+
+
+    async def test_unmapped_phone_no_send(self):
+        self.entry.options["proactive_recipients"] = {"person.test": ""}
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_old_profile_does_not_send(self):
+        self.entry.options.pop("proactive_recipients")
+        self.entry.options["proactive_people"] = {"person.test": {"notify_script": "script.old"}}
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
