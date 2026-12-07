@@ -1,0 +1,83 @@
+"""Opt-in outbound configuration channel. No generic HA service access."""
+import asyncio
+import logging
+import aiohttp
+
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from .proactive_config import read_config, apply_config
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class ConfigChannel:
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.entry = entry
+        self._job = None
+        self._closed = False
+
+    def changed(self):
+        if self._closed:
+            return
+        if self.entry.options.get("proactive_app_edit") is True:
+            if self._job is None or self._job.done():
+                self._job = self.hass.async_create_background_task(self._run(), "Nabu Recall APP config")
+        elif self._job is not None:
+            self._job.cancel()
+
+    def _handle(self, data):
+        if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+            raise ValueError("Invalid request")
+        result = {"id": data["id"]}
+        try:
+            if self.entry.options.get("proactive_app_edit") is not True:
+                raise PermissionError("APP editing disabled")
+            if data.get("operation") == "read" and set(data) == {"id", "operation"}:
+                result["config"] = read_config(self.hass, self.entry)
+            elif data.get("operation") == "save" and set(data) == {"id", "operation", "revision", "values"}:
+                result["config"] = apply_config(self.hass, self.entry, data["revision"], data["values"])
+            else:
+                raise ValueError("Unknown operation")
+        except RuntimeError:
+            result["error"] = "conflict"
+        except PermissionError:
+            result["error"] = "disabled"
+        except (ValueError, KeyError, TypeError):
+            result["error"] = "invalid"
+        return result
+
+    async def _run(self):
+        delay = 2
+        try:
+            while not self._closed and self.entry.options.get("proactive_app_edit") is True:
+                try:
+                    session = async_get_clientsession(self.hass)
+                    url = self.entry.data["url"].rstrip("/") + "/bridge/proactive_config_channel"
+                    async with session.ws_connect(url, headers={"X-Recall-Token": self.entry.data["token"]},
+                                                  heartbeat=30, max_msg_size=65536,
+                                                  timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
+                        await ws.send_json({"entry_id": self.entry.entry_id})
+                        delay = 2
+                        async for message in ws:
+                            if message.type != aiohttp.WSMsgType.TEXT:
+                                break
+                            if self.entry.options.get("proactive_app_edit") is not True:
+                                break
+                            await ws.send_json(self._handle(message.json()))
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    _LOGGER.debug("Nabu Recall APP configuration channel unavailable")
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 60)
+        finally:
+            self._job = None
+            # Re-enable may race with cancellation of the previous task.
+            if not self._closed and self.entry.options.get("proactive_app_edit") is True:
+                self.changed()
+
+    async def close(self):
+        self._closed = True
+        if self._job is not None:
+            self._job.cancel()
+            await asyncio.gather(self._job, return_exceptions=True)
