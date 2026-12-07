@@ -57,7 +57,8 @@
       "invalid_calendar": "Válassz naptár entitást",
       "invalid_voice_window": "Érvénytelen időpont, ÓÓ:PP formátum szükséges.",
       "invalid_proactive_settings": "Érvénytelen proaktív beállítás. Az elsődleges hangasszisztens legyen a kijelölt eszközök egyike.",
-      "invalid_notify_target": "Érvénytelen vagy már más személyhez rendelt értesítési célpont."
+      "invalid_notify_target": "Érvénytelen vagy már más személyhez rendelt értesítési célpont.",
+      "proactive_config_conflict": "A beállítások időközben változtak. Ellenőrizd az új értékeket."
     }
   }
 }
