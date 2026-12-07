@@ -61,7 +61,7 @@ class TaskRegistry:
             tasks = await self._load()
             return deepcopy(list(tasks.values()))
 
-    async def create(self, message, trigger, recipient=None, allow_shared_voice=False):
+    async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False):
         self._require_enabled()
         if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
             raise ValueError("Invalid reminder message")
@@ -69,8 +69,12 @@ class TaskRegistry:
         recipient = normalize_recipient(recipient)
         if trigger["type"] == "travel" and (recipient is None or recipient == "household"):
             raise ValueError("Travel task requires an individual recipient")
-        if type(allow_shared_voice) is not bool:
-            raise ValueError("Invalid voice permission")
+        if any(type(v) is not bool for v in (allow_shared_voice, deliver_enabled, start_conversation)):
+            raise ValueError("Invalid delivery permissions")
+        if deliver_enabled and recipient in (None, "household"):
+            raise ValueError("Delivery requires an individual recipient")
+        if start_conversation and not (deliver_enabled and allow_shared_voice):
+            raise ValueError("Conversation requires explicit delivery and voice permission")
         async with self._lock:
             tasks = dict(await self._load())
             if len(tasks) >= MAX_TASKS:
@@ -80,6 +84,7 @@ class TaskRegistry:
                 task_id = uuid4().hex
             task = {"id": task_id, "message": message.strip(), "trigger": trigger,
                     "recipient": recipient, "allow_shared_voice": allow_shared_voice,
+                    "deliver_enabled": deliver_enabled, "start_conversation": start_conversation,
                     "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
             tasks[task_id] = task
             await self._storage.async_save({"tasks": tasks})
@@ -107,7 +112,7 @@ class TaskRegistry:
         self._require_enabled()
         async with self._lock:
             tasks = dict(await self._load())
-            if task_id not in tasks:
+            if task_id not in tasks or tasks[task_id]["status"] == "delivering":
                 raise KeyError(task_id)
             del tasks[task_id]
             await self._storage.async_save({"tasks": tasks})
@@ -132,3 +137,41 @@ class TaskRegistry:
             if self._on_change is not None:
                 self._on_change()
             return True
+
+
+    async def claim_delivery(self, task_id):
+        """Persist claim before dispatch. Never replay a claim after restart."""
+        async with self._lock:
+            self._require_enabled()
+            tasks = dict(await self._load())
+            task = tasks.get(task_id)
+            if task is None or task["status"] != "triggered" or task.get("deliver_enabled") is not True:
+                return None
+            task = dict(task, status="delivering", delivery_started_at=datetime.now(timezone.utc).isoformat())
+            tasks[task_id] = task
+            await self._storage.async_save({"tasks": tasks})
+            return deepcopy(task)
+
+    async def finish_delivery(self, task_id, status):
+        if status not in ("submitted", "delivery_unknown", "delivery_blocked"):
+            raise ValueError("Invalid delivery outcome")
+        async with self._lock:
+            tasks = dict(await self._load())
+            task = tasks.get(task_id)
+            if task is None or task["status"] != "delivering":
+                return False
+            tasks[task_id] = dict(task, status=status, delivery_finished_at=datetime.now(timezone.utc).isoformat())
+            await self._storage.async_save({"tasks": tasks})
+            return True
+
+    async def recover_interrupted_delivery(self):
+        """An interrupted dispatch is ambiguous, not safe to retry."""
+        async with self._lock:
+            tasks = dict(await self._load())
+            changed = False
+            for key, task in list(tasks.items()):
+                if task["status"] == "delivering":
+                    tasks[key] = dict(task, status="delivery_unknown")
+                    changed = True
+            if changed:
+                await self._storage.async_save({"tasks": tasks})
