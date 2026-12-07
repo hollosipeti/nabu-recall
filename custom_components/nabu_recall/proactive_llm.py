@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_intent import reminder_turn
 from .proactive_store import normalize_trigger
+from .proactive_people import recipient_ids, display_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ class ReminderTool(Tool):
                 raise ValueError("Várd meg a felhasználó pontosítását.")
             if op == "create":
                 recipient = values.get("recipient")
-                if recipient != "household" and recipient not in self.entry.options.get("proactive_people", {}):
+                if recipient != "household" and recipient not in recipient_ids(self.entry.options):
                     raise ValueError("A címzettet egyértelműen meg kell adni.")
                 turn["attempted"] = True
                 task_id = await registry.create(message, trigger, recipient=recipient)
@@ -108,12 +109,12 @@ class ReminderTool(Tool):
             return ToolResult(data={"error": "A proaktív művelet nem igazolt."}, error=True)
 
 
-def reminder_tools(entry):
+def reminder_tools(hass, entry):
     return LLMTools(tools=[ReminderTool(entry)], prompt=(
         "This is an isolated explicit reminder request in TEST MODE. "
         "Use only the proactive task tool. Never create calendar events, control devices or save memories. "
         "For create with missing data call operation clarify with missing recipient, time, message or trigger. Never save until complete. Ask for the explicitly named recipient for creation. Never infer the speaker. "
-        f"Allowed recipients (IDs and display names only): {[(key, value.get('name')) for key, value in entry.options.get('proactive_people', {}).items()]}; household means everyone. "
+        f"Allowed recipients (IDs and display names only): {[(key, display_name(hass, key)) for key in recipient_ids(entry.options) if hass.states.get(key) is not None]}; household means everyone. "
         "Stored reminder tasks are not delivered. "
         "Report a change only after confirmed tool success. "
         f"Current local date/time: {dt_util.now().isoformat()}."
