@@ -29,12 +29,14 @@
           "calendar_entity": "Default calendar",
           "google_calendar_edit": "Enable experimental Google Calendar editing",
           "proactive_enabled": "Enable proactive task registry (test mode)",
-          "proactive_calendars": "Proactive calendars (reserved for later use)"
+          "proactive_calendars": "Proactive calendars (reserved for later use)",
+          "proactive_people": "Proactive recipient profiles"
         }
       }
     },
     "error": {
-      "invalid_calendar": "Choose a calendar entity"
+      "invalid_calendar": "Choose a calendar entity",
+      "invalid_people": "Invalid recipient configuration"
     }
   }
 }
