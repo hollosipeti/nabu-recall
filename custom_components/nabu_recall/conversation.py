@@ -9,7 +9,7 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
-from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope
+from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request
 from .proactive_draft import Drafts, session_key, is_cancel
 from .proactive_confirmation import is_confirmation, describe, commit
 from .proactive_people import recipient_ids, display_name
@@ -270,11 +270,12 @@ class RecallAgent(ConversationEntity):
                 return conversation.ConversationResult(response=response, conversation_id=key[0])
             if draft and draft["operation"] == "confirm" and is_confirmation(user_input.text):
                 return await self._confirm_reminder(user_input, key, draft["proposal"])
-            if operation is not None and not calendar_action(user_input.text):
+            if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
                 return await self._process_reminder(user_input, upstream, operation, key=key)
-            if draft and draft["operation"] == "create" and not calendar_action(user_input.text):
+            if draft and draft["operation"] == "create" and not native_timer_request(user_input.text) and (not calendar_action(user_input.text) or travel_request(draft["original"])):
                 # Accept exact recipient names naturally; other clarification requires a marker.
                 names = {display_name(self.hass, person).casefold() for person in recipient_ids(self.entry.options)}
+                names |= {name + suffix for name in names for suffix in ("t", "ot", "et", "öt", "nak", "nek")}
                 answer = user_input.text.casefold().strip(" !?.")
                 if re.match(r"^pontosítás\b", answer) or (draft["question"] == "Kit emlékeztessek?" and answer in names):
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft)
@@ -438,6 +439,7 @@ class RecallAgent(ConversationEntity):
         if self.entry.options.get("proactive_enabled", False):
             turn = {"entry_id": self.entry.entry_id, "operation": operation}
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
+            turn["travel_requested"] = travel_request(original)
             token = reminder_turn.set(turn)
             try:
                 from homeassistant.components.conversation.chat_log import current_chat_log
@@ -457,7 +459,7 @@ class RecallAgent(ConversationEntity):
                     next_key = session_key(user_input, result_id)
                     proposal = turn["proposal"]
                     if self._reminder_drafts.put_confirmation(next_key, proposal):
-                        spoken = describe(self.hass, proposal)
+                        spoken = describe(self.hass, proposal, self.entry.options)
                         continue_conversation = True
                     else:
                         spoken = "A jóváhagyáshoz nem áll rendelkezésre azonosítható beszélgetés. Nem mentettem az emlékeztetőt."
