@@ -36,7 +36,10 @@ async def create_travel_task(hass, entry, registry, values, context=None):
     trigger = normalize_travel_trigger(trigger)
     if parse_arrival(trigger["arrival_at"]) <= datetime.now(timezone.utc):
         raise ValueError("Future arrival required")
-    return await registry.create(values["message"], trigger, recipient=recipient)
+    return await registry.create(values["message"], trigger, recipient=recipient,
+                                 allow_shared_voice=values.get("allow_shared_voice", False),
+                                 deliver_enabled=values.get("deliver_enabled", False),
+                                 start_conversation=values.get("start_conversation", False))
 
 
 async def evaluate_travel(hass, entry, task):
