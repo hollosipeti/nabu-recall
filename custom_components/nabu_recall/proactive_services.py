@@ -3,7 +3,7 @@ import voluptuous as vol
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.service import async_register_admin_service
-from .proactive import DOMAIN, RUNTIME_KEY
+from .proactive import DOMAIN, RUNTIME_KEY, SNAPSHOT_KEY
 
 SERVICES = ("proactive_create", "proactive_list", "proactive_update", "proactive_delete")
 BASE = {vol.Optional("entry_id"): str}
@@ -39,6 +39,19 @@ def register_services(hass):
             return {"id": task_id, "status": "deleted"} if call.return_response else None
         except (ValueError, KeyError, RuntimeError, OSError) as exc:
             raise HomeAssistantError("Proactive task operation failed") from exc
+
+    async def refresh_snapshot(call):
+        publishers = hass.data.get(DOMAIN, {}).get(SNAPSHOT_KEY, {})
+        entry_id = call.data.get("entry_id")
+        if entry_id is None and len(publishers) == 1:
+            entry_id = next(iter(publishers))
+        publisher = publishers.get(entry_id)
+        if publisher is None:
+            raise HomeAssistantError("Select a loaded Nabu Recall entry")
+        publisher.changed()
+
+    async_register_admin_service(hass, DOMAIN, "proactive_refresh_snapshot",
+                                 refresh_snapshot, schema=vol.Schema(BASE))
 
     schemas = (
         {**BASE, **FIELDS, **RECIPIENT_FIELDS},
