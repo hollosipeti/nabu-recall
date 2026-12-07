@@ -57,12 +57,12 @@ def render_proactive(cache):
     parts = ['<nav><a href="./">Vissza az állapothoz</a></nav>',
              '<article><h2>Proactive Intelligence</h2><p>Csak olvasható HA-pillanatkép. A beállítások a Home Assistant integrációban módosíthatók. Ez nem élő kapcsolatjelző.</p></article>']
     if not cache:
-        parts.append('<article><p class="warn">Még nem érkezett HA-pillanatkép. Módosíts egy HA-beállítást vagy töltsd újra az integrációt.</p></article>')
+        parts.append('<article><p class="warn">Még nem érkezett HA-pillanatkép. Futtasd a HA nabu_recall.proactive_refresh_snapshot műveletét, majd töltsd újra ezt az oldalt.</p></article>')
     for key, (data, received) in cache.items():
         age = max(0, int(monotonic() - received))
         parts.append('<article><h3>Integráció: ' + escape(key) + '</h3><p>Mintavétel: ' + escape(data["captured_at"]) + ' · ' + str(age) + ' másodperce érkezett.</p>')
         if age > 300:
-            parts.append('<p class="warn">A pillanatkép régebbi, mint 5 perc; az aktuális állapot nincs igazolva.</p>')
+            parts.append('<p class="warn">A pillanatkép régebbi, mint 5 perc; az aktuális állapot nincs igazolva. Frissítés: HA nabu_recall.proactive_refresh_snapshot.</p>')
         for field, label in (("enabled","Proaktív működés"),("delivery","Kézbesítés"),("waze","Waze"),("conversation","Párbeszéd"),("voice_both","Több hangasszisztens")):
             parts.append('<p>' + label + ': <strong>' + ("Engedélyezve" if data[field] else "Kikapcsolva") + '</strong></p>')
         parts.append('<h3>Utazási alapértékek</h3><p>Készülődés: %d perc · Érkezési tartalék: %d perc</p>' % (data["buffers"]["preparation"], data["buffers"]["arrival_buffer"]))
