@@ -1,3 +1,11 @@
+## 4.0.0-alpha.14 — Proactive Intelligence állapotoldal
+
+- Új, jelszóval védett, csak olvasható APP Web UI menüpont.
+- Hitelesített HA-pillanatkép a beállításokról, az értesítési célpontokról és az összesített feladatállapotokról. Nincs feladatszöveg, GPS-koordináta, jelszó vagy API-kulcs a pillanatképben.
+- Memóriában tárolt, időbélyeggel jelölt nézet; öt perc után elavultsági figyelmeztetés. Az APP újraindítása után HA-frissítés szükséges.
+- Izolált validációs/megjelenítési teszt: 10/10 PASS; a tesztelt fájlok Git blob azonosítói egyeznek. Élő HA–APP, Ingress, Docker és teljes regressziós teszt még szükséges.
+- Kizárólag fejlesztői ág, éles frissítésre nem kész. A meglévő APP slug miatt külön tesztkörnyezet és mentés szükséges.
+
 ## 3.4.0 — 2026-12-06 (fő kiadás)
 
 - Az alpha.7 futási logikája változatlan. Közös HTTP session, kötegenkénti zárolás, hibás tanulási válasz újrapróbálása, Fast Path, visszaigazolt történeti memóriaműveletek figyelembevétele.
