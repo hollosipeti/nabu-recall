@@ -4,6 +4,8 @@ import re
 from datetime import datetime, timezone
 from uuid import uuid4
 from .proactive_people import normalize_recipient
+from .proactive_travel import normalize_travel_trigger
+from copy import deepcopy
 
 MAX_TASKS = 500
 
@@ -12,6 +14,8 @@ def normalize_trigger(trigger):
     if not isinstance(trigger, dict):
         raise ValueError("Invalid trigger")
     kind = trigger.get("type")
+    if kind == "travel":
+        return normalize_travel_trigger(trigger)
     if kind == "time" and set(trigger) == {"type", "at"}:
         if not isinstance(trigger["at"], str):
             raise ValueError("Invalid timestamp")
@@ -55,7 +59,7 @@ class TaskRegistry:
         self._require_enabled()
         async with self._lock:
             tasks = await self._load()
-            return [dict(task, trigger=dict(task["trigger"])) for task in tasks.values()]
+            return deepcopy(list(tasks.values()))
 
     async def create(self, message, trigger, recipient=None, allow_shared_voice=False):
         self._require_enabled()
@@ -63,6 +67,8 @@ class TaskRegistry:
             raise ValueError("Invalid reminder message")
         trigger = normalize_trigger(trigger)
         recipient = normalize_recipient(recipient)
+        if trigger["type"] == "travel" and (recipient is None or recipient == "household"):
+            raise ValueError("Travel task requires an individual recipient")
         if type(allow_shared_voice) is not bool:
             raise ValueError("Invalid voice permission")
         async with self._lock:
@@ -90,6 +96,8 @@ class TaskRegistry:
             tasks = dict(await self._load())
             if task_id not in tasks or tasks[task_id]["status"] != "pending":
                 raise KeyError(task_id)
+            if trigger["type"] == "travel" and tasks[task_id].get("recipient") in (None, "household"):
+                raise ValueError("Travel task requires an individual recipient")
             tasks[task_id] = dict(tasks[task_id], message=message.strip(), trigger=trigger)
             await self._storage.async_save({"tasks": tasks})
             if self._on_change is not None:
@@ -106,7 +114,7 @@ class TaskRegistry:
             if self._on_change is not None:
                 self._on_change()
 
-    async def mark_triggered(self, task_id, expected_trigger, status="triggered"):
+    async def mark_triggered(self, task_id, expected_trigger, status="triggered", plan=None):
         """Persist dry-run outcome once; never deliver external notifications."""
         async with self._lock:
             self._require_enabled()
@@ -114,10 +122,12 @@ class TaskRegistry:
             task = tasks.get(task_id)
             if task is None or task["status"] != "pending" or task["trigger"] != expected_trigger:
                 return False
-            if status not in ("triggered", "expired"):
+            if status not in ("triggered", "expired", "needs_review"):
                 raise ValueError("Invalid outcome")
             tasks[task_id] = dict(task, status=status,
                                   resolved_at=datetime.now(timezone.utc).isoformat())
+            if plan is not None:
+                tasks[task_id]["travel_plan"] = dict(plan)
             await self._storage.async_save({"tasks": tasks})
             if self._on_change is not None:
                 self._on_change()
