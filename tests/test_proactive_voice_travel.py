@@ -91,7 +91,9 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
 
     def test_departure_requests(self):
         for phrase in ("Szólj, mikor kell elindulnom!", "Emlékeztess, amikor indulnom kell!",
-                       "Emlékeztesd Petit az utazásra!"):
+                       "Emlékeztesd Petit az indulásra!"):
             self.assertEqual(routing.reminder_operation(phrase), "create")
             self.assertTrue(routing.travel_request(phrase))
         self.assertFalse(routing.travel_request("Emlékeztess holnap a bevásárlásra!"))
+        self.assertFalse(routing.travel_request("Szólj, amikor Betti megérkezik!"))
+        self.assertFalse(routing.travel_request("Emlékeztess az utazásra való pakolásra!"))
