@@ -5,11 +5,24 @@ from contextvars import ContextVar
 reminder_turn = ContextVar("nabu_recall_reminder_turn", default=None)
 
 
-def reminder_operation(text):
+def native_timer_request(text):
+    """Leave direct timer commands, queries and cancellation on the normal HA path."""
     if not isinstance(text, str):
+        return False
+    return bool(re.search(r"\b(?:időzítő\w*|visszaszámlál\w*|timer\w*)\b", text, re.I))
+
+
+def travel_request(text):
+    return bool(isinstance(text, str) and re.search(
+        r"\b(?:waze|menetidő\w*|utazás\w*|indulás\w*|elindul\w*|induljak|indulnom|indulnia|odaér\w*|megérkez\w*)\b",
+        text, re.I))
+
+
+def reminder_operation(text):
+    if not isinstance(text, str) or native_timer_request(text):
         return None
     text = " ".join(text.casefold().strip().split())
-    if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|holnap|ma|holnapután))\b", text):
+    if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|mikor|holnap|ma|holnapután))\b", text):
         return "create"
     if re.fullmatch(r"(?:milyen|mik|mik a|sorold fel|mutasd meg) (?:a )?emlékeztető(?:im|ink|k|imet|inket|ket)(?: vannak)?[?!. ]*", text):
         return "list"
