@@ -12,20 +12,21 @@ from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_intent import reminder_turn
 from .proactive_store import normalize_trigger
 from .proactive_people import recipient_ids, display_name
+from .proactive_confirmation import prepare, CHANNELS
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class ReminderTool(Tool):
     name = "nabu_recall__proactive_task"
-    title = "Manage one proactive test reminder"
+    title = "Manage one proactive reminder"
     integration = DOMAIN
     description = (
-        "Only for the current explicit dry-run reminder request. Live-delivery tasks are managed by an administrator. List before selecting a task for update/delete; "
+        "Only for the current explicit reminder request. Live creation prepares a proposal for a separate user confirmation. Existing live tasks are managed by an administrator. List before selecting a test task for update/delete; "
         "use the exact returned ID and ask if ambiguous. For create or update provide message and either "
         "an offset-aware ISO timestamp (at) or exact exposed entity_id and target state (to). "
         "Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
-        "This test registry does not deliver reminders. Never claim that a reminder will be delivered."
+        "Choose phone by default; voice or conversation only when explicitly requested. Never claim a proposal was saved."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
     parameters = probatio.Schema({
@@ -34,6 +35,7 @@ class ReminderTool(Tool):
         probatio.Optional("missing"): probatio.In(["recipient", "time", "message", "trigger"]),
         probatio.Optional("message"): str,
         probatio.Optional("recipient"): str,
+        probatio.Optional("channel"): probatio.In(list(CHANNELS)),
         probatio.Optional("at"): str,
         probatio.Optional("entity_id"): str,
         probatio.Optional("to"): str,
@@ -52,6 +54,8 @@ class ReminderTool(Tool):
             registry = hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
             if registry is None:
                 raise ValueError("A feladatnyilvántartás nem elérhető.")
+            if turn.get("proposal"):
+                raise ValueError("A jóváhagyásra váró javaslat nem módosítható ebben a körben.")
             if op == "clarify":
                 if turn["operation"] != "create" or turn.get("attempted"):
                     raise ValueError("A pontosítás nem engedélyezett.")
@@ -91,6 +95,12 @@ class ReminderTool(Tool):
                 recipient = values.get("recipient")
                 if recipient != "household" and recipient not in recipient_ids(self.entry.options):
                     raise ValueError("A címzettet egyértelműen meg kell adni.")
+                if self.entry.options.get("proactive_delivery_enabled") is True:
+                    if recipient == "household":
+                        raise ValueError("A tényleges értesítéshez egyéni címzett szükséges.")
+                    turn["proposal"] = prepare(hass, self.entry, recipient, message, trigger,
+                                               values.get("channel", "phone"))
+                    return ToolResult(data={"saved": False, "confirmation_required": True})
                 turn["attempted"] = True
                 task_id = await registry.create(message, trigger, recipient=recipient)
             elif op == "update":
@@ -111,11 +121,11 @@ class ReminderTool(Tool):
 
 def reminder_tools(hass, entry):
     return LLMTools(tools=[ReminderTool(entry)], prompt=(
-        "This is an isolated explicit reminder request in TEST MODE. "
+        f"This is an isolated explicit reminder request. Live delivery enabled: {entry.options.get('proactive_delivery_enabled') is True}. "
         "Use only the proactive task tool. Never create calendar events, control devices or save memories. "
         "For create with missing data call operation clarify with missing recipient, time, message or trigger. Never save until complete. Ask for the explicitly named recipient for creation. Never infer the speaker. "
         f"Allowed recipients (IDs and display names only): {[(key, display_name(hass, key)) for key in recipient_ids(entry.options) if hass.states.get(key) is not None]}; household means everyone. "
-        "Stored reminder tasks are not delivered. "
+        "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Default to phone; voice or conversation only if explicitly requested. Never put sensitive data into a reminder. "
         "Report a change only after confirmed tool success. "
         f"Current local date/time: {dt_util.now().isoformat()}."
     ))
