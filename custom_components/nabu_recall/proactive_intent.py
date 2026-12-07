@@ -9,7 +9,7 @@ def reminder_operation(text):
     if not isinstance(text, str):
         return None
     text = " ".join(text.casefold().strip().split())
-    if re.match(r"^(?:kérlek,? )?(?:emlékeztess|szólj(?: nekem)?[ ,]+(?:ha|amikor))\b", text):
+    if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|holnap|ma|holnapután))\b", text):
         return "create"
     if re.fullmatch(r"(?:milyen|mik|mik a|sorold fel|mutasd meg) (?:a )?emlékeztető(?:im|ink|k|imet|inket|ket)(?: vannak)?[?!. ]*", text):
         return "list"
