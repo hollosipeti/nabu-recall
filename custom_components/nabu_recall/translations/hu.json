@@ -30,34 +30,33 @@
           "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése",
           "proactive_enabled": "Proaktív feladatnyilvántartás engedélyezése (tesztüzem)",
           "proactive_calendars": "Proaktív naptárak (későbbi használatra)",
-          "proactive_people": "Proaktív személyek",
           "proactive_waze_enabled": "Waze menetidő-lekérdezés engedélyezése (tesztüzem)",
           "proactive_delivery_enabled": "Proaktív értesítések engedélyezése",
           "proactive_conversation_enabled": "Kezdeményezett beszélgetés engedélyezése",
           "proactive_voice_start": "Automatikus bemondás kezdete (ÓÓ:PP)",
           "proactive_voice_end": "Automatikus bemondás vége (ÓÓ:PP)",
           "proactive_voice_both": "Egyszerű bemondás minden kijelölt hangasszisztensen",
-          "edit_profiles": "Meglévő személyprofilok szerkesztése"
+          "proactive_recipients": "Emlékeztetők címzettjei",
+          "edit_notify_targets": "Telefonos célpontok módosítása",
+          "proactive_satellites": "Hangasszisztensek",
+          "primary_satellite": "Elsődleges hangasszisztens",
+          "proactive_arrival_buffer": "Érkezési tartalék",
+          "proactive_preparation": "Készülődési idő"
         }
       },
-      "profile": {
-        "title": "Személyprofil: {person}",
-        "description": "{entity_id} — válaszd ki az értesítési célpontokat. Az elsődleges hangasszisztens legyen a kijelölt eszközök egyike.",
+      "notify_target": {
+        "title": "Telefonos értesítés – {person}",
+        "description": "Válaszd ki a személy saját telefonjának notify entitását. Üresen hagyható.",
         "data": {
-          "name": "Megszólítás",
-          "notify_script": "Telefonos értesítési script",
-          "satellites": "Engedélyezett hangasszisztensek",
-          "primary_satellite": "Elsődleges hangasszisztens",
-          "arrival_buffer": "Érkezési tartalék",
-          "preparation": "Készülődési idő"
+          "notify_entity": "Telefonos értesítési célpont"
         }
       }
     },
     "error": {
       "invalid_calendar": "Válassz naptár entitást",
-      "invalid_people": "Érvénytelen személykonfiguráció",
       "invalid_voice_window": "Érvénytelen időpont, ÓÓ:PP formátum szükséges.",
-      "invalid_profile": "Érvénytelen profil, célpont vagy időtartalék."
+      "invalid_proactive_settings": "Érvénytelen proaktív beállítás. Az elsődleges hangasszisztens legyen a kijelölt eszközök egyike.",
+      "invalid_notify_target": "Érvénytelen vagy már más személyhez rendelt értesítési célpont."
     }
   }
 }
