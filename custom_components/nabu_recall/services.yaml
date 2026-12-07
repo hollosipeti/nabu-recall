@@ -54,3 +54,53 @@ proactive_delete:
       required: true
       selector:
         text:
+
+proactive_travel_preview:
+  name: Preview Waze departure time
+  description: Calculate an estimated departure and preparation time from current traffic without creating a task.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
+    recipient:
+      selector:
+        entity:
+          domain: person
+    origin:
+      required: true
+      selector:
+        text:
+    destination:
+      required: true
+      selector:
+        text:
+    arrival_at:
+      required: true
+      description: ISO 8601 timestamp with timezone offset.
+      selector:
+        text:
+    region:
+      default: eu
+      selector:
+        select:
+          options:
+            - us
+            - na
+            - eu
+            - il
+            - au
+    arrival_buffer:
+      selector:
+        number:
+          min: 0
+          max: 120
+          mode: box
+          unit_of_measurement: min
+    preparation:
+      selector:
+        number:
+          min: 0
+          max: 120
+          mode: box
+          unit_of_measurement: min
