@@ -29,7 +29,8 @@
           "calendar_entity": "Default calendar",
           "proactive_enabled": "Enable proactive task registry (test mode)",
           "proactive_calendars": "Proactive calendars (reserved for later use)",
-          "proactive_people": "Proactive recipient profiles"
+          "proactive_people": "Proactive recipient profiles",
+          "proactive_waze_enabled": "Enable Waze travel previews (test mode)"
         }
       }
     },
