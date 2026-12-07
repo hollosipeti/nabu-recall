@@ -196,3 +196,12 @@ proactive_travel_create:
           max: 120
           mode: box
           unit_of_measurement: min
+
+proactive_refresh_snapshot:
+  name: Refresh APP proactive dashboard
+  description: Request a fresh read-only snapshot of the selected integration. Check the APP timestamp to verify receipt.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
