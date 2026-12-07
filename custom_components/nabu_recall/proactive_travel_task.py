@@ -1,6 +1,7 @@
 """Travel task orchestration using explicit origins, recipient and calendar."""
 from datetime import datetime, timezone
 
+from .proactive_people import recipient_ids, common_buffers
 from .proactive_calendar import calendar_snapshot, revalidate_calendar
 from .proactive_travel import effective_buffers, normalize_travel_trigger, parse_arrival, quote
 
@@ -9,7 +10,7 @@ async def create_travel_task(hass, entry, registry, values, context=None):
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_waze_enabled"):
         raise ValueError("Proactive and Waze test modes must be enabled")
     recipient = values["recipient"]
-    if recipient not in entry.options.get("proactive_people", {}):
+    if recipient not in recipient_ids(entry.options):
         raise ValueError("Select a configured individual recipient")
     origin = values.get("origin", "zone.home")
     # Never resolve an arbitrary other person's live location.
@@ -46,7 +47,7 @@ async def evaluate_travel(hass, entry, task):
     trigger = task["trigger"]
     recipient = task.get("recipient")
     profiles = entry.options.get("proactive_people", {})
-    if not entry.options.get("proactive_waze_enabled") or recipient not in profiles:
+    if not entry.options.get("proactive_waze_enabled") or recipient not in recipients:
         return "needs_review", None
     if not await revalidate_calendar(hass, entry, trigger):
         return "needs_review", None
@@ -58,7 +59,7 @@ async def evaluate_travel(hass, entry, task):
         if state is None or state.state in ("unknown", "unavailable") or not all(
                 isinstance(state.attributes.get(k), (int, float)) for k in ("latitude", "longitude")):
             raise RuntimeError("Recipient location unavailable")
-    buffer, prep = effective_buffers(trigger, profiles[recipient])
+    buffer, prep = effective_buffers(trigger, common_buffers(entry.options))
     plan = await quote(hass, origin, trigger["destination"], trigger["arrival_at"],
                        buffer, prep, trigger["region"])
     return ("triggered" if plan["reminder_due"] else "pending"), plan
