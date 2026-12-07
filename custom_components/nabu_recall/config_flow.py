@@ -7,6 +7,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
 from .proactive_people import normalize_recipients, normalize_satellites, common_buffers, display_name
 from .proactive_voice_policy import clock_minutes, DEFAULT_START, DEFAULT_END
+from .proactive_config import revision
 
 DOMAIN = "nabu_recall"
 
@@ -60,14 +61,18 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         opts = self.config_entry.options
+        if not hasattr(self, "_base_revision"):
+            self._base_revision = revision(opts)
         if user_input is not None:
+            if self._base_revision != revision(opts):
+                return self._conflict()
+            calendar = user_input.get("calendar_entity") or ""
+            if calendar and (not isinstance(calendar, str) or not calendar.startswith("calendar.")):
+                return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"calendar_entity": "invalid_calendar"})
             try:
-                calendar = user_input.get("calendar_entity") or ""
                 calendars = user_input.get("proactive_calendars", [])
                 people = user_input.get("proactive_recipients", [])
                 satellites = normalize_satellites(user_input.get("proactive_satellites", []), user_input.get("primary_satellite"))
-                if calendar and not calendar.startswith("calendar."):
-                    raise ValueError("Invalid calendar")
                 if not isinstance(calendars, list) or any(not isinstance(c, str) or not c.startswith("calendar.") for c in calendars):
                     raise ValueError("Invalid calendars")
                 if not isinstance(people, list) or len(people) > 50:
@@ -80,8 +85,8 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 end = user_input.get("proactive_voice_end", DEFAULT_END)
                 clock_minutes(start)
                 clock_minutes(end)
-                arrival = user_input["proactive_arrival_buffer"]
-                prep = user_input["proactive_preparation"]
+                arrival = user_input.get("proactive_arrival_buffer", common_buffers(opts)["arrival_buffer"])
+                prep = user_input.get("proactive_preparation", common_buffers(opts)["preparation"])
                 if any(type(n) not in (int, float) or not 0 <= n <= 120 or int(n) != n for n in (arrival, prep)):
                     raise ValueError("Invalid time buffer")
             except (ValueError, KeyError, TypeError):
@@ -107,8 +112,17 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             self._people_to_edit = [p for p in people if p not in previous or user_input.get("edit_notify_targets")]
             if self._people_to_edit:
                 return await self.async_step_notify_target()
-            return self.async_create_entry(title="", data=self._pending_options)
+            return self._save_options()
         return self.async_show_form(step_id="init", data_schema=self._schema())
+
+    def _conflict(self):
+        self._base_revision = revision(self.config_entry.options)
+        return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"base": "proactive_config_conflict"})
+
+    def _save_options(self):
+        if self._base_revision != revision(self.config_entry.options):
+            return self._conflict()
+        return self.async_create_entry(title="", data=self._pending_options)
 
     def _schema(self):
         opts = self.config_entry.options
@@ -139,6 +153,8 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
         return result
 
     async def async_step_notify_target(self, user_input=None):
+        if self._base_revision != revision(self.config_entry.options):
+            return self._conflict()
         person = self._people_to_edit[0]
         mapping = self._pending_options["proactive_recipients"]
         errors = {}
@@ -155,7 +171,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 self._people_to_edit.pop(0)
                 if self._people_to_edit:
                     return await self.async_step_notify_target()
-                return self.async_create_entry(title="", data=self._pending_options)
+                return self._save_options()
         schema = vol.Schema({vol.Optional("notify_entity"): selector.EntitySelector(selector.EntitySelectorConfig(domain="notify"))})
         if mapping.get(person):
             schema = self.add_suggested_values_to_schema(schema, {"notify_entity": mapping[person]})
