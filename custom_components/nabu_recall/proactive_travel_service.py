@@ -8,6 +8,7 @@ from homeassistant.helpers.service import async_register_admin_service
 
 from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_travel import REGIONS, quote
+from .proactive_people import recipient_ids, common_buffers
 from .proactive_travel_task import create_travel_task
 
 SERVICE = "proactive_travel_preview"
@@ -31,10 +32,10 @@ def register_travel_service(hass):
         if not options.get("proactive_enabled") or not options.get("proactive_waze_enabled"):
             raise ServiceValidationError("Enable proactive and Waze test modes first")
         person = call.data.get("recipient")
-        profiles = options.get("proactive_people", {})
-        if person is not None and person not in profiles:
+        recipients = recipient_ids(options)
+        if person is not None and person not in recipients:
             raise ServiceValidationError("Select a configured recipient")
-        profile = profiles.get(person, {})
+        profile = common_buffers(options)
         arrival_buffer = call.data.get("arrival_buffer", profile.get("arrival_buffer", 15))
         preparation = call.data.get("preparation", profile.get("preparation", 10))
         now = monotonic()
