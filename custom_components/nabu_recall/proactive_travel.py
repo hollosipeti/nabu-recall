@@ -70,3 +70,63 @@ async def quote(hass, origin, destination, arrival_at, arrival_buffer=15,
             "departure_overdue": parse_arrival(plan["departure_at"]) <= now,
             "reminder_due": parse_arrival(plan["reminder_at"]) <= now,
             "source": "waze_current_traffic", "delivery_enabled": False}
+
+
+def normalize_travel_trigger(value):
+    """Persist only explicit route intent, not GPS history or a cached estimate."""
+    if not isinstance(value, dict) or value.get("type") != "travel":
+        raise ValueError("Invalid travel trigger")
+    required = {"type", "origin", "destination", "arrival_at"}
+    allowed = required | {"arrival_buffer", "preparation", "region", "calendar"}
+    if not required <= value.keys() or value.keys() - allowed:
+        raise ValueError("Invalid travel fields")
+    result = dict(value)
+    for key in ("origin", "destination"):
+        item = result[key]
+        if not isinstance(item, str) or not 0 < len(item.strip()) <= 300:
+            raise ValueError("Origin and destination are required")
+        result[key] = item.strip()
+    result["arrival_at"] = parse_arrival(result["arrival_at"]).astimezone(timezone.utc).isoformat()
+    result.setdefault("region", "eu")
+    if result["region"] not in REGIONS:
+        raise ValueError("Invalid Waze region")
+    for key in ("arrival_buffer", "preparation"):
+        if key in result and (type(result[key]) is not int or not 0 <= result[key] <= 120):
+            raise ValueError("Invalid time buffer")
+    if "calendar" in result:
+        link = result["calendar"]
+        if not isinstance(link, dict) or set(link) != {"entity_id", "title", "day", "location"}:
+            raise ValueError("Invalid calendar link")
+        import re
+        from datetime import date
+        if not isinstance(link["entity_id"], str) or not re.fullmatch(r"calendar\.[a-z0-9_]+", link["entity_id"]):
+            raise ValueError("Invalid calendar")
+        if not isinstance(link["title"], str) or not 0 < len(link["title"].strip()) <= 300:
+            raise ValueError("Invalid event title")
+        if not isinstance(link["location"], str) or len(link["location"]) > 300:
+            raise ValueError("Invalid event location")
+        if not isinstance(link["day"], str) or date.fromisoformat(link["day"]).isoformat() != link["day"]:
+            raise ValueError("Invalid event day")
+        result["calendar"] = dict(link)
+    return result
+
+
+def effective_buffers(trigger, profile):
+    """Event overrides win over person defaults, including explicit zero."""
+    return (trigger.get("arrival_buffer", profile.get("arrival_buffer", 15)),
+            trigger.get("preparation", profile.get("preparation", 10)))
+
+
+def next_travel_check(now, arrival, plan=None):
+    """Bounded checks in the final six hours; earlier trips need a fixed reminder."""
+    if now >= arrival:
+        return None
+    start = arrival - timedelta(hours=6)
+    if now < start:
+        return start
+    if plan is None:
+        return min(arrival, now + timedelta(minutes=15))
+    due = parse_arrival(plan["reminder_at"])
+    if due <= now:
+        return now
+    return min(arrival, due, now + timedelta(minutes=5 if due - now <= timedelta(hours=1) else 15))
