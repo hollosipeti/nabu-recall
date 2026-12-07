@@ -1,0 +1,49 @@
+"""Admin-only diagnostic CRUD actions. Never deliver reminders."""
+import voluptuous as vol
+from homeassistant.core import SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.service import async_register_admin_service
+from .proactive import DOMAIN, RUNTIME_KEY
+
+SERVICES = ("proactive_create", "proactive_list", "proactive_update", "proactive_delete")
+BASE = {vol.Optional("entry_id"): str}
+FIELDS = {vol.Required("message"): str, vol.Required("trigger"): dict}
+
+
+def register_services(hass):
+    if hass.services.has_service(DOMAIN, SERVICES[0]):
+        return
+
+    async def handle(call):
+        registries = hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {})
+        entry_id = call.data.get("entry_id")
+        if entry_id is None and len(registries) == 1:
+            entry_id = next(iter(registries))
+        registry = registries.get(entry_id)
+        if registry is None:
+            raise HomeAssistantError("Select a loaded Nabu Recall entry")
+        try:
+            if call.service == "proactive_create":
+                task_id = await registry.create(call.data["message"], call.data["trigger"])
+                return {"id": task_id, "status": "pending", "delivery_enabled": False}
+            if call.service == "proactive_list":
+                return {"tasks": await registry.list_tasks(), "delivery_enabled": False}
+            task_id = call.data["task_id"]
+            if call.service == "proactive_update":
+                await registry.update(task_id, call.data["message"], call.data["trigger"])
+                return {"id": task_id, "status": "pending", "delivery_enabled": False}
+            await registry.delete(task_id)
+            return {"id": task_id, "status": "deleted"}
+        except (ValueError, KeyError, RuntimeError, OSError) as exc:
+            raise HomeAssistantError("Proactive task operation failed") from exc
+
+    schemas = (
+        {**BASE, **FIELDS},
+        BASE,
+        {**BASE, **FIELDS, vol.Required("task_id"): str},
+        {**BASE, vol.Required("task_id"): str},
+    )
+    for name, schema in zip(SERVICES, schemas):
+        async_register_admin_service(hass, DOMAIN, name, handle,
+                                     schema=vol.Schema(schema),
+                                     supports_response=SupportsResponse.ONLY)
