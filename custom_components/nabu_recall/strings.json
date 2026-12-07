@@ -57,7 +57,8 @@
       "invalid_calendar": "Choose a calendar entity",
       "invalid_voice_window": "Invalid time; use HH:MM.",
       "invalid_proactive_settings": "Invalid proactive settings. Primary satellite must be selected.",
-      "invalid_notify_target": "Invalid or already assigned notification target."
+      "invalid_notify_target": "Invalid or already assigned notification target.",
+      "proactive_config_conflict": "Settings changed meanwhile. Review the current values."
     }
   }
 }
