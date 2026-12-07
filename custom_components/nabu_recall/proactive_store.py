@@ -1,0 +1,93 @@
+"""Opt-in proactive task registry. No listeners, AI calls or delivery."""
+import asyncio
+import re
+from datetime import datetime, timezone
+from uuid import uuid4
+
+MAX_TASKS = 500
+
+
+def normalize_trigger(trigger):
+    if not isinstance(trigger, dict):
+        raise ValueError("Invalid trigger")
+    kind = trigger.get("type")
+    if kind == "time" and set(trigger) == {"type", "at"}:
+        at = datetime.fromisoformat(trigger["at"])
+        if at.tzinfo is None or at.utcoffset() is None:
+            raise ValueError("Timestamp must include timezone")
+        return {"type": kind, "at": at.astimezone(timezone.utc).isoformat()}
+    if kind == "state" and set(trigger) == {"type", "entity_id", "to"}:
+        entity = trigger["entity_id"]
+        target = trigger["to"]
+        if not isinstance(entity, str) or not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+", entity):
+            raise ValueError("Invalid entity")
+        if entity.startswith("calendar.") or not isinstance(target, str) or not 0 < len(target) <= 128:
+            raise ValueError("Invalid state trigger")
+        return dict(trigger)
+    raise ValueError("Unsupported trigger")
+
+
+class TaskRegistry:
+    """Serialize writes; acknowledge only after storage succeeds."""
+
+    def __init__(self, storage, enabled=False):
+        self._storage = storage
+        self._enabled = enabled
+        self._lock = asyncio.Lock()
+
+    async def _load(self):
+        data = await self._storage.async_load()
+        if data is None:
+            return {}
+        if not isinstance(data, dict) or not isinstance(data.get("tasks"), dict):
+            raise ValueError("Invalid proactive storage")
+        return data["tasks"]
+
+    def _require_enabled(self):
+        if not self._enabled:
+            raise RuntimeError("Proactive tasks disabled")
+
+    async def list_tasks(self):
+        self._require_enabled()
+        async with self._lock:
+            tasks = await self._load()
+            return [dict(task, trigger=dict(task["trigger"])) for task in tasks.values()]
+
+    async def create(self, message, trigger):
+        self._require_enabled()
+        if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
+            raise ValueError("Invalid reminder message")
+        trigger = normalize_trigger(trigger)
+        async with self._lock:
+            tasks = dict(await self._load())
+            if len(tasks) >= MAX_TASKS:
+                raise ValueError("Task limit reached")
+            task_id = uuid4().hex
+            while task_id in tasks:
+                task_id = uuid4().hex
+            task = {"id": task_id, "message": message.strip(), "trigger": trigger,
+                    "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
+            tasks[task_id] = task
+            await self._storage.async_save({"tasks": tasks})
+            return task_id
+
+    async def update(self, task_id, message, trigger):
+        self._require_enabled()
+        if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
+            raise ValueError("Invalid reminder message")
+        trigger = normalize_trigger(trigger)
+        async with self._lock:
+            tasks = dict(await self._load())
+            if task_id not in tasks or tasks[task_id]["status"] != "pending":
+                raise KeyError(task_id)
+            tasks[task_id] = dict(tasks[task_id], message=message.strip(), trigger=trigger)
+            await self._storage.async_save({"tasks": tasks})
+
+    async def delete(self, task_id):
+        self._require_enabled()
+        async with self._lock:
+            tasks = dict(await self._load())
+            if task_id not in tasks:
+                raise KeyError(task_id)
+            del tasks[task_id]
+            await self._storage.async_save({"tasks": tasks})
