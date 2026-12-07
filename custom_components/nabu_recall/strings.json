@@ -30,34 +30,33 @@
           "google_calendar_edit": "Enable experimental Google Calendar editing",
           "proactive_enabled": "Enable proactive task registry (test mode)",
           "proactive_calendars": "Proactive calendars (reserved for later use)",
-          "proactive_people": "Proactive recipients",
           "proactive_waze_enabled": "Enable Waze travel previews (test mode)",
           "proactive_delivery_enabled": "Enable proactive notifications",
           "proactive_conversation_enabled": "Enable initiated conversations",
           "proactive_voice_start": "Automatic announcements start (HH:MM)",
           "proactive_voice_end": "Automatic announcements end (HH:MM)",
           "proactive_voice_both": "Announce on all selected satellites",
-          "edit_profiles": "Edit existing recipient profiles"
+          "proactive_recipients": "Reminder recipients",
+          "edit_notify_targets": "Edit phone notification targets",
+          "proactive_satellites": "Voice assistants",
+          "primary_satellite": "Primary voice assistant",
+          "proactive_arrival_buffer": "Arrival buffer",
+          "proactive_preparation": "Preparation time"
         }
       },
-      "profile": {
-        "title": "Recipient profile: {person}",
-        "description": "{entity_id} — select notification targets. The primary satellite must be one of the selected devices.",
+      "notify_target": {
+        "title": "Phone notification – {person}",
+        "description": "Select the person's own phone notify entity, or leave empty.",
         "data": {
-          "name": "Display name",
-          "notify_script": "Phone notification script",
-          "satellites": "Allowed voice assistants",
-          "primary_satellite": "Primary voice assistant",
-          "arrival_buffer": "Arrival buffer",
-          "preparation": "Preparation time"
+          "notify_entity": "Phone notification target"
         }
       }
     },
     "error": {
       "invalid_calendar": "Choose a calendar entity",
-      "invalid_people": "Invalid recipient configuration",
       "invalid_voice_window": "Invalid time; use HH:MM.",
-      "invalid_profile": "Invalid profile, target or time buffer."
+      "invalid_proactive_settings": "Invalid proactive settings. Primary satellite must be selected.",
+      "invalid_notify_target": "Invalid or already assigned notification target."
     }
   }
 }
