@@ -152,17 +152,16 @@ class EventManager:
             if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_waze_enabled"):
                 return
             now = datetime.now(timezone.utc)
-            if status != "pending":
-                await self.registry.mark_triggered(task_id, trigger, status, plan)
-            elif now >= arrival:
+            if now >= arrival:
                 await self.registry.mark_triggered(task_id, trigger, "expired")
+            elif status != "pending":
+                await self.registry.mark_triggered(task_id, trigger, status, plan)
             else:
                 next_at = next_travel_check(now, arrival, plan)
         except Exception:
             _LOGGER.warning("Nabu Recall travel check unavailable; no estimate assumed")
             now = datetime.now(timezone.utc)
-            if now < arrival:
-                next_at = min(arrival, now + timedelta(minutes=15))
+            next_at = min(arrival, now + timedelta(minutes=15)) if now < arrival else now + timedelta(minutes=15)
         finally:
             self._travel_running.discard(task_id)
             if next_at is not None and not self._closed and self.entry.options.get("proactive_enabled") and self.entry.options.get("proactive_waze_enabled"):
