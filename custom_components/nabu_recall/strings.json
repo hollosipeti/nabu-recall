@@ -27,7 +27,9 @@
         "description": "Choose a default write calendar. Assist-exposed calendars remain readable without a default.",
         "data": {
           "calendar_entity": "Default calendar",
-          "google_calendar_edit": "Enable experimental Google Calendar editing"
+          "google_calendar_edit": "Enable experimental Google Calendar editing",
+          "proactive_enabled": "Enable proactive task registry (test mode)",
+          "proactive_calendars": "Proactive calendars (reserved for later use)"
         }
       }
     },
