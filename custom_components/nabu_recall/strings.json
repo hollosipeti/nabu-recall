@@ -41,7 +41,8 @@
           "proactive_satellites": "Voice assistants",
           "primary_satellite": "Primary voice assistant",
           "proactive_arrival_buffer": "Arrival buffer",
-          "proactive_preparation": "Preparation time"
+          "proactive_preparation": "Preparation time",
+          "proactive_app_edit": "Allow APP settings editing"
         }
       },
       "notify_target": {
