@@ -16,3 +16,37 @@ def reminder_operation(text):
     if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", text) and re.search(r"\bemlékeztető\w*\b", text):
         return "delete" if re.match(r"^(?:kérlek,? )?töröl", text) else "update"
     return None
+
+
+from contextlib import contextmanager
+
+
+@contextmanager
+def reminder_tool_scope(chat):
+    """Keep only the reminder tool on the turn-local API, restore afterwards."""
+    original = chat.async_provide_llm_data
+    own = chat.__dict__.get("async_provide_llm_data")
+    changed = []
+
+    async def provide(*args, **kwargs):
+        await original(*args, **kwargs)
+        api = chat.llm_api
+        if api is None:
+            raise RuntimeError("Reminder tool API unavailable")
+        before = api.tools
+        after = [tool for tool in before if tool.name == "nabu_recall__proactive_task"]
+        if not after:
+            raise RuntimeError("Reminder tool unavailable")
+        changed.append((api, before))
+        api.tools = after
+
+    chat.async_provide_llm_data = provide
+    try:
+        yield
+    finally:
+        for api, before in reversed(changed):
+            api.tools = before
+        if own is None:
+            del chat.async_provide_llm_data
+        else:
+            chat.async_provide_llm_data = own
