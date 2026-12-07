@@ -1,0 +1,100 @@
+"""Tools available only during an explicit, isolated reminder request."""
+import logging
+from datetime import datetime, timezone
+
+import probatio
+from homeassistant.components.llm import LLMTools
+from homeassistant.helpers.llm import Tool, ToolAnnotations, ToolResult
+from homeassistant.components.homeassistant import async_should_expose
+from homeassistant.util import dt as dt_util
+
+from .proactive import DOMAIN, RUNTIME_KEY
+from .proactive_intent import reminder_turn
+from .proactive_store import normalize_trigger
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class ReminderTool(Tool):
+    name = "nabu_recall__proactive_task"
+    title = "Manage one proactive test reminder"
+    integration = DOMAIN
+    description = (
+        "Only for the current explicit reminder request. List before selecting a task for update/delete; "
+        "use the exact returned ID and ask if ambiguous. For create or update provide message and either "
+        "an offset-aware ISO timestamp (at) or exact exposed entity_id and target state (to). "
+        "Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
+        "This test registry does not deliver reminders. Never claim that a reminder will be delivered."
+    )
+    annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
+    parameters = probatio.Schema({
+        probatio.Required("operation"): probatio.In(["list", "create", "update", "delete"]),
+        probatio.Optional("task_id"): str,
+        probatio.Optional("message"): str,
+        probatio.Optional("at"): str,
+        probatio.Optional("entity_id"): str,
+        probatio.Optional("to"): str,
+    })
+
+    def __init__(self, entry):
+        self.entry = entry
+
+    async def async_call(self, hass, tool_input, llm_context):
+        turn = reminder_turn.get()
+        if not turn or turn["entry_id"] != self.entry.entry_id or not self.entry.options.get("proactive_enabled", False):
+            return ToolResult(data={"error": "A proaktív tesztüzem nem elérhető."}, error=True)
+        try:
+            values = self.parameters(tool_input.tool_args)
+            op = values["operation"]
+            registry = hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
+            if registry is None:
+                raise ValueError("A feladatnyilvántartás nem elérhető.")
+            if op == "list":
+                tasks = await registry.list_tasks()
+                turn["listed"] = {task["id"] for task in tasks}
+                if turn["operation"] == "list":
+                    turn["verified"] = True
+                return ToolResult(data={"tasks": tasks, "delivery_enabled": False})
+            if op != turn["operation"] or turn.get("attempted"):
+                raise ValueError("Ez a művelet nem engedélyezett ebben a kérésben.")
+            task_id = values.get("task_id")
+            if op in ("update", "delete") and task_id not in turn.get("listed", set()):
+                raise ValueError("Először kérdezd le és azonosítsd a feladatot.")
+            if op != "delete":
+                if "at" in values and not any(k in values for k in ("entity_id", "to")):
+                    trigger = normalize_trigger({"type": "time", "at": values["at"]})
+                    if datetime.fromisoformat(trigger["at"]) <= datetime.now(timezone.utc):
+                        raise ValueError("Jövőbeli időpont szükséges.")
+                elif "at" not in values and "entity_id" in values and "to" in values:
+                    entity = values["entity_id"]
+                    if hass.states.get(entity) is None or not async_should_expose(hass, llm_context.assistant, entity):
+                        raise ValueError("A kiválasztott entitás nem elérhető az Assist számára.")
+                    trigger = normalize_trigger({"type": "state", "entity_id": entity, "to": values["to"]})
+                else:
+                    raise ValueError("Egyértelmű időpont vagy entitásállapot szükséges.")
+                message = values.get("message", "")
+            turn["attempted"] = True
+            if op == "create":
+                task_id = await registry.create(message, trigger)
+            elif op == "update":
+                await registry.update(task_id, message, trigger)
+            else:
+                await registry.delete(task_id)
+            turn["verified"] = True
+            return ToolResult(data={"id": task_id, "status": "deleted" if op == "delete" else "pending",
+                                    "delivery_enabled": False})
+        except (ValueError, KeyError) as exc:
+            return ToolResult(data={"error": str(exc)}, error=True)
+        except Exception:
+            _LOGGER.warning("Nabu Recall proactive operation not verified")
+            return ToolResult(data={"error": "A proaktív művelet nem igazolt."}, error=True)
+
+
+def reminder_tools(entry):
+    return LLMTools(tools=[ReminderTool(entry)], prompt=(
+        "This is an isolated explicit reminder request in TEST MODE. "
+        "Use only the proactive task tool. Never create calendar events, control devices or save memories. "
+        "Ask for missing details. Stored reminder tasks are not scheduled or delivered. "
+        "Report a change only after confirmed tool success. "
+        f"Current local date/time: {dt_util.now().isoformat()}."
+    ))
