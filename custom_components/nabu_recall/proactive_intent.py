@@ -14,7 +14,7 @@ def native_timer_request(text):
 
 def travel_request(text):
     return bool(isinstance(text, str) and re.search(
-        r"\b(?:waze|menetidő\w*|utazás\w*|indulás\w*|elindul\w*|induljak|indulnom|indulnia|odaér\w*|megérkez\w*)\b",
+        r"\b(?:waze|menetidő\w*|indulás\w*|(?:el)?induljak|(?:el)?indulnom|(?:el)?indulnia|odaér\w*)\b",
         text, re.I))
 
 
