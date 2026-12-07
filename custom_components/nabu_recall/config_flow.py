@@ -6,6 +6,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
 from .proactive_people import normalize_profiles
+from .proactive_voice_policy import clock_minutes, DEFAULT_START, DEFAULT_END
 
 DOMAIN = "nabu_recall"
 
@@ -74,8 +75,18 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                     raise ValueError("Unknown person")
             except ValueError:
                 return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"proactive_people": "invalid_people"})
+            start = user_input.get("proactive_voice_start", DEFAULT_START)
+            end = user_input.get("proactive_voice_end", DEFAULT_END)
+            try:
+                clock_minutes(start)
+                clock_minutes(end)
+            except ValueError:
+                return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"base": "invalid_voice_window"})
             return self.async_create_entry(
                 title="", data={**self.config_entry.options, "calendar_entity": calendar_entity,
+                                "proactive_voice_start": start,
+                                "proactive_voice_end": end,
+                                "proactive_voice_both": user_input.get("proactive_voice_both", False),
                                 "proactive_people": profiles,
                                 "proactive_enabled": bool(user_input.get("proactive_enabled", False)),
                                 "proactive_delivery_enabled": bool(user_input.get("proactive_delivery_enabled", False)),
@@ -98,6 +109,9 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             key: selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
             vol.Optional("google_calendar_edit", default=self.config_entry.options.get("google_calendar_edit", False)): selector.BooleanSelector(),
             vol.Optional("proactive_people", default=self.config_entry.options.get("proactive_people", {})): selector.ObjectSelector(),
+            vol.Optional("proactive_voice_start", default=self.config_entry.options.get("proactive_voice_start", DEFAULT_START)): str,
+            vol.Optional("proactive_voice_end", default=self.config_entry.options.get("proactive_voice_end", DEFAULT_END)): str,
+            vol.Optional("proactive_voice_both", default=self.config_entry.options.get("proactive_voice_both", False)): selector.BooleanSelector(),
             vol.Optional("proactive_delivery_enabled", default=self.config_entry.options.get("proactive_delivery_enabled", False)): selector.BooleanSelector(),
             vol.Optional("proactive_conversation_enabled", default=self.config_entry.options.get("proactive_conversation_enabled", False)): selector.BooleanSelector(),
             vol.Optional("proactive_waze_enabled", default=self.config_entry.options.get("proactive_waze_enabled", False)): selector.BooleanSelector(),
