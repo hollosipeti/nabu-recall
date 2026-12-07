@@ -6,6 +6,7 @@ import secrets
 import shutil
 import time
 from aiohttp import web
+from proactive_ui import render_proactive
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -89,7 +90,7 @@ def render(store, state, tab="memories"):
     nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
            '<a href="./?tab=turns">45 napos napló</a> · '
            '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./maintenance">Memóriakezelés</a> · '
-           '<a href="./">Állapot</a></nav>'
+           '<a href="./proactive">Proactive Intelligence</a> · <a href="./">Állapot</a></nav>'
            '<form action="./logout" method="post">'
            '<button type="submit">Kijelentkezés</button></form>')
     body = ""
@@ -246,6 +247,11 @@ def create_dashboard(store, state, password=None, ai=None, lock=None):
         return headers(web.Response(
             text=render(store, state, tab), content_type="text/html"))
 
+    async def proactive(request):
+        if not authorized(request):
+            return headers(web.Response(text=login_page(state.get("version"), bool(password)), content_type="text/html", status=401))
+        return headers(web.Response(text=_page(render_proactive(state.get("proactive_snapshots", {})), state.get("version"), "Nabu Recall — Proactive Intelligence"), content_type="text/html"))
+
     async def login(request):
         if not password:
             return headers(web.Response(
@@ -284,6 +290,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None):
 
     app = web.Application(middlewares=[ingress_only], client_max_size=4096)
     app.router.add_get("/", home)
+    app.router.add_get("/proactive", proactive)
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     from maintenance_ui import setup_maintenance
