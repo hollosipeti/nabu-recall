@@ -2,6 +2,12 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from .proactive import setup_registry, unload_registry
+from .proactive_services import register_services
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    register_services(hass)
+    return True
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, ["conversation"])
