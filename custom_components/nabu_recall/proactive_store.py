@@ -12,6 +12,8 @@ def normalize_trigger(trigger):
         raise ValueError("Invalid trigger")
     kind = trigger.get("type")
     if kind == "time" and set(trigger) == {"type", "at"}:
+        if not isinstance(trigger["at"], str):
+            raise ValueError("Invalid timestamp")
         at = datetime.fromisoformat(trigger["at"])
         if at.tzinfo is None or at.utcoffset() is None:
             raise ValueError("Timestamp must include timezone")
@@ -44,7 +46,7 @@ class TaskRegistry:
         return data["tasks"]
 
     def _require_enabled(self):
-        if not self._enabled:
+        if not (self._enabled() if callable(self._enabled) else self._enabled):
             raise RuntimeError("Proactive tasks disabled")
 
     async def list_tasks(self):
