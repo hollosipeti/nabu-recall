@@ -24,6 +24,8 @@ def register_services(hass):
         if registry is None:
             raise HomeAssistantError("Select a loaded Nabu Recall entry")
         try:
+            if call.service in ("proactive_create", "proactive_update") and call.data["trigger"].get("type") == "travel":
+                raise ValueError("Use the dedicated travel creation action")
             if call.service == "proactive_create":
                 task_id = await registry.create(call.data["message"], call.data["trigger"], call.data.get("recipient"), call.data["allow_shared_voice"])
                 return {"id": task_id, "status": "pending", "delivery_enabled": False} if call.return_response else None
