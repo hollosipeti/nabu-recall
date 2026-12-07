@@ -193,7 +193,7 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
         if turn["entry_id"] != entry.entry_id or not entry.options.get("proactive_enabled", False):
             return None
         from .proactive_llm import reminder_tools
-        return reminder_tools(entry)
+        return reminder_tools(hass, entry)
     entity_id = entry.options.get(
         "calendar_entity", entry.data.get("calendar_entity")
     )
