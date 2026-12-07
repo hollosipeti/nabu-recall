@@ -32,10 +32,11 @@ def normalize_trigger(trigger):
 class TaskRegistry:
     """Serialize writes; acknowledge only after storage succeeds."""
 
-    def __init__(self, storage, enabled=False):
+    def __init__(self, storage, enabled=False, on_change=None):
         self._storage = storage
         self._enabled = enabled
         self._lock = asyncio.Lock()
+        self._on_change = on_change
 
     async def _load(self):
         data = await self._storage.async_load()
@@ -71,6 +72,8 @@ class TaskRegistry:
                     "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
             tasks[task_id] = task
             await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
             return task_id
 
     async def update(self, task_id, message, trigger):
@@ -84,6 +87,8 @@ class TaskRegistry:
                 raise KeyError(task_id)
             tasks[task_id] = dict(tasks[task_id], message=message.strip(), trigger=trigger)
             await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
 
     async def delete(self, task_id):
         self._require_enabled()
@@ -93,3 +98,22 @@ class TaskRegistry:
                 raise KeyError(task_id)
             del tasks[task_id]
             await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
+
+    async def mark_triggered(self, task_id, expected_trigger, status="triggered"):
+        """Persist dry-run outcome once; never deliver external notifications."""
+        async with self._lock:
+            self._require_enabled()
+            tasks = dict(await self._load())
+            task = tasks.get(task_id)
+            if task is None or task["status"] != "pending" or task["trigger"] != expected_trigger:
+                return False
+            if status not in ("triggered", "expired"):
+                raise ValueError("Invalid outcome")
+            tasks[task_id] = dict(task, status=status,
+                                  resolved_at=datetime.now(timezone.utc).isoformat())
+            await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
+            return True
