@@ -78,6 +78,8 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 title="", data={**self.config_entry.options, "calendar_entity": calendar_entity,
                                 "proactive_people": profiles,
                                 "proactive_enabled": bool(user_input.get("proactive_enabled", False)),
+                                "proactive_delivery_enabled": bool(user_input.get("proactive_delivery_enabled", False)),
+                                "proactive_conversation_enabled": bool(user_input.get("proactive_conversation_enabled", False)),
                                 "proactive_waze_enabled": bool(user_input.get("proactive_waze_enabled", False)),
                                 "proactive_calendars": list(dict.fromkeys(proactive_calendars)),
                                 "google_calendar_edit": bool(user_input.get("google_calendar_edit", False))}
@@ -96,6 +98,8 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             key: selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
             vol.Optional("google_calendar_edit", default=self.config_entry.options.get("google_calendar_edit", False)): selector.BooleanSelector(),
             vol.Optional("proactive_people", default=self.config_entry.options.get("proactive_people", {})): selector.ObjectSelector(),
+            vol.Optional("proactive_delivery_enabled", default=self.config_entry.options.get("proactive_delivery_enabled", False)): selector.BooleanSelector(),
+            vol.Optional("proactive_conversation_enabled", default=self.config_entry.options.get("proactive_conversation_enabled", False)): selector.BooleanSelector(),
             vol.Optional("proactive_waze_enabled", default=self.config_entry.options.get("proactive_waze_enabled", False)): selector.BooleanSelector(),
             vol.Optional("proactive_enabled", default=self.config_entry.options.get("proactive_enabled", False)): selector.BooleanSelector(),
             vol.Optional("proactive_calendars", default=self.config_entry.options.get("proactive_calendars", [])): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar", multiple=True)),
