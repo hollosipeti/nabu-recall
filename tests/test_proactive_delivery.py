@@ -1,0 +1,92 @@
+"""Offline delivery tests with simulated HA actions and entities."""
+import importlib.util
+import sys
+import unittest
+from datetime import datetime
+from enum import IntFlag
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
+package = ModuleType("_recall_delivery_test")
+package.__path__ = [str(ROOT)]
+sys.modules[package.__name__] = package
+
+
+class Feature(IntFlag):
+    ANNOUNCE = 1
+    START_CONVERSATION = 2
+
+
+satellite = ModuleType("homeassistant.components.assist_satellite")
+satellite.AssistSatelliteEntityFeature = Feature
+spec = importlib.util.spec_from_file_location(package.__name__ + ".proactive_delivery", ROOT / "proactive_delivery.py")
+delivery = importlib.util.module_from_spec(spec)
+with patch.dict(sys.modules, {"homeassistant.components.assist_satellite": satellite}):
+    spec.loader.exec_module(delivery)
+
+
+class DeliveryTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.task = {"id": "test", "message": "Test reminder", "recipient": "person.test"}
+        self.entry = SimpleNamespace(options={
+            "proactive_enabled": True, "proactive_delivery_enabled": True,
+            "proactive_conversation_enabled": True,
+            "proactive_people": {"person.test": {"name": "Test", "notify_script": "script.test", "satellites": ["assist_satellite.test"]}},
+        })
+        self.states = {"person.test": SimpleNamespace(state="home"),
+                       "assist_satellite.test": SimpleNamespace(state="idle", attributes={"supported_features": 3})}
+        self.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Budapest"),
+                                    states=self.states, services=SimpleNamespace(
+                                        has_service=Mock(return_value=True), async_call=AsyncMock()))
+        self.clock = patch.object(delivery, "datetime", wraps=datetime)
+        self.clock.start().now.return_value = datetime(2099, 1, 1, 12, tzinfo=ZoneInfo("Europe/Budapest"))
+        self.addCleanup(self.clock.stop)
+
+    async def test_disabled(self):
+        self.entry.options["proactive_delivery_enabled"] = False
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_private_defaults_to_script(self):
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.hass.services.async_call.assert_awaited_once_with("script", "test", {"message": "Test, Test reminder", "task_id": "test"}, blocking=True)
+
+    async def test_voice_idle(self):
+        self.task["allow_shared_voice"] = True
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.hass.services.async_call.assert_awaited_once_with("assist_satellite", "announce", {"entity_id": "assist_satellite.test", "preannounce": False, "message": "Test, Test reminder"}, blocking=True)
+
+    async def test_conversation_opt_in(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True)
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        args, kwargs = self.hass.services.async_call.call_args
+        self.assertEqual(args[:2], ("assist_satellite", "start_conversation"))
+        self.assertEqual(args[2]["start_message"], "Test, Test reminder")
+
+    async def test_busy_satellite_uses_script(self):
+        self.task["allow_shared_voice"] = True
+        self.states["assist_satellite.test"].state = "listening"
+        await delivery.deliver(self.hass, self.entry, self.task)
+        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("script", "test"))
+
+    async def test_no_retry_after_unknown_result(self):
+        self.task["allow_shared_voice"] = True
+        self.hass.services.async_call.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            await delivery.deliver(self.hass, self.entry, self.task)
+        self.hass.services.async_call.assert_awaited_once()
+
+    async def test_night_uses_script(self):
+        self.task["allow_shared_voice"] = True
+        delivery.datetime.now.return_value = datetime(2099, 1, 1, 23, tzinfo=ZoneInfo("Europe/Budapest"))
+        await delivery.deliver(self.hass, self.entry, self.task)
+        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("script", "test"))
+
+    def test_travel_message(self):
+        self.task["travel_plan"] = {"travel_minutes": 48, "departure_at": "2099-01-01T15:57:00+00:00"}
+        message = delivery.format_message(self.task, {"name": "Test"}, ZoneInfo("Europe/Budapest"))
+        self.assertIn("48 perc", message)
+        self.assertIn("16 óra 57 perc", message)
