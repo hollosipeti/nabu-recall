@@ -70,11 +70,16 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             if not isinstance(proactive_calendars, list) or any(not isinstance(c, str) or not c.startswith("calendar.") for c in proactive_calendars):
                 return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"proactive_calendars": "invalid_calendar"})
             try:
-                profiles = normalize_profiles(user_input.get("proactive_people", {}))
-                if any(self.hass.states.get(person) is None for person in profiles):
+                existing = normalize_profiles(self.config_entry.options.get("proactive_people", {}))
+                selected = user_input.get("proactive_people", [])
+                if not isinstance(selected, list) or len(selected) > 50 or any(
+                        not isinstance(person, str) or not re.fullmatch(r"person\.[a-z0-9_]+", person)
+                        or self.hass.states.get(person) is None for person in selected):
                     raise ValueError("Unknown person")
+                selected = list(dict.fromkeys(selected))
+                profiles = {person: existing[person] for person in selected if person in existing}
             except ValueError:
-                return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"proactive_people": "invalid_people"})
+                return self.async_show_form(step_id="init", data_schema=self.add_suggested_values_to_schema(self._schema(), user_input), errors={"proactive_people": "invalid_people"})
             start = user_input.get("proactive_voice_start", DEFAULT_START)
             end = user_input.get("proactive_voice_end", DEFAULT_END)
             try:
@@ -82,8 +87,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 clock_minutes(end)
             except ValueError:
                 return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"base": "invalid_voice_window"})
-            return self.async_create_entry(
-                title="", data={**self.config_entry.options, "calendar_entity": calendar_entity,
+            self._pending_options = {**self.config_entry.options, "calendar_entity": calendar_entity,
                                 "proactive_voice_start": start,
                                 "proactive_voice_end": end,
                                 "proactive_voice_both": user_input.get("proactive_voice_both", False),
@@ -94,7 +98,10 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                                 "proactive_waze_enabled": bool(user_input.get("proactive_waze_enabled", False)),
                                 "proactive_calendars": list(dict.fromkeys(proactive_calendars)),
                                 "google_calendar_edit": bool(user_input.get("google_calendar_edit", False))}
-            )
+            self._profiles_to_edit = [person for person in selected if person not in existing or user_input.get("edit_profiles", False)]
+            if self._profiles_to_edit:
+                return await self.async_step_profile()
+            return self.async_create_entry(title="", data=self._pending_options)
         return self.async_show_form(step_id="init", data_schema=self._schema())
 
     def _schema(self):
@@ -108,7 +115,8 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
         return vol.Schema({
             key: selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
             vol.Optional("google_calendar_edit", default=self.config_entry.options.get("google_calendar_edit", False)): selector.BooleanSelector(),
-            vol.Optional("proactive_people", default=self.config_entry.options.get("proactive_people", {})): selector.ObjectSelector(),
+            vol.Optional("proactive_people", default=list(self.config_entry.options.get("proactive_people", {}))): selector.EntitySelector(selector.EntitySelectorConfig(domain="person", multiple=True)),
+            vol.Optional("edit_profiles", default=False): selector.BooleanSelector(),
             vol.Optional("proactive_voice_start", default=self.config_entry.options.get("proactive_voice_start", DEFAULT_START)): str,
             vol.Optional("proactive_voice_end", default=self.config_entry.options.get("proactive_voice_end", DEFAULT_END)): str,
             vol.Optional("proactive_voice_both", default=self.config_entry.options.get("proactive_voice_both", False)): selector.BooleanSelector(),
@@ -118,3 +126,60 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("proactive_enabled", default=self.config_entry.options.get("proactive_enabled", False)): selector.BooleanSelector(),
             vol.Optional("proactive_calendars", default=self.config_entry.options.get("proactive_calendars", [])): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar", multiple=True)),
         })
+
+
+    async def async_step_profile(self, user_input=None):
+        """Configure one selected person at a time; save only at the end."""
+        person = self._profiles_to_edit[0]
+        profiles = self._pending_options["proactive_people"]
+        old = profiles.get(person, {})
+        state = self.hass.states.get(person)
+        friendly = state.attributes.get("friendly_name", person) if state else person
+        errors = {}
+        if user_input is not None:
+            try:
+                if state is None:
+                    raise ValueError("Person unavailable")
+                satellites = user_input.get("satellites", [])
+                primary = user_input.get("primary_satellite")
+                script = user_input.get("notify_script", "")
+                if primary and primary not in satellites:
+                    raise ValueError("Primary must be selected")
+                if primary:
+                    satellites = [primary] + [item for item in satellites if item != primary]
+                if any(self.hass.states.get(entity) is None for entity in satellites) or (script and self.hass.states.get(script) is None):
+                    raise ValueError("Unknown target")
+                arrival, prep = user_input["arrival_buffer"], user_input["preparation"]
+                if any(type(n) not in (int, float) or not 0 <= n <= 120 or int(n) != n for n in (arrival, prep)):
+                    raise ValueError("Whole minutes required")
+                profile = normalize_profiles({person: {"name": user_input["name"], "notify_script": script,
+                    "satellites": satellites, "arrival_buffer": int(arrival), "preparation": int(prep)}})[person]
+            except (ValueError, KeyError, TypeError):
+                errors["base"] = "invalid_profile"
+            else:
+                profiles[person] = profile
+                self._profiles_to_edit.pop(0)
+                if self._profiles_to_edit:
+                    return await self.async_step_profile()
+                return self.async_create_entry(title="", data=self._pending_options)
+        number = selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=120, step=1,
+            mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min"))
+        schema = vol.Schema({
+            vol.Required("name"): selector.TextSelector(),
+            vol.Optional("notify_script"): selector.EntitySelector(selector.EntitySelectorConfig(domain="script")),
+            vol.Optional("satellites", default=[]): selector.EntitySelector(selector.EntitySelectorConfig(domain="assist_satellite", multiple=True)),
+            vol.Optional("primary_satellite"): selector.EntitySelector(selector.EntitySelectorConfig(domain="assist_satellite")),
+            vol.Required("arrival_buffer"): number,
+            vol.Required("preparation"): number,
+        })
+        suggested = {"name": old.get("name", friendly), "satellites": old.get("satellites", []),
+                     "arrival_buffer": old.get("arrival_buffer", 15), "preparation": old.get("preparation", 10)}
+        if old.get("notify_script"):
+            suggested["notify_script"] = old["notify_script"]
+        if old.get("satellites"):
+            suggested["primary_satellite"] = old["satellites"][0]
+        if user_input is not None:
+            suggested = user_input
+        return self.async_show_form(step_id="profile", data_schema=self.add_suggested_values_to_schema(schema, suggested),
+                                    description_placeholders={"person": friendly, "entity_id": person},
+                                    errors=errors, last_step=len(self._profiles_to_edit) == 1)
