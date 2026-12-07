@@ -1,7 +1,10 @@
 """Native HA event subscriptions. Dry run only; no external delivery."""
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from time import monotonic
+from .proactive_travel import next_travel_check, parse_arrival
+from .proactive_travel_task import evaluate_travel
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event
@@ -19,6 +22,9 @@ class EventManager:
         self._dirty = False
         self._closed = False
         self._jobs = set()
+        self._travel_running = set()
+        self._last_travel_check = float('-inf')
+        self._travel_active = False
 
     @callback
     def changed(self):
@@ -38,13 +44,14 @@ class EventManager:
                 tasks = await self.registry.list_tasks()
                 if self._closed:
                     return
-                pending = {t["id"]: t["trigger"] for t in tasks if t["status"] == "pending"}
+                pending = {t["id"]: t["trigger"] for t in tasks if t["status"] == "pending"
+                           and (t["trigger"]["type"] != "travel" or self.entry.options.get("proactive_waze_enabled", False))}
                 for task_id, (trigger, cancel) in list(self._subscriptions.items()):
                     if pending.get(task_id) != trigger:
                         cancel()
                         self._subscriptions.pop(task_id)
                 for task_id, trigger in pending.items():
-                    if task_id not in self._subscriptions:
+                    if task_id not in self._subscriptions and task_id not in self._travel_running:
                         self._subscribe(task_id, trigger)
         except Exception:
             self._clear()
@@ -72,6 +79,11 @@ class EventManager:
 
     @callback
     def _subscribe(self, task_id, trigger):
+        if trigger["type"] == "travel":
+            now = datetime.now(timezone.utc)
+            arrival = parse_arrival(trigger["arrival_at"])
+            self._subscribe_travel(task_id, trigger, max(now + timedelta(seconds=1), arrival - timedelta(hours=6)))
+            return
         if trigger["type"] == "time":
             at = datetime.fromisoformat(trigger["at"])
             if at <= datetime.now(timezone.utc):
@@ -95,6 +107,74 @@ class EventManager:
         else:
             return
         self._subscriptions[task_id] = (trigger, cancel)
+
+    @callback
+    def _subscribe_travel(self, task_id, trigger, at):
+        if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_waze_enabled"):
+            return
+
+        @callback
+        def check(now):
+            self._subscriptions.pop(task_id, None)
+            if self._closed or task_id in self._travel_running:
+                return
+            self._travel_running.add(task_id)
+            job = self.hass.async_create_task(self._travel_check(task_id, trigger))
+            self._jobs.add(job)
+            job.add_done_callback(self._jobs.discard)
+
+        cancel = async_track_point_in_utc_time(self.hass, check, at)
+        self._subscriptions[task_id] = (trigger, cancel)
+
+    async def _travel_check(self, task_id, trigger):
+        next_at = None
+        arrival = parse_arrival(trigger["arrival_at"])
+        try:
+            if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_waze_enabled"):
+                return
+            tasks = await self.registry.list_tasks()
+            task = next((t for t in tasks if t["id"] == task_id and t["status"] == "pending" and t["trigger"] == trigger), None)
+            if task is None:
+                return
+            now = datetime.now(timezone.utc)
+            if now >= arrival:
+                await self.registry.mark_triggered(task_id, trigger, "expired")
+                return
+            if self._travel_active or monotonic() - self._last_travel_check < 30:
+                next_at = min(arrival, now + timedelta(minutes=1))
+                return
+            self._travel_active = True
+            self._last_travel_check = monotonic()
+            try:
+                status, plan = await evaluate_travel(self.hass, self.entry, task)
+            finally:
+                self._travel_active = False
+            if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_waze_enabled"):
+                return
+            now = datetime.now(timezone.utc)
+            if status != "pending":
+                await self.registry.mark_triggered(task_id, trigger, status, plan)
+            elif now >= arrival:
+                await self.registry.mark_triggered(task_id, trigger, "expired")
+            else:
+                next_at = next_travel_check(now, arrival, plan)
+        except Exception:
+            _LOGGER.warning("Nabu Recall travel check unavailable; no estimate assumed")
+            now = datetime.now(timezone.utc)
+            if now < arrival:
+                next_at = min(arrival, now + timedelta(minutes=15))
+        finally:
+            self._travel_running.discard(task_id)
+            if next_at is not None and not self._closed and self.entry.options.get("proactive_enabled") and self.entry.options.get("proactive_waze_enabled"):
+                try:
+                    tasks = await self.registry.list_tasks()
+                    if any(t["id"] == task_id and t["status"] == "pending" and t["trigger"] == trigger for t in tasks) and task_id not in self._subscriptions:
+                        self._subscribe_travel(task_id, trigger, max(next_at, datetime.now(timezone.utc) + timedelta(seconds=1)))
+                except Exception:
+                    _LOGGER.warning("Nabu Recall travel listener could not be rearmed")
+            # A concurrent edit may have changed a trigger while this check ran.
+            if not self._closed and next_at is None:
+                self.changed()
 
     async def close(self):
         self._closed = True
