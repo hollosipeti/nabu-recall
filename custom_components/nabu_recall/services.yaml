@@ -1,0 +1,56 @@
+proactive_create:
+  name: Create proactive test task
+  description: Store a reminder without scheduling or delivery.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
+    message:
+      required: true
+      selector:
+        text:
+    trigger:
+      required: true
+      selector:
+        object:
+proactive_list:
+  name: List proactive test tasks
+  description: Return stored tasks.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
+proactive_update:
+  name: Update proactive test task
+  description: Replace a pending task without scheduling delivery.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
+    task_id:
+      required: true
+      selector:
+        text:
+    message:
+      required: true
+      selector:
+        text:
+    trigger:
+      required: true
+      selector:
+        object:
+proactive_delete:
+  name: Delete proactive test task
+  description: Remove a stored task.
+  fields:
+    entry_id:
+      selector:
+        config_entry:
+          integration: nabu_recall
+    task_id:
+      required: true
+      selector:
+        text:
