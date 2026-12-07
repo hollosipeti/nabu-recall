@@ -28,8 +28,9 @@ class ReminderTool(Tool):
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
     parameters = probatio.Schema({
-        probatio.Required("operation"): probatio.In(["list", "create", "update", "delete"]),
+        probatio.Required("operation"): probatio.In(["list", "create", "update", "delete", "clarify"]),
         probatio.Optional("task_id"): str,
+        probatio.Optional("missing"): probatio.In(["recipient", "time", "message", "trigger"]),
         probatio.Optional("message"): str,
         probatio.Optional("recipient"): str,
         probatio.Optional("at"): str,
@@ -50,6 +51,15 @@ class ReminderTool(Tool):
             registry = hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
             if registry is None:
                 raise ValueError("A feladatnyilvántartás nem elérhető.")
+            if op == "clarify":
+                if turn["operation"] != "create" or turn.get("attempted"):
+                    raise ValueError("A pontosítás nem engedélyezett.")
+                questions = {"recipient": "Kit emlékeztessek?", "time": "Mikor emlékeztesselek?", "message": "Mire emlékeztesselek?", "trigger": "Milyen esemény bekövetkezésekor szóljak?"}
+                question = questions.get(values.get("missing"))
+                if not question:
+                    raise ValueError("Hiányzó pontosítás.")
+                turn["question"] = question
+                return ToolResult(data={"question": question, "saved": False})
             if op == "list":
                 tasks = await registry.list_tasks()
                 turn["listed"] = {task["id"] for task in tasks}
@@ -74,15 +84,19 @@ class ReminderTool(Tool):
                 else:
                     raise ValueError("Egyértelmű időpont vagy entitásállapot szükséges.")
                 message = values.get("message", "")
-            turn["attempted"] = True
+            if turn.get("question"):
+                raise ValueError("Várd meg a felhasználó pontosítását.")
             if op == "create":
                 recipient = values.get("recipient")
                 if recipient != "household" and recipient not in self.entry.options.get("proactive_people", {}):
                     raise ValueError("A címzettet egyértelműen meg kell adni.")
+                turn["attempted"] = True
                 task_id = await registry.create(message, trigger, recipient=recipient)
             elif op == "update":
+                turn["attempted"] = True
                 await registry.update(task_id, message, trigger)
             else:
+                turn["attempted"] = True
                 await registry.delete(task_id)
             turn["verified"] = True
             return ToolResult(data={"id": task_id, "status": "deleted" if op == "delete" else "pending",
@@ -98,7 +112,7 @@ def reminder_tools(entry):
     return LLMTools(tools=[ReminderTool(entry)], prompt=(
         "This is an isolated explicit reminder request in TEST MODE. "
         "Use only the proactive task tool. Never create calendar events, control devices or save memories. "
-        "Ask for missing details, including the explicitly named recipient for creation. Never infer the speaker. "
+        "For create with missing data call operation clarify with missing recipient, time, message or trigger. Never save until complete. Ask for the explicitly named recipient for creation. Never infer the speaker. "
         f"Allowed recipients (IDs and display names only): {[(key, value.get('name')) for key, value in entry.options.get('proactive_people', {}).items()]}; household means everyone. "
         "Stored reminder tasks are not delivered. "
         "Report a change only after confirmed tool success. "
