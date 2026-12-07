@@ -30,7 +30,8 @@
           "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése",
           "proactive_enabled": "Proaktív feladatnyilvántartás engedélyezése (tesztüzem)",
           "proactive_calendars": "Proaktív naptárak (későbbi használatra)",
-          "proactive_people": "Proaktív személyek és értesítési célpontok"
+          "proactive_people": "Proaktív személyek és értesítési célpontok",
+          "proactive_waze_enabled": "Waze menetidő-lekérdezés engedélyezése (tesztüzem)"
         }
       }
     },
