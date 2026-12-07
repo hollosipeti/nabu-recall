@@ -29,12 +29,14 @@
           "calendar_entity": "Alapértelmezett naptár",
           "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése",
           "proactive_enabled": "Proaktív feladatnyilvántartás engedélyezése (tesztüzem)",
-          "proactive_calendars": "Proaktív naptárak (későbbi használatra)"
+          "proactive_calendars": "Proaktív naptárak (későbbi használatra)",
+          "proactive_people": "Proaktív személyek és értesítési célpontok"
         }
       }
     },
     "error": {
-      "invalid_calendar": "Válassz naptár entitást"
+      "invalid_calendar": "Válassz naptár entitást",
+      "invalid_people": "Érvénytelen személykonfiguráció"
     }
   }
 }
