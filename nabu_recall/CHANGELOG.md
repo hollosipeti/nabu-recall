@@ -1,3 +1,10 @@
+## 4.0.0-alpha.16 — Jóváhagyott hangutasításos emlékeztető
+
+- Időpont- és állapotváltozás-alapú tényleges emlékeztetők létrehozása külön, determinisztikus jóváhagyással, ha a kézbesítés engedélyezett.
+- Rövid életű, egyszer használható, beszélgetéshez kötött javaslat; a mentés előtt újraellenőrzött HA-konfiguráció és célpont. Az igen válaszhoz nincs új AI-hívás.
+- Alapértelmezett telefonos értesítés; hangos bemondás vagy kezdeményezett párbeszéd explicit kérésre és megerősítéssel. A meglévő éles feladatok hangos szerkesztése, utazási hangutasítás, nyugtázás és halasztás még nincs implementálva.
+- Alpha.15 teljes CI: 502 unit teszt, Docker-build és konténerimport sikeres (47916715823). Alpha.16 végső CI és élő HA-tesztek ellenőrzendők.
+
 ## 4.0.0-alpha.15 — Központi APP beállításszerkesztő
 
 - A HA-ban külön engedélyezhető, a HA által kezdeményezett WebSocket-kapcsolat a meglévő hitelesített Recall bridge-en. Csak a proaktív beállítások olvasása és módosítása; nincs általános HA service-hozzáférés.
