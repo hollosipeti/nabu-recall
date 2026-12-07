@@ -7,6 +7,7 @@ import shutil
 import time
 from aiohttp import web
 from proactive_ui import render_proactive
+from proactive_config_ui import render_editor, parse_form
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -211,7 +212,7 @@ def _valid_session(value, key, now=None):
     except (TypeError, ValueError, AttributeError):
         return False
 
-def create_dashboard(store, state, password=None, ai=None, lock=None):
+def create_dashboard(store, state, password=None, ai=None, lock=None, config_channels=None):
     """HA ingress restriction plus independent fail-closed password session."""
     password = password if password is not None else os.getenv("DASHBOARD_PASSWORD", "")
     key = secrets.token_bytes(32)  # Restart revokes all web sessions.
@@ -250,7 +251,59 @@ def create_dashboard(store, state, password=None, ai=None, lock=None):
     async def proactive(request):
         if not authorized(request):
             return headers(web.Response(text=login_page(state.get("version"), bool(password)), content_type="text/html", status=401))
-        return headers(web.Response(text=_page(render_proactive(state.get("proactive_snapshots", {})), state.get("version"), "Nabu Recall — Proactive Intelligence"), content_type="text/html"))
+        body = render_proactive(state.get("proactive_snapshots", {}))
+        if config_channels:
+            for entry in config_channels.entries():
+                body += '<article><a href="./proactive-settings?entry=' + escape(entry, quote=True) + '">Beállítások szerkesztése (' + escape(entry) + ')</a></article>'
+        if not config_channels or not config_channels.entries():
+            body += '<article><p>A szerkesztéshez engedélyezd az APP konfigurációs kapcsolatot a HA integráció beállításaiban.</p></article>'
+        return headers(web.Response(text=_page(body, state.get("version"), "Nabu Recall — Proactive Intelligence"), content_type="text/html"))
+
+    def config_csrf(request):
+        return hmac.new(key, ("proactive-config:" + request.cookies.get("recall_ui", "")).encode(), "sha256").hexdigest()
+
+    def config_page(body, status=200):
+        return headers(web.Response(text=_page(body, state.get("version"), "Nabu Recall — Proactive Intelligence"),
+                                    content_type="text/html", status=status))
+
+    async def proactive_settings(request):
+        if not authorized(request):
+            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
+        entry = request.query.get("entry", "")
+        try:
+            if config_channels is None:
+                raise ConnectionError()
+            result = await config_channels.request(entry, "read")
+            if "config" not in result:
+                raise ConnectionError()
+            return config_page(render_editor(entry, result["config"], config_csrf(request)))
+        except Exception:
+            return config_page('<p class="warn">A HA beállításai most nem érhetők el.</p><a href="./proactive">Vissza</a>', 503)
+
+    async def proactive_save(request):
+        if not authorized(request):
+            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
+        try:
+            form = await request.post()
+            supplied = form.get("csrf", "")
+            if not isinstance(supplied, str) or not hmac.compare_digest(supplied, config_csrf(request)):
+                return config_page('<p>Érvénytelen munkamenet.</p><a href="./proactive">Vissza</a>', 403)
+            entry, revision, values = parse_form(form)
+        except (ValueError, KeyError, TypeError, web.HTTPException):
+            return config_page('<p class="warn">Érvénytelen vagy túl nagy űrlap; nincs mentés.</p><a href="./proactive">Vissza</a>', 400)
+        try:
+            if config_channels is None:
+                raise ConnectionError()
+            result = await config_channels.request(entry, "save", revision=revision, values=values)
+        except Exception:
+            return config_page('<p class="warn">A mentés eredménye nem igazolt. Újrapróbálás előtt olvasd be újra a HA beállításait.</p><a href="./proactive">Vissza</a>', 503)
+        if "config" in result:
+            return config_page('<article><p>A HA visszaigazolta a beállítások módosítását.</p></article>' +
+                               render_editor(entry, result["config"], config_csrf(request)))
+        message = {"conflict": "A HA beállításai időközben változtak. Nyisd meg újra a szerkesztőt.",
+                   "disabled": "Az APP szerkesztés nincs engedélyezve.",
+                   "invalid": "Érvénytelen beállítás vagy célpont. Célpontmódosítás előtt kapcsold ki a kézbesítést."}.get(result.get("error"), "A mentés eredménye nem igazolt.")
+        return config_page('<p class="warn">' + escape(message) + '</p><a href="./proactive">Vissza</a>', 409)
 
     async def login(request):
         if not password:
@@ -291,6 +344,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None):
     app = web.Application(middlewares=[ingress_only], client_max_size=4096)
     app.router.add_get("/", home)
     app.router.add_get("/proactive", proactive)
+    app.router.add_get("/proactive-settings", proactive_settings)
+    app.router.add_post("/proactive-save", proactive_save)
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     from maintenance_ui import setup_maintenance
