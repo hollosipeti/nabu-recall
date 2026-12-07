@@ -172,9 +172,14 @@ class EventManager:
                         self._subscribe_travel(task_id, trigger, max(next_at, datetime.now(timezone.utc) + timedelta(seconds=1)))
                 except Exception:
                     _LOGGER.warning("Nabu Recall travel listener could not be rearmed")
-            # A concurrent edit may have changed a trigger while this check ran.
-            if not self._closed and next_at is None:
-                self.changed()
+            # Reconcile a concurrently edited trigger, but never spin on a failed write.
+            if not self._closed and self.entry.options.get("proactive_enabled"):
+                try:
+                    tasks = await self.registry.list_tasks()
+                    if any(t["id"] == task_id and t["status"] == "pending" and t["trigger"] != trigger for t in tasks):
+                        self.changed()
+                except Exception:
+                    _LOGGER.warning("Nabu Recall travel reconciliation failed")
 
     async def close(self):
         self._closed = True
