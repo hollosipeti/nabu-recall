@@ -64,8 +64,13 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                     step_id="init", data_schema=self._schema(),
                     errors={"calendar_entity": "invalid_calendar"},
                 )
+            proactive_calendars = user_input.get("proactive_calendars", [])
+            if not isinstance(proactive_calendars, list) or any(not isinstance(c, str) or not c.startswith("calendar.") for c in proactive_calendars):
+                return self.async_show_form(step_id="init", data_schema=self._schema(), errors={"proactive_calendars": "invalid_calendar"})
             return self.async_create_entry(
                 title="", data={**self.config_entry.options, "calendar_entity": calendar_entity,
+                                "proactive_enabled": bool(user_input.get("proactive_enabled", False)),
+                                "proactive_calendars": list(dict.fromkeys(proactive_calendars)),
                                 "google_calendar_edit": bool(user_input.get("google_calendar_edit", False))}
             )
         return self.async_show_form(step_id="init", data_schema=self._schema())
@@ -81,4 +86,6 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
         return vol.Schema({
             key: selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
             vol.Optional("google_calendar_edit", default=self.config_entry.options.get("google_calendar_edit", False)): selector.BooleanSelector(),
+            vol.Optional("proactive_enabled", default=self.config_entry.options.get("proactive_enabled", False)): selector.BooleanSelector(),
+            vol.Optional("proactive_calendars", default=self.config_entry.options.get("proactive_calendars", [])): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar", multiple=True)),
         })
