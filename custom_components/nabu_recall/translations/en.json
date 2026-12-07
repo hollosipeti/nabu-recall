@@ -30,7 +30,9 @@
           "proactive_enabled": "Enable proactive task registry (test mode)",
           "proactive_calendars": "Proactive calendars (reserved for later use)",
           "proactive_people": "Proactive recipient profiles",
-          "proactive_waze_enabled": "Enable Waze travel previews (test mode)"
+          "proactive_waze_enabled": "Enable Waze travel previews (test mode)",
+          "proactive_delivery_enabled": "Enable proactive notifications",
+          "proactive_conversation_enabled": "Enable initiated conversations"
         }
       }
     },
