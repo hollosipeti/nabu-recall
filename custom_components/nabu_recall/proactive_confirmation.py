@@ -4,6 +4,10 @@ from zoneinfo import ZoneInfo
 from .proactive_config import revision
 from .proactive_people import recipient_ids, display_name, normalize_satellites
 from .proactive_store import normalize_trigger
+from .proactive_travel import effective_buffers, parse_arrival
+from .proactive_people import common_buffers
+from .proactive_calendar import revalidate_calendar
+import re
 
 CHANNELS = ("phone", "voice", "conversation")
 
@@ -12,6 +16,23 @@ def is_confirmation(text):
     return " ".join(text.casefold().strip(" !?.").split()) in {
         "igen", "igen, mentsd el", "igen mentsd el", "mentsd el az emlékeztetőt",
         "jóváhagyom", "igen, jóváhagyom", "igen jóváhagyom"}
+
+
+def validate_fixed_trip(hass, entry, trigger):
+    if not entry.options.get("proactive_waze_enabled") or not hass.services.has_service("waze_travel_time", "get_travel_times"):
+        raise ValueError("A Waze nem elérhető vagy nincs engedélyezve.")
+    if parse_arrival(trigger["arrival_at"]) <= datetime.now(timezone.utc):
+        raise ValueError("Jövőbeli érkezés szükséges.")
+    for key in ("origin", "destination"):
+        value = trigger[key]
+        # Waze resolves entity IDs; voice may only select fixed addresses or HA zones.
+        if re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+", value):
+            if not value.startswith("zone.") or hass.states.get(value) is None:
+                raise ValueError("Hangutasítással csak rögzített cím vagy létező zóna választható.")
+    link = trigger.get("calendar")
+    if link and link["entity_id"] not in entry.options.get("proactive_calendars", []):
+        raise ValueError("A naptár nincs engedélyezve.")
+    return trigger
 
 
 def prepare(hass, entry, recipient, message, trigger, channel="phone"):
@@ -24,8 +45,8 @@ def prepare(hass, entry, recipient, message, trigger, channel="phone"):
     if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
         raise ValueError("Érvénytelen emlékeztető.")
     trigger = normalize_trigger(trigger)
-    if trigger["type"] not in ("time", "state"):
-        raise ValueError("Ez a hangvezérlés még csak időpontot vagy állapotváltozást támogat.")
+    if trigger["type"] == "travel":
+        validate_fixed_trip(hass, entry, trigger)
     if trigger["type"] == "time" and datetime.fromisoformat(trigger["at"]) <= datetime.now(timezone.utc):
         raise ValueError("Jövőbeli időpont szükséges.")
     if trigger["type"] == "state" and hass.states.get(trigger["entity_id"]) is None:
@@ -50,11 +71,20 @@ def prepare(hass, entry, recipient, message, trigger, channel="phone"):
             "channel": channel, "revision": revision(opts)}
 
 
-def describe(hass, proposal):
+def describe(hass, proposal, options=None):
     trigger = proposal["trigger"]
     if trigger["type"] == "time":
         at = datetime.fromisoformat(trigger["at"]).astimezone(ZoneInfo(hass.config.time_zone))
         condition = at.strftime("%Y.%m.%d. %H:%M")
+    elif trigger["type"] == "travel":
+        at = parse_arrival(trigger["arrival_at"]).astimezone(ZoneInfo(hass.config.time_zone))
+        origin, dest = (display_name(hass, trigger[k]) if trigger[k].startswith("zone.") else trigger[k] for k in ("origin", "destination"))
+        buffer, prep = effective_buffers(trigger, common_buffers(options or {}))
+        condition = (f"Indulás: {origin}. Cél: {dest}. Érkezés: {at:%Y.%m.%d. %H:%M}. "
+                     f"Készülődés: {prep} perc, érkezési tartalék: {buffer} perc. "
+                     "A Waze menetideje az induláshoz közeledve kerül kiszámításra")
+        if trigger.get("calendar"):
+            condition += f'. Naptári esemény: {trigger["calendar"]["title"]}'
     else:
         condition = f'{display_name(hass, trigger["entity_id"])} állapota erre változik: {trigger["to"]}'
     mode = {"phone": "telefonos értesítés", "voice": "közös hangos bemondás, szükség esetén telefonos értesítés",
@@ -67,6 +97,12 @@ async def commit(hass, entry, registry, proposal):
     if revision(entry.options) != proposal["revision"]:
         raise ValueError("A beállítások megváltoztak.")
     current = prepare(hass, entry, proposal["recipient"], proposal["message"], proposal["trigger"], proposal["channel"])
+    if current["trigger"]["type"] == "travel":
+        if not await revalidate_calendar(hass, entry, current["trigger"]):
+            raise ValueError("A naptári esemény megváltozott.")
+        if revision(entry.options) != proposal["revision"]:
+            raise ValueError("A beállítások megváltoztak.")
+        current = prepare(hass, entry, proposal["recipient"], proposal["message"], proposal["trigger"], proposal["channel"])
     return await registry.create(current["message"], current["trigger"],
                                  recipient=current["recipient"], deliver_enabled=True,
                                  allow_shared_voice=current["channel"] != "phone",
