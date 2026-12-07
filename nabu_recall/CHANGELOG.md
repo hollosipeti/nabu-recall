@@ -1,3 +1,11 @@
+## 4.0.0-alpha.15 — Központi APP beállításszerkesztő
+
+- A HA-ban külön engedélyezhető, a HA által kezdeményezett WebSocket-kapcsolat a meglévő hitelesített Recall bridge-en. Csak a proaktív beállítások olvasása és módosítása; nincs általános HA service-hozzáférés.
+- Jelszó- és CSRF-védett szerkesztő, élő HA-entitásválasztás, beállításrevízió-ellenőrzés, explicit mentés. Megváltozott értesítési útvonal csak kikapcsolt kézbesítéssel menthető.
+- Külön HA-konfigurációs adatbázis nem létesül. A HA options flow is ellenőrzi a közben módosult beállításokat.
+- A kikapcsolt proaktív mód nem lép be az emlékeztető útvonalba. A korábbi regressziós tesztkörnyezet és a 4.0 verzióellenőrzések hozzáigazítása.
+- Az első 11 új beállítási teszt eredménye igazolt a GitHub Actions 47915976246 futásában. A teljes végleges alpha.15 CI és élő HA/Ingress teszt eredménye külön ellenőrzendő. Éles telepítésre még nem kész.
+
 ## 4.0.0-alpha.14 — Proactive Intelligence állapotoldal
 
 - Új, jelszóval védett, csak olvasható APP Web UI menüpont.
