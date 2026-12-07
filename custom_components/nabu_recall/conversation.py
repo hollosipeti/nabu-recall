@@ -9,6 +9,7 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
+from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope
 from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
@@ -253,6 +254,9 @@ class RecallAgent(ConversationEntity):
         if upstream in (self.entity_id, user_input.agent_id):
             raise ValueError("Nabu Recall cannot call itself as upstream agent")
         bridge = Bridge(async_get_clientsession(self.hass), opts["url"], opts["token"])
+        operation = reminder_operation(user_input.text)
+        if operation is not None and not calendar_action(user_input.text):
+            return await self._process_reminder(user_input, upstream, operation)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
         memory_command = re.search(
@@ -403,6 +407,44 @@ class RecallAgent(ConversationEntity):
                       result.conversation_id or user_input.conversation_id or ""),
             "Nabu Recall: store conversation turn")
         return result
+
+    async def _process_reminder(self, user_input, upstream, operation):
+        from homeassistant.helpers import intent
+        response = intent.IntentResponse(language=user_input.language)
+        spoken = "A proaktív tesztüzem nincs engedélyezve."
+        if self.entry.options.get("proactive_enabled", False):
+            turn = {"entry_id": self.entry.entry_id, "operation": operation}
+            token = reminder_turn.set(turn)
+            try:
+                from homeassistant.components.conversation.chat_log import current_chat_log
+                chat = current_chat_log.get()
+                if chat is None:
+                    raise RuntimeError("No current chat")
+                with reminder_tool_scope(chat), suppress_nested_text():
+                    result = await conversation.async_converse(
+                        self.hass, text=user_input.text,
+                        conversation_id=user_input.conversation_id,
+                        context=user_input.context, language=user_input.language,
+                        agent_id=upstream, device_id=user_input.device_id,
+                        satellite_id=user_input.satellite_id,
+                        extra_system_prompt="Only manage the explicit test reminder. No calendar, memory or device action. Reminders are not delivered in this version.")
+                if turn.get("verified"):
+                    spoken = {
+                        "create": "A tesztemlékeztetőt elmentettem. Automatikus jelzés még nincs.",
+                        "update": "A tesztemlékeztetőt módosítottam. Automatikus jelzés még nincs.",
+                        "delete": "A tesztemlékeztetőt töröltem.",
+                        "list": extract_spoken_answer(result) or "A feladatokat lekérdeztem.",
+                    }[operation]
+                else:
+                    spoken = "Nem történt igazolt feladatművelet. Pontosítsd a kérést."
+            except Exception:
+                spoken = "A proaktív művelet eredménye nem ellenőrizhető."
+                _LOGGER.warning("Nabu Recall reminder turn failed")
+            finally:
+                reminder_turn.reset(token)
+        response.async_set_speech(spoken)
+        return conversation.ConversationResult(response=response,
+                                               conversation_id=user_input.conversation_id or "")
 
     async def _log(self, bridge, user, assistant, conversation_id):
         try:
