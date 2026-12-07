@@ -257,20 +257,21 @@ class RecallAgent(ConversationEntity):
         if upstream in (self.entity_id, user_input.agent_id):
             raise ValueError("Nabu Recall cannot call itself as upstream agent")
         bridge = Bridge(async_get_clientsession(self.hass), opts["url"], opts["token"])
-        operation = reminder_operation(user_input.text)
-        key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
-        draft = self._reminder_drafts.take(key)
-        if draft and is_cancel(user_input.text):
-            from homeassistant.helpers import intent
-            response = intent.IntentResponse(language=user_input.language)
-            response.async_set_speech("Rendben, nem mentettem az emlékeztetőt.")
-            return conversation.ConversationResult(response=response, conversation_id=key[0])
-        if operation is not None and not calendar_action(user_input.text):
-            return await self._process_reminder(user_input, upstream, operation, key=key)
-        if draft and self.entry.options.get("proactive_enabled", False) and not calendar_action(user_input.text):
-            # Require explicitly marked continuation; unrelated commands follow the normal path.
-            if user_input.text.casefold().strip().startswith("pontosítás:"):
-                return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft)
+        if getattr(self.entry, "options", {}).get("proactive_enabled") is True:
+            operation = reminder_operation(user_input.text)
+            key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
+            draft = self._reminder_drafts.take(key)
+            if draft and is_cancel(user_input.text):
+                from homeassistant.helpers import intent
+                response = intent.IntentResponse(language=user_input.language)
+                response.async_set_speech("Rendben, nem mentettem az emlékeztetőt.")
+                return conversation.ConversationResult(response=response, conversation_id=key[0])
+            if operation is not None and not calendar_action(user_input.text):
+                return await self._process_reminder(user_input, upstream, operation, key=key)
+            if draft and not calendar_action(user_input.text):
+                # Require explicitly marked continuation; unrelated commands follow the normal path.
+                if user_input.text.casefold().strip().startswith("pontosítás:"):
+                    return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
         memory_command = re.search(
@@ -426,10 +427,10 @@ class RecallAgent(ConversationEntity):
         from homeassistant.helpers import intent
         response = intent.IntentResponse(language=user_input.language)
         spoken = "A proaktív tesztüzem nincs engedélyezve."
+        result_id = key[0] if key else user_input.conversation_id or ""
         if self.entry.options.get("proactive_enabled", False):
             turn = {"entry_id": self.entry.entry_id, "operation": operation}
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
-            result_id = key[0] if key else user_input.conversation_id or ""
             token = reminder_turn.set(turn)
             try:
                 from homeassistant.components.conversation.chat_log import current_chat_log
