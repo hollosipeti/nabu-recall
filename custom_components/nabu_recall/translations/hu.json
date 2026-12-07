@@ -31,7 +31,9 @@
           "proactive_enabled": "Proaktív feladatnyilvántartás engedélyezése (tesztüzem)",
           "proactive_calendars": "Proaktív naptárak (későbbi használatra)",
           "proactive_people": "Proaktív személyek és értesítési célpontok",
-          "proactive_waze_enabled": "Waze menetidő-lekérdezés engedélyezése (tesztüzem)"
+          "proactive_waze_enabled": "Waze menetidő-lekérdezés engedélyezése (tesztüzem)",
+          "proactive_delivery_enabled": "Proaktív értesítések engedélyezése",
+          "proactive_conversation_enabled": "Kezdeményezett beszélgetés engedélyezése"
         }
       }
     },
