@@ -147,3 +147,37 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(KeyboardInterrupt):
             await self.turn("Indíts egy ötperces időzítőt!")
         self.env["direct_agenda"].assert_awaited_once()
+
+
+    async def test_list_supersedes_unfinished_trigger_clarification(self):
+        self.cache.put(self.key, "create", "Mikor emlékeztesselek?", "Emlékeztesd a tesztcímzettet, amikor felkapcsolódik a tesztlámpa.")
+        self.assertEqual(await self.turn("Milyen emlékeztetőim vannak?"), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.args[2], "list")
+        self.assertNotIn("draft", self.agent._process_reminder.call_args.kwargs)
+        self.assertIsNone(self.cache.take(self.key))
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.agenda.assert_not_awaited()
+
+    async def test_list_supersedes_confirmation_without_committing(self):
+        self.cache.put_confirmation(self.key, {"message":"test"})
+        self.assertEqual(await self.turn("Milyen emlékeztetőim vannak?"), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.args[2], "list")
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.assertIsNone(self.cache.take(self.key))
+
+    async def test_new_reminder_replaces_old_draft(self):
+        self.assertEqual(await self.turn("Emlékeztesd Annát holnap a tesztre."), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.args[2], "create")
+        self.assertNotIn("draft", self.agent._process_reminder.call_args.kwargs)
+        self.assertIsNone(self.cache.take(self.key))
+
+    async def test_expired_draft_accepts_fresh_explicit_list(self):
+        self.cache.clear()
+        self.assertEqual(await self.turn("Milyen emlékeztetőim vannak?"), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.args[2], "list")
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+
+    async def test_other_endpoint_cannot_replace_draft_with_list(self):
+        self.assertEqual(await self.turn("Milyen emlékeztetőim vannak?", user="other"), "direct")
+        self.agent._process_reminder.assert_not_awaited()
+        self.assertIsNotNone(self.cache.take(self.key))

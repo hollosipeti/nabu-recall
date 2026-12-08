@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from test_integrated_llm_calendar import Schema, ToolResult, ToolAnnotations, LLMTools
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
@@ -93,4 +93,97 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_resolved_recipient_not_asked_again(self):
         self.turn["resolved_recipient"] = "person.test"
         self.assertTrue((await self.call({"operation":"clarify", "missing":"recipient"})).error)
+        self.registry.create.assert_not_awaited()
+
+
+    def discovery_fixture(self):
+        module = ModuleType("homeassistant.components.homeassistant.llm")
+        module.async_get_exposed_entities = Mock(return_value={
+            "light.test_garage": {"names":"Ceiling Light, Mennyezeti lámpa", "domain":"light", "areas":"Garage, Garázs"},
+            "light.test_kitchen": {"names":"Ceiling Light", "domain":"light", "areas":"Kitchen, Konyha"},
+            "switch.test_garage": {"names":"Wall Switch", "domain":"switch", "areas":"Garage, Garázs"},
+        })
+        patcher = patch.dict(sys.modules, {module.__name__:module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.hass.states = {eid:SimpleNamespace(state="off") for eid in module.async_get_exposed_entities.return_value}
+        self.hass.states["light.hidden"] = SimpleNamespace(state="off")
+        self.discovery = self.module.ReminderEntityTool(self.entry)
+        return module.async_get_exposed_entities
+
+    async def discover(self, args):
+        return await self.discovery.async_call(self.hass, SimpleNamespace(tool_args=args), SimpleNamespace(assistant="conversation"))
+
+    def state_args(self, entity="light.test_garage"):
+        return {"operation":"create", "message":"Test", "recipient":"person.test",
+                "entity_id":entity, "to":"on"}
+
+    async def test_state_trigger_discovery_uses_area_alias_and_domain(self):
+        exposed = self.discovery_fixture()
+        result = await self.discover({"area":"garázs", "domain":"light"})
+        self.assertFalse(result.error)
+        self.assertEqual([x["entity_id"] for x in result.data["entities"]], ["light.test_garage"])
+        exposed.assert_called_once_with(self.hass, "conversation", include_state=False)
+        self.registry.create.assert_not_awaited()
+        self.assertFalse((await self.call(self.state_args())).error)
+        self.assertEqual(self.registry.create.call_args.args[1], {"type":"state", "entity_id":"light.test_garage", "to":"on"})
+
+    async def test_no_hidden_or_invented_state_target(self):
+        self.discovery_fixture()
+        await self.discover({"area":"Garage", "domain":"light"})
+        for entity in ("light.hidden", "light.test_kitchen", "light.nonexistent"):
+            self.assertTrue((await self.call(self.state_args(entity))).error)
+        self.registry.create.assert_not_awaited()
+
+    async def test_explicit_entity_id_preserves_existing_path(self):
+        self.discovery_fixture()
+        self.turn["request_text"] = "Emlékeztesd a tesztcímzettet, amikor light.test_garage állapota on lesz."
+        self.assertFalse((await self.call(self.state_args())).error)
+
+    async def test_discovery_no_unfiltered_dump_or_unauthorized_turn(self):
+        exposed = self.discovery_fixture()
+        self.assertTrue((await self.discover({})).error)
+        self.turn["operation"] = "list"
+        self.assertTrue((await self.discover({"domain":"light"})).error)
+        self.turn["operation"] = "create"
+        self.turn["active"] = False
+        self.assertTrue((await self.discover({"domain":"light"})).error)
+        exposed.assert_not_called()
+
+    async def test_discovery_limit_refinement_and_no_unreturned_ids(self):
+        exposed = self.discovery_fixture()
+        exposed.return_value = {f"light.test_{i:02}": {"names":"Lamp", "domain":"light", "areas":"Test"} for i in range(25)}
+        self.hass.states.update({eid:SimpleNamespace(state="off") for eid in exposed.return_value})
+        result = await self.discover({"domain":"light"})
+        self.assertFalse(result.error)
+        self.assertTrue(result.data["truncated"])
+        self.assertEqual(result.data["total"], 25)
+        self.assertEqual(len(result.data["entities"]), 20)
+        self.assertTrue((await self.call(self.state_args("light.test_24"))).error)
+        self.registry.create.assert_not_awaited()
+
+    async def test_exposure_revalidated_before_state_creation(self):
+        self.discovery_fixture()
+        await self.discover({"area":"Garage", "domain":"light"})
+        with patch.object(self.module, "async_should_expose", return_value=False):
+            self.assertTrue((await self.call(self.state_args())).error)
+        self.registry.create.assert_not_awaited()
+
+    async def test_discovery_is_bounded_per_turn(self):
+        exposed = self.discovery_fixture()
+        for _ in range(4):
+            self.assertFalse((await self.discover({"domain":"light"})).error)
+        self.assertTrue((await self.discover({"domain":"light"})).error)
+        self.assertEqual(exposed.call_count, 4)
+
+    async def test_state_trigger_does_not_need_timestamp(self):
+        self.discovery_fixture()
+        await self.discover({"name":"Mennyezeti lámpa", "area":"Garage"})
+        self.assertFalse((await self.call(self.state_args())).error)
+        self.registry.create.assert_awaited_once()
+
+    async def test_missing_entity_can_be_clarified_without_time(self):
+        result = await self.call({"operation":"clarify", "missing":"entity"})
+        self.assertFalse(result.error)
+        self.assertEqual(result.data["question"], "Melyik eszköz állapotváltozásakor emlékeztesselek?")
         self.registry.create.assert_not_awaited()

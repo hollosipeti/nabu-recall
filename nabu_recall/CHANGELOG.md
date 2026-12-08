@@ -1,3 +1,11 @@
+## 4.0.0-alpha.24 — Eseményvezérelt emlékeztetők és párbeszédváltás
+
+- Alpha.23 élő hangteszt: az állapotfeltétel ismételt időpontkérdést váltott ki, majd az önálló listázást a nyitott létrehozási piszkozat elnyelte. Az új, egyértelmű Recall-emlékeztető művelet a régi piszkozatot lezárja, a korábbi címzettet és jóváhagyást nem örökli.
+- Csak létrehozási/módosítási körben elérhető, célzott, kizárólag olvasási entitáskereső a HA natív Assist-katalógusával (alias, terület, domain, pontos ID). Hívásonként legfeljebb 20 találat, körönként 4 keresés. A kiváltó entitást frissen ellenőrizzük; nem kell időpontot megadni állapotváltozáshoz.
+- A proaktív eszközkészletben nincs natív ütemezés, naptármódosítás vagy eszközvezérlés. A bizonytalan vagy más jellegű válaszokat továbbra sem engedjük automatikusan a normál ügynökhöz; „mégsem” lezárja a piszkozatot.
+- A Hermes forrásában ellenőrzött szűrt keresési és párbeszéd-megszakítási elvek alkalmazása, új futtatókörnyezet és új adatbázis nélkül. A normál memória/naptár/Timer útvonal nem változik. Nincs új háttérfigyelés.
+- Alpha.23 CI: 591/591 teszt, Docker/import sikeres. Alpha.24 teljes CI és élő teszt külön ellenőrzendő.
+
 ## 4.0.0-alpha.23 — Proaktív pontosítás elkülönítése
 
 - Élő alpha.22 tesztben a fel nem ismert címzettválasz a natív HA schedule_command útvonalra kerülhetett. A függő pontosítás és jóváhagyás minden válasza a Recall határán belül marad; lejárt, eltérő munkamenetű vagy kikapcsolt kérés nem folytatható a normál ügynökkel.

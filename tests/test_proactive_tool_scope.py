@@ -54,3 +54,33 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
                 await chat.async_provide_llm_data()
         self.assertIsNone(chat.llm_api)
         self.assertIs(chat.async_provide_llm_data, provide)
+
+
+    async def test_only_exact_read_only_discovery_and_task_are_retained(self):
+        chat = Chat()
+        async def provide():
+            chat.llm_api = SimpleNamespace(tools=[
+                SimpleNamespace(name="intent__schedule_command"),
+                SimpleNamespace(name="homeassistant__GetLiveContext"),
+                SimpleNamespace(name="nabu_recall__proactive_task"),
+                SimpleNamespace(name="nabu_recall__proactive_entities"),
+                SimpleNamespace(name="nabu_recall__calendar_edit")])
+        chat.async_provide_llm_data = provide
+        with routing.reminder_tool_scope(chat):
+            await chat.async_provide_llm_data()
+            self.assertEqual([t.name for t in chat.llm_api.tools],
+                ["nabu_recall__proactive_task", "nabu_recall__proactive_entities"])
+        self.assertIsNone(chat.llm_api)
+
+    async def test_duplicate_discovery_fails_closed(self):
+        chat = Chat()
+        async def provide():
+            chat.llm_api = SimpleNamespace(tools=[
+                SimpleNamespace(name="nabu_recall__proactive_task"),
+                SimpleNamespace(name="nabu_recall__proactive_entities"),
+                SimpleNamespace(name="nabu_recall__proactive_entities")])
+        chat.async_provide_llm_data = provide
+        with self.assertRaises(RuntimeError):
+            with routing.reminder_tool_scope(chat):
+                await chat.async_provide_llm_data()
+        self.assertIsNone(chat.llm_api)
