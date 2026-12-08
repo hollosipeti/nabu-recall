@@ -20,7 +20,8 @@ for command in curl unzip mktemp cp mv basename date grep; do
 done
 TMP="$(mktemp -d)"
 STAGE=""
-trap '[ -z "$STAGE" ] || rm -rf "$STAGE"; rm -rf "$TMP"' EXIT
+LOCK=""
+trap '[ -z "$STAGE" ] || rm -rf "$STAGE"; [ -z "$LOCK" ] || rmdir "$LOCK"; rm -rf "$TMP"' EXIT
 curl -fsSL --retry 2 https://github.com/hollosipeti/nabu-recall/archive/refs/heads/${BRANCH}.zip -o "$TMP/repo.zip"
 unzip -q "$TMP/repo.zip" -d "$TMP"
 SRC="$TMP/nabu-recall-${BRANCH}/custom_components/nabu_recall"
@@ -35,6 +36,13 @@ mkdir -p "/config/custom_components"
 # failure: "No module named 'custom_components.nabu_recall.backup'".
 BACKUP_ROOT="/config/nabu_recall_backups"
 mkdir -p "$BACKUP_ROOT"
+if ! mkdir "$BACKUP_ROOT/.install.lock" 2>/dev/null; then
+  echo "HIBA: másik telepítés fut, vagy korábbi megszakított telepítés zárolása maradt." >&2; exit 1
+fi
+LOCK="$BACKUP_ROOT/.install.lock"
+if [ -L "$DEST" ] || { [ -e "$DEST" ] && [ ! -d "$DEST" ]; }; then
+  echo "HIBA: az integráció célhelye nem normál könyvtár." >&2; exit 1
+fi
 # Copy before moving the currently installed integration. Staging is outside
 # custom_components, on the same filesystem as the normal destination.
 STAGE="$(mktemp -d "$BACKUP_ROOT/.stage.XXXXXX")"
