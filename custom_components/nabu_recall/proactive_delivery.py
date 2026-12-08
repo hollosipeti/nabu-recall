@@ -7,6 +7,7 @@ from homeassistant.components.assist_satellite import AssistSatelliteEntityFeatu
 from .proactive_people import recipient_ids, display_name, normalize_satellites
 from .proactive_voice_policy import voice_allowed, DEFAULT_START, DEFAULT_END
 from .proactive_reply import parse_reply, MAX_SNOOZES
+from .proactive_config import revision
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,12 +31,13 @@ async def ask_for_reply(hass, entry, task, registry, target, message, tz):
     question = message + " Nyugtázáshoz mondd, hogy rendben."
     if can_snooze:
         question += " Vagy kérj újabb jelzést, például: szólj újra húsz perc múlva."
+    expected_config = revision(entry.options)
     async with asyncio.timeout(60):
         result = await hass.services.async_call("assist_satellite", "ask_question",
             {"entity_id": target, "question": question, "preannounce": False},
             blocking=True, return_response=True)
     parsed = parse_reply(result.get("sentence")) if isinstance(result, dict) else None
-    if not parsed:
+    if not parsed or expected_config != revision(entry.options):
         return "submitted"
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled") or not entry.options.get("proactive_conversation_enabled"):
         return "submitted"
@@ -68,6 +70,7 @@ async def deliver(hass, entry, task, registry=None):
     """Return submission status, not proof that a human received a message."""
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
         return "delivery_blocked"
+    expected_config = revision(entry.options)
     recipients = recipient_ids(entry.options)
     recipient = task.get("recipient")
     if recipient not in recipients or hass.states.get(recipient) is None:
@@ -87,7 +90,10 @@ async def deliver(hass, entry, task, registry=None):
             and hass.services.has_service("assist_satellite", service)):
         submitted = False
         for target in normalize_satellites(entry.options.get("proactive_satellites", [])):
-            if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled") or not voice_allowed(datetime.now(tz), entry.options.get("proactive_voice_start", DEFAULT_START), entry.options.get("proactive_voice_end", DEFAULT_END)):
+            if (expected_config != revision(entry.options)
+                    or not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled")
+                    or not voice_allowed(datetime.now(tz), entry.options.get("proactive_voice_start", DEFAULT_START), entry.options.get("proactive_voice_end", DEFAULT_END))
+                    or getattr(hass.states.get(recipient), "state", None) != "home"):
                 break
             state = hass.states.get(target)
             if state is None or state.state != "idle" or not int(state.attributes.get("supported_features", 0)) & int(feature):
@@ -105,7 +111,7 @@ async def deliver(hass, entry, task, registry=None):
                 break
         if submitted:
             return "submitted"
-    if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
+    if expected_config != revision(entry.options) or not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
         return "delivery_blocked"
     target = recipient_ids(entry.options).get(recipient)
     state = hass.states.get(target) if target else None
