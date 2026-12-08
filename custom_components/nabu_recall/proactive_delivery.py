@@ -1,10 +1,14 @@
 """Native delivery adapter. No automatic replay of uncertain dispatches."""
 import asyncio
+import logging
 from zoneinfo import ZoneInfo
 from datetime import datetime
 from homeassistant.components.assist_satellite import AssistSatelliteEntityFeature
 from .proactive_people import recipient_ids, display_name, normalize_satellites
 from .proactive_voice_policy import voice_allowed, DEFAULT_START, DEFAULT_END
+from .proactive_reply import parse_reply, MAX_SNOOZES
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def format_message(task, profile, tz):
@@ -20,7 +24,47 @@ def format_message(task, profile, tz):
     return message
 
 
-async def deliver(hass, entry, task):
+async def ask_for_reply(hass, entry, task, registry, target, message, tz):
+    """The native response belongs to this exact service call, not another conversation."""
+    can_snooze = task["trigger"]["type"] != "travel" and task.get("snooze_count", 0) < MAX_SNOOZES
+    question = message + " Nyugtázáshoz mondd, hogy rendben."
+    if can_snooze:
+        question += " Vagy kérj újabb jelzést, például: szólj újra húsz perc múlva."
+    async with asyncio.timeout(60):
+        result = await hass.services.async_call("assist_satellite", "ask_question",
+            {"entity_id": target, "question": question, "preannounce": False},
+            blocking=True, return_response=True)
+    parsed = parse_reply(result.get("sentence")) if isinstance(result, dict) else None
+    if not parsed:
+        return "submitted"
+    if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled") or not entry.options.get("proactive_conversation_enabled"):
+        return "submitted"
+    if task["recipient"] not in recipient_ids(entry.options) or target not in entry.options.get("proactive_satellites", []):
+        return "submitted"
+    operation, minutes = parsed
+    if operation == "snooze" and not can_snooze:
+        return "submitted"
+    if not await registry.respond(task["id"], task["delivery_started_at"], operation, minutes):
+        return "submitted"
+    feedback = "Rendben, nyugtáztam." if operation == "acknowledge" else f"Rendben, {minutes} perc múlva újra szólok."
+    # Feedback is optional; never undo an already persisted response or retry it.
+    try:
+        state = hass.states.get(target)
+        if (entry.options.get("proactive_enabled") and entry.options.get("proactive_delivery_enabled")
+                and target in entry.options.get("proactive_satellites", [])
+                and state is not None and state.state == "idle"
+                and int(state.attributes.get("supported_features", 0)) & int(AssistSatelliteEntityFeature.ANNOUNCE)
+                and voice_allowed(datetime.now(tz), entry.options.get("proactive_voice_start", DEFAULT_START), entry.options.get("proactive_voice_end", DEFAULT_END))
+                and hass.services.has_service("assist_satellite", "announce")):
+            async with asyncio.timeout(15):
+                await hass.services.async_call("assist_satellite", "announce",
+                    {"entity_id": target, "message": feedback, "preannounce": False}, blocking=True)
+    except Exception:
+        _LOGGER.debug("Nabu Recall response feedback unavailable")
+    return "submitted"
+
+
+async def deliver(hass, entry, task, registry=None):
     """Return submission status, not proof that a human received a message."""
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
         return "delivery_blocked"
@@ -34,7 +78,8 @@ async def deliver(hass, entry, task):
     message = format_message(task, profile, tz)
     person = hass.states.get(recipient)
     conversation = task.get("start_conversation") is True
-    service = "start_conversation" if conversation else "announce"
+    ask = conversation and registry is not None and hass.services.has_service("assist_satellite", "ask_question")
+    service = "ask_question" if ask else ("start_conversation" if conversation else "announce")
     feature = AssistSatelliteEntityFeature.START_CONVERSATION if conversation else AssistSatelliteEntityFeature.ANNOUNCE
     if (task.get("allow_shared_voice") is True and person is not None
             and person.state == "home" and voice_allowed(now, entry.options.get("proactive_voice_start", DEFAULT_START), entry.options.get("proactive_voice_end", DEFAULT_END))
@@ -47,6 +92,8 @@ async def deliver(hass, entry, task):
             state = hass.states.get(target)
             if state is None or state.state != "idle" or not int(state.attributes.get("supported_features", 0)) & int(feature):
                 continue
+            if ask:
+                return await ask_for_reply(hass, entry, task, registry, target, message, tz)
             data = {"entity_id": target, "preannounce": False,
                     ("start_message" if conversation else "message"): message}
             if conversation:
