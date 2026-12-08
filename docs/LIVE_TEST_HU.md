@@ -23,6 +23,8 @@ Kapcsold be a proaktív működést, a tényleges kézbesítés maradjon kikapcs
 |---|---|---|
 | B1 | Emlékeztesd a tesztcímzettet öt perc múlva a tesztfeladatra | Tesztfeladat, kézbesítés nélkül; tároló/APP ellenőrzés |
 | B2 | Emlékeztető címzett vagy időpont nélkül | Pontosítás, addig nincs mentés |
+| B2a | Pontosításra ismeretlen név, majd létező Person neve vagy beállított HA-alias | Ismeretlen névnél újabb kérdés, nincs natív schedule_command; érvényes névnél kizárólag Recall feladat |
+| B2b | Pontosításra más kérés, mégsem, illetve 120 másodperc után válasz | Függő kérés nem esik át a normál ügynökre; nincs natív ütemezés. Lezárás után önálló Timer működik |
 | B3 | Teszt emlékeztető után normál lámpa-/Timer-parancs ugyanabban a beszélgetésben | Normál eszközlista visszaáll; nem módosul a feladat |
 | B4 | Listázás, módosítás, törlés | Csak kiválasztott tesztfeladat módosul |
 | B5 | Állapotváltozáshoz kötött teszt helper | Csak tényleges célállapot-váltás aktivál; nincs kézbesítés |

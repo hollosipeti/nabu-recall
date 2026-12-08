@@ -75,3 +75,22 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.call(self.args)).error)
         self.assertTrue((await self.call(self.args)).error)
         self.registry.create.assert_awaited_once()
+
+
+    async def test_resolved_recipient_cannot_be_substituted(self):
+        self.turn["resolved_recipient"] = "person.test"
+        self.entry.options["proactive_recipients"]["person.other"] = ""
+        self.assertTrue((await self.call(dict(self.args, recipient="person.other"))).error)
+        self.registry.create.assert_not_awaited()
+
+    async def test_resolved_recipient_preserved_when_model_omits_it(self):
+        self.turn["resolved_recipient"] = "person.test"
+        args = dict(self.args)
+        del args["recipient"]
+        self.assertFalse((await self.call(args)).error)
+        self.assertEqual(self.registry.create.call_args.kwargs["recipient"], "person.test")
+
+    async def test_resolved_recipient_not_asked_again(self):
+        self.turn["resolved_recipient"] = "person.test"
+        self.assertTrue((await self.call({"operation":"clarify", "missing":"recipient"})).error)
+        self.registry.create.assert_not_awaited()

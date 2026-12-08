@@ -46,7 +46,7 @@ exit 1
     def fixture(self, branch="alpha-4.0.0"):
         with zipfile.ZipFile(self.archive, "w") as archive:
             prefix = f"nabu-recall-{branch}/custom_components/nabu_recall/"
-            archive.writestr(prefix + "manifest.json", json.dumps({"domain":"nabu_recall","version":"4.0.0-alpha.22"}))
+            archive.writestr(prefix + "manifest.json", json.dumps({"domain":"nabu_recall","version":"4.0.0-alpha.23"}))
             archive.writestr(prefix + "new.py", "new")
 
     def run_install(self, *args):
