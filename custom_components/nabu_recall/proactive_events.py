@@ -142,12 +142,15 @@ class EventManager:
             try:
                 if self._closed or dispatch_config != revision(self.entry.options):
                     status = "delivery_blocked"
-                elif task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
-                    status = "delivery_blocked"
-                elif task["trigger"].get("calendar") and not await revalidate_calendar(self.hass, self.entry, task["trigger"]):
-                    status = "delivery_blocked"
-                elif task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
-                    status = "delivery_blocked"
+                elif task["trigger"]["type"] == "travel":
+                    valid = self._travel_dispatch_valid(task, expected_config)
+                    if valid and task["trigger"].get("calendar"):
+                        valid = await revalidate_calendar(self.hass, self.entry, task["trigger"])
+                        valid = valid and self._travel_dispatch_valid(task, expected_config)
+                    if valid and not self._closed:
+                        status = await deliver(self.hass, self.entry, task, self.registry)
+                    else:
+                        status = "delivery_blocked"
                 else:
                     status = await deliver(self.hass, self.entry, task, self.registry)
             except Exception:
