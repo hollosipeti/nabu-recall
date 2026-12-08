@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_intent import reminder_turn
-from .proactive_store import normalize_trigger
+from .proactive_store import normalize_trigger, task_revision
 from .proactive_people import recipient_ids, display_name
 from .proactive_confirmation import prepare, CHANNELS, validate_fixed_trip
 from .proactive_travel_task import build_travel_trigger
@@ -55,8 +55,11 @@ class ReminderTool(Tool):
 
     async def async_call(self, hass, tool_input, llm_context):
         turn = reminder_turn.get()
-        if not turn or turn["entry_id"] != self.entry.entry_id or not self.entry.options.get("proactive_enabled", False):
+        if not turn or not turn.get("active") or turn["entry_id"] != self.entry.entry_id or not self.entry.options.get("proactive_enabled", False):
             return ToolResult(data={"error": "A proaktív tesztüzem nem elérhető."}, error=True)
+        if turn.get("busy"):
+            return ToolResult(data={"error": "Egyszerre csak egy feladatművelet engedélyezett."}, error=True)
+        turn["busy"] = True
         try:
             values = self.parameters(tool_input.tool_args)
             op = values["operation"]
@@ -75,8 +78,10 @@ class ReminderTool(Tool):
                 turn["question"] = question
                 return ToolResult(data={"question": question, "saved": False})
             if op == "list":
+                if turn["operation"] not in ("list", "update", "delete") or turn.get("attempted"):
+                    raise ValueError("A listázás ebben a körben nem engedélyezett.")
                 tasks = [task for task in await registry.list_tasks() if not task.get("deliver_enabled")]
-                turn["listed"] = {task["id"] for task in tasks}
+                turn["listed"] = {task["id"]: task_revision(task) for task in tasks}
                 if turn["operation"] == "list":
                     turn["verified"] = True
                 return ToolResult(data={"tasks": tasks, "delivery_enabled": False})
@@ -111,6 +116,8 @@ class ReminderTool(Tool):
                 else:
                     raise ValueError("Egyértelmű időpont vagy entitásállapot szükséges.")
                 message = values.get("message", "")
+            if not turn.get("active") or not self.entry.options.get("proactive_enabled"):
+                raise ValueError("A feladatkérés már nem aktív.")
             if turn.get("question"):
                 raise ValueError("Várd meg a felhasználó pontosítását.")
             if op == "create":
@@ -127,10 +134,10 @@ class ReminderTool(Tool):
                 task_id = await registry.create(message, trigger, recipient=recipient)
             elif op == "update":
                 turn["attempted"] = True
-                await registry.update(task_id, message, trigger)
+                await registry.update(task_id, message, trigger, expected_revision=turn["listed"][task_id])
             else:
                 turn["attempted"] = True
-                await registry.delete(task_id)
+                await registry.delete(task_id, expected_revision=turn["listed"][task_id])
             turn["verified"] = True
             return ToolResult(data={"id": task_id, "status": "deleted" if op == "delete" else "pending",
                                     "delivery_enabled": False})
@@ -139,6 +146,8 @@ class ReminderTool(Tool):
         except Exception:
             _LOGGER.warning("Nabu Recall proactive operation not verified")
             return ToolResult(data={"error": "A proaktív művelet nem igazolt."}, error=True)
+        finally:
+            turn["busy"] = False
 
 
 def reminder_tools(hass, entry):
