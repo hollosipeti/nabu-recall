@@ -93,3 +93,47 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
             await self.manager._deliver_once("test", self.rev)
             dispatch.assert_not_awaited()
         self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+
+
+    async def test_calendar_changed_before_dispatch(self):
+        self.task["trigger"]["calendar"] = {"entity_id": "calendar.test"}
+        with patch.object(events, "revalidate_calendar", AsyncMock(return_value=False)) as check, patch.object(events, "deliver", AsyncMock()) as dispatch:
+            await self.manager._deliver_once("test", self.rev)
+            check.assert_awaited_once()
+            dispatch.assert_not_awaited()
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+
+    async def test_far_calendar_hint_no_waze(self):
+        trigger = {"type": "travel", "arrival_at": (self.now + timedelta(days=2)).isoformat(),
+                   "calendar": {"entity_id": "calendar.test"}}
+        self.registry.list_tasks = AsyncMock(return_value=[{"id": "test", "status": "pending", "trigger": trigger}])
+        self.registry.mark_triggered = AsyncMock(return_value=True)
+        with patch.object(events, "revalidate_calendar", AsyncMock(return_value=True)) as check, patch.object(events, "evaluate_travel", AsyncMock()) as quote, patch.object(self.manager, "_subscribe_travel") as subscribe:
+            await self.manager._travel_check("test", trigger)
+            check.assert_awaited_once()
+            quote.assert_not_awaited()
+            subscribe.assert_called_once()
+
+    async def test_far_calendar_hint_missing_event(self):
+        trigger = {"type": "travel", "arrival_at": (self.now + timedelta(days=2)).isoformat(),
+                   "calendar": {"entity_id": "calendar.test"}}
+        self.registry.list_tasks = AsyncMock(return_value=[{"id": "test", "status": "pending", "trigger": trigger}])
+        self.registry.mark_triggered = AsyncMock(return_value=True)
+        with patch.object(events, "revalidate_calendar", AsyncMock(return_value=False)), patch.object(events, "evaluate_travel", AsyncMock()) as quote:
+            await self.manager._travel_check("test", trigger)
+            quote.assert_not_awaited()
+        self.registry.mark_triggered.assert_awaited_once_with("test", trigger, "needs_review", None)
+
+    def test_calendar_hint_scoped_and_debounced(self):
+        trigger = {"type": "travel", "arrival_at": (self.now + timedelta(days=2)).isoformat(),
+                   "calendar": {"entity_id": "calendar.test"}}
+        cancel = Mock()
+        self.manager._subscriptions["test"] = (trigger, cancel)
+        event = SimpleNamespace(data={"entity_id": "calendar.test", "old_state": None,
+                                      "new_state": SimpleNamespace(state="off", attributes={})})
+        with patch.object(self.manager, "_subscribe_travel") as subscribe:
+            self.manager._calendar_changed(event)
+            self.manager._subscriptions["test"] = (trigger, cancel)
+            self.manager._calendar_changed(event)
+            subscribe.assert_called_once()
+        cancel.assert_called_once()
