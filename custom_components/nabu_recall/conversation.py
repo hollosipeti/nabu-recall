@@ -437,7 +437,7 @@ class RecallAgent(ConversationEntity):
         result_id = key[0] if key else user_input.conversation_id or ""
         continue_conversation = False
         if self.entry.options.get("proactive_enabled", False):
-            turn = {"entry_id": self.entry.entry_id, "operation": operation}
+            turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
             turn["travel_requested"] = travel_request(original)
             token = reminder_turn.set(turn)
@@ -483,6 +483,7 @@ class RecallAgent(ConversationEntity):
                 spoken = "A proaktív művelet eredménye nem ellenőrizhető."
                 _LOGGER.warning("Nabu Recall reminder turn failed")
             finally:
+                turn["active"] = False
                 reminder_turn.reset(token)
         response.async_set_speech(spoken)
         return conversation.ConversationResult(response=response,
