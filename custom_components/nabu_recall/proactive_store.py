@@ -1,5 +1,7 @@
 """Opt-in proactive task registry. No listeners, AI calls or delivery."""
 import asyncio
+import hashlib
+import json
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -9,6 +11,13 @@ from .proactive_reply import MAX_SNOOZES, MAX_MINUTES
 from copy import deepcopy
 
 MAX_TASKS = 500
+
+
+def task_revision(task):
+    return hashlib.sha256(json.dumps(task, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
+TERMINAL = frozenset({'submitted', 'acknowledged', 'expired', 'needs_review', 'delivery_unknown', 'delivery_blocked', 'cancelled'})
 
 
 def normalize_trigger(trigger):
@@ -61,6 +70,66 @@ class TaskRegistry:
         async with self._lock:
             tasks = await self._load()
             return deepcopy(list(tasks.values()))
+
+    async def admin_page(self, status="all", offset=0):
+        """Read even when disabled; bounded response over the local APP channel."""
+        if status not in {"all", "pending", "delivering", "triggered", *TERMINAL}:
+            raise ValueError("Invalid status")
+        if type(offset) is not int or not 0 <= offset < MAX_TASKS:
+            raise ValueError("Invalid offset")
+        async with self._lock:
+            tasks = await self._load()
+            ordered = sorted((t for t in tasks.values() if status == "all" or t["status"] == status),
+                             key=lambda t: (t["created_at"], t["id"]), reverse=True)
+            page = []
+            for task in ordered[offset:offset+10]:
+                row = {key: deepcopy(task[key]) for key in ("id", "message", "recipient", "trigger", "status",
+                       "created_at", "deliver_enabled", "allow_shared_voice", "start_conversation",
+                       "snooze_count", "last_snoozed_at", "acknowledged_at", "delivery_finished_at") if key in task}
+                row["revision"] = task_revision(task)
+                page.append(row)
+            return {"tasks": page, "total": len(ordered), "offset": offset, "status": status, "limit": 10}
+
+    async def admin_change(self, task_id, expected_revision, operation, message=None, at=None):
+        """Revision check and mutation occur inside the same registry lock."""
+        if operation not in ("edit", "cancel", "delete", "acknowledge"):
+            raise ValueError("Invalid operation")
+        async with self._lock:
+            tasks = dict(await self._load())
+            task = tasks.get(task_id)
+            if task is None or task_revision(task) != expected_revision:
+                raise RuntimeError("Task changed; reload")
+            status = task["status"]
+            now = datetime.now(timezone.utc)
+            if operation == "edit":
+                self._require_enabled()
+                if status != "pending" or not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
+                    raise ValueError("Only pending tasks can be edited")
+                updated = dict(task, message=message.strip())
+                if at is not None:
+                    if task["trigger"]["type"] != "time":
+                        raise ValueError("Only fixed-time reminders can be rescheduled here")
+                    trigger = normalize_trigger({"type": "time", "at": at})
+                    if datetime.fromisoformat(trigger["at"]) <= now:
+                        raise ValueError("Future time required")
+                    updated["trigger"] = trigger
+                tasks[task_id] = updated
+            elif operation == "cancel":
+                if status not in ("pending", "triggered"):
+                    raise ValueError("Only waiting tasks can be cancelled")
+                tasks[task_id] = dict(task, status="cancelled", resolved_at=now.isoformat())
+            elif operation == "acknowledge":
+                if status != "submitted":
+                    raise ValueError("Only submitted reminders can be acknowledged")
+                tasks[task_id] = dict(task, status="acknowledged", acknowledged_at=now.isoformat())
+            else:
+                if status not in TERMINAL:
+                    raise ValueError("Cancel waiting tasks first; active delivery cannot be deleted")
+                del tasks[task_id]
+            await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
+            return {"id": task_id, "status": tasks[task_id]["status"] if task_id in tasks else "deleted"}
 
     async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False):
         self._require_enabled()
