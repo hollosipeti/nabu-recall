@@ -39,7 +39,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
                      "travel_plan": {"estimated_at": self.now.isoformat()}}
         self.entry = SimpleNamespace(options={"proactive_enabled": True, "proactive_delivery_enabled": True,
                                               "proactive_waze_enabled": True})
-        self.registry = SimpleNamespace(claim_delivery=AsyncMock(return_value=self.task), finish_delivery=AsyncMock())
+        self.registry = SimpleNamespace(claim_delivery=AsyncMock(return_value=self.task), finish_delivery=AsyncMock(), block_unclaimed=AsyncMock())
         self.manager = events.EventManager(SimpleNamespace(), self.entry, self.registry)
         self.rev = events.revision(self.entry.options)
 
@@ -76,3 +76,20 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
         await self.manager.close()
         self.assertTrue(job.cancelled())
         self.assertTrue(self.manager._closed)
+
+
+    async def test_disabled_delivery_closes_unclaimed_task(self):
+        self.entry.options["proactive_delivery_enabled"] = False
+        await self.manager._deliver_once("test", self.rev)
+        self.registry.claim_delivery.assert_not_awaited()
+        self.registry.block_unclaimed.assert_awaited_once_with("test")
+
+    async def test_config_changed_during_claim(self):
+        async def claim(task_id):
+            self.entry.options["proactive_delivery_enabled"] = False
+            return self.task
+        self.registry.claim_delivery.side_effect = claim
+        with patch.object(events, "deliver", AsyncMock()) as dispatch:
+            await self.manager._deliver_once("test", self.rev)
+            dispatch.assert_not_awaited()
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
