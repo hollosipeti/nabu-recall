@@ -148,3 +148,72 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(OSError):
             await registry.respond(task["id"], task["delivery_started_at"], "acknowledge")
         self.assertEqual((await registry.list_tasks())[0]["status"], "delivering")
+
+
+    async def test_admin_page_and_cancel_while_disabled(self):
+        store = MemoryStorage()
+        registry = TaskRegistry(store, True)
+        task_id = await registry.create("Test", TRIGGER)
+        registry = TaskRegistry(store, False)
+        page = await registry.admin_page("pending", time_zone="Europe/Budapest")
+        task, = page["tasks"]
+        self.assertIn("18:00 +0100", task["local_time"])
+        result = await registry.admin_change(task_id, task["revision"], "cancel")
+        self.assertEqual(result["status"], "cancelled")
+        current, = (await registry.admin_page("cancelled"))["tasks"]
+        with self.assertRaises(RuntimeError):
+            await registry.admin_change(task_id, task["revision"], "delete")
+        await registry.admin_change(task_id, current["revision"], "delete")
+        self.assertEqual((await registry.admin_page())["total"], 0)
+
+    async def test_admin_edit_reschedule_conflict(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        task_id = await registry.create("Test", TRIGGER, recipient="person.test", deliver_enabled=True)
+        task, = (await registry.admin_page())["tasks"]
+        await registry.admin_change(task_id, task["revision"], "edit", "Changed", "2099-01-01T10:00:00+01:00")
+        current, = await registry.list_tasks()
+        self.assertEqual(current["message"], "Changed")
+        self.assertEqual(current["trigger"]["at"], "2099-01-01T09:00:00+00:00")
+        self.assertTrue(current["deliver_enabled"])
+        self.assertEqual(current["recipient"], "person.test")
+        self.assertFalse(await registry.mark_triggered(task_id, task["trigger"]))
+        with self.assertRaises(RuntimeError):
+            await registry.admin_change(task_id, task["revision"], "cancel")
+
+    async def test_admin_cannot_interrupt_active_delivery(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        task = await self._claimed(registry)
+        row, = (await registry.admin_page())["tasks"]
+        for operation in ("cancel", "delete", "acknowledge", "edit"):
+            with self.assertRaises(ValueError):
+                await registry.admin_change(task["id"], row["revision"], operation, "Test")
+        await registry.finish_delivery(task["id"], "submitted")
+        row, = (await registry.admin_page())["tasks"]
+        result = await registry.admin_change(task["id"], row["revision"], "acknowledge")
+        self.assertEqual(result["status"], "acknowledged")
+
+    async def test_admin_cancel_triggered_prevents_claim(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        task_id = await registry.create("Test", TRIGGER, recipient="person.test", deliver_enabled=True)
+        row, = (await registry.admin_page())["tasks"]
+        await registry.mark_triggered(task_id, row["trigger"])
+        row, = (await registry.admin_page())["tasks"]
+        await registry.admin_change(task_id, row["revision"], "cancel")
+        self.assertIsNone(await registry.claim_delivery(task_id))
+
+    async def test_admin_pagination(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        for i in range(13):
+            await registry.create(str(i), TRIGGER)
+        first = await registry.admin_page("all", 0)
+        second = await registry.admin_page("all", 10)
+        self.assertEqual(first["total"], 13)
+        self.assertEqual(len(first["tasks"]), 10)
+        self.assertEqual(len(second["tasks"]), 3)
+        self.assertFalse({t["id"] for t in first["tasks"]} & {t["id"] for t in second["tasks"]})
+
+    def test_local_time_dst(self):
+        self.assertEqual(module.local_time_to_iso("2027-01-01T18:00", "Europe/Budapest"), "2027-01-01T17:00:00+00:00")
+        for value in ("2027-03-28T02:30", "2027-10-31T02:30", "2027-01-01T18:00+01:00"):
+            with self.assertRaises(ValueError):
+                module.local_time_to_iso(value, "Europe/Budapest")
