@@ -9,7 +9,7 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
-from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request
+from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request, timer_control_request
 from .proactive_draft import Drafts, session_key, is_cancel
 from .proactive_confirmation import is_confirmation, describe, commit
 from .proactive_people import recipient_ids, display_name
@@ -288,7 +288,7 @@ class RecallAgent(ConversationEntity):
             r"emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|"
             r"tárold\s+el|rögzítsd)\b",
             user_input.text, re.IGNORECASE)
-        if memory_command and not calendar_action(user_input.text):
+        if memory_command and not calendar_action(user_input.text) and not timer_control_request(user_input.text):
             # Only forward an explicitly separate question; never replay the memory command.
             tail = re.search(r"(?:[,;.]\s*|\s+és\s+)(?:és\s+)?(?:mondd meg,?\s+)?((?:mikor|meddig|hol|mennyi|mi|milyen|hány)\b.+)$", user_input.text, re.I)
             followup = tail.group(1).strip() if tail else ""
@@ -350,7 +350,7 @@ class RecallAgent(ConversationEntity):
             recall_chat = None
         candidates = history_candidates(recall_chat)
         try:
-            memory = await bridge.recall(user_input.text, active_history=candidates)
+            memory = "" if timer_control_request(user_input.text) else await bridge.recall(user_input.text, active_history=candidates)
         except Exception:
             memory = ""
             _LOGGER.warning("Nabu Recall lookup unavailable; original agent continues")
