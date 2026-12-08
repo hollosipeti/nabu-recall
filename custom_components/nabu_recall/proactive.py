@@ -19,7 +19,7 @@ def setup_registry(hass, entry):
         return registries[entry.entry_id]
     manager = None
     publisher = None
-    channel = ConfigChannel(hass, entry)
+    channel = None
 
     def changed():
         manager.changed()
@@ -31,6 +31,7 @@ def setup_registry(hass, entry):
         enabled=lambda: entry.options.get("proactive_enabled", False) is True,
         on_change=changed,
     )
+    channel = ConfigChannel(hass, entry, registry)
     manager = EventManager(hass, entry, registry)
     publisher = SnapshotPublisher(hass, entry, registry)
     hass.data[DOMAIN].setdefault(SNAPSHOT_KEY, {})[entry.entry_id] = publisher
