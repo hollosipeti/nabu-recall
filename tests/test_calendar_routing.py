@@ -47,7 +47,7 @@ class CalendarRoutingTests(unittest.TestCase):
                 if expected: self.assertIsNone(operation_kind(phrase))
     def test_calendar_not_intercepted_by_ha_memory_branch(self):
         source=(ROOT/"custom_components/nabu_recall/conversation.py").read_text()
-        self.assertIn("if memory_command and not calendar_action(user_input.text):",source)
+        self.assertIn("if memory_command and not calendar_action(user_input.text) and not timer_control_request(user_input.text):",source)
     def test_not_reclassified_as_durable_learning(self):
         source=(ROOT/"nabu_recall/ai.py").read_text()
         self.assertIn("calendar event creation requests are not durable memories",source)
