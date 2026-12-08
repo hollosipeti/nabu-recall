@@ -78,6 +78,13 @@ def recipient_names(hass, options):
 
 def resolve_recipient(text, names):
     """Accept an exact configured name/alias, including common Hungarian suffixes."""
+    if not isinstance(text, str):
+        return None
+    if text in names:
+        return text
+    # An explicit entity ID must never fall back to another person's alias.
+    if PERSON.fullmatch(text):
+        return None
     answer = " ".join(text.casefold().strip(" !?.").split())
     answer = re.sub(r"^pontosítás[:,]?\s+", "", answer)
     matches = set()

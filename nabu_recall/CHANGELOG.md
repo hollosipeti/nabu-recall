@@ -1,3 +1,11 @@
+## 4.0.0-alpha.25 — Egységes címzettfeloldás
+
+- Alpha.24 élő tesztben a helyes állapotfeltétel mellett az AI a címzett nevét adta át Person ID helyett. A meglévő pontos név/alias feloldó a feladatkezelő bemenetén is használható, idő-, állapot- és utazásvezérelt létrehozásnál.
+- Hiányzó, nem konfigurált vagy kétértelmű címzettnél érvényes idő/állapotfeltétel esetén folytatható visszakérdezés, nincs mentés. A már igazolt idő/állapotfeltétel a meglévő rövid életű piszkozatban megmarad, mentés előtt ismét ellenőrzendő. Utazási címzett pontosítása a naptár/útvonal lekérdezése előtt történik.
+- A piszkozat nem örökíthető át új önálló kérésbe, és a pontosított címzett vagy igazolt feltétel nem cserélhető le önkényesen. Éles kézbesítéshez továbbra is külön jóváhagyás szükséges.
+- Általános sikertelen, lezárt műveletnél a teljes kérés megismétlését kérjük, nem kötött párbeszéd nélküli pontosítást. Nincs új adatbázis, háttérfolyamat, eszközvezérlési jogosultság vagy API-hívás a normál útvonalon.
+- Alpha.24 CI: 607/607, Docker/import sikeres. Alpha.25 teljes CI és élő teszt külön ellenőrzendő.
+
 ## 4.0.0-alpha.24 — Eseményvezérelt emlékeztetők és párbeszédváltás
 
 - Alpha.23 élő hangteszt: az állapotfeltétel ismételt időpontkérdést váltott ki, majd az önálló listázást a nyitott létrehozási piszkozat elnyelte. Az új, egyértelmű Recall-emlékeztető művelet a régi piszkozatot lezárja, a korábbi címzettet és jóváhagyást nem örökli.

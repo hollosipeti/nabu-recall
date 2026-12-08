@@ -76,3 +76,11 @@ Csak saját tesztcímzett, rögzített cím vagy zóna, elkülönített tesztnap
 A 3.4.0 és a 4.0 ugyanazon modell, STT/TTS pipeline, azonos mesterséges adatok, kérdések és hasonló terhelés mellett mérendő. Legalább 20 ismétlés kategóriánként ajánlott. A HA/APP log NR_PERF és NR_USAGE sorai a meglévő qa/perf_summary.py eszközzel összegezhetők (lásd qa/README.md). Az Assist teljes beszédidejét külön mérd; a szakasznapló nem tartalmazza teljesen az STT/TTS-t. Mérd az üresjárati CPU/memória, API-hívásszám, medián/p95 és tanulási áteresztőképesség változását. Nyers napló megosztása előtt töröld a személyes adatokat és titkokat.
 
 Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és nincs igazolt regresszió: szükséges, de nem önmagában elégséges kiadási feltétel. A hibás eseteket reprodukálni, javítani és újratesztelni kell. Az éles main frissítéshez tulajdonosi jóváhagyás szükséges.
+
+
+### Alpha.25 címzett-regresszió
+
+- Állapotvezérelt kérés névvel vagy aliasszal: pontos Person ID, nincs időpontkérdés.
+- Hiányzó, nem konfigurált vagy kétértelmű címzett érvényes idő/állapotfeltétellel: valódi folytatható visszakérdezés, addig nincs mentés. A már igazolt feltétel megmarad, mentés előtt újra ellenőrizve.
+- Érvényes pontosítás után csak egy feladat keletkezik. A régi feltétel nem szivárog át egy új önálló kérésbe.
+- Kézbesítés kikapcsolva marad; naptár- és natív ütemezőhívás nincs az állapotvezérelt emlékeztető pontosítása alatt.

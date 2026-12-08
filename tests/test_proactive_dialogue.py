@@ -181,3 +181,19 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.turn("Milyen emlékeztetőim vannak?", user="other"), "direct")
         self.agent._process_reminder.assert_not_awaited()
         self.assertIsNotNone(self.cache.take(self.key))
+
+
+    async def test_retained_trigger_survives_unknown_name_then_valid_answer(self):
+        trigger = {"type":"state", "entity_id":"light.test", "to":"on"}
+        self.cache.put(self.key, "create", "Kit emlékeztessek?", "Emlékeztesd, ha a lámpa felkapcsol.", trigger=trigger)
+        self.assertEqual(await self.turn("Unknown"), "direct")
+        self.assertEqual(await self.turn("Peti"), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.kwargs["draft"]["trigger"], trigger)
+        self.assertEqual(self.agent._process_reminder.call_args.kwargs["resolved_recipient"], "person.one")
+
+    async def test_retained_trigger_is_not_inherited_by_fresh_request(self):
+        self.cache.put(self.key, "create", "Kit emlékeztessek?", "Emlékeztesd, ha a lámpa felkapcsol.",
+                       trigger={"type":"state", "entity_id":"light.test", "to":"on"})
+        self.assertEqual(await self.turn("Emlékeztesd Annát holnap a tesztre."), "isolated")
+        self.assertNotIn("draft", self.agent._process_reminder.call_args.kwargs)
+        self.assertIsNone(self.cache.take(self.key))

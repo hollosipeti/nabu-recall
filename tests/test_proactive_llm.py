@@ -39,7 +39,8 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.module.reminder_turn.reset, token)
         self.entry = SimpleNamespace(entry_id="test", options={"proactive_enabled": True, "proactive_recipients": {"person.test": ""}})
         self.registry = SimpleNamespace(create=AsyncMock(return_value="task"), list_tasks=AsyncMock(return_value=[]))
-        self.hass = SimpleNamespace(data={"nabu_recall": {"proactive_registries": {"test": self.registry}}})
+        self.hass = SimpleNamespace(data={"nabu_recall": {"proactive_registries": {"test": self.registry}}},
+            states={"person.test": SimpleNamespace(attributes={"friendly_name":"Test Parent"})})
         self.tool = self.module.ReminderTool(self.entry)
         self.args = {"operation": "create", "message": "Test", "recipient": "person.test", "at": "2099-01-01T10:00:00+00:00"}
 
@@ -80,6 +81,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_resolved_recipient_cannot_be_substituted(self):
         self.turn["resolved_recipient"] = "person.test"
         self.entry.options["proactive_recipients"]["person.other"] = ""
+        self.hass.states["person.other"] = SimpleNamespace(attributes={"friendly_name":"Other"})
         self.assertTrue((await self.call(dict(self.args, recipient="person.other"))).error)
         self.registry.create.assert_not_awaited()
 
@@ -106,7 +108,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         patcher = patch.dict(sys.modules, {module.__name__:module})
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.hass.states = {eid:SimpleNamespace(state="off") for eid in module.async_get_exposed_entities.return_value}
+        self.hass.states.update({eid:SimpleNamespace(state="off") for eid in module.async_get_exposed_entities.return_value})
         self.hass.states["light.hidden"] = SimpleNamespace(state="off")
         self.discovery = self.module.ReminderEntityTool(self.entry)
         return module.async_get_exposed_entities
@@ -187,3 +189,158 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result.error)
         self.assertEqual(result.data["question"], "Melyik eszköz állapotváltozásakor emlékeztesselek?")
         self.registry.create.assert_not_awaited()
+
+
+    async def test_configured_name_creates_state_reminder(self):
+        self.discovery_fixture()
+        self.hass.states["person.test"].attributes["friendly_name"] = "Parent"
+        await self.discover({"area":"Garage", "domain":"light"})
+        self.assertFalse((await self.call(dict(self.state_args(), recipient="Parent"))).error)
+        self.registry.create.assert_awaited_once_with("Test",
+            {"type":"state", "entity_id":"light.test_garage", "to":"on"}, recipient="person.test")
+
+    async def test_unknown_recipient_continues_with_verified_trigger(self):
+        self.discovery_fixture()
+        await self.discover({"area":"Garage", "domain":"light"})
+        result = await self.call(dict(self.state_args(), recipient="Unknown"))
+        self.assertFalse(result.error)
+        self.assertEqual(result.data, {"question":"Kit emlékeztessek?", "saved":False})
+        self.registry.create.assert_not_awaited()
+        trigger = self.turn["retained_trigger"]
+        self.assertEqual(trigger, {"type":"state", "entity_id":"light.test_garage", "to":"on"})
+        self.turn.clear()
+        self.turn.update(entry_id="test", operation="create", active=True,
+                         resolved_recipient="person.test", retained_trigger=trigger)
+        result = await self.call({"operation":"create", "message":"Test", "recipient":"Test Parent"})
+        self.assertFalse(result.error)
+        self.registry.create.assert_awaited_once_with("Test", trigger, recipient="person.test")
+
+    async def test_ambiguous_recipient_clarifies_without_write(self):
+        self.entry.options["proactive_recipients"]["person.other"] = ""
+        self.hass.states["person.other"] = SimpleNamespace(attributes={"friendly_name":"Test Parent"})
+        result = await self.call(dict(self.args, recipient="Test Parent"))
+        self.assertFalse(result.error)
+        self.assertFalse(result.data["saved"])
+        self.assertEqual(self.turn["question"], "Kit emlékeztessek?")
+        self.registry.create.assert_not_awaited()
+
+    async def test_unconfigured_or_removed_person_never_creates(self):
+        for person in ("person.unknown", "person.test"):
+            self.hass.states.pop("person.test", None)
+            self.turn.pop("question", None)
+            result = await self.call(dict(self.args, recipient=person))
+            self.assertFalse(result.error)
+            self.assertFalse(result.data["saved"])
+        self.registry.create.assert_not_awaited()
+
+    async def test_retained_state_cannot_change_or_bypass_exposure(self):
+        self.discovery_fixture()
+        self.turn["retained_trigger"] = {"type":"state", "entity_id":"light.test_garage", "to":"on"}
+        self.assertTrue((await self.call(self.state_args("light.test_kitchen"))).error)
+        self.assertTrue((await self.call(dict(self.state_args(), to="off"))).error)
+        self.assertTrue((await self.call(self.args)).error)
+        with patch.object(self.module, "async_should_expose", return_value=False):
+            self.assertTrue((await self.call(self.state_args())).error)
+        self.registry.create.assert_not_awaited()
+
+    async def test_time_trigger_and_name_clarification(self):
+        result = await self.call(dict(self.args, recipient="Unknown"))
+        self.assertFalse(result.error)
+        trigger = self.turn["retained_trigger"]
+        self.turn.clear()
+        self.turn.update(entry_id="test", operation="create", active=True,
+                         resolved_recipient="person.test", retained_trigger=trigger)
+        self.assertFalse((await self.call({"operation":"create", "message":"Test", "recipient":"Test Parent"})).error)
+        self.registry.create.assert_awaited_once_with("Test", trigger, recipient="person.test")
+
+    async def test_recipient_name_resolved_before_travel_builder(self):
+        self.turn["travel_requested"] = True
+        trigger = {"type":"travel"}
+        with patch.object(self.module, "build_travel_trigger", new=AsyncMock(return_value=trigger)) as build, patch.object(self.module, "validate_fixed_trip"):
+            result = await self.call({"operation":"create", "recipient":"Test Parent", "message":"Test",
+                                      "arrival_at":"2099-01-01T10:00:00+00:00", "destination":"Test destination"})
+        self.assertFalse(result.error)
+        self.assertEqual(build.call_args.args[2]["recipient"], "person.test")
+        self.registry.create.assert_awaited_once_with("Test", trigger, recipient="person.test")
+
+    async def test_unknown_travel_recipient_asks_before_lookup(self):
+        self.turn["travel_requested"] = True
+        with patch.object(self.module, "build_travel_trigger", new=AsyncMock()) as build:
+            result = await self.call({"operation":"create", "recipient":"Unknown", "message":"Test",
+                                      "arrival_at":"2099-01-01T10:00:00+00:00", "destination":"Test destination"})
+        self.assertFalse(result.error)
+        self.assertFalse(result.data["saved"])
+        build.assert_not_awaited()
+        self.registry.create.assert_not_awaited()
+
+    async def test_live_name_resolution_does_not_skip_confirmation(self):
+        self.entry.options["proactive_delivery_enabled"] = True
+        with patch.object(self.module, "prepare", return_value={"recipient":"person.test"}) as prepare:
+            result = await self.call(dict(self.args, recipient="Test Parent"))
+        self.assertFalse(result.error)
+        self.assertEqual(result.data, {"saved":False,"confirmation_required":True})
+        self.assertEqual(prepare.call_args.args[2], "person.test")
+        self.registry.create.assert_not_awaited()
+
+    async def test_retained_time_revalidated_after_expiry(self):
+        self.turn["retained_trigger"] = {"type":"time", "at":"2000-01-01T10:00:00+00:00"}
+        self.assertTrue((await self.call({"operation":"create","message":"Test","recipient":"person.test"})).error)
+        self.registry.create.assert_not_awaited()
+
+
+    async def test_real_reminder_wrapper_keeps_recipient_dialogue_open(self):
+        import ast
+        from contextlib import nullcontext
+        from contextvars import ContextVar
+        self.discovery_fixture()
+        drafts = importlib.import_module(NAME + ".proactive_draft")
+        routing = importlib.import_module(NAME + ".proactive_intent")
+        key = ("chat", "user", None, None)
+        chat = SimpleNamespace(conversation_id="chat")
+        chat_module = ModuleType("homeassistant.components.conversation.chat_log")
+        chat_module.current_chat_log = ContextVar("current_chat_log", default=chat)
+        patcher = patch.dict(sys.modules, {chat_module.__name__:chat_module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        calls = 0
+
+        async def upstream(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                self.assertFalse((await self.discover({"area":"Garage", "domain":"light"})).error)
+                result = await self.call(dict(self.state_args(), recipient="Unknown"))
+                self.assertFalse(result.error)
+                self.assertFalse(result.data["saved"])
+            else:
+                result = await self.call({"operation":"create", "recipient":"Test Parent", "message":"Test"})
+                self.assertFalse(result.error)
+            return SimpleNamespace(conversation_id="chat")
+
+        env = dict(travel_request=routing.travel_request, reminder_turn=self.module.reminder_turn,
+                   reminder_tool_scope=lambda chat:nullcontext(), suppress_nested_text=nullcontext,
+                   conversation=SimpleNamespace(async_converse=upstream), session_key=drafts.session_key,
+                   recipient_names=self.module.recipient_names, extract_spoken_answer=lambda result:"",
+                   _LOGGER=Mock())
+        tree = ast.parse((ROOT / "conversation.py").read_text())
+        node = next(n for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "RecallAgent"
+                    for n in c.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_process_reminder")
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "<actual reminder wrapper>", "exec"), env)
+        agent = SimpleNamespace(entry=self.entry, hass=self.hass, _reminder_drafts=drafts.Drafts(),
+                                _reminder_reply=lambda user, speech, cid, continuing:(speech, continuing))
+        user = SimpleNamespace(text="Emlékeztesd, ha a lámpa felkapcsol.", context=SimpleNamespace(user_id="user"),
+                               device_id=None, satellite_id=None, conversation_id="chat", language="hu")
+        first = await env["_process_reminder"](agent, user, "upstream", "create", key=key)
+        self.assertTrue(first[1])
+        self.assertIn("Kit emlékeztessek?", first[0])
+        self.assertEqual(chat._nabu_reminder_pending, ("test", key))
+        self.registry.create.assert_not_awaited()
+        draft = agent._reminder_drafts.take(key)
+        self.assertEqual(draft["trigger"], {"type":"state", "entity_id":"light.test_garage", "to":"on"})
+        user.text = "Test Parent"
+        second = await env["_process_reminder"](agent, user, "upstream", "create",
+                                                  key=key, draft=draft, resolved_recipient="person.test")
+        self.assertFalse(second[1])
+        self.assertIn("elmentettem", second[0])
+        self.assertIsNone(chat._nabu_reminder_pending)
+        self.registry.create.assert_awaited_once_with("Test", draft["trigger"], recipient="person.test")

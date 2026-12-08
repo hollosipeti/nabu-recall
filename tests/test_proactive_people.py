@@ -36,3 +36,10 @@ class PeopleTests(unittest.TestCase):
 
     def test_legacy_not_authorized(self):
         self.assertEqual(people.recipient_ids({"proactive_people": {"person.a": {"notify_script": "script.old"}}}), {})
+
+
+    def test_exact_configured_id_and_invalid_inputs(self):
+        names = {"person.one":["Parent"], "person.two":["person.unknown"]}
+        self.assertEqual(people.resolve_recipient("person.one", names), "person.one")
+        self.assertIsNone(people.resolve_recipient("person.unknown", names))
+        self.assertIsNone(people.resolve_recipient(None, names))
