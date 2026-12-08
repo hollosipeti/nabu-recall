@@ -93,7 +93,7 @@ class EventManager:
             if task is None:
                 return
             try:
-                status = await deliver(self.hass, self.entry, task)
+                status = await deliver(self.hass, self.entry, task, self.registry)
             except Exception:
                 status = "delivery_unknown"
                 _LOGGER.warning("Nabu Recall delivery result unknown; no retry")
