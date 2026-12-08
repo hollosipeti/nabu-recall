@@ -1,5 +1,6 @@
 """HA adapter for proactive tasks; foundation only, no delivery."""
-from homeassistant.helpers.storage import Store
+import logging
+from .proactive_storage import StrictTaskStorage
 from .proactive_store import TaskRegistry
 from .proactive_events import EventManager
 from .proactive_snapshot import SnapshotPublisher
@@ -10,6 +11,7 @@ RUNTIME_KEY = "proactive_registries"
 EVENT_KEY = "proactive_events"
 SNAPSHOT_KEY = "proactive_publishers"
 CONFIG_KEY = "proactive_config_channels"
+_LOGGER = logging.getLogger(__name__)
 
 
 def setup_registry(hass, entry):
@@ -22,12 +24,14 @@ def setup_registry(hass, entry):
     channel = None
 
     def changed():
-        manager.changed()
-        publisher.changed()
-        channel.changed()
+        for component in (manager, publisher, channel):
+            try:
+                component.changed()
+            except Exception:
+                _LOGGER.warning("Nabu Recall proactive component refresh failed", exc_info=True)
 
     registry = TaskRegistry(
-        Store(hass, 1, f"nabu_recall.proactive.{entry.entry_id}", private=True, atomic_writes=True),
+        StrictTaskStorage(hass, f"nabu_recall.proactive.{entry.entry_id}"),
         enabled=lambda: entry.options.get("proactive_enabled", False) is True,
         on_change=changed,
     )
@@ -46,13 +50,11 @@ def setup_registry(hass, entry):
 
 
 async def unload_registry(hass, entry):
-    channel = hass.data.get(DOMAIN, {}).get(CONFIG_KEY, {}).pop(entry.entry_id, None)
-    if channel is not None:
-        await channel.close()
-    publisher = hass.data.get(DOMAIN, {}).get(SNAPSHOT_KEY, {}).pop(entry.entry_id, None)
-    if publisher is not None:
-        await publisher.close()
-    manager = hass.data.get(DOMAIN, {}).get(EVENT_KEY, {}).pop(entry.entry_id, None)
-    if manager is not None:
-        await manager.close()
+    for key in (CONFIG_KEY, EVENT_KEY, SNAPSHOT_KEY):
+        component = hass.data.get(DOMAIN, {}).get(key, {}).pop(entry.entry_id, None)
+        if component is not None:
+            try:
+                await component.close()
+            except Exception:
+                _LOGGER.warning("Nabu Recall proactive component unload failed", exc_info=True)
     hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).pop(entry.entry_id, None)
