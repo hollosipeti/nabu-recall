@@ -5,6 +5,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 from .proactive_people import normalize_recipient
 from .proactive_travel import normalize_travel_trigger
 from .proactive_reply import MAX_SNOOZES, MAX_MINUTES
@@ -15,6 +16,22 @@ MAX_TASKS = 500
 
 def task_revision(task):
     return hashlib.sha256(json.dumps(task, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+
+
+def local_time_to_iso(value, time_zone):
+    """Reject nonexistent or ambiguous DST wall times instead of guessing."""
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", value):
+        raise ValueError("Invalid local time")
+    naive = datetime.fromisoformat(value)
+    tz = ZoneInfo(time_zone)
+    candidates = set()
+    for fold in (0, 1):
+        instant = naive.replace(tzinfo=tz, fold=fold).astimezone(timezone.utc)
+        if instant.astimezone(tz).replace(tzinfo=None) == naive:
+            candidates.add(instant)
+    if len(candidates) != 1:
+        raise ValueError("Ambiguous or nonexistent local time")
+    return candidates.pop().isoformat()
 
 
 TERMINAL = frozenset({'submitted', 'acknowledged', 'expired', 'needs_review', 'delivery_unknown', 'delivery_blocked', 'cancelled'})
@@ -71,24 +88,28 @@ class TaskRegistry:
             tasks = await self._load()
             return deepcopy(list(tasks.values()))
 
-    async def admin_page(self, status="all", offset=0):
+    async def admin_page(self, status="all", offset=0, time_zone="UTC"):
         """Read even when disabled; bounded response over the local APP channel."""
-        if status not in {"all", "pending", "delivering", "triggered", *TERMINAL}:
+        if not isinstance(status, str) or status not in {"all", "pending", "delivering", "triggered", *TERMINAL}:
             raise ValueError("Invalid status")
-        if type(offset) is not int or not 0 <= offset < MAX_TASKS:
+        if type(offset) is not int or not 0 <= offset < MAX_TASKS or offset % 10:
             raise ValueError("Invalid offset")
         async with self._lock:
             tasks = await self._load()
             ordered = sorted((t for t in tasks.values() if status == "all" or t["status"] == status),
                              key=lambda t: (t["created_at"], t["id"]), reverse=True)
             page = []
+            tz = ZoneInfo(time_zone)
             for task in ordered[offset:offset+10]:
                 row = {key: deepcopy(task[key]) for key in ("id", "message", "recipient", "trigger", "status",
                        "created_at", "deliver_enabled", "allow_shared_voice", "start_conversation",
                        "snooze_count", "last_snoozed_at", "acknowledged_at", "delivery_finished_at") if key in task}
                 row["revision"] = task_revision(task)
+                timestamp = task["trigger"].get("at") or task["trigger"].get("arrival_at")
+                if timestamp:
+                    row["local_time"] = datetime.fromisoformat(timestamp).astimezone(tz).strftime("%Y.%m.%d. %H:%M %z")
                 page.append(row)
-            return {"tasks": page, "total": len(ordered), "offset": offset, "status": status, "limit": 10}
+            return {"tasks": page, "total": len(ordered), "offset": offset, "status": status, "limit": 10, "time_zone": time_zone}
 
     async def admin_change(self, task_id, expected_revision, operation, message=None, at=None):
         """Revision check and mutation occur inside the same registry lock."""
