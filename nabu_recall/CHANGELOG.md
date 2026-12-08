@@ -1,3 +1,10 @@
+## 4.0.0-alpha.18 — Nyugtázás és halasztás
+
+- Kezdeményezett emlékeztetőknél natív assist_satellite.ask_question válaszkezelés; a válasz a konkrét kézbesítéshez tartozik, nincs új AI-hívás.
+- Tartós nyugtázás és ugyanazon feladat átütemezése 1–120 perccel, legfeljebb háromszor. Az utazási feladatoknál egyelőre csak nyugtázás.
+- Az APP állapotnézete kezeli a nyugtázott feladatokat. A Timer és az általános Assist útvonal változatlan.
+- Alpha.17 teljes CI sikeres (47919392158). Alpha.18 célzott tesztek hozzáadva; végleges CI és élő HA/ESPHome teszt külön ellenőrzendő.
+
 ## 4.0.0-alpha.17 — Hangutasításos utazási feladatok
 
 - Jóváhagyható utazási feladat rögzített címmel vagy HA-zónával, érkezési idővel vagy pontos, engedélyezett naptári eseménnyel. A Waze menetidő az induláshoz közel frissül, nem a modell találja ki.
