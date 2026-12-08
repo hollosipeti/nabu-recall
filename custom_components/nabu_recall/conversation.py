@@ -267,42 +267,43 @@ class RecallAgent(ConversationEntity):
         except (ImportError, LookupError):
             reminder_chat = None
         enabled = getattr(self.entry, "options", {}).get("proactive_enabled") is True
-        key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
         marker = getattr(reminder_chat, "_nabu_reminder_pending", None)
-        draft = self._reminder_drafts.take(key)
-        if marker is not None and marker != (self.entry.entry_id, key):
-            return self._reminder_reply(user_input, "Az emlékeztető pontosítása ehhez a beszélgetéshez nem tartozik. Nem mentettem semmit.", user_input.conversation_id)
-        if draft or marker is not None:
-            if not enabled or not draft:
-                if reminder_chat is not None:
-                    reminder_chat._nabu_reminder_pending = None
-                return self._reminder_reply(user_input, "Az emlékeztető kérése lejárt vagy ki lett kapcsolva. Kérlek, add meg újra a teljes kérést.", key[0] if key else user_input.conversation_id)
-            if is_cancel(user_input.text) or user_input.text.casefold().strip(" !?.") == "nem":
-                if reminder_chat is not None:
-                    reminder_chat._nabu_reminder_pending = None
-                return self._reminder_reply(user_input, "Rendben, nem mentettem az emlékeztetőt.", key[0])
-            if draft["operation"] == "confirm":
-                if is_confirmation(user_input.text):
+        if enabled or marker is not None:
+            key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
+            draft = self._reminder_drafts.take(key)
+            if marker is not None and marker != (self.entry.entry_id, key):
+                return self._reminder_reply(user_input, "Az emlékeztető pontosítása ehhez a beszélgetéshez nem tartozik. Nem mentettem semmit.", user_input.conversation_id)
+            if draft or marker is not None:
+                if not enabled or not draft:
                     if reminder_chat is not None:
                         reminder_chat._nabu_reminder_pending = None
-                    return await self._confirm_reminder(user_input, key, draft["proposal"])
-                self._reminder_drafts.put_confirmation(key, draft["proposal"])
-                return self._reminder_reply(user_input, "Az emlékeztető mentéséhez mondd, hogy igen, vagy hogy mégsem.", key[0], True)
-            if draft["operation"] == "create":
-                recipient = draft.get("recipient")
-                if draft["question"] == "Kit emlékeztessek?":
-                    names = recipient_names(self.hass, self.entry.options)
-                    recipient = resolve_recipient(user_input.text, names)
-                    if recipient is None:
-                        self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"))
-                        choices = ", ".join(aliases[0] for aliases in names.values())
-                        question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
-                        return self._reminder_reply(user_input, question, key[0], True)
-                return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
-        if enabled:
-            operation = reminder_operation(user_input.text)
-            if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
-                return await self._process_reminder(user_input, upstream, operation, key=key)
+                    return self._reminder_reply(user_input, "Az emlékeztető kérése lejárt vagy ki lett kapcsolva. Kérlek, add meg újra a teljes kérést.", key[0] if key else user_input.conversation_id)
+                if is_cancel(user_input.text) or user_input.text.casefold().strip(" !?.") == "nem":
+                    if reminder_chat is not None:
+                        reminder_chat._nabu_reminder_pending = None
+                    return self._reminder_reply(user_input, "Rendben, nem mentettem az emlékeztetőt.", key[0])
+                if draft["operation"] == "confirm":
+                    if is_confirmation(user_input.text):
+                        if reminder_chat is not None:
+                            reminder_chat._nabu_reminder_pending = None
+                        return await self._confirm_reminder(user_input, key, draft["proposal"])
+                    self._reminder_drafts.put_confirmation(key, draft["proposal"])
+                    return self._reminder_reply(user_input, "Az emlékeztető mentéséhez mondd, hogy igen, vagy hogy mégsem.", key[0], True)
+                if draft["operation"] == "create":
+                    recipient = draft.get("recipient")
+                    if draft["question"] == "Kit emlékeztessek?":
+                        names = recipient_names(self.hass, self.entry.options)
+                        recipient = resolve_recipient(user_input.text, names)
+                        if recipient is None:
+                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"))
+                            choices = ", ".join(aliases[0] for aliases in names.values())
+                            question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
+                            return self._reminder_reply(user_input, question, key[0], True)
+                    return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
+            if enabled:
+                operation = reminder_operation(user_input.text)
+                if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
+                    return await self._process_reminder(user_input, upstream, operation, key=key)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
         memory_command = re.search(
