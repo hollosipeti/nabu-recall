@@ -317,7 +317,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result.error)
             return SimpleNamespace(conversation_id="chat")
 
-        env = dict(travel_request=routing.travel_request, reminder_turn=self.module.reminder_turn,
+        env = dict(MUTATION_ACK=routing.MUTATION_ACK, travel_request=routing.travel_request, reminder_turn=self.module.reminder_turn,
                    reminder_tool_scope=lambda chat:nullcontext(), suppress_nested_text=nullcontext,
                    conversation=SimpleNamespace(async_converse=upstream), session_key=drafts.session_key,
                    recipient_names=self.module.recipient_names, extract_spoken_answer=lambda result:"",

@@ -3,7 +3,7 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-> **4.0.0-alpha.25 – fejlesztői jelölt.** Ez az ág nem az éles telepítési csatorna. A stabil main 3.4.0 marad. A 4.0 elkülönített telepítéséhez és visszaállításához kizárólag a [teszttelepítési útmutatót](docs/TEST_INSTALL_HU.md) kövesd. Az alábbi 3.x telepítési parancsok a stabil kiadásra vonatkoznak.
+> **4.0.0-alpha.26 – fejlesztői jelölt.** Ez az ág nem az éles telepítési csatorna. A stabil main 3.4.0 marad. A 4.0 elkülönített telepítéséhez és visszaállításához kizárólag a [teszttelepítési útmutatót](docs/TEST_INSTALL_HU.md) kövesd. Az alábbi 3.x telepítési parancsok a stabil kiadásra vonatkoznak.
 >
 > Új: Proactive Intelligence, idő- és állapotvezérelt emlékeztetők, Waze-alapú utazási feladatok, APP beállítás- és feladatkezelő, hangos kérdés és halasztás. A funkciók élő HA/ESPHome ellenőrzése még szükséges. [Élő tesztjegyzőkönyv](docs/LIVE_TEST_HU.md).
 

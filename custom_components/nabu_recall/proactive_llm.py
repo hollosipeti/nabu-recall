@@ -246,6 +246,7 @@ class ReminderTool(Tool):
                 turn["attempted"] = True
                 await registry.delete(task_id, expected_revision=turn["listed"][task_id])
             turn["verified"] = True
+            turn["verified_task_id"] = task_id
             return ToolResult(data={"id": task_id, "status": "deleted" if op == "delete" else "pending",
                                     "delivery_enabled": False})
         except (ValueError, KeyError) as exc:

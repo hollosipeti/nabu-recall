@@ -10,6 +10,9 @@ from .proactive_voice_policy import clock_minutes, DEFAULT_START, DEFAULT_END
 from .proactive_config import revision
 
 DOMAIN = "nabu_recall"
+BOOLEAN_OPTIONS = ("google_calendar_edit", "proactive_enabled", "proactive_delivery_enabled",
+                   "proactive_conversation_enabled", "proactive_waze_enabled", "proactive_voice_both",
+                   "proactive_app_edit")
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
@@ -101,9 +104,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 "proactive_preparation": int(prep),
                 "proactive_voice_start": start,
                 "proactive_voice_end": end,
-                **{key: bool(user_input.get(key, False)) for key in (
-                    "google_calendar_edit", "proactive_enabled", "proactive_delivery_enabled",
-                    "proactive_conversation_enabled", "proactive_waze_enabled", "proactive_voice_both", "proactive_app_edit")},
+                **{key: bool(user_input.get(key, opts.get(key, False) if key == "proactive_app_edit" else False)) for key in BOOLEAN_OPTIONS},
             }
             # Do not silently migrate private delivery settings into shared targets.
             if "proactive_recipients" not in opts and opts.get("proactive_people"):
@@ -144,8 +145,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("proactive_voice_start", default=opts.get("proactive_voice_start", DEFAULT_START)): str,
             vol.Optional("proactive_voice_end", default=opts.get("proactive_voice_end", DEFAULT_END)): str,
         }
-        for key in ("google_calendar_edit", "proactive_enabled", "proactive_delivery_enabled",
-                    "proactive_conversation_enabled", "proactive_waze_enabled", "proactive_voice_both"):
+        for key in BOOLEAN_OPTIONS:
             schema[vol.Optional(key, default=opts.get(key, False) if key != "proactive_delivery_enabled" or "proactive_recipients" in opts else False)] = selector.BooleanSelector()
         result = vol.Schema(schema)
         if satellites:
