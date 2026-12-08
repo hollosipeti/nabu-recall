@@ -104,3 +104,54 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.entry.options["proactive_people"] = {"person.test": {"notify_script": "script.old"}}
         self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
         self.hass.services.async_call.assert_not_awaited()
+
+
+    async def test_direct_question_snooze(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock(return_value=True))
+        self.hass.services.async_call.side_effect = [{"sentence": "Szólj újra húsz perc múlva!"}, None]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task, registry), "submitted")
+        call = self.hass.services.async_call.await_args_list[0]
+        self.assertEqual(call.args[:2], ("assist_satellite", "ask_question"))
+        self.assertTrue(call.kwargs["return_response"])
+        registry.respond.assert_awaited_once_with("test", "dispatch", "snooze", 20)
+        self.assertIn("20 perc", self.hass.services.async_call.await_args_list[1].args[2]["message"])
+
+    async def test_unrelated_response_no_mutation(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock())
+        self.hass.services.async_call.return_value = {"sentence": "Kapcsold fel a lámpát!"}
+        await delivery.deliver(self.hass, self.entry, self.task, registry)
+        registry.respond.assert_not_awaited()
+        self.hass.services.async_call.assert_awaited_once()
+
+    async def test_reply_disabled_during_question(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock())
+        async def answer(*args, **kwargs):
+            self.entry.options["proactive_delivery_enabled"] = False
+            return {"sentence": "Rendben"}
+        self.hass.services.async_call.side_effect = answer
+        await delivery.deliver(self.hass, self.entry, self.task, registry)
+        registry.respond.assert_not_awaited()
+
+    async def test_feedback_failure_does_not_repeat_response(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock(return_value=True))
+        self.hass.services.async_call.side_effect = [{"sentence": "Megcsináltam"}, TimeoutError()]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task, registry), "submitted")
+        registry.respond.assert_awaited_once_with("test", "dispatch", "acknowledge", None)
+        self.assertEqual(self.hass.services.async_call.await_count, 2)
+
+    def test_exact_reply_parser(self):
+        for phrase in ("Rendben", "Megcsináltam", "Nyugtázom"):
+            self.assertEqual(delivery.parse_reply(phrase), ("acknowledge", None))
+        for phrase in ("Szólj újra húsz perc múlva!", "Szólj újra 20 perc múlva"):
+            self.assertEqual(delivery.parse_reply(phrase), ("snooze", 20))
+        for phrase in ("Igen", "Rendben, de mégsem", "Szólj újra 0 perc múlva",
+                       "Szólj újra 121 perc múlva", "Indíts 20 perces időzítőt"):
+            self.assertIsNone(delivery.parse_reply(phrase))
