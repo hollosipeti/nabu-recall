@@ -1,6 +1,7 @@
 """Opt-in outbound configuration channel. No generic HA service access."""
 import asyncio
 import logging
+import re
 import aiohttp
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -10,9 +11,10 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ConfigChannel:
-    def __init__(self, hass, entry):
+    def __init__(self, hass, entry, registry=None):
         self.hass = hass
         self.entry = entry
+        self.registry = registry
         self._job = None
         self._closed = False
 
@@ -25,7 +27,7 @@ class ConfigChannel:
         elif self._job is not None:
             self._job.cancel()
 
-    def _handle(self, data):
+    async def _handle(self, data):
         if not isinstance(data, dict) or not isinstance(data.get("id"), str):
             raise ValueError("Invalid request")
         result = {"id": data["id"]}
@@ -36,6 +38,24 @@ class ConfigChannel:
                 result["config"] = read_config(self.hass, self.entry)
             elif data.get("operation") == "save" and set(data) == {"id", "operation", "revision", "values"}:
                 result["config"] = apply_config(self.hass, self.entry, data["revision"], data["values"])
+            elif data.get("operation") == "tasks" and set(data) == {"id", "operation", "status", "offset"}:
+                if self.registry is None:
+                    raise RuntimeError("Registry unavailable")
+                result["page"] = await self.registry.admin_page(data["status"], data["offset"])
+            elif data.get("operation") == "task_change":
+                required = {"id", "operation", "task_id", "revision", "action"}
+                if not required <= data.keys() or data.keys() - required - {"message", "at"}:
+                    raise ValueError("Invalid request fields")
+                if not isinstance(data["task_id"], str) or not re.fullmatch(r"[a-f0-9]{32}", data["task_id"]):
+                    raise ValueError("Invalid task ID")
+                if not isinstance(data["revision"], str) or not re.fullmatch(r"[a-f0-9]{64}", data["revision"]):
+                    raise ValueError("Invalid task revision")
+                if data["action"] != "edit" and set(data) != required:
+                    raise ValueError("Unexpected fields")
+                if self.registry is None:
+                    raise RuntimeError("Registry unavailable")
+                result["changed"] = await self.registry.admin_change(data["task_id"], data["revision"],
+                    data["action"], data.get("message"), data.get("at"))
             else:
                 raise ValueError("Unknown operation")
         except RuntimeError:
@@ -63,7 +83,7 @@ class ConfigChannel:
                                 break
                             if self.entry.options.get("proactive_app_edit") is not True:
                                 break
-                            await ws.send_json(self._handle(message.json()))
+                            await ws.send_json(await self._handle(message.json()))
                 except asyncio.CancelledError:
                     raise
                 except Exception:
