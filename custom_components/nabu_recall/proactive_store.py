@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -12,6 +13,7 @@ from .proactive_reply import MAX_SNOOZES, MAX_MINUTES
 from copy import deepcopy
 
 MAX_TASKS = 500
+_LOGGER = logging.getLogger(__name__)
 
 
 def task_revision(task):
@@ -77,6 +79,14 @@ class TaskRegistry:
         if not isinstance(data, dict) or not isinstance(data.get("tasks"), dict):
             raise ValueError("Invalid proactive storage")
         return data["tasks"]
+
+    async def _save(self, tasks):
+        await self._storage.async_save({"tasks": tasks})
+        if self._on_change is not None:
+            try:
+                self._on_change()
+            except Exception:
+                _LOGGER.warning("Nabu Recall task saved; refresh callback failed", exc_info=True)
 
     def _require_enabled(self):
         if not (self._enabled() if callable(self._enabled) else self._enabled):
@@ -147,9 +157,7 @@ class TaskRegistry:
                 if status not in TERMINAL:
                     raise ValueError("Cancel waiting tasks first; active delivery cannot be deleted")
                 del tasks[task_id]
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
             return {"id": task_id, "status": tasks[task_id]["status"] if task_id in tasks else "deleted"}
 
     async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False):
@@ -178,9 +186,7 @@ class TaskRegistry:
                     "deliver_enabled": deliver_enabled, "start_conversation": start_conversation,
                     "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
             tasks[task_id] = task
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
             return task_id
 
     async def update(self, task_id, message, trigger):
@@ -195,9 +201,7 @@ class TaskRegistry:
             if trigger["type"] == "travel" and tasks[task_id].get("recipient") in (None, "household"):
                 raise ValueError("Travel task requires an individual recipient")
             tasks[task_id] = dict(tasks[task_id], message=message.strip(), trigger=trigger)
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
 
     async def delete(self, task_id):
         self._require_enabled()
@@ -206,9 +210,7 @@ class TaskRegistry:
             if task_id not in tasks or tasks[task_id]["status"] == "delivering":
                 raise KeyError(task_id)
             del tasks[task_id]
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
 
     async def mark_triggered(self, task_id, expected_trigger, status="triggered", plan=None):
         """Persist dry-run outcome once; never deliver external notifications."""
@@ -224,9 +226,7 @@ class TaskRegistry:
                                   resolved_at=datetime.now(timezone.utc).isoformat())
             if plan is not None:
                 tasks[task_id]["travel_plan"] = dict(plan)
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
             return True
 
 
@@ -240,9 +240,7 @@ class TaskRegistry:
                 return None
             task = dict(task, status="delivering", delivery_started_at=datetime.now(timezone.utc).isoformat())
             tasks[task_id] = task
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
             return deepcopy(task)
 
     async def finish_delivery(self, task_id, status):
@@ -254,9 +252,7 @@ class TaskRegistry:
             if task is None or task["status"] != "delivering":
                 return False
             tasks[task_id] = dict(task, status=status, delivery_finished_at=datetime.now(timezone.utc).isoformat())
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
             return True
 
     async def respond(self, task_id, expected_delivery, operation, minutes=None):
@@ -289,9 +285,7 @@ class TaskRegistry:
                 for key in ("delivery_started_at", "delivery_finished_at", "resolved_at", "travel_plan"):
                     updated.pop(key, None)
             tasks[task_id] = updated
-            await self._storage.async_save({"tasks": tasks})
-            if self._on_change is not None:
-                self._on_change()
+            await self._save(tasks)
             return True
 
     async def recover_interrupted_delivery(self):
@@ -303,5 +297,8 @@ class TaskRegistry:
                 if task["status"] == "delivering":
                     tasks[key] = dict(task, status="delivery_unknown")
                     changed = True
+                elif task["status"] == "triggered" and task.get("deliver_enabled") is True:
+                    tasks[key] = dict(task, status="delivery_blocked")
+                    changed = True
             if changed:
-                await self._storage.async_save({"tasks": tasks})
+                await self._save(tasks)
