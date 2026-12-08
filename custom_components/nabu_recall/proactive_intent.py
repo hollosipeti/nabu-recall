@@ -42,6 +42,71 @@ def reminder_operation(text):
 
 from contextlib import contextmanager
 
+MUTATION_ACK = {
+    "create": "A tesztemlékeztetőt elmentettem. Automatikus jelzés még nincs.",
+    "update": "A tesztemlékeztetőt módosítottam. Automatikus jelzés még nincs.",
+    "delete": "A tesztemlékeztetőt töröltem.",
+}
+
+
+@contextmanager
+def reminder_fast_ack(chat):
+    """Complete a native HA tool stream only after a verified dry-run mutation.
+
+    HA OpenAI's loop checks unresponded_tool_results after draining the stream.
+    Append an ordinary AssistantContent after all actual tool results have been
+    published. No cancellation, synthetic tool result or additional write.
+    If the stream contract is absent, keep the original upstream loop.
+    """
+    turn = reminder_turn.get()
+    original = getattr(chat, "async_add_delta_content_stream", None)
+    if not turn or turn.get("operation") not in MUTATION_ACK or not callable(original):
+        yield
+        return
+    try:
+        from homeassistant.components.conversation.chat_log import AssistantContent
+    except ImportError:
+        yield
+        return
+    own = chat.__dict__.get("async_add_delta_content_stream")
+
+    async def stream(agent_id, stream):
+        last = None
+        async for item in original(agent_id, stream):
+            last = item
+            yield item
+        # The native generator has drained every tool call, including parallel
+        # results, and notified subscribers. Never hide an error or stop discovery.
+        result = getattr(last, "result", None)
+        data = getattr(result, "data", None)
+        if (reminder_turn.get() is not turn or not turn.get("active")
+                or not turn.get("verified") or not turn.get("attempted")
+                or turn.get("question") or turn.get("proposal")
+                or getattr(last, "role", None) != "tool_result"
+                or getattr(last, "tool_name", None) != "nabu_recall__proactive_task"
+                or getattr(result, "error", True) is not False
+                or not isinstance(data, dict)
+                or data.get("delivery_enabled") is not False
+                or data.get("status") != ("deleted" if turn["operation"] == "delete" else "pending")
+                or not turn.get("verified_task_id")
+                or data.get("id") != turn["verified_task_id"]
+                or not chat.content or chat.content[-1] is not last):
+            return
+        answer = AssistantContent(agent_id=agent_id, content=MUTATION_ACK[turn["operation"]])
+        chat.async_add_assistant_content_without_tools(answer)
+        turn["fast_ack"] = answer
+        yield answer
+
+    chat.async_add_delta_content_stream = stream
+    try:
+        yield
+    finally:
+        if own is None:
+            del chat.async_add_delta_content_stream
+        else:
+            chat.async_add_delta_content_stream = own
+
+
 
 @contextmanager
 def reminder_tool_scope(chat):
@@ -70,7 +135,8 @@ def reminder_tool_scope(chat):
 
     chat.async_provide_llm_data = provide
     try:
-        yield
+        with reminder_fast_ack(chat):
+            yield
     finally:
         # Never restore unrelated capabilities on an API instance retained by
         # an already-started tool coroutine. The next normal turn builds anew.

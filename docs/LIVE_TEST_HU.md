@@ -84,3 +84,12 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 - Hiányzó, nem konfigurált vagy kétértelmű címzett érvényes idő/állapotfeltétellel: valódi folytatható visszakérdezés, addig nincs mentés. A már igazolt feltétel megmarad, mentés előtt újra ellenőrizve.
 - Érvényes pontosítás után csak egy feladat keletkezik. A régi feltétel nem szivárog át egy új önálló kérésbe.
 - Kézbesítés kikapcsolva marad; naptár- és natív ütemezőhívás nincs az állapotvezérelt emlékeztető pontosítása alatt.
+
+
+### Alpha.26 APP-kapcsoló és válaszidő
+
+1. HA integráció beállításai: Allow APP settings editing / APP beállításszerkesztés engedélyezése. Mentés, újranyitás, állapot megőrzése. Kézbesítés maradjon kikapcsolva.
+2. APP > Proactive Intelligence > Feladatok kezelése > Összes: korábbi feladatok látszanak, ha az engedélyezett konfigurációs kapcsolat felépült.
+3. Ismételd meg az állapotvezérelt feladat létrehozását (tesztadat, ne legyen párhuzamos ismételt mentés). Ellenőrizd az igazolt create eredményt és a végső intent-end időpontot. A sikeres eszközeredmény után ne legyen újabb modellforduló.
+4. Ismételt, azonos feltételű mérésekben hasonlítsd a mediánt és p95-öt, a keresési/mentési időt és az upstream időt. A 25,85 s egyetlen alpha.25 mérés, nem statisztikai referencia.
+5. Ellenőrizd a feladatlistát, állapotváltozást és blokkolt kézbesítést, valamint az önálló Timer, normál memória és naptár változatlan működését.

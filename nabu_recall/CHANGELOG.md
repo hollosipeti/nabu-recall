@@ -1,3 +1,10 @@
+## 4.0.0-alpha.26 — APP feladatkezelő kapcsoló és gyors visszaigazolás
+
+- Az APP beállításszerkesztés kapcsolója megjelenik a HA opciós űrlapon; a közös kapcsolólista a megjelenítés és mentés forrása. Korábbi űrlapból hiányzó APP-kapcsoló esetén megőrizzük a meglévő állapotot. Új telepítésnél kikapcsolt, explicit engedélyezés szükséges. A többi kapcsoló mentési viselkedése és a kézbesítési védelem változatlan. Az angol Google Calendar kapcsoló fordítása javítva.
+- Alpha.25 élő állapotvezérelt mentés: 25,85 s teljes intent-idő; két helyi eszközhívás összesen kb. 53 ms, mentés utáni upstream feldolgozás kb. 7,86 s. A HA 2026.12.1 natív stream-végpontján, kizárólag igazolt tesztfeladat-létrehozás, -módosítás vagy -törlés után közvetlen, naplózott visszaigazolással lezárható az upstream eszköziteráció. Minden valódi eszközeredmény megmarad. Nincs megszakított írás, hamis eszközeredmény vagy második mentés.
+- Listázás, keresés, hibák, pontosítás, jóváhagyás, illetve a normál memória/naptár/Timer útvonal változatlan; ismeretlen HA stream-felületnél a korábbi működés marad. Nem változik az adatbázis vagy az eseményfigyelés.
+- Alpha.25 teljes CI: 621/621, Docker/import sikeres. Alpha.26 CI és élő páros válaszidőmérés szükséges.
+
 ## 4.0.0-alpha.25 — Egységes címzettfeloldás
 
 - Alpha.24 élő tesztben a helyes állapotfeltétel mellett az AI a címzett nevét adta át Person ID helyett. A meglévő pontos név/alias feloldó a feladatkezelő bemenetén is használható, idő-, állapot- és utazásvezérelt létrehozásnál.

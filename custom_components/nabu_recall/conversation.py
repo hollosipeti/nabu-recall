@@ -9,7 +9,7 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
-from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request, timer_control_request
+from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request, timer_control_request, MUTATION_ACK
 from .proactive_draft import Drafts, session_key, is_cancel
 from .proactive_confirmation import is_confirmation, describe, commit
 from .proactive_people import recipient_names, resolve_recipient
@@ -458,11 +458,12 @@ class RecallAgent(ConversationEntity):
             "Nabu Recall: store conversation turn")
         return result
 
-    def _reminder_reply(self, user_input, spoken, conversation_id, continuing=False):
+    def _reminder_reply(self, user_input, spoken, conversation_id, continuing=False, recorded=False):
         from homeassistant.helpers import intent
         response = intent.IntentResponse(language=user_input.language)
         response.async_set_speech(spoken)
-        record_direct_reply(self.entity_id, spoken)
+        if not recorded:
+            record_direct_reply(self.entity_id, spoken)
         return conversation.ConversationResult(response=response,
                                                conversation_id=conversation_id or "",
                                                continue_conversation=continuing)
@@ -471,6 +472,7 @@ class RecallAgent(ConversationEntity):
         spoken = "A proaktív tesztüzem nincs engedélyezve."
         result_id = key[0] if key else user_input.conversation_id or ""
         continue_conversation = False
+        recorded = False
         if self.entry.options.get("proactive_enabled", False):
             turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
@@ -507,12 +509,11 @@ class RecallAgent(ConversationEntity):
                     else:
                         spoken = "A jóváhagyáshoz nem áll rendelkezésre azonosítható beszélgetés. Nem mentettem az emlékeztetőt."
                 elif turn.get("verified"):
-                    spoken = {
-                        "create": "A tesztemlékeztetőt elmentettem. Automatikus jelzés még nincs.",
-                        "update": "A tesztemlékeztetőt módosítottam. Automatikus jelzés még nincs.",
-                        "delete": "A tesztemlékeztetőt töröltem.",
-                        "list": extract_spoken_answer(result) or "A feladatokat lekérdeztem.",
-                    }[operation]
+                    spoken = (extract_spoken_answer(result) or "A feladatokat lekérdeztem."
+                              if operation == "list" else MUTATION_ACK[operation])
+                    ack = turn.get("fast_ack")
+                    recorded = bool(ack is not None and chat.content and chat.content[-1] is ack
+                                    and ack.content == spoken)
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
                     if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger")):
@@ -534,6 +535,8 @@ class RecallAgent(ConversationEntity):
                 reminder_turn.reset(token)
                 if not continue_conversation and chat is not None:
                     chat._nabu_reminder_pending = None
+        if recorded:
+            return self._reminder_reply(user_input, spoken, result_id, continue_conversation, recorded=True)
         return self._reminder_reply(user_input, spoken, result_id, continue_conversation)
 
     async def _confirm_reminder(self, user_input, key, proposal):
