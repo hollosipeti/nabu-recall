@@ -189,7 +189,7 @@ class TaskRegistry:
             await self._save(tasks)
             return task_id
 
-    async def update(self, task_id, message, trigger):
+    async def update(self, task_id, message, trigger, expected_revision=None):
         self._require_enabled()
         if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
             raise ValueError("Invalid reminder message")
@@ -198,17 +198,21 @@ class TaskRegistry:
             tasks = dict(await self._load())
             if task_id not in tasks or tasks[task_id]["status"] != "pending":
                 raise KeyError(task_id)
+            if expected_revision is not None and (tasks[task_id].get("deliver_enabled") or task_revision(tasks[task_id]) != expected_revision):
+                raise RuntimeError("Task changed; reload")
             if trigger["type"] == "travel" and tasks[task_id].get("recipient") in (None, "household"):
                 raise ValueError("Travel task requires an individual recipient")
             tasks[task_id] = dict(tasks[task_id], message=message.strip(), trigger=trigger)
             await self._save(tasks)
 
-    async def delete(self, task_id):
+    async def delete(self, task_id, expected_revision=None):
         self._require_enabled()
         async with self._lock:
             tasks = dict(await self._load())
             if task_id not in tasks or tasks[task_id]["status"] == "delivering":
                 raise KeyError(task_id)
+            if expected_revision is not None and (tasks[task_id].get("deliver_enabled") or task_revision(tasks[task_id]) != expected_revision):
+                raise RuntimeError("Task changed; reload")
             del tasks[task_id]
             await self._save(tasks)
 
