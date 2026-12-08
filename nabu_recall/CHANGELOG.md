@@ -1,3 +1,10 @@
+## 4.0.0-alpha.21 — Stabilizálás II.
+
+- AI-eszközlista újraépítése az izolált emlékeztető körök határán, párhuzamos vagy lejárt eszközhívások kizárása. Tesztfeladat módosítása és törlése pontos revízió alapján.
+- Csak függő utazási feladathoz kapcsolt naptárak változásjelzéseinek figyelése; korai ellenőrzés Waze-lekérdezés nélkül, ismételt naptárellenőrzés kézbesítés előtt.
+- Tíz másodperces APP WebSocket kapcsolatfelépítési időkorlát. Új funkció vagy adattár nincs.
+- Alpha.20 teljes CI: 559 teszt, Docker-build, import sikeres. Alpha.21 végleges CI és élő HA teszt külön ellenőrzendő.
+
 ## 4.0.0-alpha.20 — Stabilizálás I.
 
 - Proaktív feladatok szigorú, atomi fájlmentése, lemezhiba továbbadása. A meglévő tárolási hely és v1 fájlformátum változatlan. Sérült vagy újabb formátumú fájl nem írható felül.
