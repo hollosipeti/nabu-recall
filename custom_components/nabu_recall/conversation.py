@@ -302,7 +302,7 @@ class RecallAgent(ConversationEntity):
                         names = recipient_names(self.hass, self.entry.options)
                         recipient = resolve_recipient(user_input.text, names)
                         if recipient is None:
-                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"))
+                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"))
                             choices = ", ".join(aliases[0] for aliases in names.values())
                             question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
@@ -476,6 +476,8 @@ class RecallAgent(ConversationEntity):
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
             turn["travel_requested"] = travel_request(original)
             turn["request_text"] = original
+            if draft and draft.get("trigger") is not None:
+                turn["retained_trigger"] = draft["trigger"]
             if resolved_recipient is not None:
                 turn["resolved_recipient"] = resolved_recipient
             token = reminder_turn.set(turn)
@@ -493,7 +495,7 @@ class RecallAgent(ConversationEntity):
                         context=user_input.context, language=user_input.language,
                         agent_id=upstream, device_id=user_input.device_id,
                         satellite_id=user_input.satellite_id,
-                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else ""))
+                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else "") + (" A validated trigger is retained from this draft; omit its fields or supply exactly the same trigger." if turn.get("retained_trigger") else ""))
                 if result.conversation_id != result_id:
                     raise RuntimeError("Reminder session changed")
                 if turn.get("proposal") and not turn.get("attempted"):
@@ -513,7 +515,7 @@ class RecallAgent(ConversationEntity):
                     }[operation]
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
-                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient):
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger")):
                         spoken = turn["question"]
                         if spoken == "Kit emlékeztessek?":
                             choices = ", ".join(aliases[0] for aliases in recipient_names(self.hass, self.entry.options).values())
@@ -523,7 +525,7 @@ class RecallAgent(ConversationEntity):
                     else:
                         spoken = turn["question"] + " Kérlek, ismételd meg a teljes kérést."
                 else:
-                    spoken = "Nem történt igazolt feladatművelet. Pontosítsd a kérést."
+                    spoken = "Nem történt igazolt feladatművelet. Kérlek, ismételd meg a teljes kérést."
             except Exception:
                 spoken = "A proaktív művelet eredménye nem ellenőrizhető."
                 _LOGGER.warning("Nabu Recall reminder turn failed")

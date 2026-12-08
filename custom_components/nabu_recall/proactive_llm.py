@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_intent import reminder_turn
 from .proactive_store import normalize_trigger, task_revision
-from .proactive_people import recipient_ids, display_name, recipient_names
+from .proactive_people import recipient_ids, display_name, recipient_names, resolve_recipient
 from .proactive_confirmation import prepare, CHANNELS, validate_fixed_trip
 from .proactive_travel_task import build_travel_trigger
 
@@ -104,7 +104,7 @@ class ReminderTool(Tool):
         "Only for the current explicit reminder request. Live creation prepares a proposal for a separate user confirmation. Existing live tasks are managed by an administrator. List before selecting a test task for update/delete; "
         "use the exact returned ID and ask if ambiguous. For create or update provide message and either "
         "an offset-aware ISO timestamp (at) OR an exact exposed entity_id and target state (to). A state transition requires no time. Use the proactive entity discovery tool for a named device or area before creating a state trigger; never invent IDs. For an explicit departure reminder use travel fields instead. "
-        "Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
+        "Recipient accepts the exact configured person ID, name or alias; unknown or ambiguous recipients require clarification. Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
         "Choose phone by default; voice or conversation only when explicitly requested. Never claim a proposal was saved."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
@@ -142,10 +142,6 @@ class ReminderTool(Tool):
             values = self.parameters(tool_input.tool_args)
             op = values["operation"]
             resolved = turn.get("resolved_recipient")
-            if resolved is not None and op == "create":
-                if values.get("recipient", resolved) != resolved:
-                    raise ValueError("A címzett nem egyezik az igazolt pontosítással.")
-                values["recipient"] = resolved
             if resolved is not None and op == "clarify" and values.get("missing") == "recipient":
                 raise ValueError("A címzettet már egyértelműen megadták.")
             registry = hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
@@ -175,14 +171,35 @@ class ReminderTool(Tool):
             task_id = values.get("task_id")
             if op in ("update", "delete") and task_id not in turn.get("listed", set()):
                 raise ValueError("Először kérdezd le és azonosítsd a feladatot.")
+            if turn.get("question"):
+                raise ValueError("Várd meg a felhasználó pontosítását.")
+            if op == "create":
+                raw = values.get("recipient", resolved)
+                names = recipient_names(hass, self.entry.options)
+                recipient = "household" if raw == "household" else resolve_recipient(raw, names)
+                if resolved is not None and recipient != resolved:
+                    raise ValueError("A címzett nem egyezik az igazolt pontosítással.")
+                values["recipient"] = recipient
             if op != "delete":
+                retained = turn.get("retained_trigger") if op == "create" else None
+                if retained:
+                    if retained["type"] not in ("time", "state"):
+                        raise ValueError("Érvénytelen korábbi kiváltó feltétel.")
+                    for k, v in retained.items():
+                        if k == "type":
+                            continue
+                        if k in values and values[k] != v:
+                            if k != "at" or normalize_trigger({"type": "time", "at": values[k]})["at"] != v:
+                                raise ValueError("A kiváltó feltétel nem egyezik a korábbi kéréssel.")
+                        values[k] = v
                 travel_fields = {"arrival_at", "origin", "destination", "calendar_entity", "event_title", "event_day", "arrival_buffer", "preparation"}
                 if turn.get("travel_requested") or travel_fields.intersection(values):
                     if op != "create" or not turn.get("travel_requested") or any(k in values for k in ("at", "entity_id", "to")):
                         raise ValueError("Az utazási feladatot külön, egyértelmű kérésben hozd létre.")
                     recipient = values.get("recipient")
                     if recipient not in recipient_ids(self.entry.options):
-                        raise ValueError("Egyéni címzett szükséges.")
+                        turn["question"] = "Kit emlékeztessek?"
+                        return ToolResult(data={"question": turn["question"], "saved": False})
                     if "calendar_entity" in values and not async_should_expose(hass, llm_context.assistant, values["calendar_entity"]):
                         raise ValueError("A naptár nem elérhető az Assist számára.")
                     if turn.get("question"):
@@ -197,7 +214,7 @@ class ReminderTool(Tool):
                     entity = values["entity_id"]
                     if hass.states.get(entity) is None or not async_should_expose(hass, llm_context.assistant, entity):
                         raise ValueError("A kiválasztott entitás nem elérhető az Assist számára.")
-                    if entity not in turn.get("discovered_entities", set()) and not re.search(
+                    if (not retained or retained.get("entity_id") != entity) and entity not in turn.get("discovered_entities", set()) and not re.search(
                             r"(?<![\w.])" + re.escape(entity) + r"(?![\w.])",
                             turn.get("request_text", "")):
                         raise ValueError("Először keresd meg a kiváltó entitást a proaktív entitáskeresővel.")
@@ -211,11 +228,12 @@ class ReminderTool(Tool):
                 raise ValueError("Várd meg a felhasználó pontosítását.")
             if op == "create":
                 recipient = values.get("recipient")
-                if recipient != "household" and recipient not in recipient_ids(self.entry.options):
-                    raise ValueError("A címzettet egyértelműen meg kell adni.")
+                if recipient is None or (recipient == "household" and self.entry.options.get("proactive_delivery_enabled") is True):
+                    if trigger["type"] in ("time", "state"):
+                        turn["retained_trigger"] = trigger
+                    turn["question"] = "Kit emlékeztessek?"
+                    return ToolResult(data={"question": turn["question"], "saved": False})
                 if self.entry.options.get("proactive_delivery_enabled") is True:
-                    if recipient == "household":
-                        raise ValueError("A tényleges értesítéshez egyéni címzett szükséges.")
                     turn["proposal"] = prepare(hass, self.entry, recipient, message, trigger,
                                                values.get("channel", "phone"))
                     return ToolResult(data={"saved": False, "confirmation_required": True})
