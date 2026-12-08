@@ -6,7 +6,7 @@ from time import monotonic
 
 MAX_ENTRIES = 16
 STATUSES = ("pending", "triggered", "delivering", "submitted", "delivery_unknown",
-            "delivery_blocked", "expired", "needs_review", "acknowledged")
+            "delivery_blocked", "expired", "needs_review", "acknowledged", "cancelled")
 
 
 def entity(value, domain):
