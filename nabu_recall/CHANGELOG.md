@@ -1,3 +1,77 @@
+## 4.0.0-alpha.22 — Elkülönített teszttelepítés
+
+- Kifejezett --test kapcsoló a 4.0 alpha integráció telepítéséhez; előkészített fájlcsere, telepítési zárolás, sikertelen csere esetén visszaállítási kísérlet.
+- A meglévő állandó teszt APP csatorna megőrzése; külön adatbázis, kulcs, token és teszt konfiguráció. Egy HA Core alatt csak egy integrációkód-verzió.
+- Magyar teszttelepítési, rollback és élő regressziós jegyzőkönyv. Az APP súgója jelzi a fejlesztői státuszt.
+- Alpha.21 teljes CI sikeres. Alpha.22 CI és élő teszt külön ellenőrzendő; nincs éles telepítés.
+
+## 4.0.0-alpha.21 — Stabilizálás II.
+
+- AI-eszközlista újraépítése az izolált emlékeztető körök határán, párhuzamos vagy lejárt eszközhívások kizárása. Tesztfeladat módosítása és törlése pontos revízió alapján.
+- Csak függő utazási feladathoz kapcsolt naptárak változásjelzéseinek figyelése; korai ellenőrzés Waze-lekérdezés nélkül, ismételt naptárellenőrzés kézbesítés előtt.
+- Tíz másodperces APP WebSocket kapcsolatfelépítési időkorlát. Új funkció vagy adattár nincs.
+- Alpha.20 teljes CI: 559 teszt, Docker-build, import sikeres. Alpha.21 végleges CI és élő HA teszt külön ellenőrzendő.
+
+## 4.0.0-alpha.20 — Stabilizálás I.
+
+- Proaktív feladatok szigorú, atomi fájlmentése, lemezhiba továbbadása. A meglévő tárolási hely és v1 fájlformátum változatlan. Sérült vagy újabb formátumú fájl nem írható felül.
+- A proaktív komponensek inicializálási és leállítási hibáinak elszigetelése a normál beszélgetéstől; sikeres mentés utáni frissítési hiba nem minősül sikertelen mentésnek.
+- Kézbesítési versenyhelyzetek, leállítás, megszakadt kézbesítés és elavult Waze-becslés kezelése. Bizonytalan kézbesítés nem ismétlődik automatikusan.
+- Natív Timer parancsok kizárása a memóriamódosításból és közvetlen memóriavisszakeresésből.
+- Valódi fájlrendszeres, szimulált HA-végrehajtási és regressziós tesztek. Alpha.19 teljes CI sikeres; alpha.20 végleges CI és élő HA-ellenőrzés külön szükséges.
+
+## 4.0.0-alpha.19 — APP feladatkezelő
+
+- Élő, lapozható HA-feladatlista, állapotszűrés, címzett, értesítési mód, időpont és halasztások megjelenítése.
+- Várakozó feladat üzenetének szerkesztése, időzített feladat átütemezése helyi dátum/idő választóval. Óraátállítási kétértelmű időpont nem menthető.
+- Visszavonás, kézi nyugtázás és lezárt feladat végleges törlése megerősítéssel, feladatrevízió-ellenőrzéssel. Folyamatban lévő kézbesítés nem módosítható.
+- A meglévő APP konfigurációs kapcsolatot használja, nincs második adattár. Új feladat létrehozása és utazási útvonal módosítása még nem az APP-ban történik.
+- Alpha.18 teljes CI sikeres (48010078565). Alpha.19 végleges CI és élő HA/Ingress ellenőrzése külön szükséges.
+
+## 4.0.0-alpha.18 — Nyugtázás és halasztás
+
+- Kezdeményezett emlékeztetőknél natív assist_satellite.ask_question válaszkezelés; a válasz a konkrét kézbesítéshez tartozik, nincs új AI-hívás.
+- Tartós nyugtázás és ugyanazon feladat átütemezése 1–120 perccel, legfeljebb háromszor. Az utazási feladatoknál egyelőre csak nyugtázás.
+- Az APP állapotnézete kezeli a nyugtázott feladatokat. A Timer és az általános Assist útvonal változatlan.
+- Alpha.17 teljes CI sikeres (47919392158). Alpha.18 célzott tesztek hozzáadva; végleges CI és élő HA/ESPHome teszt külön ellenőrzendő.
+
+## 4.0.0-alpha.17 — Hangutasításos utazási feladatok
+
+- Jóváhagyható utazási feladat rögzített címmel vagy HA-zónával, érkezési idővel vagy pontos, engedélyezett naptári eseménnyel. A Waze menetidő az induláshoz közel frissül, nem a modell találja ki.
+- Közös vagy eseményenként megadott időtartalék; mentés előtt naptári és konfigurációs újraellenőrzés.
+- A régi személyprofil-változó javítása a tényleges útvonal-kiértékelésben. Natív Timer parancsok kizárása a proaktív útvonalból.
+- A hangutasításos GPS-indulás, nyugtázás, halasztás és az élő HA/ESPHome ellenőrzés még nincs kész. Alpha.16 teljes CI sikeres; alpha.17 első teljes CI sikeres (47919127521), a végleges commit CI-je külön ellenőrzendő.
+
+## 4.0.0-alpha.16 — Jóváhagyott hangutasításos emlékeztető
+
+- Időpont- és állapotváltozás-alapú tényleges emlékeztetők létrehozása külön, determinisztikus jóváhagyással, ha a kézbesítés engedélyezett.
+- Rövid életű, egyszer használható, beszélgetéshez kötött javaslat; a mentés előtt újraellenőrzött HA-konfiguráció és célpont. Az igen válaszhoz nincs új AI-hívás.
+- Alapértelmezett telefonos értesítés; hangos bemondás vagy kezdeményezett párbeszéd explicit kérésre és megerősítéssel. A meglévő éles feladatok hangos szerkesztése, utazási hangutasítás, nyugtázás és halasztás még nincs implementálva.
+- Alpha.15 teljes CI: 502 unit teszt, Docker-build és konténerimport sikeres (47916715823). Alpha.16 végső CI és élő HA-tesztek ellenőrzendők.
+
+## 4.0.0-alpha.15 — Központi APP beállításszerkesztő
+
+- A HA-ban külön engedélyezhető, a HA által kezdeményezett WebSocket-kapcsolat a meglévő hitelesített Recall bridge-en. Csak a proaktív beállítások olvasása és módosítása; nincs általános HA service-hozzáférés.
+- Jelszó- és CSRF-védett szerkesztő, élő HA-entitásválasztás, beállításrevízió-ellenőrzés, explicit mentés. Megváltozott értesítési útvonal csak kikapcsolt kézbesítéssel menthető.
+- Külön HA-konfigurációs adatbázis nem létesül. A HA options flow is ellenőrzi a közben módosult beállításokat.
+- A kikapcsolt proaktív mód nem lép be az emlékeztető útvonalba. A korábbi regressziós tesztkörnyezet és a 4.0 verzióellenőrzések hozzáigazítása.
+- Az első 11 új beállítási teszt eredménye igazolt a GitHub Actions 47915976246 futásában. A teljes végleges alpha.15 CI és élő HA/Ingress teszt eredménye külön ellenőrzendő. Éles telepítésre még nem kész.
+
+## 4.0.0-alpha.14 — Proactive Intelligence állapotoldal
+
+- Új, jelszóval védett, csak olvasható APP Web UI menüpont.
+- Hitelesített HA-pillanatkép a beállításokról, az értesítési célpontokról és az összesített feladatállapotokról. Nincs feladatszöveg, GPS-koordináta, jelszó vagy API-kulcs a pillanatképben.
+- Memóriában tárolt, időbélyeggel jelölt nézet; öt perc után elavultsági figyelmeztetés. Az APP újraindítása után HA-frissítés szükséges.
+- Izolált validációs/megjelenítési teszt: 10/10 PASS; a tesztelt fájlok Git blob azonosítói egyeznek. Élő HA–APP, Ingress, Docker és teljes regressziós teszt még szükséges.
+- Kizárólag fejlesztői ág, éles frissítésre nem kész. A meglévő APP slug miatt külön tesztkörnyezet és mentés szükséges.
+
+## 3.4.0 — 2026-12-06 (fő kiadás)
+
+- Az alpha.7 futási logikája változatlan. Közös HTTP session, kötegenkénti zárolás, hibás tanulási válasz újrapróbálása, Fast Path, visszaigazolt történeti memóriaműveletek figyelembevétele.
+- Változatlan APP slug, adatbázisséma, titkosítás, Calendar Engine és integrációs domain. Frissítés előtt HA-mentés szükséges.
+- Alpha.7 CI 432/432, Docker/import PASS (47632942535), célzott élő teszt 7/7 PASS. Alpha.6 teljes teszt 29/32 PASS. Teljes alpha.7 regresszió és kontrollált páros mérés még nyitott; tulajdonosi jóváhagyással kiadott változat.
+- Visszaállítás: stable-3.3.0-before-3.4.0 és frissítés előtti HA APP-mentés. A fejlesztői csatorna alpha-3.3.0-3 változatlan.
+
 ## 3.4.0-alpha.7 — visszakeresési műveleti bizonyíték
 
 - A meglévő naplójelöltekből a keresőkifejezésre illeszkedő, visszaigazolt törlési/módosítási beszélgetések külön kontextusban megmaradnak akkor is, ha a szemantikai kiválasztó kihagyja őket.
@@ -35,6 +109,15 @@
 
 - Kizárólag monotón időmérés és számszerű API usage naplózás; változatlan prompt, HTTP session, timeout, lock és adatbázis.
 - NR_PERF és NR_USAGE címkék; nincs kérdésszöveg, azonosító vagy kulcs a mérési sorokban.
+
+## 3.3.0 — 2026-12-05 (fő kiadás, APP és HA-integráció)
+
+- A tesztelt alpha.4 futási logikája változatlan, mindkét komponens 3.3.0; stabil APP stage, eredeti repository-identitás.
+- Aktív HA-kontextus célzott ideiglenes maszkolása igazolt elavult értékekhez; szemantikai javaslatok a meglévő retrieval-hívásból, rövid aktív előzményekkel. Történeti válaszok elkülönítése aktuális tulajdonlási kérdéseknél.
+- Tanulási forrásazonosítás, aktuális tulajdonlási védelem, naptár/memória útvonal és relatív dátumjavítás. A 3.2.0 naptárfunkciói megmaradnak.
+- Egyenkénti hangos tartósemlék-törlés, változatlan titkosított adatbázis, kulcs, slug és integrációs domain. Külön teszt APP megőrizhető.
+- Alpha.4: 414/414 automatizált teszt, Docker/import PASS; 29/29 tulajdonosi élő HA-teszt, észlelt gyorsulás. Objektív páros teljesítmény- és nagy mintás szemantikai mérés nincs; tulajdonosi jóváhagyással kiadott változat.
+- README, APP DOCS, prompttérkép, QA és fejlesztői átadás aktualizálva.
 
 ## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
 

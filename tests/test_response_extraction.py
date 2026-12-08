@@ -150,6 +150,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "calendar_turn": calendar_turn,
             "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),
             "re": re, "Bridge": FakeBridge, "json": __import__("json"),
+            "timer_control_request": import_module(package.__name__ + ".proactive_intent").timer_control_request,
             "async_get_clientsession": lambda hass: None,
             "conversation": FakeConversation(),
             "calendar_action": __import__("test_calendar_routing").get_agent_calendar_action(),
@@ -220,6 +221,11 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls[0]["text"], question)
         self.assertEqual(extract_spoken_answer(result),
                          "Az eredeti asszisztens válasza.")
+
+    async def test_timer_delete_not_memory_mutation(self):
+        await self.ask("Töröld az időzítőt!")
+        self.assertEqual(self.managed, [])
+        self.assertEqual(self.calls[-1]["text"], "Töröld az időzítőt!")
 
     async def test_device_control_and_memory_commands_untouched(self):
         result = await self.ask("Kapcsold fel a nappali lámpát!")

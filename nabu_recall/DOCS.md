@@ -1,45 +1,47 @@
-# Nabu Recall 2.0.1 — Home Assistant alkalmazás
+# Nabu Recall 4.0.0-alpha.22 — fejlesztői APP
 
-Az alkalmazás **2.0.1**. A GitHub `main` ágáról a HA-integráció **2.0.2** telepíthető, amely a 2.0.1-es APP-pal működik. A meglévő `nabu_recall` alkalmazást kell frissíteni, nem új alkalmazást létrehozni. Az APP és az integráció frissítése külön történik.
+Ez a 4.0 fejlesztői jelölt. A stabil 3.4.0 APP nem frissítendő erre. A meglévő állandó tesztcsatorna megőrzendő. A jelölt publikálása és ellenőrzött mentés után a teszt APP és a HA-integráció azonos verzióval próbálható. Egy Core alatt egyszerre csak egy integrációkód-verzió fut.
 
-- [Teljes magyar telepítési és frissítési útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
-- [Az összes OpenAI-utasítás tényleges forrásfájlja és helye](https://github.com/hollosipeti/nabu-recall/blob/main/NABU_RECALL_PROMPT.md)
+- [4.0 teszttelepítés és rollback](https://github.com/hollosipeti/nabu-recall/blob/alpha-4.0.0/docs/TEST_INSTALL_HU.md)
+- [Élő tesztjegyzőkönyv](https://github.com/hollosipeti/nabu-recall/blob/alpha-4.0.0/docs/LIVE_TEST_HU.md)
+
+## Proactive Intelligence
+
+A HA konfigurációban külön engedélyezhető proaktív működés, kézbesítés, Waze és APP-szerkesztés. Először száraz próba. A Web UI Proactive Intelligence menüje a HA-tól kapott állapotot és az engedélyezett szerkesztési kapcsolat esetén a feladatlistát mutatja. A tartós feladatok HA-ban tárolódnak, nem az APP memóriaadatbázisában. Csak explicit, egyértelmű jóváhagyás után készül tényleges hangutasításos emlékeztető. Az élő kompatibilitás és teljesítmény még ellenőrzendő.
+
+- [Teljes magyar telepítési és használati útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
+- [OpenAI-utasítások forrástérképe](https://github.com/hollosipeti/nabu-recall/blob/main/NABU_RECALL_PROMPT.md)
 - [Biztonsági mentés és karbantartás](https://github.com/hollosipeti/nabu-recall/blob/main/docs/SAFE_CLEANUP_HU.md)
-- [Kiadási változások](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
-
-## Biztonságos frissítés
-
-1. Készíts és ellenőrizz teljes Home Assistant-mentést, benne a Nabu Recall alkalmazással, annak adataival és az integráció konfigurációjával.
-2. Ha az APP régebbi, frissítsd a meglévő Nabu Recall alkalmazást 2.0.1-re.
-3. Az integrációt csak akkor frissítsd, ha a kívánt új verzió ténylegesen elérhető. A repó [`install_integration.sh`](https://github.com/hollosipeti/nabu-recall/blob/main/install_integration.sh) telepítője jelenleg 2.0.2-t telepít. Integrációfrissítés után indítsd újra a HA Core-t. Az APP frissítése önmagában nem igényel integrációfrissítést.
-4. Ellenőrizd a két verziószámot, a tartós memóriát, a forgó memória kezelését, az Assist-eszközvezérlést és a naptárat, ha beállítottad.
-
-A titkosított adatbázis és kulcsa az alkalmazás saját `/data/recall.sqlite3` és `/data/recall.key` fájljában van. Ezeket együtt kell biztonságosan menteni. A 45 napos napló és a tartós emlékek változatlan formában maradnak; **nem kell és nem szabad új adatbázist létrehozni**.
-
-## Újdonság a 2.0.1-es alkalmazásban
-
-**Forgó memória – kézi, végleges törlés:** Web UI → Memóriakezelés → Forgó memória. Kereshető, dátumra szűrhető és lapozható lista, minden bejegyzésnél jelölőnégyzettel. A rendszer semmit nem választ ki és nem töröl automatikusan; a felhasználó kiválaszt legfeljebb 40 törölhető, feldolgozott bejegyzést, átnézi a teljes előnézetet, majd külön jelöléssel és megerősítéssel végleg törli azokat.
-
-Ez **nem archiválás**; nincs visszavonás a felületen, a tartós emlékhez forrásként kötött vagy még feldolgozatlan naplók védettek. A régi mentések továbbra is őrizhetik a törölt szövegeket. A biztonságos teljes HA-mentés a törlés előtt kötelező elővigyázatosság.
+- [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
 
 ## Képességek
 
-- 45 napig tárolt, szó szerinti beszélgetési napló, amelyből kérésre visszakeres.
-- AI által kezelt tartós emlékek, külön explicit mentés, módosítás és célzott törlés.
-- Védett Web UI a megtekintéshez, karbantartási előnézethez, jóváhagyott műveletekhez és visszavonáshoz.
-- Opcionális integrált HA naptárlekérdezés és eseménylétrehozás, külön YAML-szkriptek nélkül. A 2.0.2-es HA-integráció javítja a magyar dátum- és időkezelést, és támogatja a tetszőleges dátumtartományt, a név szerinti keresést, az egész napos, többnapos és éjfélen átnyúló eseményeket. Naptári eseménytörlés és -módosítás nem támogatott. A verziónkénti képességeket a [teljes útmutató naptárszakasza](https://github.com/hollosipeti/nabu-recall/blob/main/README.md#10-opcionális-beépített-naptár) részletezi.
-- Az eredeti OpenAI Conversation ügynök továbbra is végrehajtja a HA eszközvezérlést.
+- AI-alapú tartós memória és 45 napos kereshető, szó szerinti beszélgetési napló.
+- Automatikus tanulás, megerősített mentés, módosítás és egyenkénti törlés. Tömeges hangos törlés tiltott.
+- Aktuális és történeti adatok elkülönítése az aktív HA-beszélgetésben, célzott ideiglenes kontextusmaszkolással. Az eredeti napló megmarad.
+- Jelszóval védett Web UI, karbantartási előnézet, jóváhagyott műveletek és támogatott visszavonás. Forgó napló kézi végleges törlése legfeljebb 40 kiválasztott, nem védett bejegyzésenként; nincs visszavonás. A tartós emlékhez kötött vagy feldolgozatlan sorok védettek.
+- Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
+- Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## AI-utasítások
+## Stabil 3.4.0 frissítése vagy visszaállítása (nem alpha telepítés)
 
-A Nabu Recall saját OpenAI-utasításai **csak a repóban vannak**, az alkalmazás/integráció telepített kódjából töltődnek be. A felhasználó saját OpenAI Conversation Instructions mezője érintetlen marad.
+1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
+2. A meglévő stabil APP-ot frissítsd 3.4.0-ra. Ha nem látszik az új verzió, `ha store reload`.
+3. A HA terminálban telepítsd az integrációt:
 
-Az aktív források: `custom_components/nabu_recall/repo_instructions.py`, `custom_components/nabu_recall/llm.py` és `nabu_recall/ai.py`. A fenti [OpenAI-utasítástérkép](https://github.com/hollosipeti/nabu-recall/blob/main/NABU_RECALL_PROMPT.md) megmutatja az egyes függvényeket és a telepített fájlok helyét. A régi kézzel bemásolandó naptár- és Nabu-memóriapromptok már nem szükségesek.
+```sh
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
+ha core restart
+```
 
-## Elérési és adatvédelmi alapok
+4. Ellenőrizd mindkét verziót, a bridge URL/token beállításokat, a megőrzött memóriát, a naptárat és az eszközvezérlést.
 
-A Nabu Recall privát bridge szolgáltatása a 8765-ös, az Ingress UI a 8766-os portot használja. Ezeket nem kell a külső hálózatra publikálni. A HA integrációhoz a működő upstream OpenAI Conversation ügynököt válaszd, a Voice Assistban pedig a „Nabu Recall – memória” ügynököt. Az OpenAI API használata külön díjazású.
+A titkosított `/data/recall.sqlite3` és `/data/recall.key` együtt mentendő. Nem kell új adatbázis. A külön fejlesztői APP (`alpha-3.3.0-3` repository ág) megmaradhat; az adatai nem azonosak az éles APP adataival. Egyszerre csak a kiválasztott APP fusson, az integráció a megfelelő Hostname:8765 címre és tokenre mutasson. Fejlesztői APP esetében a saját ág telepítőjét használd, ne a main-t.
 
-## Korábbi verziók
+## AI és adatvédelem
 
-A régi kiadások dokumentációja és a kézi naptárszkript-példák a Git-előzményből visszakereshetők, **de a jelenlegi telepítéshez nem tartoznak**. A visszaállítás előtti állapot külön `stable-2026-11-24-before-v2` ágon is rögzítve van.
+A Nabu Recall memória- és naptárutasításai a repóban találhatók; az általános felhasználói Instructions mező változatlan. Az OpenAI API külön díjazású. A megosztott háztartási asszisztens nem hitelesíti a beszélőt; jelszavak, hozzáférési kulcsok, banki és érzékeny személyes adatok tárolása kerülendő. A 8765 és 8766 portokat ne publikáld a külső hálózatra.
+
+## Tesztelt állapot
+
+A 3.4.0 alapjául szolgáló alpha.7: 432/432 automatizált teszt, Docker/import PASS, 7/7 célzott élő teszt. Teljes új regresszió és kontrollált páros mérés még nyitott. Visszaállítás: stable-3.3.0-before-3.4.0 és frissítés előtti HA APP-mentés.

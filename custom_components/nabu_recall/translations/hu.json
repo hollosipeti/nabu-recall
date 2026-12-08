@@ -27,12 +27,38 @@
         "description": "Válaszd ki az alapértelmezett írási naptárat. Üresen hagyva is lekérdezhetők az Assist számára engedélyezett naptárak.",
         "data": {
           "calendar_entity": "Alapértelmezett naptár",
-          "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése"
+          "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése",
+          "proactive_enabled": "Proaktív feladatnyilvántartás engedélyezése (tesztüzem)",
+          "proactive_calendars": "Proaktív naptárak (későbbi használatra)",
+          "proactive_waze_enabled": "Waze menetidő-lekérdezés engedélyezése (tesztüzem)",
+          "proactive_delivery_enabled": "Proaktív értesítések engedélyezése",
+          "proactive_conversation_enabled": "Kezdeményezett beszélgetés engedélyezése",
+          "proactive_voice_start": "Automatikus bemondás kezdete (ÓÓ:PP)",
+          "proactive_voice_end": "Automatikus bemondás vége (ÓÓ:PP)",
+          "proactive_voice_both": "Egyszerű bemondás minden kijelölt hangasszisztensen",
+          "proactive_recipients": "Emlékeztetők címzettjei",
+          "edit_notify_targets": "Telefonos célpontok módosítása",
+          "proactive_satellites": "Hangasszisztensek",
+          "primary_satellite": "Elsődleges hangasszisztens",
+          "proactive_arrival_buffer": "Érkezési tartalék",
+          "proactive_preparation": "Készülődési idő",
+          "proactive_app_edit": "APP beállításszerkesztés engedélyezése"
+        }
+      },
+      "notify_target": {
+        "title": "Telefonos értesítés – {person}",
+        "description": "Válaszd ki a személy saját telefonjának notify entitását. Üresen hagyható.",
+        "data": {
+          "notify_entity": "Telefonos értesítési célpont"
         }
       }
     },
     "error": {
-      "invalid_calendar": "Válassz naptár entitást"
+      "invalid_calendar": "Válassz naptár entitást",
+      "invalid_voice_window": "Érvénytelen időpont, ÓÓ:PP formátum szükséges.",
+      "invalid_proactive_settings": "Érvénytelen proaktív beállítás. Az elsődleges hangasszisztens legyen a kijelölt eszközök egyike.",
+      "invalid_notify_target": "Érvénytelen vagy már más személyhez rendelt értesítési célpont.",
+      "proactive_config_conflict": "A beállítások időközben változtak. Ellenőrizd az új értékeket."
     }
   }
 }

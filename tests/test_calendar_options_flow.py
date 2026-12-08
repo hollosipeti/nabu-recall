@@ -20,6 +20,8 @@ class FakeFlowBase:
         pass
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__()
+    def add_suggested_values_to_schema(self, schema, suggested):
+        return schema
     def async_show_form(self, **kwargs):
         return {"type": "form", **kwargs}
     def async_create_entry(self, **kwargs):
@@ -59,7 +61,10 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         selector = mod("homeassistant.helpers.selector",
                        BooleanSelector=lambda: bool,
                        EntitySelector=lambda config: config,
-                       EntitySelectorConfig=lambda domain: domain,
+                       EntitySelectorConfig=lambda domain, **kwargs: domain,
+                       NumberSelector=lambda config: config,
+                       NumberSelectorConfig=lambda **kwargs: kwargs,
+                       NumberSelectorMode=SimpleNamespace(BOX='box'),
                        TextSelector=lambda config: config,
                        TextSelectorConfig=lambda type: type,
                        TextSelectorType=SimpleNamespace(PASSWORD="password"))
@@ -109,7 +114,10 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["type"], "form")
         self.assertIn("calendar_entity", form["data_schema"])
         answer = await flow.async_step_init({"calendar_entity": "calendar.other"})
-        self.assertEqual(answer["data"], {"calendar_entity": "calendar.other", "google_calendar_edit": False})
+        self.assertEqual(answer["data"]["calendar_entity"], "calendar.other")
+        self.assertIs(answer["data"]["google_calendar_edit"], False)
+        self.assertIs(answer["data"]["proactive_enabled"], False)
+        self.assertIs(answer["data"]["proactive_app_edit"], False)
         self.assertEqual(answer["type"], "create_entry")
 
     async def test_calendar_is_optional_and_can_be_disabled(self):
@@ -118,7 +126,9 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         flow._config_entry = entry
         answer = await flow.async_step_init({})
         self.assertEqual(answer["type"], "create_entry")
-        self.assertEqual(answer["data"], {"calendar_entity": "", "google_calendar_edit": False})
+        self.assertEqual(answer["data"]["calendar_entity"], "")
+        self.assertIs(answer["data"]["google_calendar_edit"], False)
+        self.assertIs(answer["data"]["proactive_enabled"], False)
 
     async def test_google_opt_in_and_disable(self):
         flow = self.module.CalendarOptionsFlow()
@@ -129,6 +139,10 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(enabled["data"]["google_calendar_edit"], True)
         self.assertEqual(enabled["data"]["other_setting"], "keep")
         flow._config_entry.options = enabled["data"]
+        # A new options flow is opened for each save.
+        entry = flow._config_entry
+        flow = self.module.CalendarOptionsFlow()
+        flow._config_entry = entry
         disabled = await flow.async_step_init({"calendar_entity": "calendar.family", "google_calendar_edit": False})
         self.assertIs(disabled["data"]["google_calendar_edit"], False)
 

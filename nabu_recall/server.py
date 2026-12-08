@@ -10,6 +10,9 @@ from aiohttp import web
 from store import Store
 from ai import AI, OpenAIRequestError, LearningResponseError
 from dashboard import create_dashboard
+from proactive_ui import accept_snapshot
+from proactive_config_channel import ConfigChannels
+config_channels = ConfigChannels()
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
@@ -69,7 +72,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.4.0-alpha.7'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.0.0-alpha.22'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -78,7 +81,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.4.0-alpha.7"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.0.0-alpha.22"})
 
 async def log_turn(request):
     data = await request.json()
@@ -374,9 +377,17 @@ async def cleanup_task(app):
             LOG.info("45-day journal cleanup: %d expired turns deleted", removed)
         await asyncio.sleep(900)
 
+async def proactive_snapshot(request):
+    try:
+        accept_snapshot(state.setdefault("proactive_snapshots", {}), await request.json())
+    except (ValueError, TypeError, KeyError):
+        raise web.HTTPBadRequest(text="Invalid proactive snapshot")
+    return web.json_response({"ok": True})
+
+
 async def startup(app):
     # The read-only dashboard is on a separate ingress-only HTTP port.
-    app["dash_runner"] = web.AppRunner(create_dashboard(store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock))
+    app["dash_runner"] = web.AppRunner(create_dashboard(store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock, config_channels))
     await app["dash_runner"].setup()
     app["dash_site"] = web.TCPSite(app["dash_runner"], host="0.0.0.0", port=8766)
     await app["dash_site"].start()
@@ -406,6 +417,13 @@ app.router.add_post("/bridge/ping", ping)
 app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)
+app.router.add_post("/bridge/proactive_snapshot", proactive_snapshot)
+app.router.add_get("/bridge/proactive_config_channel", config_channels.connect)
+
+async def close_config_channels(app):
+    await config_channels.close()
+
+app.on_shutdown.append(close_config_channels)
 app.on_startup.append(startup)
 app.on_cleanup.append(cleanup)
 

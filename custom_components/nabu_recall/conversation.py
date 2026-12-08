@@ -9,6 +9,10 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
+from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request, timer_control_request
+from .proactive_draft import Drafts, session_key, is_cancel
+from .proactive_confirmation import is_confirmation, describe, commit
+from .proactive_people import recipient_ids, display_name
 from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
@@ -214,6 +218,7 @@ class RecallAgent(ConversationEntity):
 
     def __init__(self, entry):
         self.entry = entry
+        self._reminder_drafts = Drafts()
         self._attr_unique_id = f"{entry.entry_id}_recall"
 
     @property
@@ -226,6 +231,7 @@ class RecallAgent(ConversationEntity):
 
     async def async_will_remove_from_hass(self):
         conversation.async_unset_agent(self.hass, self.entry)
+        self._reminder_drafts.clear()
         await super().async_will_remove_from_hass()
 
     async def async_process(self, user_input):
@@ -253,6 +259,26 @@ class RecallAgent(ConversationEntity):
         if upstream in (self.entity_id, user_input.agent_id):
             raise ValueError("Nabu Recall cannot call itself as upstream agent")
         bridge = Bridge(async_get_clientsession(self.hass), opts["url"], opts["token"])
+        if getattr(self.entry, "options", {}).get("proactive_enabled") is True:
+            operation = reminder_operation(user_input.text)
+            key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
+            draft = self._reminder_drafts.take(key)
+            if draft and (is_cancel(user_input.text) or user_input.text.casefold().strip(" !?.") == "nem"):
+                from homeassistant.helpers import intent
+                response = intent.IntentResponse(language=user_input.language)
+                response.async_set_speech("Rendben, nem mentettem az emlékeztetőt.")
+                return conversation.ConversationResult(response=response, conversation_id=key[0])
+            if draft and draft["operation"] == "confirm" and is_confirmation(user_input.text):
+                return await self._confirm_reminder(user_input, key, draft["proposal"])
+            if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
+                return await self._process_reminder(user_input, upstream, operation, key=key)
+            if draft and draft["operation"] == "create" and not native_timer_request(user_input.text) and (not calendar_action(user_input.text) or travel_request(draft["original"])):
+                # Accept exact recipient names naturally; other clarification requires a marker.
+                names = {display_name(self.hass, person).casefold() for person in recipient_ids(self.entry.options)}
+                names |= {name + suffix for name in names for suffix in ("t", "ot", "et", "öt", "nak", "nek")}
+                answer = user_input.text.casefold().strip(" !?.")
+                if re.match(r"^pontosítás\b", answer) or (draft["question"] == "Kit emlékeztessek?" and answer in names):
+                    return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
         memory_command = re.search(
@@ -262,7 +288,7 @@ class RecallAgent(ConversationEntity):
             r"emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|"
             r"tárold\s+el|rögzítsd)\b",
             user_input.text, re.IGNORECASE)
-        if memory_command and not calendar_action(user_input.text):
+        if memory_command and not calendar_action(user_input.text) and not timer_control_request(user_input.text):
             # Only forward an explicitly separate question; never replay the memory command.
             tail = re.search(r"(?:[,;.]\s*|\s+és\s+)(?:és\s+)?(?:mondd meg,?\s+)?((?:mikor|meddig|hol|mennyi|mi|milyen|hány)\b.+)$", user_input.text, re.I)
             followup = tail.group(1).strip() if tail else ""
@@ -324,7 +350,7 @@ class RecallAgent(ConversationEntity):
             recall_chat = None
         candidates = history_candidates(recall_chat)
         try:
-            memory = await bridge.recall(user_input.text, active_history=candidates)
+            memory = "" if timer_control_request(user_input.text) else await bridge.recall(user_input.text, active_history=candidates)
         except Exception:
             memory = ""
             _LOGGER.warning("Nabu Recall lookup unavailable; original agent continues")
@@ -403,6 +429,83 @@ class RecallAgent(ConversationEntity):
                       result.conversation_id or user_input.conversation_id or ""),
             "Nabu Recall: store conversation turn")
         return result
+
+    async def _process_reminder(self, user_input, upstream, operation, key=None, draft=None):
+        from homeassistant.helpers import intent
+        response = intent.IntentResponse(language=user_input.language)
+        spoken = "A proaktív tesztüzem nincs engedélyezve."
+        result_id = key[0] if key else user_input.conversation_id or ""
+        continue_conversation = False
+        if self.entry.options.get("proactive_enabled", False):
+            turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
+            original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
+            turn["travel_requested"] = travel_request(original)
+            token = reminder_turn.set(turn)
+            try:
+                from homeassistant.components.conversation.chat_log import current_chat_log
+                chat = current_chat_log.get()
+                if chat is None:
+                    raise RuntimeError("No current chat")
+                with reminder_tool_scope(chat), suppress_nested_text():
+                    result = await conversation.async_converse(
+                        self.hass, text=original,
+                        conversation_id=result_id or None,
+                        context=user_input.context, language=user_input.language,
+                        agent_id=upstream, device_id=user_input.device_id,
+                        satellite_id=user_input.satellite_id,
+                        extra_system_prompt="Only manage the explicit reminder. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation.")
+                result_id = result.conversation_id or result_id
+                if turn.get("proposal") and not turn.get("attempted"):
+                    next_key = session_key(user_input, result_id)
+                    proposal = turn["proposal"]
+                    if self._reminder_drafts.put_confirmation(next_key, proposal):
+                        spoken = describe(self.hass, proposal, self.entry.options)
+                        continue_conversation = True
+                    else:
+                        spoken = "A jóváhagyáshoz nem áll rendelkezésre azonosítható beszélgetés. Nem mentettem az emlékeztetőt."
+                elif turn.get("verified"):
+                    spoken = {
+                        "create": "A tesztemlékeztetőt elmentettem. Automatikus jelzés még nincs.",
+                        "update": "A tesztemlékeztetőt módosítottam. Automatikus jelzés még nincs.",
+                        "delete": "A tesztemlékeztetőt töröltem.",
+                        "list": extract_spoken_answer(result) or "A feladatokat lekérdeztem.",
+                    }[operation]
+                elif turn.get("question") and not turn.get("attempted"):
+                    next_key = session_key(user_input, result_id)
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original):
+                        spoken = turn["question"] if turn["question"] == "Kit emlékeztessek?" else turn["question"] + " A válaszodat kezdd úgy: pontosítás."
+                        continue_conversation = True
+                    else:
+                        spoken = turn["question"] + " Kérlek, ismételd meg a teljes kérést."
+                else:
+                    spoken = "Nem történt igazolt feladatművelet. Pontosítsd a kérést."
+            except Exception:
+                spoken = "A proaktív művelet eredménye nem ellenőrizhető."
+                _LOGGER.warning("Nabu Recall reminder turn failed")
+            finally:
+                turn["active"] = False
+                reminder_turn.reset(token)
+        response.async_set_speech(spoken)
+        return conversation.ConversationResult(response=response,
+                                               conversation_id=(result_id if self.entry.options.get("proactive_enabled", False) else user_input.conversation_id or ""),
+                                               continue_conversation=continue_conversation)
+
+    async def _confirm_reminder(self, user_input, key, proposal):
+        from homeassistant.helpers import intent
+        from .proactive import DOMAIN, RUNTIME_KEY
+        response = intent.IntentResponse(language=user_input.language)
+        try:
+            registry = self.hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
+            if registry is None:
+                raise RuntimeError("Registry unavailable")
+            await commit(self.hass, self.entry, registry, proposal)
+            spoken = "Az emlékeztetőt elmentettem."
+        except Exception:
+            spoken = "Az emlékeztető mentése nem igazolt. Ellenőrizd a feladatlistát."
+            _LOGGER.warning("Nabu Recall reminder confirmation not verified")
+        response.async_set_speech(spoken)
+        record_direct_reply(self.entity_id, spoken)
+        return conversation.ConversationResult(response=response, conversation_id=key[0])
 
     async def _log(self, bridge, user, assistant, conversation_id):
         try:

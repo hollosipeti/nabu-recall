@@ -1,0 +1,157 @@
+"""Offline delivery tests with simulated HA actions and entities."""
+import importlib.util
+import sys
+import unittest
+from datetime import datetime
+from enum import IntFlag
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
+package = ModuleType("_recall_delivery_test")
+package.__path__ = [str(ROOT)]
+sys.modules[package.__name__] = package
+
+
+class Feature(IntFlag):
+    ANNOUNCE = 1
+    START_CONVERSATION = 2
+
+
+satellite = ModuleType("homeassistant.components.assist_satellite")
+satellite.AssistSatelliteEntityFeature = Feature
+spec = importlib.util.spec_from_file_location(package.__name__ + ".proactive_delivery", ROOT / "proactive_delivery.py")
+delivery = importlib.util.module_from_spec(spec)
+with patch.dict(sys.modules, {"homeassistant.components.assist_satellite": satellite}):
+    spec.loader.exec_module(delivery)
+
+
+class DeliveryTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.task = {"id": "test", "message": "Test reminder", "recipient": "person.test"}
+        self.entry = SimpleNamespace(options={
+            "proactive_enabled": True, "proactive_delivery_enabled": True,
+            "proactive_conversation_enabled": True,
+            "proactive_recipients": {"person.test": "notify.test"},
+            "proactive_satellites": ["assist_satellite.test"],
+        })
+        self.states = {"person.test": SimpleNamespace(state="home", attributes={"friendly_name": "Test"}),
+                       "notify.test": SimpleNamespace(state="unknown"),
+                       "assist_satellite.test": SimpleNamespace(state="idle", attributes={"supported_features": 3})}
+        self.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Budapest"),
+                                    states=self.states, services=SimpleNamespace(
+                                        has_service=Mock(return_value=True), async_call=AsyncMock()))
+        self.clock = patch.object(delivery, "datetime", wraps=datetime)
+        self.clock.start().now.return_value = datetime(2099, 1, 1, 12, tzinfo=ZoneInfo("Europe/Budapest"))
+        self.addCleanup(self.clock.stop)
+
+    async def test_disabled(self):
+        self.entry.options["proactive_delivery_enabled"] = False
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_private_defaults_to_notify(self):
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.hass.services.async_call.assert_awaited_once_with("notify", "send_message", {"entity_id": "notify.test", "message": "Test, Test reminder", "title": "Nabu Recall"}, blocking=True)
+
+    async def test_voice_idle(self):
+        self.task["allow_shared_voice"] = True
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.hass.services.async_call.assert_awaited_once_with("assist_satellite", "announce", {"entity_id": "assist_satellite.test", "preannounce": False, "message": "Test, Test reminder"}, blocking=True)
+
+    async def test_conversation_opt_in(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True)
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        args, kwargs = self.hass.services.async_call.call_args
+        self.assertEqual(args[:2], ("assist_satellite", "start_conversation"))
+        self.assertEqual(args[2]["start_message"], "Test, Test reminder")
+
+    async def test_busy_satellite_uses_notify(self):
+        self.task["allow_shared_voice"] = True
+        self.states["assist_satellite.test"].state = "listening"
+        await delivery.deliver(self.hass, self.entry, self.task)
+        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("notify", "send_message"))
+
+    async def test_no_retry_after_unknown_result(self):
+        self.task["allow_shared_voice"] = True
+        self.hass.services.async_call.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            await delivery.deliver(self.hass, self.entry, self.task)
+        self.hass.services.async_call.assert_awaited_once()
+
+    async def test_night_uses_notify(self):
+        self.task["allow_shared_voice"] = True
+        delivery.datetime.now.return_value = datetime(2099, 1, 1, 23, tzinfo=ZoneInfo("Europe/Budapest"))
+        await delivery.deliver(self.hass, self.entry, self.task)
+        self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("notify", "send_message"))
+
+    def test_travel_message(self):
+        self.task["travel_plan"] = {"travel_minutes": 48, "departure_at": "2099-01-01T15:57:00+00:00"}
+        message = delivery.format_message(self.task, {"name": "Test"}, ZoneInfo("Europe/Budapest"))
+        self.assertIn("48 perc", message)
+        self.assertIn("16 óra 57 perc", message)
+
+
+    async def test_unmapped_phone_no_send(self):
+        self.entry.options["proactive_recipients"] = {"person.test": ""}
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_old_profile_does_not_send(self):
+        self.entry.options.pop("proactive_recipients")
+        self.entry.options["proactive_people"] = {"person.test": {"notify_script": "script.old"}}
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
+
+
+    async def test_direct_question_snooze(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock(return_value=True))
+        self.hass.services.async_call.side_effect = [{"sentence": "Szólj újra húsz perc múlva!"}, None]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task, registry), "submitted")
+        call = self.hass.services.async_call.await_args_list[0]
+        self.assertEqual(call.args[:2], ("assist_satellite", "ask_question"))
+        self.assertTrue(call.kwargs["return_response"])
+        registry.respond.assert_awaited_once_with("test", "dispatch", "snooze", 20)
+        self.assertIn("20 perc", self.hass.services.async_call.await_args_list[1].args[2]["message"])
+
+    async def test_unrelated_response_no_mutation(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock())
+        self.hass.services.async_call.return_value = {"sentence": "Kapcsold fel a lámpát!"}
+        await delivery.deliver(self.hass, self.entry, self.task, registry)
+        registry.respond.assert_not_awaited()
+        self.hass.services.async_call.assert_awaited_once()
+
+    async def test_reply_disabled_during_question(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock())
+        async def answer(*args, **kwargs):
+            self.entry.options["proactive_delivery_enabled"] = False
+            return {"sentence": "Rendben"}
+        self.hass.services.async_call.side_effect = answer
+        await delivery.deliver(self.hass, self.entry, self.task, registry)
+        registry.respond.assert_not_awaited()
+
+    async def test_feedback_failure_does_not_repeat_response(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type": "time"}, delivery_started_at="dispatch")
+        registry = SimpleNamespace(respond=AsyncMock(return_value=True))
+        self.hass.services.async_call.side_effect = [{"sentence": "Megcsináltam"}, TimeoutError()]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task, registry), "submitted")
+        registry.respond.assert_awaited_once_with("test", "dispatch", "acknowledge", None)
+        self.assertEqual(self.hass.services.async_call.await_count, 2)
+
+    def test_exact_reply_parser(self):
+        for phrase in ("Rendben", "Megcsináltam", "Nyugtázom"):
+            self.assertEqual(delivery.parse_reply(phrase), ("acknowledge", None))
+        for phrase in ("Szólj újra húsz perc múlva!", "Szólj újra 20 perc múlva"):
+            self.assertEqual(delivery.parse_reply(phrase), ("snooze", 20))
+        for phrase in ("Igen", "Rendben, de mégsem", "Szólj újra 0 perc múlva",
+                       "Szólj újra 121 perc múlva", "Indíts 20 perces időzítőt"):
+            self.assertIsNone(delivery.parse_reply(phrase))
