@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from time import monotonic
 from .proactive_travel import next_travel_check, parse_arrival
 from .proactive_travel_task import evaluate_travel
+from .proactive_calendar import revalidate_calendar
 from .proactive_delivery import deliver
 from .proactive_config import revision
 
@@ -20,6 +21,8 @@ class EventManager:
         self.entry = entry
         self.registry = registry
         self._subscriptions = {}
+        self._calendar_subscriptions = {}
+        self._calendar_hints = {}
         self._refresh_task = None
         self._dirty = False
         self._closed = False
@@ -57,6 +60,7 @@ class EventManager:
                     if pending.get(task_id) != trigger:
                         cancel()
                         self._subscriptions.pop(task_id)
+                self._sync_calendar_hints(pending)
                 for task_id, trigger in pending.items():
                     if task_id not in self._subscriptions and task_id not in self._travel_running:
                         self._subscribe(task_id, trigger)
@@ -69,6 +73,44 @@ class EventManager:
         for _, cancel in self._subscriptions.values():
             cancel()
         self._subscriptions.clear()
+        for cancel in self._calendar_subscriptions.values():
+            cancel()
+        self._calendar_subscriptions.clear()
+        self._calendar_hints.clear()
+
+    @callback
+    def _sync_calendar_hints(self, pending):
+        """Listen only to calendars referenced by pending trips, not all calendars."""
+        calendars = {t["calendar"]["entity_id"] for t in pending.values() if t.get("calendar")}
+        for entity in set(self._calendar_subscriptions) - calendars:
+            self._calendar_subscriptions.pop(entity)()
+        for entity in calendars - set(self._calendar_subscriptions):
+            self._calendar_subscriptions[entity] = async_track_state_change_event(
+                self.hass, [entity], self._calendar_changed)
+        for task_id in set(self._calendar_hints) - set(pending):
+            self._calendar_hints.pop(task_id, None)
+
+    @callback
+    def _calendar_changed(self, event):
+        if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_waze_enabled"):
+            return
+        entity = event.data.get("entity_id")
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if new is None or new.state in ("unknown", "unavailable"):
+            return
+        if old is not None and old.state == new.state and old.attributes == new.attributes:
+            return
+        now = datetime.now(timezone.utc)
+        for task_id, (trigger, cancel) in list(self._subscriptions.items()):
+            if (trigger.get("calendar", {}).get("entity_id") != entity
+                    or task_id in self._travel_running
+                    or parse_arrival(trigger["arrival_at"]) <= now + timedelta(hours=6)
+                    or monotonic() - self._calendar_hints.get(task_id, float("-inf")) < 60):
+                continue
+            self._calendar_hints[task_id] = monotonic()
+            cancel()
+            self._subscriptions.pop(task_id, None)
+            self._subscribe_travel(task_id, trigger, now + timedelta(seconds=1))
 
     @callback
     def _launch(self, task_id, trigger, status):
@@ -99,6 +141,10 @@ class EventManager:
                 return
             try:
                 if self._closed or dispatch_config != revision(self.entry.options):
+                    status = "delivery_blocked"
+                elif task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
+                    status = "delivery_blocked"
+                elif task["trigger"].get("calendar") and not await revalidate_calendar(self.hass, self.entry, task["trigger"]):
                     status = "delivery_blocked"
                 elif task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
                     status = "delivery_blocked"
@@ -193,7 +239,12 @@ class EventManager:
             self._last_travel_check = monotonic()
             try:
                 expected_config = revision(self.entry.options)
-                status, plan = await evaluate_travel(self.hass, self.entry, task)
+                if now < arrival - timedelta(hours=6):
+                    # Calendar hint only: do not contact Waze outside its normal window.
+                    valid = await revalidate_calendar(self.hass, self.entry, trigger)
+                    status, plan = ("pending", None) if valid else ("needs_review", None)
+                else:
+                    status, plan = await evaluate_travel(self.hass, self.entry, task)
             finally:
                 self._travel_active = False
             if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_waze_enabled"):
@@ -206,7 +257,7 @@ class EventManager:
             elif status != "pending":
                 await self._resolve(task_id, trigger, status, plan, expected_config)
             else:
-                next_at = next_travel_check(now, arrival, plan)
+                next_at = arrival - timedelta(hours=6) if plan is None else next_travel_check(now, arrival, plan)
         except Exception:
             _LOGGER.warning("Nabu Recall travel check unavailable; no estimate assumed")
             now = datetime.now(timezone.utc)
