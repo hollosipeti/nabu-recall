@@ -12,6 +12,15 @@ def native_timer_request(text):
     return bool(re.search(r"\b(?:időzítő\w*|visszaszámlál\w*|timer\w*)\b", text, re.I))
 
 
+def timer_control_request(text):
+    """Exclude direct timer controls from memory mutations, not timer-related facts."""
+    if not native_timer_request(text):
+        return False
+    if re.search(r"\b(?:emlék\w*|memóriá?\w*|jegyezd\s+meg|emlékezz|mentsd\s+el|tárold\s+el)\b", text, re.I):
+        return False
+    return bool(re.match(r"^\s*(?:kérlek,?\s+)?(?:indíts\w*|állíts\w*|töröld|törölj|módosíts\w*|változtasd|folytasd|szüneteltesd|mennyi|hány|mutasd|stop)\b", text, re.I))
+
+
 def travel_request(text):
     return bool(isinstance(text, str) and re.search(
         r"\b(?:waze|menetidő\w*|indulás\w*|(?:el)?induljak|(?:el)?indulnom|(?:el)?indulnia|odaér\w*)\b",
