@@ -230,6 +230,18 @@ class TaskRegistry:
             return True
 
 
+    async def block_unclaimed(self, task_id):
+        """Close a live trigger when delivery has been disabled before its claim."""
+        async with self._lock:
+            tasks = dict(await self._load())
+            task = tasks.get(task_id)
+            if task is None or task["status"] != "triggered" or task.get("deliver_enabled") is not True:
+                return False
+            tasks[task_id] = dict(task, status="delivery_blocked",
+                                  delivery_finished_at=datetime.now(timezone.utc).isoformat())
+            await self._save(tasks)
+            return True
+
     async def claim_delivery(self, task_id):
         """Persist claim before dispatch. Never replay a claim after restart."""
         async with self._lock:
