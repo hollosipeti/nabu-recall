@@ -1,3 +1,10 @@
+## 4.0.0-alpha.23 — Proaktív pontosítás elkülönítése
+
+- Élő alpha.22 tesztben a fel nem ismert címzettválasz a natív HA schedule_command útvonalra kerülhetett. A függő pontosítás és jóváhagyás minden válasza a Recall határán belül marad; lejárt, eltérő munkamenetű vagy kikapcsolt kérés nem folytatható a normál ügynökkel.
+- Konfigurált, létező Person megjelenített neve és explicit HA-aliasai használhatók, magyar toldalékokkal. Ismeretlen vagy kétértelmű név esetén választható címzettek, nincs automatikus személyazonosítás. Igazolt címzett megőrzése további pontosításkor.
+- A természetes pontosítás nem igényli a „pontosítás” előtagot. A tényleges párbeszédválasz és a munkamenet megőrzése; külön jóváhagyás továbbra is szükséges élő kézbesítéshez. Függő párbeszédet „mégsem” zárja le; önálló natív Timer és eszközvezérlés változatlan.
+- Alpha.22 jelölt CI: 576/576, Docker/import sikeres. Alpha.23 CI és élő megismétlés szükséges. Nincs éles kiadás, nincs adattárváltozás.
+
 ## 4.0.0-alpha.22 — Elkülönített teszttelepítés
 
 - Kifejezett --test kapcsoló a 4.0 alpha integráció telepítéséhez; előkészített fájlcsere, telepítési zárolás, sikertelen csere esetén visszaállítási kísérlet.

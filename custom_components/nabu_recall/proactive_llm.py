@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_intent import reminder_turn
 from .proactive_store import normalize_trigger, task_revision
-from .proactive_people import recipient_ids, display_name
+from .proactive_people import recipient_ids, display_name, recipient_names
 from .proactive_confirmation import prepare, CHANNELS, validate_fixed_trip
 from .proactive_travel_task import build_travel_trigger
 
@@ -63,6 +63,13 @@ class ReminderTool(Tool):
         try:
             values = self.parameters(tool_input.tool_args)
             op = values["operation"]
+            resolved = turn.get("resolved_recipient")
+            if resolved is not None and op == "create":
+                if values.get("recipient", resolved) != resolved:
+                    raise ValueError("A címzett nem egyezik az igazolt pontosítással.")
+                values["recipient"] = resolved
+            if resolved is not None and op == "clarify" and values.get("missing") == "recipient":
+                raise ValueError("A címzettet már egyértelműen megadták.")
             registry = hass.data.get(DOMAIN, {}).get(RUNTIME_KEY, {}).get(self.entry.entry_id)
             if registry is None:
                 raise ValueError("A feladatnyilvántartás nem elérhető.")
@@ -155,7 +162,7 @@ def reminder_tools(hass, entry):
         f"This is an isolated explicit reminder request. Live delivery enabled: {entry.options.get('proactive_delivery_enabled') is True}. "
         "Use only the proactive task tool. Never create calendar events, control devices or save memories. For a departure reminder supply arrival_at and destination, or exact calendar_entity, event_title and event_day; calendar lookup supplies start and location. Ask for the missing destination when the event has no location. Origin defaults to zone.home; use explicit fixed addresses or existing zones only, never person or device tracker. Per-trip preparation and arrival_buffer are whole minutes, omit unless explicitly requested. Do not invent a Waze duration or a calendar event. "
         "For create with missing data call operation clarify with the appropriate missing field. Never save until complete. Ask for the explicitly named recipient for creation. Never infer the speaker. "
-        f"Allowed recipients (IDs and display names only): {[(key, display_name(hass, key)) for key in recipient_ids(entry.options) if hass.states.get(key) is not None]}; household means everyone. "
+        f"Allowed recipients (IDs, display names and explicitly configured HA aliases): {list(recipient_names(hass, entry.options).items())}; household means everyone. "
         f"Allowed proactive calendars (IDs and display names): {[(key, display_name(hass, key)) for key in entry.options.get('proactive_calendars', []) if hass.states.get(key) is not None]}. Fixed zones: {[(state.entity_id, display_name(hass, state.entity_id)) for state in hass.states.async_all('zone')][:100]}. "
         "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Default to phone; voice or conversation only if explicitly requested. Never put sensitive data into a reminder. "
         "Report a change only after confirmed tool success. "

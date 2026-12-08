@@ -55,3 +55,40 @@ def normalize_satellites(value, primary=None):
             raise ValueError("Primary must be selected")
         result = [primary] + [item for item in result if item != primary]
     return result
+
+
+def recipient_names(hass, options):
+    """Use only configured, existing Persons and their explicit HA aliases."""
+    try:
+        from homeassistant.helpers import entity_registry
+        registry = entity_registry.async_get(hass)
+    except (ImportError, AttributeError):
+        registry = None
+    names = {}
+    for person in recipient_ids(options):
+        if hass.states.get(person) is None:
+            continue
+        aliases = [display_name(hass, person)]
+        entry = registry.async_get(person) if registry is not None else None
+        if entry is not None:
+            aliases.extend(a for a in entry.aliases if isinstance(a, str) and a.strip())
+        names[person] = list(dict.fromkeys(aliases))
+    return names
+
+
+def resolve_recipient(text, names):
+    """Accept an exact configured name/alias, including common Hungarian suffixes."""
+    answer = " ".join(text.casefold().strip(" !?.").split())
+    answer = re.sub(r"^pontosítás[:,]?\s+", "", answer)
+    matches = set()
+    for person, aliases in names.items():
+        for alias in aliases:
+            name = " ".join(alias.casefold().split())
+            forms = {name, *(name + suffix for suffix in ("t", "ot", "et", "öt", "nak", "nek"))}
+            # Hungarian vowel lengthening before the accusative/dative suffix.
+            if name.endswith(("a", "e")):
+                stem = name[:-1] + ("á" if name.endswith("a") else "é")
+                forms.update(stem + suffix for suffix in ("t", "nak", "nek"))
+            if answer in forms:
+                matches.add(person)
+    return next(iter(matches)) if len(matches) == 1 else None

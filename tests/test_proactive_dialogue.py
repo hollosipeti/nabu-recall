@@ -1,0 +1,149 @@
+"""Regression: an unresolved reminder reply must never reach normal HA tools."""
+import ast
+import importlib.util
+import sys
+import unittest
+from contextvars import ContextVar
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / (name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+drafts = load("proactive_draft")
+people = load("proactive_people")
+routing = load("proactive_intent")
+
+def process_turn(env):
+    tree = ast.parse((ROOT / "conversation.py").read_text())
+    node = next(n for c in tree.body if isinstance(c, ast.ClassDef)
+                and c.name == "RecallAgent" for n in c.body
+                if isinstance(n, ast.AsyncFunctionDef) and n.name == "_process_turn")
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "<actual routing>", "exec"), env)
+    return env["_process_turn"]
+
+
+class RecipientTests(unittest.TestCase):
+    def test_explicit_alias_and_hungarian_forms(self):
+        names = {"person.one": ["Test Parent", "Peti"], "person.two": ["Anna"]}
+        for phrase in ("Peti", "Petit", "Petinek", "pontosítás: Peti"):
+            self.assertEqual(people.resolve_recipient(phrase, names), "person.one")
+        self.assertEqual(people.resolve_recipient("Annát", names), "person.two")
+        self.assertIsNone(people.resolve_recipient("Someone", names))
+
+    def test_ambiguity_not_guessed(self):
+        self.assertIsNone(people.resolve_recipient("Peti", {
+            "person.one": ["Peti"], "person.two": ["Peti"]}))
+        self.assertIsNone(people.resolve_recipient("Peti és Anna", {"person.one": ["Peti"]}))
+
+
+class DialogueTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        from types import ModuleType
+        from unittest.mock import patch
+        self.key = ("chat", "user", None, None)
+        self.chat = SimpleNamespace(conversation_id="chat", _nabu_reminder_pending=("entry", self.key))
+        module = ModuleType("homeassistant.components.conversation.chat_log")
+        module.current_chat_log = ContextVar("current_chat_log", default=self.chat)
+        patcher = patch.dict(sys.modules, {module.__name__: module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.cache = drafts.Drafts()
+        self.cache.put(self.key, "create", "Kit emlékeztessek?", "Emlékeztesd a tesztcímzettet öt perc múlva.")
+        self.agent = SimpleNamespace(
+            entry=SimpleNamespace(entry_id="entry", data={"upstream":"conversation.upstream", "url":"local", "token":"test"},
+                                  options={"proactive_enabled":True}),
+            hass=object(), entity_id="conversation.recall", _reminder_drafts=self.cache,
+            _process_reminder=AsyncMock(return_value="isolated"),
+            _confirm_reminder=AsyncMock(return_value="confirmed"),
+            _reminder_reply=Mock(return_value="direct"))
+        self.agenda = AsyncMock(side_effect=AssertionError("normal route reached"))
+        self.env = dict(Bridge=Mock(), async_get_clientsession=Mock(),
+                        calendar_turn=ContextVar("calendar_turn", default={"conversation_id":"chat"}),
+                        session_key=drafts.session_key, is_cancel=drafts.is_cancel,
+                        is_confirmation=lambda s:s.casefold() == "igen",
+                        reminder_operation=routing.reminder_operation,
+                        native_timer_request=routing.native_timer_request,
+                        travel_request=routing.travel_request, calendar_action=lambda s:False,
+                        recipient_names=lambda *args:{"person.one":["Test Parent", "Peti"], "person.two":["Anna"]},
+                        resolve_recipient=people.resolve_recipient, direct_agenda=self.agenda)
+        import re
+        self.env["re"] = re
+        self.run_turn = process_turn(self.env)
+
+    async def turn(self, text, user="user"):
+        return await self.run_turn(self.agent, SimpleNamespace(
+            text=text, context=SimpleNamespace(user_id=user), device_id=None,
+            satellite_id=None, conversation_id="chat", agent_id="conversation.recall",
+            language="hu"))
+
+    async def test_unrecognized_name_stays_in_draft(self):
+        self.assertEqual(await self.turn("Unknown"), "direct")
+        self.agent._process_reminder.assert_not_awaited()
+        self.agenda.assert_not_awaited()
+        self.assertEqual(self.cache.take(self.key)["question"], "Kit emlékeztessek?")
+        self.assertIn("Választható címzettek", self.agent._reminder_reply.call_args.args[1])
+
+    async def test_alias_is_bound_to_isolated_tool(self):
+        self.assertEqual(await self.turn("Peti"), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.kwargs["resolved_recipient"], "person.one")
+        self.agenda.assert_not_awaited()
+
+    async def test_unrelated_timer_cannot_escape_pending_clarification(self):
+        self.assertEqual(await self.turn("Indíts egy ötperces időzítőt!"), "direct")
+        self.agenda.assert_not_awaited()
+        self.agent._process_reminder.assert_not_awaited()
+
+    async def test_expired_or_missing_draft_does_not_fall_through(self):
+        self.cache.clear()
+        self.assertEqual(await self.turn("Peti"), "direct")
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.agenda.assert_not_awaited()
+
+    async def test_different_endpoint_cannot_continue(self):
+        self.assertEqual(await self.turn("Peti", user="other"), "direct")
+        self.agent._process_reminder.assert_not_awaited()
+        self.assertIsNotNone(self.cache.take(self.key))
+        self.agenda.assert_not_awaited()
+
+    async def test_disabled_during_clarification(self):
+        self.agent.entry.options["proactive_enabled"] = False
+        self.assertEqual(await self.turn("Peti"), "direct")
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.assertIsNone(self.cache.take(self.key))
+        self.agenda.assert_not_awaited()
+
+    async def test_cancel_closes_dialogue(self):
+        self.assertEqual(await self.turn("Mégsem"), "direct")
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.assertIsNone(self.cache.take(self.key))
+        self.agenda.assert_not_awaited()
+
+    async def test_unknown_confirmation_does_not_escape(self):
+        self.cache.put_confirmation(self.key, {"message":"test"})
+        self.assertEqual(await self.turn("Talán"), "direct")
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.assertEqual(self.cache.take(self.key)["operation"], "confirm")
+        self.agenda.assert_not_awaited()
+
+    async def test_natural_nonrecipient_clarification_is_isolated(self):
+        self.cache.put(self.key, "create", "Mikor emlékeztesselek?", "Emlékeztess a tesztre.")
+        self.assertEqual(await self.turn("Holnap reggel nyolckor"), "isolated")
+        self.agenda.assert_not_awaited()
+
+    async def test_standalone_timer_keeps_normal_route(self):
+        self.cache.clear()
+        self.chat._nabu_reminder_pending = None
+        self.agenda.side_effect = None
+        self.agenda.return_value = None
+        # The next normal branch must be entered; abort at its first bridge call.
+        self.env["direct_agenda"] = AsyncMock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            await self.turn("Indíts egy ötperces időzítőt!")
+        self.env["direct_agenda"].assert_awaited_once()

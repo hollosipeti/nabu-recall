@@ -16,7 +16,7 @@ class Drafts:
             if value["expires"] <= now:
                 self._items.pop(key, None)
 
-    def put(self, key, operation, question, original):
+    def put(self, key, operation, question, original, recipient=None):
         if not key or operation != "create" or not question or len(original) > 1600:
             return False
         self._prune()
@@ -24,7 +24,7 @@ class Drafts:
         while len(self._items) >= MAX_DRAFTS:
             self._items.pop(next(iter(self._items)))
         self._items[key] = {"operation": operation, "question": question,
-                            "original": original, "expires": monotonic() + TTL}
+                            "original": original, "recipient": recipient, "expires": monotonic() + TTL}
         return True
 
     def put_confirmation(self, key, proposal):
