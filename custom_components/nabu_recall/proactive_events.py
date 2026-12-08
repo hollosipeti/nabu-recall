@@ -88,13 +88,19 @@ class EventManager:
 
     async def _deliver_once(self, task_id, expected_config=None):
         async with self._delivery_lock:
-            if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_delivery_enabled"):
+            if self._closed:
                 return
+            if not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_delivery_enabled"):
+                await self.registry.block_unclaimed(task_id)
+                return
+            dispatch_config = revision(self.entry.options)
             task = await self.registry.claim_delivery(task_id)
             if task is None:
                 return
             try:
-                if task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
+                if self._closed or dispatch_config != revision(self.entry.options):
+                    status = "delivery_blocked"
+                elif task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
                     status = "delivery_blocked"
                 else:
                     status = await deliver(self.hass, self.entry, task, self.registry)
