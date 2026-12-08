@@ -6,6 +6,8 @@ import aiohttp
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .proactive_config import read_config, apply_config
+from .proactive_store import local_time_to_iso
+from .proactive_people import display_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +43,10 @@ class ConfigChannel:
             elif data.get("operation") == "tasks" and set(data) == {"id", "operation", "status", "offset"}:
                 if self.registry is None:
                     raise RuntimeError("Registry unavailable")
-                result["page"] = await self.registry.admin_page(data["status"], data["offset"])
+                result["page"] = await self.registry.admin_page(data["status"], data["offset"], self.hass.config.time_zone)
+                for task in result["page"]["tasks"]:
+                    if task.get("recipient") and task["recipient"].startswith("person."):
+                        task["recipient_name"] = display_name(self.hass, task["recipient"])
             elif data.get("operation") == "task_change":
                 required = {"id", "operation", "task_id", "revision", "action"}
                 if not required <= data.keys() or data.keys() - required - {"message", "at"}:
@@ -55,7 +60,8 @@ class ConfigChannel:
                 if self.registry is None:
                     raise RuntimeError("Registry unavailable")
                 result["changed"] = await self.registry.admin_change(data["task_id"], data["revision"],
-                    data["action"], data.get("message"), data.get("at"))
+                    data["action"], data.get("message"),
+                    local_time_to_iso(data["at"], self.hass.config.time_zone) if "at" in data else None)
             else:
                 raise ValueError("Unknown operation")
         except RuntimeError:
