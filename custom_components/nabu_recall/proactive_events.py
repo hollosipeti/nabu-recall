@@ -1,4 +1,4 @@
-"""Native HA event subscriptions. Dry run only; no external delivery."""
+"""Native HA event subscriptions and one-shot delivery."""
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
@@ -6,6 +6,7 @@ from time import monotonic
 from .proactive_travel import next_travel_check, parse_arrival
 from .proactive_travel_task import evaluate_travel
 from .proactive_delivery import deliver
+from .proactive_config import revision
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event
@@ -77,15 +78,15 @@ class EventManager:
         self._jobs.add(job)
         job.add_done_callback(self._jobs.discard)
 
-    async def _resolve(self, task_id, trigger, status, plan=None):
+    async def _resolve(self, task_id, trigger, status, plan=None, expected_config=None):
         try:
             changed = await self.registry.mark_triggered(task_id, trigger, status, plan)
             if changed and status == "triggered":
-                await self._deliver_once(task_id)
+                await self._deliver_once(task_id, expected_config)
         except Exception:
             _LOGGER.warning("Nabu Recall proactive dry-run outcome not persisted")
 
-    async def _deliver_once(self, task_id):
+    async def _deliver_once(self, task_id, expected_config=None):
         async with self._delivery_lock:
             if self._closed or not self.entry.options.get("proactive_enabled") or not self.entry.options.get("proactive_delivery_enabled"):
                 return
@@ -93,11 +94,28 @@ class EventManager:
             if task is None:
                 return
             try:
-                status = await deliver(self.hass, self.entry, task, self.registry)
+                if task["trigger"]["type"] == "travel" and not self._travel_dispatch_valid(task, expected_config):
+                    status = "delivery_blocked"
+                else:
+                    status = await deliver(self.hass, self.entry, task, self.registry)
             except Exception:
                 status = "delivery_unknown"
                 _LOGGER.warning("Nabu Recall delivery result unknown; no retry")
             await self.registry.finish_delivery(task_id, status)
+
+    def _travel_dispatch_valid(self, task, expected_config):
+        """Never dispatch stale estimates after a queued delivery or config change."""
+        if not self.entry.options.get("proactive_waze_enabled") or expected_config != revision(self.entry.options):
+            return False
+        plan = task.get("travel_plan")
+        if not plan:
+            return False
+        now = datetime.now(timezone.utc)
+        try:
+            age = now - parse_arrival(plan["estimated_at"])
+            return timedelta(0) <= age <= timedelta(minutes=5) and now < parse_arrival(task["trigger"]["arrival_at"])
+        except (ValueError, KeyError, TypeError):
+            return False
 
     @callback
     def _subscribe(self, task_id, trigger):
@@ -168,6 +186,7 @@ class EventManager:
             self._travel_active = True
             self._last_travel_check = monotonic()
             try:
+                expected_config = revision(self.entry.options)
                 status, plan = await evaluate_travel(self.hass, self.entry, task)
             finally:
                 self._travel_active = False
@@ -176,8 +195,10 @@ class EventManager:
             now = datetime.now(timezone.utc)
             if now >= arrival:
                 await self.registry.mark_triggered(task_id, trigger, "expired")
+            elif expected_config != revision(self.entry.options):
+                next_at = min(arrival, now + timedelta(minutes=1))
             elif status != "pending":
-                await self._resolve(task_id, trigger, status, plan)
+                await self._resolve(task_id, trigger, status, plan, expected_config)
             else:
                 next_at = next_travel_check(now, arrival, plan)
         except Exception:
@@ -205,7 +226,10 @@ class EventManager:
     async def close(self):
         self._closed = True
         self._clear()
+        jobs = set(self._jobs)
         if self._refresh_task is not None:
-            await asyncio.gather(self._refresh_task, return_exceptions=True)
-        if self._jobs:
-            await asyncio.gather(*tuple(self._jobs), return_exceptions=True)
+            jobs.add(self._refresh_task)
+        for job in jobs:
+            job.cancel()
+        if jobs:
+            await asyncio.gather(*jobs, return_exceptions=True)
