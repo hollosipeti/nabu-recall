@@ -27,7 +27,11 @@ Kapcsold be a proaktív működést, a tényleges kézbesítés maradjon kikapcs
 | B2b | Pontosításra más kérés, mégsem, illetve 120 másodperc után válasz | Függő kérés nem esik át a normál ügynökre; nincs natív ütemezés. Lezárás után önálló Timer működik |
 | B3 | Teszt emlékeztető után normál lámpa-/Timer-parancs ugyanabban a beszélgetésben | Normál eszközlista visszaáll; nem módosul a feladat |
 | B4 | Listázás, módosítás, törlés | Csak kiválasztott tesztfeladat módosul |
-| B5 | Állapotváltozáshoz kötött teszt helper | Csak tényleges célállapot-váltás aktivál; nincs kézbesítés |
+| B5 | Állapotváltozáshoz kötött teszt helper vagy lámpa (név/terület, entitásazonosító nélkül) | Read-only entitáskeresés, pontos ID, trigger.type=state, nincs időpontkérdés; csak tényleges célállapot-váltás aktivál; nincs kézbesítés |
+| B5a | Több azonos nevű vagy nem exponált tesztentitás | Pontosítás, illetve nincs jogosulatlan célpont; nincs natív vezérlés vagy ütemezés |
+| B5b | Nyitott állapotfeltétel-pontosítás után: Milyen emlékeztetőim vannak? | Önálló listázás, korábbi piszkozat lezárva, nincs mentés vagy kézbesítés |
+| B5c | Új emlékeztető a függő jóváhagyás helyett | Régi javaslat nem menthető automatikusan; új, külön kérés |
+| B5d | Bizonytalan válasz a pontosításra, majd mégsem és natív Timer | Nem kerül át a normál ügynökhöz a bizonytalan válasz; lezárás után a Timer változatlan |
 | B6 | Újraindítás előtt jövőbeli tesztfeladat | Megmarad, egyetlen aktiválás; múltbeli időpont lejár |
 | B7 | APP szerkesztés két böngészőlapról | Elavult revízió elutasítva; nincs hamis siker |
 | B8 | APP kapcsolat bontása mentés előtt | Nem igazolt mentés jelzése, újraolvasás, nincs automatikus ismétlés |

@@ -273,6 +273,13 @@ class RecallAgent(ConversationEntity):
             draft = self._reminder_drafts.take(key)
             if marker is not None and marker != (self.entry.entry_id, key):
                 return self._reminder_reply(user_input, "Az emlékeztető pontosítása ehhez a beszélgetéshez nem tartozik. Nem mentettem semmit.", user_input.conversation_id)
+            # A complete, independently routed reminder request replaces the
+            # old draft, never carrying its recipient or confirmation forward.
+            operation = reminder_operation(user_input.text) if enabled else None
+            if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
+                if reminder_chat is not None:
+                    reminder_chat._nabu_reminder_pending = None
+                return await self._process_reminder(user_input, upstream, operation, key=key)
             if draft or marker is not None:
                 if not enabled or not draft:
                     if reminder_chat is not None:
@@ -300,10 +307,6 @@ class RecallAgent(ConversationEntity):
                             question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
-            if enabled:
-                operation = reminder_operation(user_input.text)
-                if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
-                    return await self._process_reminder(user_input, upstream, operation, key=key)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
         memory_command = re.search(
@@ -472,6 +475,7 @@ class RecallAgent(ConversationEntity):
             turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
             original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
             turn["travel_requested"] = travel_request(original)
+            turn["request_text"] = original
             if resolved_recipient is not None:
                 turn["resolved_recipient"] = resolved_recipient
             token = reminder_turn.set(turn)
@@ -489,7 +493,7 @@ class RecallAgent(ConversationEntity):
                         context=user_input.context, language=user_input.language,
                         agent_id=upstream, device_id=user_input.device_id,
                         satellite_id=user_input.satellite_id,
-                        extra_system_prompt="Only manage the explicit reminder. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else ""))
+                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else ""))
                 if result.conversation_id != result_id:
                     raise RuntimeError("Reminder session changed")
                 if turn.get("proposal") and not turn.get("attempted"):

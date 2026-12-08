@@ -60,10 +60,12 @@ def reminder_tool_scope(chat):
         if api is None:
             raise RuntimeError("Reminder tool API unavailable")
         before = api.tools
-        after = [tool for tool in before if tool.name == "nabu_recall__proactive_task"]
-        if len(after) != 1:
+        allowed = {"nabu_recall__proactive_task", "nabu_recall__proactive_entities"}
+        after = [tool for tool in before if tool.name in allowed]
+        names = [tool.name for tool in after]
+        if names.count("nabu_recall__proactive_task") != 1 or len(names) != len(set(names)):
             chat.llm_api = None
-            raise RuntimeError("Unique reminder tool unavailable")
+            raise RuntimeError("Unique reminder tools unavailable")
         api.tools = after
 
     chat.async_provide_llm_data = provide
