@@ -1,6 +1,5 @@
 """Server-rendered task administration, no local task persistence."""
 from html import escape
-from datetime import datetime
 import re
 from urllib.parse import urlencode
 
@@ -20,14 +19,14 @@ def page_link(entry, status, offset=0):
     return "./proactive-tasks?" + urlencode({"entry": entry, "status": status, "offset": offset})
 
 
-def trigger_text(trigger):
+def trigger_text(trigger, local_time=None):
     kind = trigger["type"]
     if kind == "time":
-        return trigger["at"] + " (időzóna-eltolással)"
+        return local_time or trigger["at"]
     if kind == "state":
         return trigger["entity_id"] + " → " + trigger["to"]
     if kind == "travel":
-        return trigger["origin"] + " → " + trigger["destination"] + "; érkezés: " + trigger["arrival_at"]
+        return trigger["origin"] + " → " + trigger["destination"] + "; érkezés: " + (local_time or trigger["arrival_at"])
     return kind
 
 
@@ -51,8 +50,8 @@ def render_tasks(entry, page, csrf):
             "Hangos kérdés" if task.get("start_conversation") else
             "Hangos bemondás" if task.get("allow_shared_voice") else "Telefon")
         parts.append('<article><h3>%s</h3><p><strong>%s</strong> · %s · %s</p><p>%s</p>' %
-                     (h(task["message"]), h(LABELS.get(state, state)), h(task.get("recipient") or "Nincs címzett"),
-                      h(mode), h(trigger_text(trigger))))
+                     (h(task["message"]), h(LABELS.get(state, state)), h(task.get("recipient_name") or task.get("recipient") or "Nincs címzett"),
+                      h(mode), h(trigger_text(trigger, task.get("local_time")))))
         if task.get("snooze_count"):
             parts.append('<p>Halasztások: %s</p>' % h(task["snooze_count"]))
         if task.get("acknowledged_at"):
@@ -61,7 +60,7 @@ def render_tasks(entry, page, csrf):
             parts.append('<details><summary>Szerkesztés</summary>' + form_start(entry, task, csrf, "edit"))
             parts.append('<label>Üzenet<textarea name="message" maxlength="500" required>%s</textarea></label>' % h(task["message"]))
             if trigger["type"] == "time":
-                parts.append('<label>Új időpont (ISO 8601, időzóna-eltolással; üresen hagyva változatlan)<input name="at" maxlength="40" placeholder="%s"></label>' % h(trigger["at"]))
+                parts.append('<label>Új időpont (%s; üresen hagyva változatlan)<input type="datetime-local" name="at"></label>' % h(page["time_zone"]))
             parts.append('<button type="submit">Módosítás mentése</button></form></details>')
         for action, label in (("cancel", "Visszavonás"), ("acknowledge", "Kézi nyugtázás"), ("delete", "Végleges törlés")):
             allowed = (action == "cancel" and state in ("pending", "triggered") or
@@ -95,10 +94,10 @@ def parse_task_form(form):
             raise ValueError("Invalid edit")
         payload["message"] = form["message"]
         if form.get("at", "").strip():
-            at = datetime.fromisoformat(form["at"].strip())
-            if at.utcoffset() is None:
-                raise ValueError("Timezone required")
-            payload["at"] = at.isoformat()
+            at = form["at"].strip()
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", at):
+                raise ValueError("Invalid local time")
+            payload["at"] = at
     elif action in ("cancel", "acknowledge", "delete"):
         if set(form) != required | {"confirm"} or form["confirm"] != "1":
             raise ValueError("Confirmation required")
