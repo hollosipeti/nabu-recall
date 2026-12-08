@@ -1,3 +1,10 @@
+## 4.0.0-alpha.22 — Elkülönített teszttelepítés
+
+- Kifejezett --test kapcsoló a 4.0 alpha integráció telepítéséhez; előkészített fájlcsere, telepítési zárolás, sikertelen csere esetén visszaállítási kísérlet.
+- A meglévő állandó teszt APP csatorna megőrzése; külön adatbázis, kulcs, token és teszt konfiguráció. Egy HA Core alatt csak egy integrációkód-verzió.
+- Magyar teszttelepítési, rollback és élő regressziós jegyzőkönyv. Az APP súgója jelzi a fejlesztői státuszt.
+- Alpha.21 teljes CI sikeres. Alpha.22 CI és élő teszt külön ellenőrzendő; nincs éles telepítés.
+
 ## 4.0.0-alpha.21 — Stabilizálás II.
 
 - AI-eszközlista újraépítése az izolált emlékeztető körök határán, párhuzamos vagy lejárt eszközhívások kizárása. Tesztfeladat módosítása és törlése pontos revízió alapján.
