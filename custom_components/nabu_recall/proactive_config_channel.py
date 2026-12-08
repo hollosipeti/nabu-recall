@@ -79,9 +79,12 @@ class ConfigChannel:
                 try:
                     session = async_get_clientsession(self.hass)
                     url = self.entry.data["url"].rstrip("/") + "/bridge/proactive_config_channel"
-                    async with session.ws_connect(url, headers={"X-Recall-Token": self.entry.data["token"]},
-                                                  heartbeat=30, max_msg_size=65536,
-                                                  timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
+                    # Bound only the handshake, not the long-lived connection.
+                    async with asyncio.timeout(10):
+                        ws = await session.ws_connect(url, headers={"X-Recall-Token": self.entry.data["token"]},
+                                                      heartbeat=30, max_msg_size=65536,
+                                                      timeout=aiohttp.ClientWSTimeout(ws_close=5))
+                    async with ws:
                         await ws.send_json({"entry_id": self.entry.entry_id})
                         delay = 2
                         async for message in ws:
