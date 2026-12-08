@@ -239,3 +239,20 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tasks[claimed["id"]]["status"], "delivery_unknown")
         self.assertIsNone(await registry.claim_delivery(waiting))
         self.assertIsNone(await registry.claim_delivery(claimed["id"]))
+
+
+    async def test_model_mutation_rejects_stale_revision_and_live_task(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        task_id = await registry.create("Test", TRIGGER)
+        row, = (await registry.admin_page())["tasks"]
+        await registry.admin_change(task_id, row["revision"], "edit", "Changed")
+        with self.assertRaises(RuntimeError):
+            await registry.update(task_id, "Stale", TRIGGER, expected_revision=row["revision"])
+        with self.assertRaises(RuntimeError):
+            await registry.delete(task_id, expected_revision=row["revision"])
+        live_id = await registry.create("Live", TRIGGER, recipient="person.test", deliver_enabled=True)
+        live = next(t for t in (await registry.admin_page())["tasks"] if t["id"] == live_id)
+        with self.assertRaises(RuntimeError):
+            await registry.delete(live_id, expected_revision=live["revision"])
+        with self.assertRaises(RuntimeError):
+            await registry.update(live_id, "Wrong", TRIGGER, expected_revision=live["revision"])
