@@ -1,3 +1,11 @@
+## 4.0.0-alpha.20 — Stabilizálás I.
+
+- Proaktív feladatok szigorú, atomi fájlmentése, lemezhiba továbbadása. A meglévő tárolási hely és v1 fájlformátum változatlan. Sérült vagy újabb formátumú fájl nem írható felül.
+- A proaktív komponensek inicializálási és leállítási hibáinak elszigetelése a normál beszélgetéstől; sikeres mentés utáni frissítési hiba nem minősül sikertelen mentésnek.
+- Kézbesítési versenyhelyzetek, leállítás, megszakadt kézbesítés és elavult Waze-becslés kezelése. Bizonytalan kézbesítés nem ismétlődik automatikusan.
+- Natív Timer parancsok kizárása a memóriamódosításból és közvetlen memóriavisszakeresésből.
+- Valódi fájlrendszeres, szimulált HA-végrehajtási és regressziós tesztek. Alpha.19 teljes CI sikeres; alpha.20 végleges CI és élő HA-ellenőrzés külön szükséges.
+
 ## 4.0.0-alpha.19 — APP feladatkezelő
 
 - Élő, lapozható HA-feladatlista, állapotszűrés, címzett, értesítési mód, időpont és halasztások megjelenítése.
