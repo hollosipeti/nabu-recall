@@ -1,3 +1,11 @@
+## 4.0.0-alpha.19 — APP feladatkezelő
+
+- Élő, lapozható HA-feladatlista, állapotszűrés, címzett, értesítési mód, időpont és halasztások megjelenítése.
+- Várakozó feladat üzenetének szerkesztése, időzített feladat átütemezése helyi dátum/idő választóval. Óraátállítási kétértelmű időpont nem menthető.
+- Visszavonás, kézi nyugtázás és lezárt feladat végleges törlése megerősítéssel, feladatrevízió-ellenőrzéssel. Folyamatban lévő kézbesítés nem módosítható.
+- A meglévő APP konfigurációs kapcsolatot használja, nincs második adattár. Új feladat létrehozása és utazási útvonal módosítása még nem az APP-ban történik.
+- Alpha.18 teljes CI sikeres (48010078565). Alpha.19 végleges CI és élő HA/Ingress ellenőrzése külön szükséges.
+
 ## 4.0.0-alpha.18 — Nyugtázás és halasztás
 
 - Kezdeményezett emlékeztetőknél natív assist_satellite.ask_question válaszkezelés; a válasz a konkrét kézbesítéshez tartozik, nincs új AI-hívás.
