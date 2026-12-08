@@ -12,7 +12,7 @@ class ConfigChannels:
 
     async def connect(self, request):
         # The existing bridge middleware authenticates before upgrade.
-        ws = web.WebSocketResponse(heartbeat=30, max_msg_size=65536)
+        ws = web.WebSocketResponse(heartbeat=30, max_msg_size=262144)
         await ws.prepare(request)
         entry = None
         try:
