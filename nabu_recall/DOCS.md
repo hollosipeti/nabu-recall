@@ -1,6 +1,13 @@
-# Nabu Recall 3.4.0 — Home Assistant alkalmazás
+# Nabu Recall 4.0.0-alpha.22 — fejlesztői APP
 
-A 3.4.0 kiadás az APP-ot és a HA-integrációt egyaránt érinti. A meglévő APP frissítendő, nem új APP telepítendő.
+Ez a 4.0 fejlesztői jelölt. A stabil 3.4.0 APP nem frissítendő erre. A meglévő állandó tesztcsatorna megőrzendő. A jelölt publikálása és ellenőrzött mentés után a teszt APP és a HA-integráció azonos verzióval próbálható. Egy Core alatt egyszerre csak egy integrációkód-verzió fut.
+
+- [4.0 teszttelepítés és rollback](https://github.com/hollosipeti/nabu-recall/blob/alpha-4.0.0/docs/TEST_INSTALL_HU.md)
+- [Élő tesztjegyzőkönyv](https://github.com/hollosipeti/nabu-recall/blob/alpha-4.0.0/docs/LIVE_TEST_HU.md)
+
+## Proactive Intelligence
+
+A HA konfigurációban külön engedélyezhető proaktív működés, kézbesítés, Waze és APP-szerkesztés. Először száraz próba. A Web UI Proactive Intelligence menüje a HA-tól kapott állapotot és az engedélyezett szerkesztési kapcsolat esetén a feladatlistát mutatja. A tartós feladatok HA-ban tárolódnak, nem az APP memóriaadatbázisában. Csak explicit, egyértelmű jóváhagyás után készül tényleges hangutasításos emlékeztető. Az élő kompatibilitás és teljesítmény még ellenőrzendő.
 
 - [Teljes magyar telepítési és használati útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
 - [OpenAI-utasítások forrástérképe](https://github.com/hollosipeti/nabu-recall/blob/main/NABU_RECALL_PROMPT.md)
@@ -16,7 +23,7 @@ A 3.4.0 kiadás az APP-ot és a HA-integrációt egyaránt érinti. A meglévő 
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## Biztonságos frissítés
+## Stabil 3.4.0 frissítése vagy visszaállítása (nem alpha telepítés)
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
 2. A meglévő stabil APP-ot frissítsd 3.4.0-ra. Ha nem látszik az új verzió, `ha store reload`.
