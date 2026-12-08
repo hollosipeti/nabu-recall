@@ -1,10 +1,11 @@
 """Opt-in proactive task registry. No listeners, AI calls or delivery."""
 import asyncio
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from .proactive_people import normalize_recipient
 from .proactive_travel import normalize_travel_trigger
+from .proactive_reply import MAX_SNOOZES, MAX_MINUTES
 from copy import deepcopy
 
 MAX_TASKS = 500
@@ -163,6 +164,41 @@ class TaskRegistry:
             if task is None or task["status"] != "delivering":
                 return False
             tasks[task_id] = dict(task, status=status, delivery_finished_at=datetime.now(timezone.utc).isoformat())
+            await self._storage.async_save({"tasks": tasks})
+            if self._on_change is not None:
+                self._on_change()
+            return True
+
+    async def respond(self, task_id, expected_delivery, operation, minutes=None):
+        """Apply one direct satellite answer to precisely the current dispatch."""
+        if operation not in ("acknowledge", "snooze"):
+            raise ValueError("Invalid response")
+        if operation == "snooze" and (type(minutes) is not int or not 1 <= minutes <= MAX_MINUTES):
+            raise ValueError("Invalid snooze duration")
+        async with self._lock:
+            self._require_enabled()
+            tasks = dict(await self._load())
+            task = tasks.get(task_id)
+            if (not task or task["status"] != "delivering"
+                    or task.get("start_conversation") is not True
+                    or task.get("deliver_enabled") is not True
+                    or not expected_delivery or task.get("delivery_started_at") != expected_delivery):
+                return False
+            now = datetime.now(timezone.utc)
+            updated = dict(task)
+            if operation == "acknowledge":
+                updated.update(status="acknowledged", acknowledged_at=now.isoformat(),
+                               delivery_finished_at=now.isoformat())
+            else:
+                if task["trigger"]["type"] == "travel" or task.get("snooze_count", 0) >= MAX_SNOOZES:
+                    return False
+                updated.setdefault("original_trigger", deepcopy(task["trigger"]))
+                updated.update(status="pending", trigger={"type": "time", "at": (now + timedelta(minutes=minutes)).isoformat()},
+                               snooze_count=task.get("snooze_count", 0) + 1,
+                               last_snoozed_at=now.isoformat())
+                for key in ("delivery_started_at", "delivery_finished_at", "resolved_at", "travel_plan"):
+                    updated.pop(key, None)
+            tasks[task_id] = updated
             await self._storage.async_save({"tasks": tasks})
             if self._on_change is not None:
                 self._on_change()
