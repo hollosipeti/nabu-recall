@@ -217,3 +217,25 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         for value in ("2027-03-28T02:30", "2027-10-31T02:30", "2027-01-01T18:00+01:00"):
             with self.assertRaises(ValueError):
                 module.local_time_to_iso(value, "Europe/Budapest")
+
+
+    async def test_saved_task_survives_refresh_callback_failure(self):
+        def broken():
+            raise RuntimeError("refresh failed")
+        registry = TaskRegistry(MemoryStorage(), True, on_change=broken)
+        with self.assertLogs(level="WARNING"):
+            task_id = await registry.create("Test", TRIGGER)
+        self.assertEqual((await registry.list_tasks())[0]["id"], task_id)
+
+    async def test_restart_no_replay_after_trigger_or_claim(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        waiting = await registry.create("Waiting", TRIGGER, recipient="person.test", deliver_enabled=True)
+        for task in await registry.list_tasks():
+            await registry.mark_triggered(task["id"], task["trigger"])
+        claimed = await self._claimed(registry)
+        await registry.recover_interrupted_delivery()
+        tasks = {t["id"]: t for t in await registry.list_tasks()}
+        self.assertEqual(tasks[waiting]["status"], "delivery_blocked")
+        self.assertEqual(tasks[claimed["id"]]["status"], "delivery_unknown")
+        self.assertIsNone(await registry.claim_delivery(waiting))
+        self.assertIsNone(await registry.claim_delivery(claimed["id"]))
