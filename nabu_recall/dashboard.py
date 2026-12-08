@@ -8,6 +8,7 @@ import time
 from aiohttp import web
 from proactive_ui import render_proactive
 from proactive_config_ui import render_editor, parse_form
+from proactive_tasks_ui import render_tasks, parse_task_form, page_link, LABELS
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -254,7 +255,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
         body = render_proactive(state.get("proactive_snapshots", {}))
         if config_channels:
             for entry in config_channels.entries():
-                body += '<article><a href="./proactive-settings?entry=' + escape(entry, quote=True) + '">Beállítások szerkesztése (' + escape(entry) + ')</a></article>'
+                body += '<article><a href="./proactive-settings?entry=' + escape(entry, quote=True) + '">Beállítások szerkesztése (' + escape(entry) + ')</a> · <a href="' + escape(page_link(entry, "all"), quote=True) + '">Feladatok kezelése</a></article>'
         if not config_channels or not config_channels.entries():
             body += '<article><p>A szerkesztéshez engedélyezd az APP konfigurációs kapcsolatot a HA integráció beállításaiban.</p></article>'
         return headers(web.Response(text=_page(body, state.get("version"), "Nabu Recall — Proactive Intelligence"), content_type="text/html"))
@@ -305,6 +306,49 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
                    "invalid": "Érvénytelen beállítás vagy célpont. Célpontmódosítás előtt kapcsold ki a kézbesítést."}.get(result.get("error"), "A mentés eredménye nem igazolt.")
         return config_page('<p class="warn">' + escape(message) + '</p><a href="./proactive">Vissza</a>', 409)
 
+    async def proactive_tasks(request):
+        if not authorized(request):
+            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
+        entry = request.query.get("entry", "")
+        try:
+            status = request.query.get("status", "all")
+            offset = int(request.query.get("offset", "0"))
+            if status not in LABELS or not 0 <= offset < 500 or offset % 10:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return config_page('<p>Érvénytelen szűrés.</p><a href="./proactive">Vissza</a>', 400)
+        try:
+            if config_channels is None:
+                raise ConnectionError()
+            result = await config_channels.request(entry, "tasks", status=status, offset=offset)
+            if "page" not in result:
+                raise ConnectionError()
+            return config_page(render_tasks(entry, result["page"], config_csrf(request)))
+        except Exception:
+            return config_page('<p class="warn">A HA feladatlistája most nem elérhető.</p><a href="./proactive">Vissza</a>', 503)
+
+    async def proactive_task_change(request):
+        if not authorized(request):
+            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
+        try:
+            form = await request.post()
+            supplied = form.get("csrf", "")
+            if not isinstance(supplied, str) or not hmac.compare_digest(supplied, config_csrf(request)):
+                return config_page('<p>Érvénytelen munkamenet.</p><a href="./proactive">Vissza</a>', 403)
+            entry, payload = parse_task_form(form)
+        except (ValueError, KeyError, TypeError, web.HTTPException):
+            return config_page('<p>Érvénytelen feladatművelet.</p><a href="./proactive">Vissza</a>', 400)
+        back = '<p><a href="' + escape(page_link(entry, "all"), quote=True) + '">Feladatlista újraolvasása</a></p>'
+        try:
+            if config_channels is None:
+                raise ConnectionError()
+            result = await config_channels.request(entry, "task_change", **payload)
+        except Exception:
+            return config_page('<p class="warn">A művelet eredménye nem igazolt. Ismétlés előtt olvasd újra a listát.</p>' + back, 503)
+        if isinstance(result.get("changed"), dict) and result["changed"].get("id") == payload["task_id"]:
+            return config_page('<p>A HA visszaigazolta a feladatműveletet.</p>' + back)
+        return config_page('<p class="warn">A feladat megváltozott, vagy a művelet nem engedélyezett. Olvasd újra a listát.</p>' + back, 409)
+
     async def login(request):
         if not password:
             return headers(web.Response(
@@ -346,6 +390,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
     app.router.add_get("/proactive", proactive)
     app.router.add_get("/proactive-settings", proactive_settings)
     app.router.add_post("/proactive-save", proactive_save)
+    app.router.add_get("/proactive-tasks", proactive_tasks)
+    app.router.add_post("/proactive-task-change", proactive_task_change)
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     from maintenance_ui import setup_maintenance
