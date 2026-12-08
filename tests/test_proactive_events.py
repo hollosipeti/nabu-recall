@@ -1,0 +1,78 @@
+"""Offline scheduler tests using real event-manager methods and mocked HA actions."""
+import asyncio
+import importlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from enum import IntFlag
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
+package = ModuleType("_recall_event_test")
+package.__path__ = [str(ROOT)]
+sys.modules[package.__name__] = package
+
+
+class Feature(IntFlag):
+    ANNOUNCE = 1
+    START_CONVERSATION = 2
+
+
+core = ModuleType("homeassistant.core")
+core.callback = lambda func: func
+events_stub = ModuleType("homeassistant.helpers.event")
+events_stub.async_track_point_in_utc_time = Mock()
+events_stub.async_track_state_change_event = Mock()
+satellite = ModuleType("homeassistant.components.assist_satellite")
+satellite.AssistSatelliteEntityFeature = Feature
+with patch.dict(sys.modules, {"homeassistant.core": core, "homeassistant.helpers.event": events_stub,
+                             "homeassistant.components.assist_satellite": satellite}):
+    events = importlib.import_module(package.__name__ + ".proactive_events")
+
+
+class EventTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.now = datetime.now(timezone.utc)
+        self.task = {"id": "test", "trigger": {"type": "travel", "arrival_at": (self.now + timedelta(hours=1)).isoformat()},
+                     "travel_plan": {"estimated_at": self.now.isoformat()}}
+        self.entry = SimpleNamespace(options={"proactive_enabled": True, "proactive_delivery_enabled": True,
+                                              "proactive_waze_enabled": True})
+        self.registry = SimpleNamespace(claim_delivery=AsyncMock(return_value=self.task), finish_delivery=AsyncMock())
+        self.manager = events.EventManager(SimpleNamespace(), self.entry, self.registry)
+        self.rev = events.revision(self.entry.options)
+
+    async def test_fresh_travel_dispatch(self):
+        with patch.object(events, "deliver", AsyncMock(return_value="submitted")) as dispatch:
+            await self.manager._deliver_once("test", self.rev)
+            dispatch.assert_awaited_once()
+        self.registry.finish_delivery.assert_awaited_once_with("test", "submitted")
+
+    async def test_stale_estimate_blocked(self):
+        self.task["travel_plan"]["estimated_at"] = (self.now - timedelta(minutes=6)).isoformat()
+        with patch.object(events, "deliver", AsyncMock()) as dispatch:
+            await self.manager._deliver_once("test", self.rev)
+            dispatch.assert_not_awaited()
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+
+    async def test_changed_config_blocked(self):
+        self.entry.options["proactive_waze_enabled"] = False
+        with patch.object(events, "deliver", AsyncMock()) as dispatch:
+            await self.manager._deliver_once("test", self.rev)
+            dispatch.assert_not_awaited()
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+
+    async def test_past_arrival_blocked(self):
+        self.task["trigger"]["arrival_at"] = (self.now - timedelta(seconds=1)).isoformat()
+        with patch.object(events, "deliver", AsyncMock()) as dispatch:
+            await self.manager._deliver_once("test", self.rev)
+            dispatch.assert_not_awaited()
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+
+    async def test_close_cancels_waiting_jobs(self):
+        job = asyncio.create_task(asyncio.sleep(100))
+        self.manager._jobs.add(job)
+        await self.manager.close()
+        self.assertTrue(job.cancelled())
+        self.assertTrue(self.manager._closed)
