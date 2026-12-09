@@ -23,7 +23,7 @@ class InstallerStagingTests(unittest.TestCase):
 
     def test_release_version(self):
         staging = (ROOT / "custom_components/nabu_recall/manifest.json").read_text()
-        self.assertRegex(json.loads(staging)["version"], r"^4\.0\.0-alpha\.\d+$")
+        self.assertEqual(json.loads(staging)["version"], "4.0.0")
         self.assertIn('"domain":"nabu_recall"', staging)
 
 if __name__ == "__main__":

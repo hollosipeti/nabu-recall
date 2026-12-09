@@ -22,13 +22,13 @@ class ReleaseDocsTests(unittest.TestCase):
         config=(ROOT/"nabu_recall/config.yaml").read_text()
         server=(ROOT/"nabu_recall/server.py").read_text()
         version = manifest["version"]
-        self.assertRegex(version, r"^4\.0\.0-alpha\.\d+$")
+        self.assertEqual(version, "4.0.0")
         self.assertIn(f'version: "{version}"', config)
         self.assertIn(f"'version': '{version}'",server)
         notes=(ROOT/"nabu_recall/CHANGELOG.md").read_text()
         versions = re.findall(r"^## (\d+\.\d+\.\d+(?:-(?:beta|alpha)\.\d+)?)", notes, re.M)
         self.assertEqual(versions[0], version)
-        self.assertEqual([v for v in versions if not v.startswith("4.0.0-alpha.")],["3.4.0","3.4.0-alpha.7","3.4.0-alpha.6","3.4.0-alpha.5","3.4.0-alpha.4","3.4.0-alpha.3","3.4.0-alpha.2","3.4.0-alpha.1","3.3.0","3.3.0-alpha.4","3.3.0-alpha.3","3.3.0-alpha.2","3.3.0-alpha.1","3.2.0","3.2.0-alpha.2","3.2.0-alpha.1","3.1.0-beta.9","3.1.0-beta.8","3.1.0-beta.7","3.1.0-beta.6","3.1.0-beta.5","3.0.1","3.0.0","2.0.6","2.0.5","2.0.4","2.0.3","2.0.2","2.0.1","2.0.0"])
+        self.assertEqual([v for v in versions if not v.startswith("4.0.0-alpha.")],["4.0.0","3.4.0","3.4.0-alpha.7","3.4.0-alpha.6","3.4.0-alpha.5","3.4.0-alpha.4","3.4.0-alpha.3","3.4.0-alpha.2","3.4.0-alpha.1","3.3.0","3.3.0-alpha.4","3.3.0-alpha.3","3.3.0-alpha.2","3.3.0-alpha.1","3.2.0","3.2.0-alpha.2","3.2.0-alpha.1","3.1.0-beta.9","3.1.0-beta.8","3.1.0-beta.7","3.1.0-beta.6","3.1.0-beta.5","3.0.1","3.0.0","2.0.6","2.0.5","2.0.4","2.0.3","2.0.2","2.0.1","2.0.0"])
 
     def test_prompt_map_links_exact_live_sources(self):
         instructions = (ROOT/"NABU_RECALL_PROMPT.md").read_text()

@@ -1,3 +1,10 @@
+## 4.0.0 — Proactive Intelligence és Lovelace Agenda
+
+- Az alpha.32 futási logikája változatlan. Idő- és állapotvezérelt emlékeztetők, külön jóváhagyás, Waze-alapú dinamikus indulás, konfigurált címzettek, telefonos és jelenlétfüggő hangos kézbesítés, interaktív nyugtázás és halasztás.
+- APP proaktív konfiguráció és feladatkezelés; aktív/előzmények nézet, 14 napos konfigurálható megőrzés, részletes szolgáltatáshívási eredmények. Reszponzív, csak olvasható, adminisztrátori Lovelace Agenda naptárakkal, címzett- és időszakszűréssel.
+- Változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és integrációs domain. A proaktív tároló külön, config entry szerint; a teszt és stabil APP adatai nem egyesülnek. Alapból kikapcsolt proaktív működés és kézbesítés. Mentés szükséges.
+- Alpha.32 CI 48337997660 sikeres. A 2026.12.09-i alpha.28 élő Waze telefonos jelzés igazolt (34 perc, 11:36:07); a teljes alpha.32 élő regresszió, mobil/tablet és páros teljesítménymérés nem dokumentált. Kiadási állapot és visszaállítás: docs/RELEASE_4_HU.md. Végleges main publikálás csak a kiadási kapu ellenőrzése után.
+
 ## 4.0.0-alpha.32 — Kompakt mobil/tablet Lovelace Agenda
 
 - Sweet Home 3D és Custom Button Card dashboardhoz illeszkedő kompakt, lekerekített kártya, opcionális fekete fejlécű sötét megjelenéssel és HA-témával. Saját kártyaszélesség alapján 620 px-től mai/következő napok két oszlopban, keskenyen egy oszlop. Koppintással nyitható részletek, státuszjelzés, idők a jobb oldalon, csoportosított emlékeztetők láthatók zárt naptári részletek mellett is.

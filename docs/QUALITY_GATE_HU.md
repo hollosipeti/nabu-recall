@@ -40,3 +40,7 @@ Alpha.4: 414/414 determinisztikus teszt, Docker-build/import PASS, tulajdonosi �
 - Alpha.7 CI 432/432, Docker/import PASS (47632942535), célzott élő teszt 7/7 PASS. Alpha.6 teljes teszt 29/32 PASS. Teljes alpha.7 regresszió és kontrollált páros mérés még nyitott; tulajdonosi jóváhagyással kiadott változat.
 - Visszaállítás: stable-3.3.0-before-3.4.0 és frissítés előtti HA APP-mentés. A fejlesztői csatorna alpha-3.3.0-3 változatlan.
 
+
+## 4.0.0 kiadási ellenőrzés
+
+Az alpha.32 CI (48337997660) sikeres. Az élő Waze telefonos próba az alpha.28-on igazolt, nem a teljes 4.0 regresszió. A végleges kiadási csomag és a még ellenőrizendő pontok: [RELEASE_4_HU.md](RELEASE_4_HU.md). A korábbi minőségi kapuk változatlanok.

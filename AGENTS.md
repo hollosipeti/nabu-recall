@@ -48,3 +48,8 @@
 - Alpha.7 CI 432/432, Docker/import PASS (47632942535), célzott élő teszt 7/7 PASS. Alpha.6 teljes teszt 29/32 PASS. Teljes alpha.7 regresszió és kontrollált páros mérés még nyitott; tulajdonosi jóváhagyással kiadott változat.
 - Visszaállítás: stable-3.3.0-before-3.4.0 és frissítés előtti HA APP-mentés. A fejlesztői csatorna alpha-3.3.0-3 változatlan.
 
+
+## 4.0.0 kiadási előkészítés — 2026-12-09
+
+- Utolsó funkcionális jelölt: 4.0.0-alpha.32, commit b94afe9efe67a7dec1bbf95ecf31c0a308a1fd03; CI 48337997660 PASS. Állandó tesztcsatorna megőrzendő.
+- Végleges csomag: release-4.0.0, a main publikálás külön kiadási művelet. A teljes élő regresszió, a Lovelace mobil/tablet ellenőrzés és a páros teljesítménymérés nincs dokumentálva. Ne jelöld ezeket PASS-nak. Visszaállítás: stable-3.4.0-before-4.0.0; lásd docs/RELEASE_4_HU.md.

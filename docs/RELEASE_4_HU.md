@@ -1,0 +1,40 @@
+# Nabu Recall 4.0.0 — kiadási ellenőrzés és frissítés
+
+A `release-4.0.0` ág a végleges kiadás előkészített csomagja, nem a stabil csatorna. A `main` publikálása külön művelet. Az alpha.32 futási logikája változatlan; verzió, csomagstátusz, telepítő és dokumentáció aktualizálva.
+
+## Bizonyítékok és nyitott kapuk
+
+| Ellenőrzés | Állapot |
+|---|---|
+| Alpha.32 determinisztikus CI, JavaScript, Docker/import | PASS — [48337997660](https://github.com/hollosipeti/nabu-recall/actions/runs/48337997660) |
+| Alpha.28 Waze telefonos kézbesítés | PASS — 2026.12.09. 11:36:07, 34 perc, 11:46 indulás, 12:30 érkezési határidő |
+| 4.0.0 csomag CI | Külön futtatandó, a kiadási ág Actions eredménye mérvadó |
+| Alpha.32 teljes élő HA regresszió, Waze + hang, mobil/tablet | Nem dokumentált |
+| Azonos feltételű páros teljesítménymérés | Nem dokumentált |
+
+A [LIVE_TEST_HU.md](LIVE_TEST_HU.md) A–E és alpha.29–32 szakaszai alapján ellenőrizd a kritikus eseteket. Ne tekintsd az offline CI-t élő HA-tesztnek. Az adminisztrátori Lovelace-hozzáférés szándékos; a hangos nyugtázás nem személyazonosítás.
+
+## Stabil frissítés — csak a main 4.0.0 publikálása után
+
+1. Készíts ellenőrzött teljes HA-mentést az éles APP adataival és beállításaival együtt. A recall.sqlite3 és recall.key együtt szükséges. Jegyezd fel az éles config entry, pipeline, upstream és APP Hostname kapcsolatát; titkokat ne küldj a repóba.
+2. Kapcsold ki a teszt proaktív kézbesítést, várd meg a folyamatban lévő kézbesítések végét; tiltsd le a teszt entry-t és állítsd le a teszt APP-ot. Ne töröld a tesztadatokat. Ne irányítsd az éles bejegyzést a teszt APP-ra.
+3. Ellenőrizd, hogy a stabil repository (main) APP-ja ténylegesen 4.0.0 verziót kínál. A meglévő stabil APP-ot frissítsd, ne telepíts új példányt.
+4. Integráció a HA Terminalból:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
+```
+
+Siker esetén `ha core restart`. Az integráció telepítője a kódot cseréli, nem a memóriaadatbázist vagy a config entry-t.
+5. Ellenőrizd az APP és az integráció 4.0.0 verzióját, az eredeti éles memóriát, naptárat, Timert és eszközvezérlést. A proaktív beállításokat az éles entry-ben külön állítsd be; a teszt emlékeztetők nem kerülnek automatikusan át. Először száraz próba, majd külön ellenőrzött kézbesítési engedély.
+6. A Lovelace erőforrás: `/nabu_recall/agenda-card.js?v=4.0.0`. Ha már létezik, az URL-t cseréld, ne add hozzá újra. Több engedélyezett Recall példány esetén ellenőrizd a kártya entry_id-ját. [Kártya útmutató](LOVELACE_HU.md).
+
+## Visszaállítás 3.4.0-ra
+
+Kapcsold ki a proaktív kézbesítést, állítsd le a 4.0 APP-ot, és az éles APP-ot a frissítés előtti mentésből állítsd vissza. A kód rögzített mentőága: `stable-3.4.0-before-4.0.0`. Az integrációt az újabb telepítővel erről az ágról telepítheted, vagy a /config/nabu_recall_backups mentéséből állíthatod vissza.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/release-4.0.0/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh stable-3.4.0-before-4.0.0
+```
+
+Siker esetén `ha core restart`. Az éles 3.4.0 APP-ot indítsd, ellenőrizd a konfigurációt, pipeline-t és az eredeti emlékeket. A Lovelace Agenda kártyát vedd ki vagy rejtsd el, amíg a 4.0 integráció nem fut. A proaktív tárolót ne töröld manuálisan. A mentés és helyreállítás sikerét csak a valódi HA rendszerben lehet igazolni.

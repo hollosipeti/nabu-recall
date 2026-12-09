@@ -43,10 +43,10 @@ exit 1
         path.write_text(content)
         path.chmod(0o755)
 
-    def fixture(self, branch="alpha-4.0.0"):
+    def fixture(self, branch="alpha-4.0.0", version="4.0.0-alpha.28"):
         with zipfile.ZipFile(self.archive, "w") as archive:
             prefix = f"nabu-recall-{branch}/custom_components/nabu_recall/"
-            archive.writestr(prefix + "manifest.json", json.dumps({"domain":"nabu_recall","version":"4.0.0-alpha.28"}))
+            archive.writestr(prefix + "manifest.json", json.dumps({"domain":"nabu_recall","version":version}))
             archive.writestr(prefix + "new.py", "new")
 
     def run_install(self, *args):
@@ -55,6 +55,24 @@ exit 1
     def unchanged(self):
         self.assertEqual((self.dest / "old.py").read_text(), "old")
         self.assertEqual((self.storage / "core.config_entries").read_text(), "synthetic untouched configuration")
+
+    def test_final_main_install_preserves_configuration(self):
+        self.fixture("main", "4.0.0")
+        result = self.run_install("main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.dest / "new.py").read_text(), "new")
+        self.assertEqual((self.storage / "core.config_entries").read_text(), "synthetic untouched configuration")
+
+    def test_release_branch_still_requires_explicit_test_opt_in(self):
+        self.fixture("release-4.0.0", "4.0.0")
+        self.assertNotEqual(self.run_install("release-4.0.0").returncode, 0)
+        self.unchanged()
+
+    def test_rollback_branch_is_allowed(self):
+        self.fixture("stable-3.4.0-before-4.0.0", "3.4.0")
+        result = self.run_install("stable-3.4.0-before-4.0.0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads((self.dest / "manifest.json").read_text())["version"], "3.4.0")
 
     def test_explicit_opt_in(self):
         self.fixture()

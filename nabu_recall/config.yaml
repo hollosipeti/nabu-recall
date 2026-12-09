@@ -1,14 +1,14 @@
 name: Nabu Recall
-version: "4.0.0-alpha.32"
+version: "4.0.0"
 slug: nabu_recall
-description: 45-day verbatim conversation journal with AI-curated long-term memory
+description: AI memory, calendar and proactive reminders for Home Assistant
 arch:
   - amd64
   - aarch64
 startup: services
 boot: auto
 init: false
-stage: experimental
+stage: stable
 ingress: true
 ingress_port: 8766
 panel_icon: mdi:brain

@@ -1,6 +1,6 @@
 # Nabu Recall 4.0 – biztonságos teszttelepítés
 
-**Fejlesztői jelölt, nem éles kiadás.** A main ág 3.4.0 marad. A 4.0 fejlesztése az alpha-4.0.0 ágon történik. Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
+**Tesztcsatorna, nem éles kiadás.** A 4.0 fejlesztése az alpha-4.0.0 ágon történt; a main éles verzióját mindig külön ellenőrizd. Az utolsó jelölt alpha.32; a végleges csomag kiadási ellenőrzése: [RELEASE_4_HU.md](RELEASE_4_HU.md). Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
 
 ## 1. Mit jelent az elkülönítés?
 
@@ -40,11 +40,11 @@ A [LIVE_TEST_HU.md](LIVE_TEST_HU.md) tesztjegyzőkönyve alapján haladj. A stab
 ## 5. Visszaállítás
 
 1. Kapcsold ki a proaktív kézbesítést és a proaktív működést a teszt entry-ben, ellenőrizd, hogy nincs folyamatban lévő kézbesítés; állítsd le a teszt APP-ot és tiltsd le a teszt Recall entry-t.
-2. Telepítsd vissza a 3.4.0 kódot a stabil main telepítőjével (előbb ellenőrizd, hogy main még 3.4.0), vagy a frissítés előtt mentett integrációkönyvtárból. A teszt APP visszaállításához a teszt APP saját mentését használd, ne az éles APP-ét.
+2. Ha 3.4.0-ra kell visszatérni, telepítsd vissza a rögzített 3.4.0 kódot a korábbi stabil mentőágról, vagy a frissítés előtt mentett integrációkönyvtárból. A teszt APP visszaállításához a teszt APP saját mentését használd, ne az éles APP-ét.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh
-sh /tmp/install_nabu.sh main
+sh /tmp/install_nabu.sh stable-3.4.0-before-4.0.0
 ha core restart
 ```
 

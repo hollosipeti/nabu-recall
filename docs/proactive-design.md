@@ -1,6 +1,6 @@
 # Nabu Recall 4.0 — Proactive Intelligence
 
-Baseline: stable 3.4.0. Development branch: alpha-4.0.0.
+Historical design record, baseline stable 3.4.0; development branch alpha-4.0.0. The sections below describe the successive alpha designs, not all current behavior. For 4.0.0 use README, CHANGELOG, LOVELACE_HU and RELEASE_4_HU.
 
 ## Scope
 Preserve the existing conversation, calendar and memory paths. Existing HA automations remain authoritative. Never poll all entities or automatically scan all calendars. No autonomous device control.
