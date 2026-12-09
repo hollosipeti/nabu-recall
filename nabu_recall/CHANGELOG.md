@@ -1,3 +1,9 @@
+## 4.0.0-alpha.32 — Kompakt mobil/tablet Lovelace Agenda
+
+- Sweet Home 3D és Custom Button Card dashboardhoz illeszkedő kompakt, lekerekített kártya, opcionális fekete fejlécű sötét megjelenéssel és HA-témával. Saját kártyaszélesség alapján 620 px-től mai/következő napok két oszlopban, keskenyen egy oszlop. Koppintással nyitható részletek, státuszjelzés, idők a jobb oldalon, csoportosított emlékeztetők láthatók zárt naptári részletek mellett is.
+- Kezdeti elemszám 5 (1–30), további események gomb, görgethető lista max. 280 px (120–900 vagy 0), konfigurálható elrendezés és megjelenés vizuális szerkesztőben. Automatikus frissítéskor nyitott részletek és görgetés megőrzése. A színek és jelzések nem bizonyítják a kézbesítés átvételét.
+- Nincs új adatforrás vagy AI/Waze-hívás; jogosultsági modell és az értesítési ütemezés változatlan. Alpha.31 CI sikeres; alpha.32 automatikus és tényleges mobil/tablet próba szükséges a főverzió előtt.
+
 ## 4.0.0-alpha.31 — Nabu Recall Agenda Lovelace-kártya
 
 - Saját, csak olvasható Lovelace-kártya, natív HA hitelesített WebSocket lekérdezéssel. Csak admin felhasználó olvashatja az emlékeztetőket; külön config entry kiválasztása szükséges több engedélyezett példánynál. Nincs új adatbázis, nyilvános feladatvégpont, külső JS-függőség vagy AI-hívás.
