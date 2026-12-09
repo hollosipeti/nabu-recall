@@ -74,6 +74,12 @@ exit 1
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads((self.dest / "manifest.json").read_text())["version"], "3.4.0")
 
+    def test_new_patch_alpha_requires_opt_in_on_both_branches(self):
+        for branch in ("alpha-4.0.1", "alpha-3.3.0-3"):
+            self.fixture(branch, "4.0.1-alpha.1")
+            self.assertNotEqual(self.run_install(branch).returncode, 0)
+            self.unchanged()
+
     def test_explicit_opt_in(self):
         self.fixture()
         self.assertNotEqual(self.run_install("alpha-4.0.0").returncode, 0)

@@ -3,7 +3,7 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-> **4.0.0 — Proactive Intelligence és Nabu Recall Agenda.** A végleges kiadás a megszokott stabil main csatornáról telepíthető. A tulajdonos visszaigazolta a mobilos és tabletes Lovelace-próbát, és jóváhagyta a kiadást. A teljes élő regresszió és kontrollált páros teljesítménymérés még nincs dokumentálva. [Kiadási ellenőrzés és visszaállítás](docs/RELEASE_4_HU.md).
+> **4.0.1-alpha.1 — javító jelölt.** A main továbbra is 4.0.0 stabil. Ez a jelölt az R02 listázási hibát és kézbesítési diagnosztikát célozza; az állandó tesztcsatorna használható a CI után. Az alábbi telepítési útmutató a stabil főverzióra vonatkozik.
 >
 > Új: idő- és állapotvezérelt emlékeztetők, Waze-alapú utazási feladatok, jelenlétfüggő telefonos/hangos kézbesítés, párbeszéd és halasztás, APP feladatkezelő, 14 napos előzmények és reszponzív Lovelace Agenda.
 
@@ -371,7 +371,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 ## Dokumentáció
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó fejlesztői jelölt: 4.0.0-alpha.32). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (javító jelölt: 4.0.1-alpha.1). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).

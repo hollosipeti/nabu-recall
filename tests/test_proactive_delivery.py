@@ -74,6 +74,20 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         await delivery.deliver(self.hass, self.entry, self.task)
         self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("notify", "send_message"))
 
+    async def test_service_failure_diagnostics_no_message_or_retry(self):
+        self.task.update(allow_shared_voice=True, start_conversation=True,
+                         trigger={"type":"time"}, delivery_started_at="test")
+        self.hass.services.async_call.side_effect = RuntimeError("PRIVATE_MESSAGE")
+        with self.assertLogs(delivery._LOGGER, level="WARNING") as logs:
+            with self.assertRaises(RuntimeError):
+                await delivery.deliver(self.hass, self.entry, self.task, SimpleNamespace())
+        self.hass.services.async_call.assert_awaited_once()
+        joined = " ".join(logs.output)
+        self.assertIn("assist_satellite.ask_question", joined)
+        self.assertIn("RuntimeError", joined)
+        self.assertNotIn("PRIVATE_MESSAGE", joined)
+        self.assertEqual(self.task["delivery_report"]["attempts"][0]["status"], "unknown")
+
     async def test_no_retry_after_unknown_result(self):
         self.task["allow_shared_voice"] = True
         self.hass.services.async_call.side_effect = TimeoutError()

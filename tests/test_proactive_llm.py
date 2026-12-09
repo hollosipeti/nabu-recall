@@ -47,6 +47,63 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
     async def call(self, args):
         return await self.tool.async_call(self.hass, SimpleNamespace(tool_args=args), SimpleNamespace(assistant="conversation"))
 
+    def reminder_rows(self):
+        trigger = {"type":"time", "at":"2099-01-01T10:00:00+00:00"}
+        return [dict(id=id, message="Test", recipient="person.test", trigger=trigger,
+                     status=status, deliver_enabled=live, delivery_report={"private":"internal"})
+                for id, status, live in (("live","pending",True), ("dry","pending",False),
+                                        ("sent","submitted",True), ("drydone","triggered",False),
+                                        ("expired","expired",True), ("ack","acknowledged",True),
+                                        ("triggered","triggered",True))]
+
+    async def test_read_only_live_active_and_history(self):
+        self.registry.list_tasks.return_value = self.reminder_rows()
+        self.turn["operation"] = "list"
+        for text, expected, scope in (
+            ("Milyen aktív emlékeztetőim vannak?", {"live","dry","triggered"}, "active"),
+            ("Milyen lezárt emlékeztetőim vannak?", {"sent","drydone","expired","ack"}, "history"),
+            ("Milyen lejárt emlékeztetőim vannak?", {"expired"}, "expired"),
+            ("Milyen nyugtázott emlékeztetőim vannak?", {"ack"}, "acknowledged"),
+            ("Mutasd meg az összes emlékeztetőt!", {t["id"] for t in self.reminder_rows()}, "all"),
+        ):
+            self.turn["request_text"] = text
+            result = await self.call({"operation":"list"})
+            self.assertFalse(result.error)
+            self.assertEqual(result.data["scope"], scope)
+            self.assertEqual({t["id"] for t in result.data["tasks"]}, expected)
+            self.assertFalse(result.data["identity_verified"])
+            self.assertTrue(result.data["read_only"])
+            self.assertTrue(all("delivery_report" not in t for t in result.data["tasks"]))
+            self.assertNotIn("listed",self.turn)
+        self.registry.create.assert_not_awaited()
+
+    async def test_live_ids_never_become_voice_mutation_candidates(self):
+        self.registry.list_tasks.return_value = self.reminder_rows()
+        self.registry.delete = AsyncMock()
+        self.registry.update = AsyncMock()
+        for op in ("delete","update"):
+            self.turn["operation"] = op
+            result = await self.call({"operation":"list"})
+            self.assertFalse(result.error)
+            self.assertNotIn("live",self.turn["listed"])
+            self.assertTrue((await self.call({"operation":op,"task_id":"live"})).error)
+        self.registry.delete.assert_not_awaited()
+        self.registry.update.assert_not_awaited()
+
+    def test_reminder_list_routing_natural_and_bounded(self):
+        from importlib import import_module
+        routing = import_module(NAME + ".proactive_intent")
+        for text in ("Milyen aktív emlékeztetőim vannak?", "Milyen emlékeztetőim vannak?",
+                     "Mutasd meg az összes emlékeztetőt!", "Sorold fel a lezárt emlékeztetőket!",
+                     "Listázd az aktív emlékeztetőimet!", "Van még emlékeztetőm?",
+                     "Mik az aktív emlékeztetőink?", "Melyek a függőben lévő emlékeztetők?",
+                     "Hány aktív emlékeztetőm van?", "Az emlékeztetők előzményei"):
+            self.assertEqual(routing.reminder_operation(text), "list", text)
+        for text in ("Mi van a naptárban?", "Milyen emlékeztetőim vannak a naptárban?",
+                     "Milyen aktív emlékeztetőim vannak, és kapcsold fel a lámpát!",
+                     "Milyen időzítőim vannak?", "Mit jegyeztél meg rólam?"):
+            self.assertIsNone(routing.reminder_operation(text), text)
+
     async def test_parallel_create_only_one_write(self):
         started, release = asyncio.Event(), asyncio.Event()
         async def create(*args, **kwargs):

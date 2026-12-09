@@ -1,5 +1,5 @@
 name: Nabu Recall
-version: "4.0.0"
+version: "4.0.1-alpha.1"
 slug: nabu_recall
 description: AI memory, calendar and proactive reminders for Home Assistant
 arch:
@@ -8,7 +8,7 @@ arch:
 startup: services
 boot: auto
 init: false
-stage: stable
+stage: experimental
 ingress: true
 ingress_port: 8766
 panel_icon: mdi:brain

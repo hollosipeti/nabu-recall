@@ -1,3 +1,10 @@
+## 4.0.1-alpha.1 — R02 listázás és hangos nyugtázás diagnosztika
+
+- Explicit természetes magyar emlékeztető-listakérések: aktív, lezárt, lejárt, nyugtázott és összes; naptári/időzítő/vegyes kérések útvonala nem bővül. Az aktív lista valódi és száraz tesztfeladatokat is visszaad, elkülönített státusszal. Csak olvasható, minimális adatok; beszélő nincs hitelesítve. Élő feladat hangos módosítása/törlése továbbra is tiltott.
+- Emlékeztető tartalmára vonatkozó pontosabb szemantikai utasítás: a címzett neve, időzítés, létrehozási parancs és kézbesítési instrukció ne duplikálódjon. Kifejezett egyedi idézett szöveg és korábbi feladat változatlan. Élő AI-próba szükséges.
+- Natív szolgáltatási hiba: szolgáltatásnév, eltelt idő és kivételosztály naplózva, nyers szöveg vagy személyes adat nélkül. Nyugtázás elfogadása/elutasítása elkülöníthető. Időzítés, kézbesítési szabály és újrapróbálkozás változatlan; az R02.8 oka nem bizonyított, a két közvetlen HA-próba PASS.
+- R01 éles 10/10 PASS; R02 6/8 PASS, 2 PARTIAL. Stabil main 4.0.0 változatlan. A javító jelölt új CI-t és célzott élő próbát igényel.
+
 ## 4.0.0 — Proactive Intelligence és Lovelace Agenda
 
 - Az alpha.32 futási logikája változatlan. Idő- és állapotvezérelt emlékeztetők, külön jóváhagyás, Waze-alapú dinamikus indulás, konfigurált címzettek, telefonos és jelenlétfüggő hangos kézbesítés, interaktív nyugtázás és halasztás.

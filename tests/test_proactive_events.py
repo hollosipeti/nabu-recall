@@ -64,6 +64,16 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
             dispatch.assert_awaited_once()
         self.registry.finish_delivery.assert_awaited_once_with("test", "submitted")
 
+    async def test_failure_logs_class_and_never_retries(self):
+        self.task["trigger"] = {"type":"time"}
+        with patch.object(events, "deliver", AsyncMock(side_effect=RuntimeError("PRIVATE_MESSAGE"))) as dispatch:
+            with self.assertLogs(events._LOGGER, level="WARNING") as logs:
+                await self.manager._deliver_once("test")
+            dispatch.assert_awaited_once()
+        self.assertIn("RuntimeError", " ".join(logs.output))
+        self.assertNotIn("PRIVATE_MESSAGE", " ".join(logs.output))
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_unknown")
+
     async def test_stale_estimate_blocked(self):
         self.task["travel_plan"]["estimated_at"] = (self.now - timedelta(minutes=6)).isoformat()
         with patch.object(events, "deliver", AsyncMock()) as dispatch:

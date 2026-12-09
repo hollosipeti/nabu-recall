@@ -130,3 +130,8 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 ### Alpha.32 — kompakt agenda
 
 - Telefonon keskeny kártya, táblagépen legalább 620 px széles kártya; egy- és kétoszlopos mód, sötét és HA-téma, 5 elem és További események, görgetés, nyitott részletek automatikus frissítés alatt, üres kártya, kapcsolt feladat. Ellenőrizd a korábbi erőforrás URL verzióját és a nem adminisztrátori hozzáférést. A tényleges mobil/tablet megjelenítés élő tesztet igényel.
+
+## 4.0.1-alpha.1 — célzott R02 regresszió
+
+- Külön új beszélgetésekben: Milyen aktív emlékeztetőim vannak?; Sorold fel a lezárt emlékeztetőket!; Mutasd meg az összes emlékeztetőt! Az APP megfelelő nézetével összevetni, éles és teszt jelölés, nincs calendar_query. Üres lista is ellenőrzendő. Éles ID hangos módosítása/törlése továbbra sem engedélyezett.
+- Új interaktív emlékeztetőnél a jóváhagyási szövegben csak a tényleges tartalom, ne a létrehozási parancs legyen. Kézbesítés után mondj rendben; az APP státusza és HA log egyezzen. Ha bizonytalan, a logból a Nabu Recall delivery service failed/interrupted, delivery result unknown és ask_question sorok szükségesek, személyes adatok nélkül. Sem időzítés, sem újrapróbálkozás nem változott.

@@ -1,4 +1,6 @@
-# Nabu Recall 4.0.0 — APP
+# Nabu Recall 4.0.1-alpha.1 — teszt APP
+
+Javító jelölt, a stabil main 4.0.0 változatlan. Az alábbi stabil telepítési útmutató nem a teszt APP frissítési útmutatója. A tesztcsatorna telepítése külön, --test kapcsolóval történik.
 
 A Proactive Intelligence és a Lovelace Agenda kiadása. A stabil main csatornáról a meglévő APP és integráció azonos verzióra frissíthető. Egy Core alatt egyszerre egy integrációkód-verzió fut; a teszt APP adatai elkülönülnek.
 
