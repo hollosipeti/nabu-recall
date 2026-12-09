@@ -120,3 +120,8 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 ### Alpha.30 — előzmények és megőrzés
 
 - Frissítés után 14 nap legyen az alapérték. Az aktív nézetben csak várakozó vagy élő kézbesítésre váró/futó feladat; a lezárt jelzések az előzményekben látszanak, a Waze adat és az új küldés részletei ellenőrizhetők. A régi jelzésekhez nem kell újraküldés. Tesztadatokkal ellenőrizd a lejárt, dátum nélküli és még aktív rekordok megőrzési határát; valódi emlékadatokat ne módosíts. Ellenőrizd a 0 napos (nincs automatikus törlés) beállítást és a HA újraindítást.
+
+
+### Alpha.31 — Lovelace Agenda
+
+- Kövesd a [Lovelace útmutatót](LOVELACE_HU.md), és ellenőrizd a kártya megjelenését, jogosultságát, naptári csoportosítását és frissülését. Külön élő HA-próba szükséges a főverzió előtt.

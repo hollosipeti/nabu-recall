@@ -14,6 +14,11 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         register_travel_create_service(hass)
     except Exception:
         _LOGGER.warning("Nabu Recall proactive services unavailable; ordinary conversation remains enabled", exc_info=True)
+    try:
+        from .agenda_ws import register_agenda
+        await register_agenda(hass)
+    except Exception:
+        _LOGGER.warning("Nabu Recall Lovelace agenda unavailable; conversation remains enabled", exc_info=True)
     return True
 
 

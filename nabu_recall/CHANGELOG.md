@@ -1,3 +1,10 @@
+## 4.0.0-alpha.31 — Nabu Recall Agenda Lovelace-kártya
+
+- Saját, csak olvasható Lovelace-kártya, natív HA hitelesített WebSocket lekérdezéssel. Csak admin felhasználó olvashatja az emlékeztetőket; külön config entry kiválasztása szükséges több engedélyezett példánynál. Nincs új adatbázis, nyilvános feladatvégpont, külső JS-függőség vagy AI-hívás.
+- Kiválasztható naptárak, címzettek, időtartomány (1/7/14/30 nap), lezárt emlékeztetők és állapotvezérelt feladatok. Naptár és emlékeztető közös időrendben; csak egyértelmű, explicit naptári hivatkozás és egyező kezdőidő esetén csoportosít. Azonos időpontú független események külön maradnak. A Waze-érkezési határidő és tárolt terv elkülönül, nincs új útvonal-lekérdezés.
+- A JS erőforrás egyszeri felvétele szükséges; vizuális konfigurációs szerkesztő, HA téma, automatikus frissítés és kézi újraolvasás. Hibás vagy nem elérhető forrás láthatóan jelzett, nem jelenik meg üres sikeres listaként.
+- Alpha.30 CI sikeres; alpha.31 CI és élő Lovelace/HA ellenőrzés szükséges. A stabil main kiadást nem előzi meg automatikus éles publikálás.
+
 ## 4.0.0-alpha.30 — Aktív emlékeztetők és automatikus előzménykarbantartás
 
 - Alapérték 14 nap a lezárástól; 7/14/30/45/90 nap vagy automatikus törlés nélkül (0), HA és APP beállításokban. Takarítás a proaktív működés indulásakor, beállításváltozáskor és naponta, az 500-as határ elérésekor létrehozás előtt is. Ugyanazon tárolózár védi a kézbesítést és a takarítást; csak lezárt feladat törölhető, a dátum nélküli vagy hibás dátumú előzmény megmarad. Száraz futás aktiválódott eredménye előzmény, nem élő kézbesítés. A lezárás későbbi nyugtázása újrakezdi a megőrzési időt. A 500-as összkorlát megmarad; friss előzményt vagy aktív feladatot nem törlünk helynyeréshez.

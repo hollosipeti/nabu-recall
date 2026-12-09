@@ -1,4 +1,4 @@
-# Nabu Recall 4.0.0-alpha.30 — fejlesztői APP
+# Nabu Recall 4.0.0-alpha.31 — fejlesztői APP
 
 Ez a 4.0 fejlesztői jelölt. A stabil 3.4.0 APP nem frissítendő erre. A meglévő állandó tesztcsatorna megőrzendő. A jelölt publikálása és ellenőrzött mentés után a teszt APP és a HA-integráció azonos verzióval próbálható. Egy Core alatt egyszerre csak egy integrációkód-verzió fut.
 
@@ -45,3 +45,5 @@ A Nabu Recall memória- és naptárutasításai a repóban találhatók; az ált
 ## Tesztelt állapot
 
 A 3.4.0 alapjául szolgáló alpha.7: 432/432 automatizált teszt, Docker/import PASS, 7/7 célzott élő teszt. Teljes új regresszió és kontrollált páros mérés még nyitott. Visszaállítás: stable-3.3.0-before-3.4.0 és frissítés előtti HA APP-mentés.
+
+- [Nabu Recall Agenda Lovelace-kártya](https://github.com/hollosipeti/nabu-recall/blob/alpha-4.0.0/docs/LOVELACE_HU.md)
