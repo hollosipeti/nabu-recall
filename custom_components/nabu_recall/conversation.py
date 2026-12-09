@@ -302,7 +302,7 @@ class RecallAgent(ConversationEntity):
                         names = recipient_names(self.hass, self.entry.options)
                         recipient = resolve_recipient(user_input.text, names)
                         if recipient is None:
-                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"))
+                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"))
                             choices = ", ".join(aliases[0] for aliases in names.values())
                             question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
@@ -475,9 +475,12 @@ class RecallAgent(ConversationEntity):
         recorded = False
         if self.entry.options.get("proactive_enabled", False):
             turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
-            original = draft["original"] + "\nUser clarification: " + user_input.text if draft else user_input.text
+            original = (draft["original"] + "\nQuestion: " + draft["question"]
+                        + "\nUser clarification: " + user_input.text) if draft else user_input.text
             turn["travel_requested"] = travel_request(original)
             turn["request_text"] = original
+            if draft:
+                turn["answered_missing"] = draft.get("missing")
             if draft and draft.get("trigger") is not None:
                 turn["retained_trigger"] = draft["trigger"]
             if resolved_recipient is not None:
@@ -490,6 +493,7 @@ class RecallAgent(ConversationEntity):
                 if chat is None or not key or chat.conversation_id != key[0]:
                     raise RuntimeError("No matching current reminder session")
                 chat._nabu_reminder_pending = (self.entry.entry_id, key)
+                turn["web_search_start"] = len(getattr(chat, "content", ()))
                 # The fast path may render the verified proposal but cannot
                 # commit it or bind the confirmation before the outer turn.
                 turn["describe_proposal"] = lambda proposal: describe(
@@ -501,7 +505,7 @@ class RecallAgent(ConversationEntity):
                         context=user_input.context, language=user_input.language,
                         agent_id=upstream, device_id=user_input.device_id,
                         satellite_id=user_input.satellite_id,
-                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar, memory or device action. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else "") + (" A validated trigger is retained from this draft; omit its fields or supply exactly the same trigger." if turn.get("retained_trigger") else ""))
+                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar, memory or device action. For travel, use the requested arrival deadline and let Waze calculate departure and notification times; use Web Search only for actual place coordinates, never travel estimates. Preserve the full original request and use the explicit clarification answer; do not ask for a field that was answered. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else "") + (" A validated trigger is retained from this draft; omit its fields or supply exactly the same trigger." if turn.get("retained_trigger") else ""))
                 if result.conversation_id != result_id:
                     raise RuntimeError("Reminder session changed")
                 if turn.get("proposal") and not turn.get("attempted"):
@@ -522,7 +526,7 @@ class RecallAgent(ConversationEntity):
                                     and ack.content == spoken)
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
-                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger")):
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger"), missing=turn.get("missing")):
                         spoken = turn["question"]
                         if spoken == "Kit emlékeztessek?":
                             choices = ", ".join(aliases[0] for aliases in recipient_names(self.hass, self.entry.options).values())

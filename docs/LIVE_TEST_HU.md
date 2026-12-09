@@ -101,3 +101,12 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 - Eredeti entitásnév vagy tényleges HA-alias, fel-/lekapcsolás természetes megfogalmazása, üzenet és címzett változatlan. Nincs dupla pont; egyértelmű mentési kérdés.
 - A javaslat tool result saved=false, confirmation_required=true; az APP-ban még nincs új feladat. A jóváhagyási kérdésig ne kelljen újabb modellforduló. Igen után egyetlen feladat, mégsem után nincs mentés. Mérd a javaslat eszközeredménye és intent-end közötti időt.
 - Hangos kérdés esetén ellenőrizd a tényleges STT-választ és az APP Nyugtázva állapotát, illetve halasztás esetén az azonos ID-t, új időpontot és halasztásszámot. Natív szolgáltatás elérhetősége önmagában nem bizonyít élő ESPHome-kompatibilitást.
+
+
+### Alpha.28 – dinamikus Waze helyfeloldás
+
+1. A HA Waze akciót először zónával és explicit GPS-párral ellenőrizd. Az eredmény route.duration percekben, a leggyorsabb érvényes útvonal felfelé kerekítve.
+2. Hangutasítás: jövőbeli érkezési idő + nyilvános, névvel megadott hely + címzett. A webes helykeresés csak helyazonosítás; a tool argumentumok tartalmazzák az eredeti célnevet, a feloldott helyet, koordinátát és forrás URL-t. Az érkezési idő nem a jelzés időpontja. A jóváhagyási szövegben ellenőrizd a feloldott helyet, ne hagyj jóvá téves helyszínt.
+3. Explicit koordináta vagy létező HA-zóna esetén nem szükséges keresés. Hiányos vagy nem egyértelmű hely esetén ne legyen kitalált koordináta és ne ismétlődjön változatlanul a már megválaszolt kérdés.
+4. Száraz próba után az APP feladatban nézd meg az eredeti helynevet, koordinátákat, forrást; éles kézbesítés csak külön jóváhagyás után. A Waze ellenőrzés és a számított időpont megfigyelése a hatórás ablakban; az API-hiba nem eredményez becsült menetidőt.
+5. Naptárhoz kötött utazásnál az eredeti eseményhely és érkezés változását továbbra is ellenőrizni kell. Az új koordináták nem írják át a naptári helyszínt.

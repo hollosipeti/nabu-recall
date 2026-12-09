@@ -58,3 +58,33 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         services = SimpleNamespace(has_service=Mock(return_value=True), async_call=AsyncMock(side_effect=TimeoutError()))
         with self.assertRaises(TimeoutError):
             await travel.quote(SimpleNamespace(services=services), "zone.home", "zone.work", ARRIVAL)
+
+
+    def test_coordinate_validation(self):
+        self.assertEqual(travel.coordinate_pair("47.51072, 19.05748"), "47.51072,19.05748")
+        self.assertEqual(travel.coordinate_pair("-33.9,151.2"), "-33.9,151.2")
+        for value in ("91,19", "47,181", "nan,19", "47,inf", "47,19,3", "zone.home", ""):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                travel.coordinate_pair(value)
+
+    def test_resolved_route_metadata_roundtrip(self):
+        trigger = travel.normalize_travel_trigger({"type":"travel", "origin":"zone.home",
+            "destination":"Test station", "arrival_at":ARRIVAL,
+            "destination_coordinates":"47.51072, 19.05748",
+            "destination_resolved":"Test station, Test city",
+            "destination_source":"https://example.org/station"})
+        self.assertEqual(trigger["destination"], "Test station")
+        self.assertEqual(trigger["destination_coordinates"], "47.51072,19.05748")
+        self.assertEqual(travel.route_point(trigger, "destination"), "47.51072,19.05748")
+        self.assertEqual(travel.route_point(trigger, "origin"), "zone.home")
+        self.assertEqual(travel.normalize_travel_trigger(trigger), trigger)
+
+    def test_incomplete_or_invalid_geocode_metadata_is_rejected(self):
+        base = {"type":"travel", "origin":"zone.home", "destination":"Station", "arrival_at":ARRIVAL}
+        for extra in ({"destination_resolved":"Station"},
+                      {"destination_coordinates":"47,19","destination_source":"javascript:evil"},
+                      {"destination_coordinates":"91,19"},
+                      {"destination_coordinates":"47,19","destination_source":"https://example.org"},
+                      {"origin_coordinates":"47,19","origin_source":"https://user:pass@example.org","origin_resolved":"Home"}):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                travel.normalize_travel_trigger(dict(base, **extra))

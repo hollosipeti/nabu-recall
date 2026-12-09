@@ -255,10 +255,11 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_recipient_name_resolved_before_travel_builder(self):
         self.turn["travel_requested"] = True
-        trigger = {"type":"travel"}
+        trigger = {"type":"travel","origin":"zone.home","destination":"zone.work","arrival_at":"2099-01-01T10:00:00+00:00"}
+        self.hass.states.update({"zone.home":object(), "zone.work":object()})
         with patch.object(self.module, "build_travel_trigger", new=AsyncMock(return_value=trigger)) as build, patch.object(self.module, "validate_fixed_trip"):
             result = await self.call({"operation":"create", "recipient":"Test Parent", "message":"Test",
-                                      "arrival_at":"2099-01-01T10:00:00+00:00", "destination":"Test destination"})
+                                      "arrival_at":"2099-01-01T10:00:00+00:00", "destination":"zone.work"})
         self.assertFalse(result.error)
         self.assertEqual(build.call_args.args[2]["recipient"], "person.test")
         self.registry.create.assert_awaited_once_with("Test", trigger, recipient="person.test")
@@ -435,3 +436,81 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         await confirmation.commit(self.hass, self.entry, self.registry, draft["proposal"])
         self.registry.create.assert_awaited_once()
         self.assertTrue(self.registry.create.call_args.kwargs["start_conversation"])
+
+
+    async def test_first_clarification_cannot_be_overwritten(self):
+        self.turn["travel_requested"] = True
+        first = await self.call({"operation":"clarify","missing":"time"})
+        self.assertFalse(first.error)
+        self.assertIn("érkez", first.data["question"])
+        second = await self.call({"operation":"clarify","missing":"destination"})
+        self.assertTrue(second.error)
+        self.assertEqual(self.turn["question"], first.data["question"])
+        self.registry.create.assert_not_awaited()
+
+    async def test_answered_travel_field_is_not_asked_again_in_same_draft(self):
+        self.turn.update(travel_requested=True, answered_missing="destination")
+        result = await self.call({"operation":"clarify","missing":"destination"})
+        self.assertTrue(result.error)
+        self.assertNotIn("question", self.turn)
+        self.registry.create.assert_not_awaited()
+
+    async def test_named_route_requires_coordinates_and_real_search(self):
+        self.turn.update(travel_requested=True, request_text="Emlékeztesd, hogy délre a Test stationhoz érjen.")
+        self.entry.options["proactive_waze_enabled"] = True
+        self.hass.services = SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.states["zone.home"] = object()
+        args = {"operation":"create","recipient":"person.test","message":"Indulj",
+                "arrival_at":"2099-01-01T12:00:00+01:00","destination":"Test station"}
+        result = await self.call(args)
+        self.assertTrue(result.error)
+        self.assertIn("Test station", result.data["error"])
+        resolved = dict(args, destination_coordinates="47.51072,19.05748",
+                        destination_resolved="Test station, Test city",
+                        destination_source="https://example.org/station")
+        with patch.object(self.module, "completed_web_search", return_value=False):
+            self.assertTrue((await self.call(resolved)).error)
+        self.registry.create.assert_not_awaited()
+        with patch.object(self.module, "completed_web_search", return_value=True):
+            self.assertFalse((await self.call(resolved)).error)
+        self.registry.create.assert_awaited_once()
+        trigger = self.registry.create.call_args.args[1]
+        self.assertEqual(trigger["destination"], "Test station")
+        self.assertEqual(trigger["destination_coordinates"], "47.51072,19.05748")
+
+    async def test_explicit_coordinates_need_no_web_search(self):
+        self.turn.update(travel_requested=True, request_text="Waze, cél: 47.51072, 19.05748")
+        self.entry.options["proactive_waze_enabled"] = True
+        self.hass.services = SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.states["zone.home"] = object()
+        args = {"operation":"create","recipient":"person.test","message":"Indulj",
+                "arrival_at":"2099-01-01T12:00:00+01:00","destination":"47.51072,19.05748"}
+        with patch.object(self.module, "completed_web_search", return_value=False) as search:
+            self.assertFalse((await self.call(args)).error)
+        self.registry.create.assert_awaited_once()
+        search.assert_not_called()
+
+    async def test_invented_coordinates_cannot_bypass_named_place_resolution(self):
+        self.turn.update(travel_requested=True, request_text="Waze, cél: Test station")
+        self.entry.options["proactive_waze_enabled"] = True
+        self.hass.services = SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.states["zone.home"] = object()
+        result = await self.call({"operation":"create","recipient":"person.test","message":"Indulj",
+                "arrival_at":"2099-01-01T12:00:00+01:00","destination":"47.51072,19.05748"})
+        self.assertTrue(result.error)
+        self.registry.create.assert_not_awaited()
+
+    def test_search_completion_is_scoped_to_current_turn(self):
+        from contextvars import ContextVar
+        old = SimpleNamespace(role="tool_result",tool_name="web_search_call",
+                              result=SimpleNamespace(error=False,data={"status":"completed"}))
+        failed = SimpleNamespace(role="tool_result",tool_name="web_search_call",
+                                 result=SimpleNamespace(error=True,data={"status":"failed"}))
+        chat = SimpleNamespace(content=[old,failed])
+        mod = ModuleType("homeassistant.components.conversation.chat_log")
+        mod.current_chat_log = ContextVar("chat",default=chat)
+        self.turn["web_search_start"] = 1
+        with patch.dict(sys.modules, {mod.__name__:mod}):
+            self.assertFalse(self.module.completed_web_search(self.turn))
+            chat.content.append(old)
+            self.assertTrue(self.module.completed_web_search(self.turn))
