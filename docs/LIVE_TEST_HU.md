@@ -115,3 +115,8 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 ### Alpha.29 — utazási telefon + elsődleges bemondás
 
 - A 12:30-as alpha.28 élő tesztben a telefon 11:36:07-kor megkapta a 34 perces Waze-becslést és 11:46-os indulást. Alpha.29-ben a beállításoknál engedélyezd az új utazási bemondási kapcsolót, válaszd ki az elsődleges eszközt, majd hozz létre és hagyj jóvá új utazási feladatot. A telefon és az elsődleges hangasszisztens ugyanazt a számított üzenetet kapja, ha a címzett home, az időablak nyitott és az eszköz elérhető. Teszteld a távollétet, ismeretlen jelenlétet, 22:00/08:00 határokat, foglalt eszközt, explicit csak telefonos kérést és ismétlődés hiányát. Régi telefonos feladat nem válik automatikusan hangossá.
+
+
+### Alpha.30 — előzmények és megőrzés
+
+- Frissítés után 14 nap legyen az alapérték. Az aktív nézetben csak várakozó vagy élő kézbesítésre váró/futó feladat; a lezárt jelzések az előzményekben látszanak, a Waze adat és az új küldés részletei ellenőrizhetők. A régi jelzésekhez nem kell újraküldés. Tesztadatokkal ellenőrizd a lejárt, dátum nélküli és még aktív rekordok megőrzési határát; valódi emlékadatokat ne módosíts. Ellenőrizd a 0 napos (nincs automatikus törlés) beállítást és a HA újraindítást.

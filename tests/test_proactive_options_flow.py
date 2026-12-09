@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import voluptuous as vol
 from test_proactive_config import config
+from _recall_config_test.proactive_retention import retention_days, validate_days, CHOICES
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
 
@@ -35,7 +36,8 @@ def load_flow():
     env = dict(vol=vol, selector=selectors, config_entries=SimpleNamespace(OptionsFlow=FakeOptionsFlow),
                normalize_recipients=config.normalize_recipients, normalize_satellites=config.normalize_satellites,
                common_buffers=config.common_buffers, clock_minutes=config.clock_minutes,
-               DEFAULT_START=config.DEFAULT_START, DEFAULT_END=config.DEFAULT_END, revision=config.revision)
+               DEFAULT_START=config.DEFAULT_START, DEFAULT_END=config.DEFAULT_END, revision=config.revision,
+               retention_days=retention_days, validate_days=validate_days, CHOICES=CHOICES)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "<actual HA options flow>", "exec"), env)
     return env["CalendarOptionsFlow"], env["BOOLEAN_OPTIONS"]
 
@@ -53,6 +55,7 @@ class OptionsFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_switch_is_visible_with_actual_existing_default(self):
         form = await self.flow.async_step_init()
         values = form["data_schema"]({})
+        self.assertEqual(values["proactive_history_days"], 14)
         self.assertIn("proactive_app_edit", values)
         self.assertTrue(values["proactive_app_edit"])
         self.assertTrue(set(self.flags) <= set(values))

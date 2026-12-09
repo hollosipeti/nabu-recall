@@ -3,12 +3,12 @@ from html import escape
 import re
 from urllib.parse import urlencode
 
-LABELS = {"all": "Összes", "pending": "Várakozik", "triggered": "Aktiválódott",
+LABELS = {"active": "Aktív emlékeztetők", "history": "Előzmények", "all": "Összes", "pending": "Várakozik", "triggered": "Aktiválódott",
           "delivering": "Kézbesítés folyamatban", "submitted": "Értesítés elküldve",
           "acknowledged": "Nyugtázva", "expired": "Lejárt", "needs_review": "Ellenőrizendő",
           "delivery_unknown": "Bizonytalan kézbesítés", "delivery_blocked": "Kézbesítés blokkolva",
           "cancelled": "Visszavonva"}
-TERMINAL = set(LABELS) - {"all", "pending", "triggered", "delivering"}
+TERMINAL = set(LABELS) - {"active", "history", "all", "pending", "triggered", "delivering"}
 
 
 def h(value):
@@ -49,8 +49,13 @@ def render_tasks(entry, page, csrf):
     status, offset, total = page["status"], page["offset"], page["total"]
     parts = ['<nav><a href="./proactive">Proactive Intelligence</a></nav>',
              '<article><h2>Proaktív feladatok</h2><p>Élő lekérdezés a HA nyilvántartásából. A kézbesítés elküldése nem bizonyítja az átvételt.</p>',
+             '<nav>' + " · ".join('<strong>%s</strong>' % h(LABELS[key]) if status == key else
+                  '<a href="%s">%s</a>' % (h(page_link(entry, key)), h(LABELS[key]))
+                  for key in ("active", "history", "all")) + '</nav>',
              '<p>Állapot: ' + " · ".join('<a href="%s">%s</a>' % (h(page_link(entry, key)), h(label))
-                   for key, label in LABELS.items()) + '</p>',
+                   for key, label in LABELS.items() if key not in ("active", "history", "all")
+                   and (status != "active" or key not in TERMINAL)
+                   and (status != "history" or key in TERMINAL or key == "triggered")) + '</p>',
              '<p>%s – %s találat</p></article>' % (h(LABELS[status]), h(total))]
     for task in page["tasks"]:
         state = task["status"]
@@ -61,6 +66,20 @@ def render_tasks(entry, page, csrf):
         parts.append('<article><h3>%s</h3><p><strong>%s</strong> · %s · %s</p><p>%s</p>' %
                      (h(task["message"]), h(LABELS.get(state, state)), h(task.get("recipient_name") or task.get("recipient") or "Nincs címzett"),
                       h(mode), h(trigger_text(trigger, task.get("local_time")))))
+        if task.get("closed_local"):
+            parts.append('<p>Lezárva: %s</p>' % h(task["closed_local"]))
+        if task.get("travel_plan") and "travel_minutes" in task["travel_plan"]:
+            parts.append('<p>Waze: %s perc</p>' % h(task["travel_plan"]["travel_minutes"]))
+        report = task.get("delivery_report")
+        if report:
+            parts.append('<details><summary>Kézbesítési részletek</summary><p>Kiküldésre átadott szöveg: %s</p>' % h(report["message"]))
+            for attempt in report["attempts"]:
+                channel = "Telefon" if attempt["channel"] == "phone" else "Hangasszisztens"
+                result = "Szolgáltatás elfogadta" if attempt["status"] == "submitted" else "Bizonytalan eredmény"
+                parts.append('<p>%s · %s · %s · %s</p>' % (h(channel), h(attempt["target"]), h(result), h(attempt["at"])))
+            parts.append('</details>')
+        elif state in ("submitted", "acknowledged", "delivery_unknown"):
+            parts.append('<p>Részletes kézbesítési napló nem áll rendelkezésre.</p>')
         if task.get("snooze_count"):
             parts.append('<p>Halasztások: %s</p>' % h(task["snooze_count"]))
         if task.get("acknowledged_at"):
@@ -74,7 +93,7 @@ def render_tasks(entry, page, csrf):
         for action, label in (("cancel", "Visszavonás"), ("acknowledge", "Kézi nyugtázás"), ("delete", "Végleges törlés")):
             allowed = (action == "cancel" and state in ("pending", "triggered") or
                        action == "acknowledge" and state == "submitted" or
-                       action == "delete" and state in TERMINAL)
+                       action == "delete" and (state in TERMINAL or (state == "triggered" and task.get("deliver_enabled") is not True)))
             if allowed:
                 parts.append(form_start(entry, task, csrf, action) +
                     '<label><input type="checkbox" name="confirm" value="1" required style="width:auto"> Megerősítem: %s</label> <button type="submit">%s</button></form>' % (label, label))

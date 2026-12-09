@@ -27,6 +27,19 @@ class TaskUITests(unittest.TestCase):
         self.assertIn('value="cancel"', page)
         self.assertNotIn('value="delete"', page)
 
+    def test_active_history_navigation_and_details(self):
+        self.page["status"] = "history"
+        self.task.update(status="submitted", closed_local="2099.01.01. 10:00:00 +0100", travel_plan={"travel_minutes":34})
+        page = ui.render_tasks("test", self.page, "token")
+        self.assertIn("Aktív emlékeztetők", page)
+        self.assertIn("<strong>Előzmények</strong>", page)
+        self.assertIn("Lezárva:", page)
+        self.assertIn("Waze: 34 perc", page)
+        self.task["delivery_report"] = {"message":"<test>", "attempts":[{"channel":"phone", "target":"notify.test", "status":"submitted", "at":"2099-01-01T10:00:00+00:00"}]}
+        page = ui.render_tasks("test", self.page, "token")
+        self.assertIn("&lt;test&gt;", page)
+        self.assertIn("Szolgáltatás elfogadta", page)
+
     def test_delivering_has_no_actions(self):
         self.task["status"] = "delivering"
         self.assertNotIn("<form", ui.render_tasks("test", self.page, "token"))

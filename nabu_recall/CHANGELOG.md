@@ -1,3 +1,9 @@
+## 4.0.0-alpha.30 — Aktív emlékeztetők és automatikus előzménykarbantartás
+
+- Alapérték 14 nap a lezárástól; 7/14/30/45/90 nap vagy automatikus törlés nélkül (0), HA és APP beállításokban. Takarítás a proaktív működés indulásakor, beállításváltozáskor és naponta, az 500-as határ elérésekor létrehozás előtt is. Ugyanazon tárolózár védi a kézbesítést és a takarítást; csak lezárt feladat törölhető, a dátum nélküli vagy hibás dátumú előzmény megmarad. Száraz futás aktiválódott eredménye előzmény, nem élő kézbesítés. A lezárás későbbi nyugtázása újrakezdi a megőrzési időt. A 500-as összkorlát megmarad; friss előzményt vagy aktív feladatot nem törlünk helynyeréshez.
+- Alapértelmezett aktív nézet és külön előzmények, korábbi összes nézet és lapozás megmarad. Lezárási idő és tárolt Waze-menetidő megjelenítése. Új kézbesítéseknél az eredeti HA szolgáltatásnak átadott szöveg, csatorna, entitás, időpont és beküldési eredmény kerül az előzménybe; az átadás nem igazolja az emberi átvételt. A régi üzenetekhez nem találunk ki utólag naplót. A részletes eredmény az aktuális kézbesítés lezárásakor mentődik; megszakított folyamatnál vagy korábbi halasztási körnél nem garantált. Külön tűzjelzési logika és Waze ütemezés változatlan.
+- Alpha.29 fejlesztői CI sikeres; alpha.30 automatikus teszt és élő HA-próba szükséges.
+
 ## 4.0.0-alpha.29 — Telefonos és jelenlétfüggő utazási jelzés
 
 - Alpha.28 élő teszt (2026.12.09.): 12:30-as érkezés, 34 perc Waze, 10+10 perc tartalék, 11:46-os indulás, telefonos kézbesítés 11:36:07. A Waze-számítás és ütemezés változatlan.

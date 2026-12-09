@@ -45,6 +45,15 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(self.read["choices"]["notify"], [{"id": "notify.phone", "name": "notify.phone"}])
         self.assertEqual(self.values["proactive_preparation"], 10)
 
+    def test_history_retention_settings(self):
+        self.assertEqual(self.values["proactive_history_days"], 14)
+        for days in (0, 7, 14, 30, 45, 90):
+            self.assertEqual(config.validate_config(self.hass, dict(self.values, proactive_history_days=days))["proactive_history_days"], days)
+        for days in (True, -1, 15, "14"):
+            with self.assertRaises(ValueError):
+                config.validate_config(self.hass, dict(self.values, proactive_history_days=days))
+        self.assertIn("Megőrzési idő", ui.render_editor("test", self.read, "token"))
+
     def test_save_preserves_calendar(self):
         self.values["proactive_preparation"] = 20
         result = config.apply_config(self.hass, self.entry, self.read["revision"], self.values)

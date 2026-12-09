@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from .proactive_people import normalize_recipient
 from .proactive_travel import normalize_travel_trigger
 from .proactive_reply import MAX_SNOOZES, MAX_MINUTES
+from .proactive_retention import DEFAULT_DAYS, validate_days
 from copy import deepcopy
 
 MAX_TASKS = 500
@@ -39,6 +40,37 @@ def local_time_to_iso(value, time_zone):
 TERMINAL = frozenset({'submitted', 'acknowledged', 'expired', 'needs_review', 'delivery_unknown', 'delivery_blocked', 'cancelled'})
 
 
+def is_history(task):
+    return task["status"] in TERMINAL or (task["status"] == "triggered" and task.get("deliver_enabled") is not True)
+
+
+def closed_at(task):
+    """Use only the timestamps of actual resolution, never creation or due date."""
+    values = []
+    for key in ("resolved_at", "delivery_finished_at", "acknowledged_at"):
+        raw = task.get(key)
+        if raw is not None:
+            try:
+                at = datetime.fromisoformat(raw)
+                if at.tzinfo is None or at.utcoffset() is None:
+                    return None
+                values.append(at)
+            except (ValueError, TypeError):
+                return None
+    return max(values) if values else None
+
+
+def prune_history(tasks, days, now):
+    if not validate_days(days):
+        return 0
+    cutoff = now - timedelta(days=days)
+    expired = [key for key, task in tasks.items() if is_history(task)
+               and (at := closed_at(task)) is not None and at <= cutoff]
+    for key in expired:
+        del tasks[key]
+    return len(expired)
+
+
 def normalize_trigger(trigger):
     if not isinstance(trigger, dict):
         raise ValueError("Invalid trigger")
@@ -66,11 +98,12 @@ def normalize_trigger(trigger):
 class TaskRegistry:
     """Serialize writes; acknowledge only after storage succeeds."""
 
-    def __init__(self, storage, enabled=False, on_change=None):
+    def __init__(self, storage, enabled=False, on_change=None, history_days=None):
         self._storage = storage
         self._enabled = enabled
         self._lock = asyncio.Lock()
         self._on_change = on_change
+        self._history_days = history_days or (lambda: DEFAULT_DAYS)
 
     async def _load(self):
         data = await self._storage.async_load()
@@ -98,23 +131,40 @@ class TaskRegistry:
             tasks = await self._load()
             return deepcopy(list(tasks.values()))
 
+    async def purge_history(self, days=None, now=None):
+        """One atomic write under the same lock as creation and delivery."""
+        async with self._lock:
+            tasks = dict(await self._load())
+            count = prune_history(tasks, self._history_days() if days is None else days,
+                                  now if now is not None else datetime.now(timezone.utc))
+            if count:
+                await self._save(tasks)
+                _LOGGER.info("Nabu Recall removed %s expired history records", count)
+            return count
+
     async def admin_page(self, status="all", offset=0, time_zone="UTC"):
         """Read even when disabled; bounded response over the local APP channel."""
-        if not isinstance(status, str) or status not in {"all", "pending", "delivering", "triggered", *TERMINAL}:
+        if not isinstance(status, str) or status not in {"all", "active", "history", "pending", "delivering", "triggered", *TERMINAL}:
             raise ValueError("Invalid status")
         if type(offset) is not int or not 0 <= offset < MAX_TASKS or offset % 10:
             raise ValueError("Invalid offset")
         async with self._lock:
             tasks = await self._load()
-            ordered = sorted((t for t in tasks.values() if status == "all" or t["status"] == status),
-                             key=lambda t: (t["created_at"], t["id"]), reverse=True)
+            ordered = sorted((t for t in tasks.values() if status == "all"
+                              or (status == "active" and not is_history(t))
+                              or (status == "history" and is_history(t))
+                              or t["status"] == status),
+                             key=lambda t: ((closed_at(t).isoformat() if status == "history" and closed_at(t) else t["created_at"]), t["id"]), reverse=True)
             page = []
             tz = ZoneInfo(time_zone)
             for task in ordered[offset:offset+10]:
                 row = {key: deepcopy(task[key]) for key in ("id", "message", "recipient", "trigger", "status",
                        "created_at", "deliver_enabled", "allow_shared_voice", "start_conversation",
-                       "snooze_count", "last_snoozed_at", "acknowledged_at", "delivery_finished_at") if key in task}
+                       "snooze_count", "last_snoozed_at", "acknowledged_at", "delivery_finished_at", "resolved_at", "travel_plan", "delivery_report") if key in task}
                 row["revision"] = task_revision(task)
+                ended = closed_at(task) if is_history(task) else None
+                if ended:
+                    row["closed_local"] = ended.astimezone(tz).strftime("%Y.%m.%d. %H:%M:%S %z")
                 timestamp = task["trigger"].get("at") or task["trigger"].get("arrival_at")
                 if timestamp:
                     row["local_time"] = datetime.fromisoformat(timestamp).astimezone(tz).strftime("%Y.%m.%d. %H:%M %z")
@@ -154,7 +204,7 @@ class TaskRegistry:
                     raise ValueError("Only submitted reminders can be acknowledged")
                 tasks[task_id] = dict(task, status="acknowledged", acknowledged_at=now.isoformat())
             else:
-                if status not in TERMINAL:
+                if not is_history(task):
                     raise ValueError("Cancel waiting tasks first; active delivery cannot be deleted")
                 del tasks[task_id]
             await self._save(tasks)
@@ -176,6 +226,8 @@ class TaskRegistry:
             raise ValueError("Conversation requires explicit delivery and voice permission")
         async with self._lock:
             tasks = dict(await self._load())
+            if len(tasks) >= MAX_TASKS:
+                prune_history(tasks, self._history_days(), datetime.now(timezone.utc))
             if len(tasks) >= MAX_TASKS:
                 raise ValueError("Task limit reached")
             task_id = uuid4().hex
@@ -259,15 +311,24 @@ class TaskRegistry:
             await self._save(tasks)
             return deepcopy(task)
 
-    async def finish_delivery(self, task_id, status):
+    async def finish_delivery(self, task_id, status, report=None, expected_delivery=None):
         if status not in ("submitted", "delivery_unknown", "delivery_blocked"):
             raise ValueError("Invalid delivery outcome")
         async with self._lock:
             tasks = dict(await self._load())
             task = tasks.get(task_id)
-            if task is None or task["status"] != "delivering":
+            if task is None:
                 return False
-            tasks[task_id] = dict(task, status=status, delivery_finished_at=datetime.now(timezone.utc).isoformat())
+            if report is not None and (not expected_delivery or task.get("delivery_started_at") != expected_delivery):
+                return False
+            if task["status"] == "acknowledged" and report is not None:
+                tasks[task_id] = dict(task, delivery_report=deepcopy(report))
+            elif task["status"] == "delivering":
+                tasks[task_id] = dict(task, status=status, delivery_finished_at=datetime.now(timezone.utc).isoformat())
+                if report is not None:
+                    tasks[task_id]["delivery_report"] = deepcopy(report)
+            else:
+                return False
             await self._save(tasks)
             return True
 
@@ -300,6 +361,7 @@ class TaskRegistry:
                                last_snoozed_at=now.isoformat())
                 for key in ("delivery_started_at", "delivery_finished_at", "resolved_at", "travel_plan"):
                     updated.pop(key, None)
+                updated.pop("delivery_report", None)
             tasks[task_id] = updated
             await self._save(tasks)
             return True
@@ -311,10 +373,10 @@ class TaskRegistry:
             changed = False
             for key, task in list(tasks.items()):
                 if task["status"] == "delivering":
-                    tasks[key] = dict(task, status="delivery_unknown")
+                    tasks[key] = dict(task, status="delivery_unknown", delivery_finished_at=datetime.now(timezone.utc).isoformat())
                     changed = True
                 elif task["status"] == "triggered" and task.get("deliver_enabled") is True:
-                    tasks[key] = dict(task, status="delivery_blocked")
+                    tasks[key] = dict(task, status="delivery_blocked", delivery_finished_at=datetime.now(timezone.utc).isoformat())
                     changed = True
             if changed:
                 await self._save(tasks)

@@ -4,12 +4,13 @@ import json
 import re
 from .proactive_people import normalize_recipients, normalize_satellites, common_buffers, display_name
 from .proactive_voice_policy import clock_minutes, DEFAULT_START, DEFAULT_END
+from .proactive_retention import retention_days, validate_days
 
 FLAGS = ("proactive_enabled", "proactive_delivery_enabled", "proactive_waze_enabled",
          "proactive_conversation_enabled", "proactive_voice_both", "proactive_travel_voice")
 FIELDS = set(FLAGS) | {"proactive_recipients", "proactive_satellites", "proactive_calendars",
                        "proactive_arrival_buffer", "proactive_preparation",
-                       "proactive_voice_start", "proactive_voice_end"}
+                       "proactive_voice_start", "proactive_voice_end", "proactive_history_days"}
 DOMAINS = ("person", "notify", "assist_satellite", "calendar")
 
 
@@ -23,6 +24,7 @@ def read_config(hass, entry):
     values.update(proactive_recipients=normalize_recipients(opts.get("proactive_recipients", {})),
                   proactive_satellites=normalize_satellites(opts.get("proactive_satellites", [])),
                   proactive_calendars=list(opts.get("proactive_calendars", [])),
+                  proactive_history_days=retention_days(opts),
                   proactive_voice_start=opts.get("proactive_voice_start", DEFAULT_START),
                   proactive_voice_end=opts.get("proactive_voice_end", DEFAULT_END),
                   proactive_arrival_buffer=common_buffers(opts)["arrival_buffer"],
@@ -43,6 +45,7 @@ def validate_config(hass, value):
     for key in ("proactive_arrival_buffer", "proactive_preparation"):
         if type(value[key]) is not int or not 0 <= value[key] <= 120:
             raise ValueError("Invalid buffer")
+    validate_days(value["proactive_history_days"])
     for key in ("proactive_voice_start", "proactive_voice_end"):
         clock_minutes(value[key])
     recipients = normalize_recipients(value["proactive_recipients"])

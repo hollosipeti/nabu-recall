@@ -33,6 +33,53 @@ class MemoryStorage:
 
 
 class RegistryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_history_views_and_retention(self):
+        from datetime import datetime, timedelta, timezone
+        store = MemoryStorage()
+        registry = TaskRegistry(store, True)
+        now = datetime.now(timezone.utc)
+        old = (now - timedelta(days=14)).isoformat()
+        recent = (now - timedelta(days=13, hours=23)).isoformat()
+        ids = {}
+        for label in ("pending", "delivering", "triggered_live", "triggered_test", "submitted", "acknowledged", "expired", "needs_review", "delivery_unknown", "delivery_blocked", "cancelled", "recent", "undated"):
+            ids[label] = await registry.create(label, TRIGGER)
+        for label, key in ids.items():
+            task = store.data["tasks"][key]
+            task["status"] = "triggered" if label.startswith("triggered") else "submitted" if label in ("recent", "undated") else label
+            task["deliver_enabled"] = label == "triggered_live"
+            if label != "undated":
+                task["resolved_at"] = recent if label == "recent" else old
+        # A late acknowledgement resets the start of retention.
+        store.data["tasks"][ids["acknowledged"]]["acknowledged_at"] = recent
+        self.assertEqual((await registry.admin_page("active"))["total"], 3)
+        self.assertEqual((await registry.admin_page("history"))["total"], 10)
+        self.assertEqual(await registry.purge_history(0, now), 0)
+        self.assertEqual(await registry.purge_history(14, now), 7)
+        self.assertEqual(await registry.purge_history(14, now), 0)
+        self.assertEqual(set(store.data["tasks"]), {ids[k] for k in ("pending", "delivering", "triggered_live", "acknowledged", "recent", "undated")})
+
+    async def test_report_persisted_after_acknowledgement_without_changing_status(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        task = await self._claimed(registry)
+        self.assertTrue(await registry.respond(task["id"], task["delivery_started_at"], "acknowledge"))
+        report = {"message": "actual message", "attempts": []}
+        self.assertFalse(await registry.finish_delivery(task["id"], "submitted", report=report, expected_delivery="wrong"))
+        self.assertTrue(await registry.finish_delivery(task["id"], "submitted", report=report, expected_delivery=task["delivery_started_at"]))
+        row, = (await registry.admin_page("history"))["tasks"]
+        self.assertEqual(row["status"], "acknowledged")
+        self.assertEqual(row["delivery_report"], report)
+
+    async def test_failed_history_write_leaves_records(self):
+        from datetime import datetime, timedelta, timezone
+        store = MemoryStorage()
+        registry = TaskRegistry(store, True)
+        key = await registry.create("old", TRIGGER)
+        store.data["tasks"][key].update(status="expired", resolved_at=(datetime.now(timezone.utc)-timedelta(days=15)).isoformat())
+        store.fail = True
+        with self.assertRaises(OSError):
+            await registry.purge_history()
+        self.assertIn(key, store.data["tasks"])
+
     async def test_disabled(self):
         store = MemoryStorage()
         with self.assertRaises(RuntimeError):

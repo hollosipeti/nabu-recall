@@ -255,7 +255,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
         body = render_proactive(state.get("proactive_snapshots", {}))
         if config_channels:
             for entry in config_channels.entries():
-                body += '<article><a href="./proactive-settings?entry=' + escape(entry, quote=True) + '">Beállítások szerkesztése (' + escape(entry) + ')</a> · <a href="' + escape(page_link(entry, "all"), quote=True) + '">Feladatok kezelése</a></article>'
+                body += '<article><a href="./proactive-settings?entry=' + escape(entry, quote=True) + '">Beállítások szerkesztése (' + escape(entry) + ')</a> · <a href="' + escape(page_link(entry, "active"), quote=True) + '">Feladatok kezelése</a></article>'
         if not config_channels or not config_channels.entries():
             body += '<article><p>A szerkesztéshez engedélyezd az APP konfigurációs kapcsolatot a HA integráció beállításaiban.</p></article>'
         return headers(web.Response(text=_page(body, state.get("version"), "Nabu Recall — Proactive Intelligence"), content_type="text/html"))
@@ -311,7 +311,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
             return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
         entry = request.query.get("entry", "")
         try:
-            status = request.query.get("status", "all")
+            status = request.query.get("status", "active")
             offset = int(request.query.get("offset", "0"))
             if status not in LABELS or not 0 <= offset < 500 or offset % 10:
                 raise ValueError()
@@ -338,7 +338,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
             entry, payload = parse_task_form(form)
         except (ValueError, KeyError, TypeError, web.HTTPException):
             return config_page('<p>Érvénytelen feladatművelet.</p><a href="./proactive">Vissza</a>', 400)
-        back = '<p><a href="' + escape(page_link(entry, "all"), quote=True) + '">Feladatlista újraolvasása</a></p>'
+        back = '<p><a href="' + escape(page_link(entry, "active"), quote=True) + '">Feladatlista újraolvasása</a></p>'
         try:
             if config_channels is None:
                 raise ConnectionError()
