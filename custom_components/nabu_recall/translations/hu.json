@@ -43,7 +43,8 @@
           "proactive_arrival_buffer": "Érkezési tartalék",
           "proactive_preparation": "Készülődési idő",
           "proactive_app_edit": "APP beállításszerkesztés engedélyezése",
-          "proactive_travel_voice": "Utazási emlékeztető: telefon és otthon elsődleges hangasszisztens"
+          "proactive_travel_voice": "Utazási emlékeztető: telefon és otthon elsődleges hangasszisztens",
+          "proactive_history_days": "Emlékeztetők előzményeinek megőrzése (nap; 0 = nincs törlés)"
         }
       },
       "notify_target": {

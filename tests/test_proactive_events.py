@@ -43,6 +43,21 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
         self.manager = events.EventManager(SimpleNamespace(), self.entry, self.registry)
         self.rev = events.revision(self.entry.options)
 
+    async def test_history_scheduled_once_and_reconfigured(self):
+        self.registry.purge_history = AsyncMock()
+        with patch.object(events, "async_track_point_in_utc_time") as timer:
+            await self.manager._maintain_history()
+            await self.manager._maintain_history()
+            self.registry.purge_history.assert_awaited_once_with(14)
+            timer.assert_called_once()
+            self.entry.options["proactive_history_days"] = 7
+            await self.manager._maintain_history()
+            self.registry.purge_history.assert_awaited_with(7)
+            self.assertEqual(timer.call_count, 2)
+            self.entry.options["proactive_history_days"] = 0
+            await self.manager._maintain_history()
+            self.assertIsNone(self.manager._maintenance_cancel)
+
     async def test_fresh_travel_dispatch(self):
         with patch.object(events, "deliver", AsyncMock(return_value="submitted")) as dispatch:
             await self.manager._deliver_once("test", self.rev)

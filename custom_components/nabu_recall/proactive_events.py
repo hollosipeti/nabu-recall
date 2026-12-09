@@ -8,6 +8,7 @@ from .proactive_travel_task import evaluate_travel
 from .proactive_calendar import revalidate_calendar
 from .proactive_delivery import deliver
 from .proactive_config import revision
+from .proactive_retention import retention_days
 
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event
@@ -32,6 +33,8 @@ class EventManager:
         self._travel_active = False
         self._delivery_lock = asyncio.Lock()
         self._recovered = False
+        self._maintenance_cancel = None
+        self._maintenance_days = None
 
     @callback
     def changed(self):
@@ -51,6 +54,7 @@ class EventManager:
                 if not self._recovered:
                     await self.registry.recover_interrupted_delivery()
                     self._recovered = True
+                await self._maintain_history()
                 tasks = await self.registry.list_tasks()
                 if self._closed:
                     return
@@ -68,8 +72,34 @@ class EventManager:
             self._clear()
             _LOGGER.warning("Nabu Recall proactive listener refresh failed")
 
+    async def _maintain_history(self):
+        days = retention_days(self.entry.options)
+        if self._maintenance_cancel is not None and self._maintenance_days == days:
+            return
+        if self._maintenance_cancel is not None:
+            self._maintenance_cancel()
+            self._maintenance_cancel = None
+        self._maintenance_days = days
+        if not days:
+            return
+
+        @callback
+        def maintenance_due(now):
+            self._maintenance_cancel = None
+            self.changed()
+
+        self._maintenance_cancel = async_track_point_in_utc_time(
+            self.hass, maintenance_due, datetime.now(timezone.utc) + timedelta(days=1))
+        try:
+            await self.registry.purge_history(days)
+        except Exception:
+            _LOGGER.warning("Nabu Recall history maintenance failed; retry next day")
+
     @callback
     def _clear(self):
+        if self._maintenance_cancel is not None:
+            self._maintenance_cancel()
+            self._maintenance_cancel = None
         for _, cancel in self._subscriptions.values():
             cancel()
         self._subscriptions.clear()
@@ -156,7 +186,10 @@ class EventManager:
             except Exception:
                 status = "delivery_unknown"
                 _LOGGER.warning("Nabu Recall delivery result unknown; no retry")
-            await self.registry.finish_delivery(task_id, status)
+            if task.get("delivery_report"):
+                await self.registry.finish_delivery(task_id, status, report=task["delivery_report"], expected_delivery=task.get("delivery_started_at"))
+            else:
+                await self.registry.finish_delivery(task_id, status)
 
     def _travel_dispatch_valid(self, task, expected_config):
         """Never dispatch stale estimates after a queued delivery or config change."""

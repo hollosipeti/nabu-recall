@@ -8,6 +8,7 @@ from .gateway import Bridge
 from .proactive_people import normalize_recipients, normalize_satellites, common_buffers, display_name
 from .proactive_voice_policy import clock_minutes, DEFAULT_START, DEFAULT_END
 from .proactive_config import revision
+from .proactive_retention import retention_days, validate_days, CHOICES
 
 DOMAIN = "nabu_recall"
 BOOLEAN_OPTIONS = ("google_calendar_edit", "proactive_enabled", "proactive_delivery_enabled",
@@ -84,6 +85,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 normalize_recipients(dict.fromkeys(people, ""))
                 if any(self.hass.states.get(entity) is None for entity in people + satellites):
                     raise ValueError("Unknown person or satellite")
+                history = validate_days(user_input.get("proactive_history_days", retention_days(opts)))
                 start = user_input.get("proactive_voice_start", DEFAULT_START)
                 end = user_input.get("proactive_voice_end", DEFAULT_END)
                 clock_minutes(start)
@@ -103,6 +105,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
                 "proactive_arrival_buffer": int(arrival),
                 "proactive_preparation": int(prep),
                 "proactive_voice_start": start,
+                "proactive_history_days": history,
                 "proactive_voice_end": end,
                 **{key: bool(user_input.get(key, opts.get(key, False) if key == "proactive_app_edit" else False)) for key in BOOLEAN_OPTIONS},
             }
@@ -142,6 +145,7 @@ class CalendarOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("primary_satellite"): selector.EntitySelector(selector.EntitySelectorConfig(domain="assist_satellite")),
             vol.Required("proactive_arrival_buffer", default=buffers["arrival_buffer"]): number,
             vol.Required("proactive_preparation", default=buffers["preparation"]): number,
+            vol.Optional("proactive_history_days", default=retention_days(opts)): vol.In(CHOICES),
             vol.Optional("proactive_voice_start", default=opts.get("proactive_voice_start", DEFAULT_START)): str,
             vol.Optional("proactive_voice_end", default=opts.get("proactive_voice_end", DEFAULT_END)): str,
         }

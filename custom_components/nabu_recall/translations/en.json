@@ -43,7 +43,8 @@
           "proactive_preparation": "Preparation time",
           "proactive_app_edit": "Allow APP settings editing",
           "google_calendar_edit": "Enable experimental Google Calendar editing",
-          "proactive_travel_voice": "Travel reminders: phone plus primary satellite when home"
+          "proactive_travel_voice": "Travel reminders: phone plus primary satellite when home",
+          "proactive_history_days": "Reminder history retention (days; 0 = never delete)"
         }
       },
       "notify_target": {

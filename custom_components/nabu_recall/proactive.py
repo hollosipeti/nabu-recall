@@ -2,6 +2,7 @@
 import logging
 from .proactive_storage import StrictTaskStorage
 from .proactive_store import TaskRegistry
+from .proactive_retention import retention_days
 from .proactive_events import EventManager
 from .proactive_snapshot import SnapshotPublisher
 from .proactive_config_channel import ConfigChannel
@@ -34,6 +35,7 @@ def setup_registry(hass, entry):
         StrictTaskStorage(hass, f"nabu_recall.proactive.{entry.entry_id}"),
         enabled=lambda: entry.options.get("proactive_enabled", False) is True,
         on_change=changed,
+        history_days=lambda: retention_days(entry.options),
     )
     channel = ConfigChannel(hass, entry, registry)
     manager = EventManager(hass, entry, registry)

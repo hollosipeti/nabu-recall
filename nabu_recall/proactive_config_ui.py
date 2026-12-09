@@ -41,6 +41,10 @@ def render_editor(entry, config, csrf):
     for key, label in FLAGS.items():
         parts.append('<p><label><input style="width:auto" type="checkbox" name="%s" value="1"%s> %s</label></p>' %
                      (h(key), " checked" if values.get(key) else "", h(label)))
+    parts.append('<h3>Emlékeztetők előzményei</h3><p><label>Megőrzési idő<br><select name="proactive_history_days">%s</select></label></p>' %
+                 options_html([{"id": str(days), "name": f"{days} nap" if days else "Nincs automatikus törlés"}
+                               for days in (7, 14, 30, 45, 90, 0)], [str(values.get("proactive_history_days", 14))]))
+    parts.append('<p>A lezárástól számítva; az aktív feladatokat a karbantartás nem törli.</p>')
     parts.append('<h3>Hangasszisztensek</h3>')
     satellites = values["proactive_satellites"]
     parts.append('<p><label>Engedélyezett eszközök<br><select name="satellites" multiple size="5" style="width:100%%">%s</select></label></p>' %
@@ -82,7 +86,7 @@ def parse_form(form):
     keys = set(form)
     fixed = set(FLAGS) | {"entry", "revision", "csrf", "confirm", "satellites", "primary", "calendars",
                           "proactive_voice_start", "proactive_voice_end",
-                          "proactive_preparation", "proactive_arrival_buffer"}
+                          "proactive_preparation", "proactive_arrival_buffer", "proactive_history_days"}
     if any(key not in fixed and not key.startswith("recipient:person.") for key in keys):
         raise ValueError("Unexpected field")
     if any(len(form.getall(key)) != 1 for key in keys - {"satellites", "calendars"}):
@@ -95,6 +99,9 @@ def parse_form(form):
         values[key] = form[key]
     for key in ("proactive_preparation", "proactive_arrival_buffer"):
         values[key] = int(form[key])
+    values["proactive_history_days"] = int(form.get("proactive_history_days", "14"))
+    if values["proactive_history_days"] not in (0, 7, 14, 30, 45, 90):
+        raise ValueError("Invalid history retention")
     satellites = list(form.getall("satellites", []))
     primary = form.get("primary", "")
     if primary:

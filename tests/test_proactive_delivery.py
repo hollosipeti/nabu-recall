@@ -94,6 +94,14 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("16 óra 57 perc", message)
 
 
+    async def test_delivery_report_matches_real_service_arguments(self):
+        self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
+        self.hass.services.async_call.side_effect = [None, TimeoutError()]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        report = self.task["delivery_report"]
+        self.assertEqual(report["message"], self.hass.services.async_call.await_args_list[0].args[2]["message"])
+        self.assertEqual([(a["channel"], a["status"]) for a in report["attempts"]], [("phone", "submitted"), ("voice", "unknown")])
+
     async def test_travel_both_primary_only_and_no_duplicate_phone(self):
         self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
         self.entry.options["proactive_voice_both"] = True
