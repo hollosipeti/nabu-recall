@@ -125,3 +125,8 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 ### Alpha.31 — Lovelace Agenda
 
 - Kövesd a [Lovelace útmutatót](LOVELACE_HU.md), és ellenőrizd a kártya megjelenését, jogosultságát, naptári csoportosítását és frissülését. Külön élő HA-próba szükséges a főverzió előtt.
+
+
+### Alpha.32 — kompakt agenda
+
+- Telefonon keskeny kártya, táblagépen legalább 620 px széles kártya; egy- és kétoszlopos mód, sötét és HA-téma, 5 elem és További események, görgetés, nyitott részletek automatikus frissítés alatt, üres kártya, kapcsolt feladat. Ellenőrizd a korábbi erőforrás URL verzióját és a nem adminisztrátori hozzáférést. A tényleges mobil/tablet megjelenítés élő tesztet igényel.
