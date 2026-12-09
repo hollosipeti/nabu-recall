@@ -52,7 +52,7 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
 
         mod("voluptuous", Schema=FakeVol.Schema,
             Optional=FakeVol.Optional, Required=FakeVol.Required,
-            UNDEFINED=FakeVol.UNDEFINED)
+            UNDEFINED=FakeVol.UNDEFINED, In=lambda choices: choices)
         mod("homeassistant")
         mod("homeassistant.config_entries",
             ConfigFlow=FakeFlowBase, OptionsFlow=FakeFlowBase)
