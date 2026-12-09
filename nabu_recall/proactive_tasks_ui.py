@@ -57,7 +57,7 @@ def render_tasks(entry, page, csrf):
         trigger = task["trigger"]
         mode = "Teszt (nincs kézbesítés)" if not task.get("deliver_enabled") else (
             "Hangos kérdés" if task.get("start_conversation") else
-            "Hangos bemondás" if task.get("allow_shared_voice") else "Telefon")
+            ("Telefon + otthon elsődleges bemondás" if trigger["type"] == "travel" else "Hangos bemondás") if task.get("allow_shared_voice") else "Telefon")
         parts.append('<article><h3>%s</h3><p><strong>%s</strong> · %s · %s</p><p>%s</p>' %
                      (h(task["message"]), h(LABELS.get(state, state)), h(task.get("recipient_name") or task.get("recipient") or "Nincs címzett"),
                       h(mode), h(trigger_text(trigger, task.get("local_time")))))

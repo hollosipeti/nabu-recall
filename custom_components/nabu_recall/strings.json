@@ -42,7 +42,8 @@
           "primary_satellite": "Primary voice assistant",
           "proactive_arrival_buffer": "Arrival buffer",
           "proactive_preparation": "Preparation time",
-          "proactive_app_edit": "Allow APP settings editing"
+          "proactive_app_edit": "Allow APP settings editing",
+          "proactive_travel_voice": "Travel reminders: phone plus primary satellite when home"
         }
       },
       "notify_target": {

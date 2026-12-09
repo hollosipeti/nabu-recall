@@ -8,6 +8,7 @@ FLAGS = {
     "proactive_waze_enabled": "Waze Travel Intelligence",
     "proactive_conversation_enabled": "Kezdeményezett párbeszéd",
     "proactive_voice_both": "Bemondás minden kijelölt hangasszisztensen",
+    "proactive_travel_voice": "Új utazási emlékeztetők: telefon és otthon elsődleges hangasszisztens",
 }
 NOT_SELECTED = "__none__"
 
@@ -39,7 +40,7 @@ def render_editor(entry, config, csrf):
              (h(entry), h(config["revision"]), h(csrf))]
     for key, label in FLAGS.items():
         parts.append('<p><label><input style="width:auto" type="checkbox" name="%s" value="1"%s> %s</label></p>' %
-                     (h(key), " checked" if values[key] else "", h(label)))
+                     (h(key), " checked" if values.get(key) else "", h(label)))
     parts.append('<h3>Hangasszisztensek</h3>')
     satellites = values["proactive_satellites"]
     parts.append('<p><label>Engedélyezett eszközök<br><select name="satellites" multiple size="5" style="width:100%%">%s</select></label></p>' %

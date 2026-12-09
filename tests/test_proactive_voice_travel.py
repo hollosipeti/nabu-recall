@@ -42,6 +42,19 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         await confirmation.commit(self.hass, self.entry, self.registry, proposal)
         self.registry.create.assert_awaited_once()
 
+    async def test_travel_voice_default_requires_opt_in_and_explicit_phone_wins(self):
+        trigger = await trip.build_travel_trigger(self.hass, self.entry, self.values)
+        self.assertEqual(confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)["channel"], "phone")
+        self.entry.options.update(proactive_travel_voice=True, proactive_satellites=["assist_satellite.primary"])
+        self.hass.states["assist_satellite.primary"] = object()
+        proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
+        self.assertEqual(proposal["channel"], "voice")
+        self.assertIn("Telefonos értesítést küldök", confirmation.describe(self.hass, proposal, self.entry.options))
+        self.assertIn("elsődleges hangasszisztensen", confirmation.describe(self.hass, proposal, self.entry.options))
+        await confirmation.commit(self.hass, self.entry, self.registry, proposal)
+        self.assertTrue(self.registry.create.await_args.kwargs["allow_shared_voice"])
+        self.assertEqual(confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger, "phone")["channel"], "phone")
+
     async def test_evaluate_real_path(self):
         trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values, arrival_buffer=0))
         self.hass.services.async_call.return_value = {"routes": [{"duration": 48}]}

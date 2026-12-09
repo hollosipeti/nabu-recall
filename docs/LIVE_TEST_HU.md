@@ -110,3 +110,8 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 3. Explicit koordináta vagy létező HA-zóna esetén nem szükséges keresés. Hiányos vagy nem egyértelmű hely esetén ne legyen kitalált koordináta és ne ismétlődjön változatlanul a már megválaszolt kérdés.
 4. Száraz próba után az APP feladatban nézd meg az eredeti helynevet, koordinátákat, forrást; éles kézbesítés csak külön jóváhagyás után. A Waze ellenőrzés és a számított időpont megfigyelése a hatórás ablakban; az API-hiba nem eredményez becsült menetidőt.
 5. Naptárhoz kötött utazásnál az eredeti eseményhely és érkezés változását továbbra is ellenőrizni kell. Az új koordináták nem írják át a naptári helyszínt.
+
+
+### Alpha.29 — utazási telefon + elsődleges bemondás
+
+- A 12:30-as alpha.28 élő tesztben a telefon 11:36:07-kor megkapta a 34 perces Waze-becslést és 11:46-os indulást. Alpha.29-ben a beállításoknál engedélyezd az új utazási bemondási kapcsolót, válaszd ki az elsődleges eszközt, majd hozz létre és hagyj jóvá új utazási feladatot. A telefon és az elsődleges hangasszisztens ugyanazt a számított üzenetet kapja, ha a címzett home, az időablak nyitott és az eszköz elérhető. Teszteld a távollétet, ismeretlen jelenlétet, 22:00/08:00 határokat, foglalt eszközt, explicit csak telefonos kérést és ismétlődés hiányát. Régi telefonos feladat nem válik automatikusan hangossá.
