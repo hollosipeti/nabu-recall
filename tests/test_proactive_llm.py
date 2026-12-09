@@ -344,3 +344,94 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("elmentettem", second[0])
         self.assertIsNone(chat._nabu_reminder_pending)
         self.registry.create.assert_awaited_once_with("Test", draft["trigger"], recipient="person.test")
+
+
+    async def test_channel_contract_distinguishes_response_from_announcement(self):
+        # This checks the actual instruction contract, not model semantic accuracy.
+        self.assertIn("conversation", self.tool.description)
+        self.assertIn("wait for a reply", self.tool.description)
+        self.assertIn("one-way", self.tool.description)
+        self.assertIn("phone", self.tool.description)
+
+    async def test_explicit_conversation_prepares_correct_channel_without_saving(self):
+        self.entry.options.update(proactive_delivery_enabled=True, proactive_conversation_enabled=True)
+        self.discovery_fixture()
+        await self.discover({"area":"Garage", "domain":"light"})
+        proposal = {"channel":"conversation"}
+        with patch.object(self.module, "prepare", return_value=proposal) as prepare:
+            result = await self.call(dict(self.state_args(), channel="conversation"))
+        self.assertFalse(result.error)
+        self.assertEqual(result.data, {"saved":False, "confirmation_required":True})
+        self.assertIs(self.turn["proposal"], proposal)
+        self.assertEqual(prepare.call_args.args[-1], "conversation")
+        self.registry.create.assert_not_awaited()
+
+
+    async def test_real_wrapper_fast_proposal_still_requires_separate_confirmation(self):
+        import ast
+        from contextlib import nullcontext
+        from contextvars import ContextVar
+        self.discovery_fixture()
+        self.entry.options.update(proactive_delivery_enabled=True, proactive_conversation_enabled=True)
+        self.hass.config = SimpleNamespace(time_zone="Europe/Budapest")
+        self.hass.services = SimpleNamespace(has_service=Mock(return_value=True))
+        self.entry.options["proactive_satellites"] = ["assist_satellite.test"]
+        self.hass.states["assist_satellite.test"] = object()
+        self.hass.states["light.test_garage"].attributes = {"friendly_name":"Garage light"}
+        drafts = importlib.import_module(NAME + ".proactive_draft")
+        routing = importlib.import_module(NAME + ".proactive_intent")
+        confirmation = importlib.import_module(NAME + ".proactive_confirmation")
+        key = ("chat", "user", None, None)
+        chat = SimpleNamespace(conversation_id="chat", content=[])
+        chat_module = ModuleType("homeassistant.components.conversation.chat_log")
+        chat_module.current_chat_log = ContextVar("current_chat_log", default=chat)
+        chat_module.AssistantContent = lambda **kwargs: SimpleNamespace(role="assistant", **kwargs)
+        patcher = patch.dict(sys.modules, {chat_module.__name__:chat_module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        chat.async_add_assistant_content_without_tools = chat.content.append
+
+        async def native_stream(agent_id, stream):
+            for item in stream:
+                chat.content.append(item)
+                yield item
+
+        chat.async_add_delta_content_stream = native_stream
+
+        async def upstream(*args, **kwargs):
+            self.assertFalse((await self.discover({"area":"Garage", "domain":"light"})).error)
+            result = await self.call(dict(self.state_args(), channel="conversation"))
+            self.assertFalse(result.error)
+            item = SimpleNamespace(role="tool_result", tool_name="nabu_recall__proactive_task", result=result)
+            output = [v async for v in chat.async_add_delta_content_stream("agent", [item])]
+            self.assertEqual(len(output), 2)
+            self.assertIn("választ is várok", output[-1].content)
+            return SimpleNamespace(conversation_id="chat")
+
+        env = dict(MUTATION_ACK=routing.MUTATION_ACK, travel_request=routing.travel_request,
+                   reminder_turn=self.module.reminder_turn, reminder_tool_scope=routing.reminder_fast_ack,
+                   suppress_nested_text=nullcontext, describe=confirmation.describe,
+                   conversation=SimpleNamespace(async_converse=upstream), session_key=drafts.session_key,
+                   recipient_names=self.module.recipient_names, extract_spoken_answer=lambda result:"",
+                   _LOGGER=Mock())
+        tree = ast.parse((ROOT / "conversation.py").read_text())
+        node = next(n for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "RecallAgent"
+                    for n in c.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_process_reminder")
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "<actual reminder wrapper>", "exec"), env)
+        agent = SimpleNamespace(entry=self.entry, hass=self.hass, _reminder_drafts=drafts.Drafts(),
+                                _reminder_reply=lambda user, speech, cid, continuing, recorded=False:(speech, continuing, recorded))
+        user = SimpleNamespace(text="Emlékeztesd, ha a lámpa felkapcsol, és várj választ.",
+                               context=SimpleNamespace(user_id="user"), device_id=None, satellite_id=None,
+                               conversation_id="chat", language="hu")
+        reply = await env["_process_reminder"](agent, user, "upstream", "create", key=key)
+        self.assertTrue(reply[1])
+        self.assertTrue(reply[2])
+        self.assertEqual(reply[0], chat.content[-1].content)
+        self.assertEqual(chat._nabu_reminder_pending, ("test", key))
+        self.registry.create.assert_not_awaited()
+        draft = agent._reminder_drafts.take(key)
+        self.assertEqual(draft["operation"], "confirm")
+        self.assertEqual(draft["proposal"]["channel"], "conversation")
+        await confirmation.commit(self.hass, self.entry, self.registry, draft["proposal"])
+        self.registry.create.assert_awaited_once()
+        self.assertTrue(self.registry.create.call_args.kwargs["start_conversation"])

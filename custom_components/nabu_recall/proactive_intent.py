@@ -51,7 +51,7 @@ MUTATION_ACK = {
 
 @contextmanager
 def reminder_fast_ack(chat):
-    """Complete a native HA tool stream only after a verified dry-run mutation.
+    """Complete a native HA stream after a verified mutation or prepared proposal.
 
     HA OpenAI's loop checks unresponded_tool_results after draining the stream.
     Append an ordinary AssistantContent after all actual tool results have been
@@ -80,19 +80,38 @@ def reminder_fast_ack(chat):
         result = getattr(last, "result", None)
         data = getattr(result, "data", None)
         if (reminder_turn.get() is not turn or not turn.get("active")
-                or not turn.get("verified") or not turn.get("attempted")
-                or turn.get("question") or turn.get("proposal")
+                or turn.get("question")
                 or getattr(last, "role", None) != "tool_result"
                 or getattr(last, "tool_name", None) != "nabu_recall__proactive_task"
                 or getattr(result, "error", True) is not False
                 or not isinstance(data, dict)
-                or data.get("delivery_enabled") is not False
-                or data.get("status") != ("deleted" if turn["operation"] == "delete" else "pending")
-                or not turn.get("verified_task_id")
-                or data.get("id") != turn["verified_task_id"]
                 or not chat.content or chat.content[-1] is not last):
             return
-        answer = AssistantContent(agent_id=agent_id, content=MUTATION_ACK[turn["operation"]])
+        if turn.get("proposal"):
+            # This is only a prepared proposal. The outer turn must still
+            # install the session-bound confirmation draft; never save here.
+            describe = turn.get("describe_proposal")
+            if (turn["operation"] != "create" or turn.get("attempted")
+                    or turn.get("verified") or data.get("saved") is not False
+                    or data.get("confirmation_required") is not True
+                    or not callable(describe)):
+                return
+            try:
+                spoken = describe(turn["proposal"])
+            except Exception:
+                # The optional acceleration must not break normal handling.
+                return
+            if not isinstance(spoken, str) or not spoken:
+                return
+        else:
+            if (not turn.get("verified") or not turn.get("attempted")
+                    or data.get("delivery_enabled") is not False
+                    or data.get("status") != ("deleted" if turn["operation"] == "delete" else "pending")
+                    or not turn.get("verified_task_id")
+                    or data.get("id") != turn["verified_task_id"]):
+                return
+            spoken = MUTATION_ACK[turn["operation"]]
+        answer = AssistantContent(agent_id=agent_id, content=spoken)
         chat.async_add_assistant_content_without_tools(answer)
         turn["fast_ack"] = answer
         yield answer

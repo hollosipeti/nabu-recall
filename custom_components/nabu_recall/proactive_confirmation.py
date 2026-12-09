@@ -71,26 +71,83 @@ def prepare(hass, entry, recipient, message, trigger, channel="phone"):
             "channel": channel, "revision": revision(opts)}
 
 
-def describe(hass, proposal, options=None):
+def _entity_aliases(hass, entity_id):
+    """Only explicit HA aliases, never an AI-invented label."""
+    try:
+        from homeassistant.helpers import entity_registry
+        entry = entity_registry.async_get(hass).async_get(entity_id)
+        return [alias for alias in (entry.aliases if entry else ())
+                if isinstance(alias, str) and 0 < len(alias.strip()) <= 80]
+    except (ImportError, AttributeError):
+        return []
+
+
+def _entity_label(hass, entity_id, request_text):
+    if request_text:
+        matches = [alias.strip() for alias in _entity_aliases(hass, entity_id)
+                   if re.search(r"(?<!\w)" + re.escape(alias.strip()) + r"(?!\w)",
+                                request_text, re.IGNORECASE)]
+        if matches:
+            return sorted(matches, key=lambda a: (-len(a), a.casefold(), a))[0]
+    return display_name(hass, entity_id)
+
+
+def _article(name):
+    return "az" if name[:1].casefold() in "aáeéiíoóöőuúüű" else "a"
+
+
+def _sentence(text):
+    text = text.strip()
+    return text if text.endswith((".", "!", "?", "…")) else text + "."
+
+
+def _state_condition(hass, trigger, request_text):
+    entity = trigger["entity_id"]
+    name = _entity_label(hass, entity, request_text)
+    subject = f"{_article(name)} {name}"
+    state = trigger["to"]
+    domain = entity.partition(".")[0]
+    if state in ("on", "off"):
+        if domain == "light":
+            verb = "felkapcsolódik" if state == "on" else "lekapcsolódik"
+            return f"Amikor {verb} {subject}"
+        if domain in ("switch", "fan", "input_boolean", "humidifier", "siren"):
+            verb = "bekapcsol" if state == "on" else "kikapcsol"
+            return f"Amikor {verb} {subject}"
+        if domain == "binary_sensor":
+            verb = "aktív lesz" if state == "on" else "inaktív lesz"
+            return f"Amikor {subject} {verb}"
+    # Other state values are not translated speculatively: preserve the
+    # actual target, e.g. a custom sensor state or media player mode.
+    return f"Amikor {subject} állapota erre változik: {state}"
+
+
+def describe(hass, proposal, options=None, request_text=""):
+    """Natural Hungarian, based exclusively on the validated proposal."""
     trigger = proposal["trigger"]
+    recipient = display_name(hass, proposal["recipient"])
+    message = _sentence(proposal["message"])
     if trigger["type"] == "time":
         at = datetime.fromisoformat(trigger["at"]).astimezone(ZoneInfo(hass.config.time_zone))
-        condition = at.strftime("%Y.%m.%d. %H:%M")
+        intro = f"{at:%Y.%m.%d. %H:%M} időpontban {recipient} ezt az emlékeztetőt kapja: "
     elif trigger["type"] == "travel":
         at = parse_arrival(trigger["arrival_at"]).astimezone(ZoneInfo(hass.config.time_zone))
         origin, dest = (display_name(hass, trigger[k]) if trigger[k].startswith("zone.") else trigger[k] for k in ("origin", "destination"))
         buffer, prep = effective_buffers(trigger, common_buffers(options or {}))
-        condition = (f"Indulás: {origin}. Cél: {dest}. Érkezés: {at:%Y.%m.%d. %H:%M}. "
-                     f"Készülődés: {prep} perc, érkezési tartalék: {buffer} perc. "
-                     "A Waze menetideje az induláshoz közeledve kerül kiszámításra")
+        intro = (f"{recipient} indulási emlékeztetője. Indulás: {origin}. Cél: {dest}. "
+                 f"Érkezés: {at:%Y.%m.%d. %H:%M}. Készülődés: {prep} perc, "
+                 f"érkezési tartalék: {buffer} perc. A Waze menetidejét az induláshoz közeledve számítom ki. ")
         if trigger.get("calendar"):
-            condition += f'. Naptári esemény: {trigger["calendar"]["title"]}'
+            intro += _sentence(f'Naptári esemény: {trigger["calendar"]["title"]}') + " "
+        intro += "Az üzenet: "
     else:
-        condition = f'{display_name(hass, trigger["entity_id"])} állapota erre változik: {trigger["to"]}'
-    mode = {"phone": "telefonos értesítés", "voice": "közös hangos bemondás, szükség esetén telefonos értesítés",
-            "conversation": "közös hangos párbeszéd, szükség esetén telefonos értesítés"}[proposal["channel"]]
-    return (f'{display_name(hass, proposal["recipient"])}. {condition}. '
-            f'{proposal["message"]}. Mód: {mode}. Mentsem az emlékeztetőt?')
+        intro = f"{_state_condition(hass, trigger, request_text)}, {recipient} ezt az emlékeztetőt kapja: "
+    mode = {
+        "phone": "Telefonos értesítést küldök.",
+        "voice": "A jelzés közös hangos bemondás lesz, szükség esetén telefonos értesítés, ha elérhető.",
+        "conversation": "A közös hangasszisztensen szólok, és választ is várok. Szükség esetén telefonos értesítést küldök, ha elérhető.",
+    }[proposal["channel"]]
+    return f"{intro}{message} {mode} Mentsem az emlékeztetőt?"
 
 
 async def commit(hass, entry, registry, proposal):

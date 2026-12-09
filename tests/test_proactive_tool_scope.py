@@ -205,3 +205,43 @@ class FastAckTests(unittest.IsolatedAsyncioTestCase):
         del self.chat.async_add_delta_content_stream
         with routing.reminder_fast_ack(self.chat):
             self.assertFalse(hasattr(self.chat, "async_add_delta_content_stream"))
+
+
+    async def test_prepared_proposal_closes_stream_without_write(self):
+        proposal = {"recipient":"person.test","channel":"conversation"}
+        self.turn.update(proposal=proposal, describe_proposal=lambda p:"Választ is várok. Mentsem?")
+        result = self.result(saved=False, confirmation_required=True)
+        with routing.reminder_fast_ack(self.chat):
+            out = await self.consume(result)
+            self.assertEqual(len(out), 2)
+            self.assertEqual(out[-1].content, "Választ is várok. Mentsem?")
+            self.assertIs(self.turn["fast_ack"], out[-1])
+            self.assertIs(self.turn["proposal"], proposal)
+            self.assertFalse(self.turn.get("verified"))
+            self.assertFalse(self.turn.get("attempted"))
+            self.assertEqual(self.chat.published, out)
+
+    async def test_proposal_ack_requires_exact_success_and_no_mutation(self):
+        self.turn.update(proposal={"channel":"conversation"}, describe_proposal=lambda p:"Mentsem?")
+        with routing.reminder_fast_ack(self.chat):
+            for bad in (self.result(error=True, saved=False, confirmation_required=True),
+                        self.result(saved=True, confirmation_required=True),
+                        self.result(saved=False, confirmation_required=False),
+                        self.result(name="nabu_recall__proactive_entities", saved=False, confirmation_required=True)):
+                self.assertEqual(await self.consume(bad), [bad])
+            result = self.result(saved=False, confirmation_required=True)
+            self.turn["attempted"] = True
+            self.assertEqual(await self.consume(result), [result])
+            self.turn["attempted"] = False
+            self.turn["question"] = "Kit?"
+            self.assertEqual(await self.consume(result), [result])
+            self.assertNotIn("fast_ack", self.turn)
+
+    async def test_proposal_formatting_failure_retains_original_loop(self):
+        def fail(proposal):
+            raise ValueError("formatting failed")
+        self.turn.update(proposal={"channel":"conversation"}, describe_proposal=fail)
+        result = self.result(saved=False, confirmation_required=True)
+        with routing.reminder_fast_ack(self.chat):
+            self.assertEqual(await self.consume(result), [result])
+            self.assertNotIn("fast_ack", self.turn)

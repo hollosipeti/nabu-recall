@@ -490,6 +490,10 @@ class RecallAgent(ConversationEntity):
                 if chat is None or not key or chat.conversation_id != key[0]:
                     raise RuntimeError("No matching current reminder session")
                 chat._nabu_reminder_pending = (self.entry.entry_id, key)
+                # The fast path may render the verified proposal but cannot
+                # commit it or bind the confirmation before the outer turn.
+                turn["describe_proposal"] = lambda proposal: describe(
+                    self.hass, proposal, self.entry.options, request_text=original)
                 with reminder_tool_scope(chat), suppress_nested_text():
                     result = await conversation.async_converse(
                         self.hass, text=original,
@@ -504,7 +508,9 @@ class RecallAgent(ConversationEntity):
                     next_key = session_key(user_input, result_id)
                     proposal = turn["proposal"]
                     if self._reminder_drafts.put_confirmation(next_key, proposal):
-                        spoken = describe(self.hass, proposal, self.entry.options)
+                        ack = turn.get("fast_ack")
+                        recorded = bool(ack is not None and chat.content and chat.content[-1] is ack)
+                        spoken = ack.content if recorded else turn["describe_proposal"](proposal)
                         continue_conversation = True
                     else:
                         spoken = "A jóváhagyáshoz nem áll rendelkezésre azonosítható beszélgetés. Nem mentettem az emlékeztetőt."
