@@ -26,7 +26,16 @@ def trigger_text(trigger, local_time=None):
     if kind == "state":
         return trigger["entity_id"] + " → " + trigger["to"]
     if kind == "travel":
-        return trigger["origin"] + " → " + trigger["destination"] + "; érkezés: " + (local_time or trigger["arrival_at"])
+        def place(point):
+            label = trigger[point]
+            if trigger.get(point + "_resolved"):
+                label += " (" + trigger[point + "_resolved"] + ")"
+            if trigger.get(point + "_coordinates"):
+                label += " [" + trigger[point + "_coordinates"] + "]"
+            if trigger.get(point + "_source"):
+                label += " · forrás: " + trigger[point + "_source"]
+            return label
+        return place("origin") + " → " + place("destination") + "; érkezés: " + (local_time or trigger["arrival_at"])
     return kind
 
 

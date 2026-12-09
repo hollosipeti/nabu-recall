@@ -16,7 +16,7 @@ class Drafts:
             if value["expires"] <= now:
                 self._items.pop(key, None)
 
-    def put(self, key, operation, question, original, recipient=None, trigger=None):
+    def put(self, key, operation, question, original, recipient=None, trigger=None, missing=None):
         if not key or operation != "create" or not question or len(original) > 1600:
             return False
         self._prune()
@@ -24,7 +24,7 @@ class Drafts:
         while len(self._items) >= MAX_DRAFTS:
             self._items.pop(next(iter(self._items)))
         self._items[key] = {"operation": operation, "question": question,
-                            "original": original, "recipient": recipient, "trigger": deepcopy(trigger),
+                            "original": original, "recipient": recipient, "trigger": deepcopy(trigger), "missing": missing,
                             "expires": monotonic() + TTL}
         return True
 

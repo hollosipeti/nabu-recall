@@ -133,6 +133,19 @@ def describe(hass, proposal, options=None, request_text=""):
     elif trigger["type"] == "travel":
         at = parse_arrival(trigger["arrival_at"]).astimezone(ZoneInfo(hass.config.time_zone))
         origin, dest = (display_name(hass, trigger[k]) if trigger[k].startswith("zone.") else trigger[k] for k in ("origin", "destination"))
+        for point, label in (("origin", origin), ("destination", dest)):
+            resolved = trigger.get(point + "_resolved")
+            coordinates = trigger.get(point + "_coordinates")
+            if resolved:
+                # The actual search result is proposed, not independently
+                # authenticated by HA. Ask the user to confirm this place.
+                label += f" (talált hely: {resolved})"
+            elif coordinates:
+                label += f" (koordináták: {coordinates})"
+            if point == "origin":
+                origin = label
+            else:
+                dest = label
         buffer, prep = effective_buffers(trigger, common_buffers(options or {}))
         intro = (f"{recipient} indulási emlékeztetője. Indulás: {origin}. Cél: {dest}. "
                  f"Érkezés: {at:%Y.%m.%d. %H:%M}. Készülődés: {prep} perc, "

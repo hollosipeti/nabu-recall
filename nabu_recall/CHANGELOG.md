@@ -1,3 +1,10 @@
+## 4.0.0-alpha.28 — Dinamikus utazási helyfeloldás és pontosítás
+
+- Alpha.27 élő teszt: az interaktív hangos kérdés, nyugtázás és halasztás működik. Utazási kérésnél az AI összekeverte az érkezési és jelzési időpontot, ismételten kérdezett célállomást. Az utazási prompt és eszközséma az érkezési határidőt, alapértelmezett tartalékokat és Waze-számítást elkülöníti; az első pontosítás nem írható felül, a korábbi kérdés és válasz megmarad.
+- Élő natív HA Waze próba: a szöveges célállomás hibát adott, ugyanaz a cél koordinátákkal négy érvényes útvonalat eredményezett (leggyorsabb 33,2667 perc). Új hangutasításos utazási feladatnál létező HA-zóna, explicit koordináta vagy az adott körben befejezett webes helykeresésből származó koordinátajavaslat szükséges. A keresésből származó helyhez eredeti megnevezés, feloldott helynév és forrás URL tartozik, az éles feladat helyét külön jóvá kell hagyni. A HA a keresés befejezését igazolja, nem a találat tartalmát; ez nem független geokódolási igazolás. Nincs új külső geokódoló API.
+- A mentett koordinátákat használja a Waze útvonal-újraszámítás; a cím, esemény eredeti helyszíne és forrás megmarad. Koordináták tartomány- és formátumellenőrzése, hibás vagy kitalált közvetlen koordináta elutasítása. A webes keresés helyazonosításra való, nem menetidőforrás. Korábbi/admin útvonalak adatstruktúrája továbbra is olvasható; nincs automatikus migráció vagy háttérben geokódolás. Az APP feladatlista mutatja a feloldott helyet és koordinátákat.
+- Alpha.27 CI: 646/646, Docker/import sikeres. Alpha.28 élő helyfeloldási, Waze ütemezési és kézbesítési tesztje még szükséges.
+
 ## 4.0.0-alpha.27 — Interaktív kézbesítési mód és természetes jóváhagyás
 
 - Alpha.26 élő teszt: az állapotvezérelt hangos kézbesítés sikeres, de a „várj választ” kérést az AI egyszerű voice módnak értelmezte. A proaktív eszközleírás és prompt pontosan elkülöníti a telefonos, egyirányú hangos és választ váró párbeszédes módokat. Az explicit interakció elsőbbséget élvez az általános hangos megfogalmazással szemben; nincs automatikus csendes visszaminősítés, új AI-hívás vagy kulcsszavas kényszerítés. A szemantikai javulás élő tesztet igényel.

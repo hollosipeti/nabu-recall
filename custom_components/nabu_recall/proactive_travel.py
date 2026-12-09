@@ -1,9 +1,72 @@
 """On-demand Waze route estimate and deterministic departure calculation."""
 import asyncio
 import math
+import re
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 
 REGIONS = ("us", "na", "eu", "il", "au")
+
+
+# Fixed route points are persisted, not a provider's transient route estimate.
+ROUTE_METADATA = {f"{point}_{field}" for point in ("origin", "destination")
+                  for field in ("coordinates", "resolved", "source")}
+_COORDINATE_PATTERN = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)\s*,\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
+
+
+def coordinate_pair(value):
+    """Validate latitude/longitude and retain meaningful decimal precision."""
+    if not isinstance(value, str) or not re.fullmatch(_COORDINATE_PATTERN, value.strip()):
+        raise ValueError("Érvényes szélesség, hosszúság koordinátapár szükséges.")
+    lat, lon = (float(part) for part in value.split(","))
+    if not math.isfinite(lat) or not math.isfinite(lon) or not -90 <= lat <= 90 or not -180 <= lon <= 180:
+        raise ValueError("Érvénytelen földrajzi koordináta.")
+    return ",".join(part.strip() for part in value.strip().split(","))
+
+
+def explicit_coordinate(value, text):
+    """An explicit numeric pair in the current request or calendar location."""
+    target = tuple(float(part) for part in coordinate_pair(value).split(","))
+    for match in re.finditer(r"(?<![\d.])" + _COORDINATE_PATTERN + r"(?![\d.])", text or ""):
+        try:
+            if tuple(float(part) for part in coordinate_pair(match.group()).split(",")) == target:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def route_point(trigger, point):
+    return trigger.get(point + "_coordinates", trigger[point])
+
+
+def _normalize_route_metadata(result):
+    for point in ("origin", "destination"):
+        coordinates, resolved, source = (point + "_" + field for field in ("coordinates", "resolved", "source"))
+        if coordinates not in result:
+            if resolved in result or source in result:
+                raise ValueError("Hiányzó helykoordináta.")
+            # Preserve legacy address-based tasks. Validate a literal numeric pair.
+            if re.fullmatch(_COORDINATE_PATTERN, result[point]):
+                result[point] = coordinate_pair(result[point])
+            continue
+        if re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+", result[point]):
+            raise ValueError("HA-entitás koordinátája nem írható felül.")
+        result[coordinates] = coordinate_pair(result[coordinates])
+        if resolved in result:
+            label = result[resolved]
+            if not isinstance(label, str) or not 0 < len(label.strip()) <= 300:
+                raise ValueError("Érvénytelen feloldott helynév.")
+            result[resolved] = label.strip()
+        if source in result:
+            url = result[source]
+            if (not isinstance(url, str) or len(url) > 500 or re.search(r"\s|[\x00-\x1f]", url)
+                    or resolved not in result):
+                raise ValueError("A keresési forrás és feloldott helynév szükséges.")
+            parsed = urlsplit(url)
+            if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+                raise ValueError("Érvénytelen keresési forrás.")
+    return result
 
 
 def parse_arrival(value):
@@ -77,7 +140,7 @@ def normalize_travel_trigger(value):
     if not isinstance(value, dict) or value.get("type") != "travel":
         raise ValueError("Invalid travel trigger")
     required = {"type", "origin", "destination", "arrival_at"}
-    allowed = required | {"arrival_buffer", "preparation", "region", "calendar"}
+    allowed = required | {"arrival_buffer", "preparation", "region", "calendar"} | ROUTE_METADATA
     if not required <= value.keys() or value.keys() - allowed:
         raise ValueError("Invalid travel fields")
     result = dict(value)
@@ -86,6 +149,7 @@ def normalize_travel_trigger(value):
         if not isinstance(item, str) or not 0 < len(item.strip()) <= 300:
             raise ValueError("Origin and destination are required")
         result[key] = item.strip()
+    _normalize_route_metadata(result)
     result["arrival_at"] = parse_arrival(result["arrival_at"]).astimezone(timezone.utc).isoformat()
     result.setdefault("region", "eu")
     if result["region"] not in REGIONS:

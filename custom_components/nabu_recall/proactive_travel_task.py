@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from .proactive_people import recipient_ids, common_buffers
 from .proactive_calendar import calendar_snapshot, revalidate_calendar
-from .proactive_travel import effective_buffers, normalize_travel_trigger, parse_arrival, quote
+from .proactive_travel import effective_buffers, normalize_travel_trigger, parse_arrival, quote, ROUTE_METADATA, route_point
 
 
 async def build_travel_trigger(hass, entry, values, context=None):
@@ -32,7 +32,7 @@ async def build_travel_trigger(hass, entry, values, context=None):
             raise ValueError("Calendar entity required")
         trigger["arrival_at"] = values["arrival_at"]
         trigger["destination"] = values["destination"]
-    for key in ("arrival_buffer", "preparation"):
+    for key in ("arrival_buffer", "preparation", *ROUTE_METADATA):
         if key in values:
             trigger[key] = values[key]
     trigger = normalize_travel_trigger(trigger)
@@ -66,6 +66,6 @@ async def evaluate_travel(hass, entry, task):
                 isinstance(state.attributes.get(k), (int, float)) for k in ("latitude", "longitude")):
             raise RuntimeError("Recipient location unavailable")
     buffer, prep = effective_buffers(trigger, common_buffers(entry.options))
-    plan = await quote(hass, origin, trigger["destination"], trigger["arrival_at"],
+    plan = await quote(hass, route_point(trigger, "origin"), route_point(trigger, "destination"), trigger["arrival_at"],
                        buffer, prep, trigger["region"])
     return ("triggered" if plan["reminder_due"] else "pending"), plan

@@ -97,3 +97,32 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(routing.travel_request("Emlékeztess holnap a bevásárlásra!"))
         self.assertFalse(routing.travel_request("Szólj, amikor Betti megérkezik!"))
         self.assertFalse(routing.travel_request("Emlékeztess az utazásra való pakolásra!"))
+
+
+    async def test_resolved_coordinates_are_used_for_each_waze_evaluation(self):
+        trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values,
+            destination_coordinates="47.51072,19.05748", destination_resolved="Station, Test city",
+            destination_source="https://example.org/station"))
+        self.assertEqual(trigger["destination"], "Test destination")
+        self.hass.services.async_call.return_value = {"routes":[{"duration":33.2666666667}]}
+        for _ in range(2):
+            status, plan = await trip.evaluate_travel(self.hass, self.entry, {"recipient":"person.test","trigger":trigger})
+            self.assertEqual(status, "pending")
+            self.assertEqual(plan["travel_minutes"], 34)
+            self.assertEqual(self.hass.services.async_call.call_args.args[2]["destination"], "47.51072,19.05748")
+            self.assertEqual(self.hass.services.async_call.call_args.args[2]["origin"], "zone.home")
+        self.assertEqual(self.hass.services.async_call.await_count, 2)
+        proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
+        self.assertIn("Station, Test city", confirmation.describe(self.hass, proposal, self.entry.options))
+        self.assertIn("Test destination", confirmation.describe(self.hass, proposal, self.entry.options))
+
+    async def test_calendar_coordinates_do_not_replace_event_location(self):
+        self.hass.services.async_call.return_value = {"calendar.test":{"events":[
+            {"summary":"Test event","start":"2099-01-01T18:00:00+01:00","location":"Station"}]}}
+        trigger = await trip.build_travel_trigger(self.hass, self.entry, {
+            "recipient":"person.test","calendar_entity":"calendar.test","event_title":"Test event",
+            "event_day":"2099-01-01","destination_coordinates":"47,19",
+            "destination_resolved":"Station, Test city","destination_source":"https://example.org"})
+        self.assertEqual(trigger["calendar"]["location"], "Station")
+        self.assertEqual(trigger["destination"], "Station")
+        self.assertTrue(await trip.revalidate_calendar(self.hass, self.entry, trigger))
