@@ -35,7 +35,7 @@ def validate_fixed_trip(hass, entry, trigger):
     return trigger
 
 
-def prepare(hass, entry, recipient, message, trigger, channel="phone"):
+def prepare(hass, entry, recipient, message, trigger, channel=None):
     opts = entry.options
     if not opts.get("proactive_enabled") or not opts.get("proactive_delivery_enabled"):
         raise ValueError("A tényleges kézbesítés nincs engedélyezve.")
@@ -51,15 +51,19 @@ def prepare(hass, entry, recipient, message, trigger, channel="phone"):
         raise ValueError("Jövőbeli időpont szükséges.")
     if trigger["type"] == "state" and hass.states.get(trigger["entity_id"]) is None:
         raise ValueError("Az entitás nem elérhető.")
+    if channel is None:
+        channel = "voice" if trigger["type"] == "travel" and opts.get("proactive_travel_voice") is True else "phone"
     if channel not in CHANNELS:
         raise ValueError("Érvénytelen értesítési mód.")
     phone = mapping[recipient]
     phone_ok = bool(phone and hass.states.get(phone) is not None
                     and hass.services.has_service("notify", "send_message"))
-    if channel == "phone" and not phone_ok:
+    if (channel == "phone" or (channel == "voice" and trigger["type"] == "travel")) and not phone_ok:
         raise ValueError("A címzetthez nincs elérhető telefonos célpont rendelve.")
     if channel != "phone":
         satellites = normalize_satellites(opts.get("proactive_satellites", []))
+        if channel == "voice" and trigger["type"] == "travel":
+            satellites = satellites[:1]
         if not satellites or not any(hass.states.get(s) is not None for s in satellites):
             raise ValueError("Nincs kiválasztott hangasszisztens.")
         service = "start_conversation" if channel == "conversation" else "announce"
@@ -160,6 +164,8 @@ def describe(hass, proposal, options=None, request_text=""):
         "voice": "A jelzés közös hangos bemondás lesz, szükség esetén telefonos értesítés, ha elérhető.",
         "conversation": "A közös hangasszisztensen szólok, és választ is várok. Szükség esetén telefonos értesítést küldök, ha elérhető.",
     }[proposal["channel"]]
+    if trigger["type"] == "travel" and proposal["channel"] == "voice":
+        mode = "Telefonos értesítést küldök, és ha a címzett otthon van és a bemondás engedélyezett, az elsődleges hangasszisztensen is szólok."
     return f"{intro}{message} {mode} Mentsem az emlékeztetőt?"
 
 

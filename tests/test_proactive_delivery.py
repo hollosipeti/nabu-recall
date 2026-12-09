@@ -94,6 +94,62 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("16 óra 57 perc", message)
 
 
+    async def test_travel_both_primary_only_and_no_duplicate_phone(self):
+        self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
+        self.entry.options["proactive_voice_both"] = True
+        self.entry.options["proactive_satellites"].append("assist_satellite.other")
+        self.states["assist_satellite.other"] = SimpleNamespace(state="idle", attributes={"supported_features": 3})
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        calls = self.hass.services.async_call.await_args_list
+        self.assertEqual([c.args[:2] for c in calls], [("notify", "send_message"), ("assist_satellite", "announce")])
+        self.assertEqual(calls[1].args[2]["entity_id"], "assist_satellite.test")
+
+    async def test_travel_both_away_unknown_night_busy_or_private_phone_only(self):
+        self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
+        for presence, hour, satellite_state, shared in (("not_home",12,"idle",True),
+                ("unknown",12,"idle",True), ("unavailable",12,"idle",True),
+                ("home",22,"idle",True), ("home",12,"listening",True), ("home",12,"idle",False)):
+            with self.subTest(presence=presence, hour=hour, satellite=satellite_state, shared=shared):
+                self.states["person.test"].state = presence
+                self.states["assist_satellite.test"].state = satellite_state
+                self.task["allow_shared_voice"] = shared
+                delivery.datetime.now.return_value = datetime(2099, 1, 1, hour, tzinfo=ZoneInfo("Europe/Budapest"))
+                self.hass.services.async_call.reset_mock()
+                self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+                self.assertEqual(self.hass.services.async_call.await_count, 1)
+                self.assertEqual(self.hass.services.async_call.call_args.args[:2], ("notify", "send_message"))
+
+    async def test_travel_voice_failure_does_not_repeat_phone(self):
+        self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
+        self.hass.services.async_call.side_effect = [None, TimeoutError()]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.assertEqual(self.hass.services.async_call.await_count, 2)
+
+    async def test_travel_phone_failure_does_not_prevent_voice(self):
+        self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
+        self.hass.services.async_call.side_effect = [TimeoutError(), None]
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.assertEqual(self.hass.services.async_call.await_count, 2)
+
+    async def test_travel_presence_changes_during_phone(self):
+        self.task.update(allow_shared_voice=True, trigger={"type": "travel"})
+        async def send(*args, **kwargs):
+            self.states["person.test"].state = "not_home"
+        self.hass.services.async_call.side_effect = send
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        self.assertEqual(self.hass.services.async_call.await_count, 1)
+
+    def test_structured_travel_message_and_overdue(self):
+        self.task.update(message="Indulási emlékeztető.",
+            trigger={"type":"travel", "destination":"Nyugati pályaudvar", "arrival_at":"2099-01-01T12:30:00+01:00"},
+            travel_plan={"travel_minutes":34, "departure_at":"2099-01-01T11:46:00+01:00", "preparation":10})
+        message = delivery.format_message(self.task, {"name":"Apa"}, ZoneInfo("Europe/Budapest"))
+        for part in ("ideje készülődni", "Nyugati pályaudvar", "34 perc", "11 óra 46 perc", "12:30"):
+            self.assertIn(part, message)
+        self.assertNotIn("Indulási emlékeztető.", message)
+        self.task["travel_plan"]["departure_overdue"] = True
+        self.assertIn("már elmúlt", delivery.format_message(self.task, {"name":"Apa"}, ZoneInfo("Europe/Budapest")))
+
     async def test_unmapped_phone_no_send(self):
         self.entry.options["proactive_recipients"] = {"person.test": ""}
         self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "delivery_blocked")

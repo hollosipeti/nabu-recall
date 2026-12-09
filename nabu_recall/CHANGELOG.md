@@ -1,3 +1,10 @@
+## 4.0.0-alpha.29 — Telefonos és jelenlétfüggő utazási jelzés
+
+- Alpha.28 élő teszt (2026.12.09.): 12:30-as érkezés, 34 perc Waze, 10+10 perc tartalék, 11:46-os indulás, telefonos kézbesítés 11:36:07. A Waze-számítás és ütemezés változatlan.
+- Új, alapból kikapcsolt utazási bemondási kapcsoló a HA és APP beállításaiban. Új, külön mód nélkül kért utazási emlékeztető megerősítésében telefon és elsődleges hangasszisztens szerepel, ha engedélyezve van. A meglévő telefonos feladatok és az explicit csak telefonos kérések privátak maradnak. Utazási egyirányú voice feladatnál telefon is küldendő, és csak az elsődleges eszköz mondhat be, ha a címzett home, a hangablak engedélyezett és az eszköz idle/announce-képes; nincs második eszközre átváltás. A párbeszéd és egyéb feladatok útvonala változatlan.
+- A telefon és a hangos beküldés egymástól elkülönített, bizonytalan műveletet nem ismétlünk. A telefon sikeres beküldését a hanghiba nem vonja vissza. A természetesebb utazási üzenet a strukturált útvonaltervből készül; a korábbi vagy egyedi szöveg megmarad kiegészítésként.
+- Alpha.29 CI és élő teszt szükséges; a tűzjelzési külön automatizmushoz nem nyúl.
+
 ## 4.0.0-alpha.28 — Dinamikus utazási helyfeloldás és pontosítás
 
 - Alpha.27 élő teszt: az interaktív hangos kérdés, nyugtázás és halasztás működik. Utazási kérésnél az AI összekeverte az érkezési és jelzési időpontot, ismételten kérdezett célállomást. Az utazási prompt és eszközséma az érkezési határidőt, alapértelmezett tartalékokat és Waze-számítást elkülöníti; az első pontosítás nem írható felül, a korábbi kérdés és válasz megmarad.

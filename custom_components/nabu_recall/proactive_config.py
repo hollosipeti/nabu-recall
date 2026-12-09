@@ -6,7 +6,7 @@ from .proactive_people import normalize_recipients, normalize_satellites, common
 from .proactive_voice_policy import clock_minutes, DEFAULT_START, DEFAULT_END
 
 FLAGS = ("proactive_enabled", "proactive_delivery_enabled", "proactive_waze_enabled",
-         "proactive_conversation_enabled", "proactive_voice_both")
+         "proactive_conversation_enabled", "proactive_voice_both", "proactive_travel_voice")
 FIELDS = set(FLAGS) | {"proactive_recipients", "proactive_satellites", "proactive_calendars",
                        "proactive_arrival_buffer", "proactive_preparation",
                        "proactive_voice_start", "proactive_voice_end"}
@@ -69,7 +69,7 @@ def apply_config(hass, entry, expected, values):
         raise ValueError("Complete legacy migration in HA first")
     updates = validate_config(hass, values)
     # A changed routing configuration must be reviewed before enabling live delivery.
-    routing = ("proactive_recipients", "proactive_satellites", "proactive_voice_both")
+    routing = ("proactive_recipients", "proactive_satellites", "proactive_voice_both", "proactive_travel_voice")
     if updates["proactive_delivery_enabled"] and any(updates[k] != entry.options.get(k, {} if k == routing[0] else [] if k == routing[1] else False) for k in routing):
         raise ValueError("Disable delivery before changing notification targets")
     hass.config_entries.async_update_entry(entry, options={**entry.options, **updates})

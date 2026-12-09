@@ -13,10 +13,27 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def format_message(task, profile, tz):
-    message = f'{profile["name"]}, {task["message"]}'
+    original = task["message"]
+    message = f'{profile["name"]}, {original}'
     plan = task.get("travel_plan")
     if plan:
         departure = datetime.fromisoformat(plan["departure_at"]).astimezone(tz)
+        trigger = task.get("trigger", {})
+        if trigger.get("type") == "travel" and trigger.get("destination") and trigger.get("arrival_at"):
+            arrival = datetime.fromisoformat(trigger["arrival_at"]).astimezone(tz)
+            destination = trigger.get("destination_resolved") or trigger["destination"]
+            opening = "ideje indulni!" if plan.get("departure_overdue") or plan.get("preparation") == 0 else "ideje készülődni!"
+            message = (f'{profile["name"]}, {opening} Úti cél: {destination}. '
+                       f'A Waze szerint {plan["travel_minutes"]} perc az út. ')
+            if plan.get("departure_overdue"):
+                message += f"A tervezett indulási idő már elmúlt. A kért érkezés {arrival:%H:%M}."
+            else:
+                message += f"Indulás: {departure.hour} óra {departure.minute:02d} perc. Érkezési határidő: {arrival:%H:%M}."
+            # A user-specified message is not lost. The standard new template
+            # needs no extra note; earlier/custom stored messages remain visible.
+            if original.strip() != "Indulási emlékeztető.":
+                message += " Emlékeztető: " + original
+            return message
         message += f' A becsült menetidő {plan["travel_minutes"]} perc.'
         if plan.get("departure_overdue"):
             message += " A tervezett indulási idő már elmúlt."
@@ -66,6 +83,53 @@ async def ask_for_reply(hass, entry, task, registry, target, message, tz):
     return "submitted"
 
 
+async def send_phone(hass, entry, recipient, message):
+    target = recipient_ids(entry.options).get(recipient)
+    state = hass.states.get(target) if target else None
+    if state is not None and state.state != "unavailable" and hass.services.has_service("notify", "send_message"):
+        async with asyncio.timeout(60):
+            await hass.services.async_call("notify", "send_message",
+                                           {"entity_id": target, "message": message, "title": "Nabu Recall"}, blocking=True)
+        return True
+    return False
+
+
+async def deliver_travel_both(hass, entry, task, recipient, message, tz, expected_config):
+    """Phone and primary satellite are independent; never retry an uncertain call."""
+    phone_sent = voice_sent = False
+    uncertain = False
+    try:
+        phone_sent = await send_phone(hass, entry, recipient, message)
+    except Exception:
+        uncertain = True
+        _LOGGER.warning("Nabu Recall travel phone result unknown; no retry")
+    if not phone_sent and not uncertain:
+        _LOGGER.warning("Nabu Recall travel phone target unavailable")
+    if (expected_config == revision(entry.options)
+            and entry.options.get("proactive_enabled") and entry.options.get("proactive_delivery_enabled")
+            and getattr(hass.states.get(recipient), "state", None) == "home"
+            and voice_allowed(datetime.now(tz), entry.options.get("proactive_voice_start", DEFAULT_START),
+                              entry.options.get("proactive_voice_end", DEFAULT_END))
+            and hass.services.has_service("assist_satellite", "announce")):
+        targets = normalize_satellites(entry.options.get("proactive_satellites", []))
+        target = targets[0] if targets else None
+        state = hass.states.get(target) if target else None
+        if state is not None and state.state == "idle" and int(state.attributes.get("supported_features", 0)) & int(AssistSatelliteEntityFeature.ANNOUNCE):
+            try:
+                async with asyncio.timeout(60):
+                    await hass.services.async_call("assist_satellite", "announce",
+                        {"entity_id": target, "message": message, "preannounce": False}, blocking=True)
+                voice_sent = True
+            except Exception:
+                uncertain = True
+                _LOGGER.warning("Nabu Recall travel voice result unknown; no retry")
+    # At least one successful submission is sufficient, but never claim
+    # reception on either endpoint. Unknown-only dispatch is not replayed.
+    if phone_sent or voice_sent:
+        return "submitted"
+    return "delivery_unknown" if uncertain else "delivery_blocked"
+
+
 async def deliver(hass, entry, task, registry=None):
     """Return submission status, not proof that a human received a message."""
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
@@ -81,6 +145,9 @@ async def deliver(hass, entry, task, registry=None):
     message = format_message(task, profile, tz)
     person = hass.states.get(recipient)
     conversation = task.get("start_conversation") is True
+    if (task.get("trigger", {}).get("type") == "travel"
+            and task.get("allow_shared_voice") is True and not conversation):
+        return await deliver_travel_both(hass, entry, task, recipient, message, tz, expected_config)
     ask = conversation and registry is not None and hass.services.has_service("assist_satellite", "ask_question")
     service = "ask_question" if ask else ("start_conversation" if conversation else "announce")
     feature = AssistSatelliteEntityFeature.START_CONVERSATION if conversation else AssistSatelliteEntityFeature.ANNOUNCE
@@ -113,11 +180,4 @@ async def deliver(hass, entry, task, registry=None):
             return "submitted"
     if expected_config != revision(entry.options) or not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled"):
         return "delivery_blocked"
-    target = recipient_ids(entry.options).get(recipient)
-    state = hass.states.get(target) if target else None
-    if state is not None and state.state != "unavailable" and hass.services.has_service("notify", "send_message"):
-        async with asyncio.timeout(60):
-            await hass.services.async_call("notify", "send_message",
-                                           {"entity_id": target, "message": message, "title": "Nabu Recall"}, blocking=True)
-        return "submitted"
-    return "delivery_blocked"
+    return "submitted" if await send_phone(hass, entry, recipient, message) else "delivery_blocked"
