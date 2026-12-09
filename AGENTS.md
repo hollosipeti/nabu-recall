@@ -57,3 +57,7 @@
 ## 4.0.1 — R02 javító kiadás
 
 R01 éles 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. Az aktív emlékeztető kifejezés nem jutott proaktív ágra, és a list eszköz az éles feladatokat kizárta. A hangos kérdés két közvetlen HA-hívással sikeres, a Recall-kivétel oka ismeretlen. Az alpha.1 CI 48356120117 PASS; a tulajdonos kérésére az éles main frissítése után célzott újratesztelés. Ne jelöld a nyugtázást vagy a szemantikai AI-bemondást PASS-nak élő bizonyíték nélkül. Mentőág: stable-4.0.0-before-4.0.1. Az állandó tesztcsatorna nem módosul.
+
+## 4.0.2 — R03.1
+
+4.0.1 célzott élő R02 újrateszt 5/5 PASS, nyugtázási hiba oka nem bizonyított. R03.1 elutasítás: a természetes „érjen a pályaudvarra” kérés travel_request hamis eredményt adott, bár az AI helyes utazási mezőket adott. A javítás célhelyet jelző kifejezéshez köti az új érkezési alakokat; a tool guard, helykeresés és jóváhagyás nem lazul. Élő R03/R04 nyitott. Mentőág stable-4.0.1-before-4.0.2.

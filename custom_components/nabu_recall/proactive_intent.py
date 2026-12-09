@@ -21,10 +21,37 @@ def timer_control_request(text):
     return bool(re.match(r"^\s*(?:kérlek,?\s+)?(?:indíts\w*|állíts\w*|töröld|törölj|módosíts\w*|változtasd|folytasd|szüneteltesd|mennyi|hány|mutasd|stop)\b", text, re.I))
 
 
+# A bare "érjen" is ambiguous (e.g. "érjen véget", "érjen rá").
+# Accept an arrival inflection together with a directional place expression,
+# not a deadline or the model's proposed fields alone.
+_ARRIVAL_VERB = re.compile(
+    r"\b(?:érj(?:ek|en(?:ek)?|ünk|etek|él)?|érn(?:em|ed|ie|ünk|etek|iük)|"
+    r"(?:meg|be|haza)?érkez(?:z(?:ek|en(?:ek)?|ünk|etek|él)?|n(?:i|em|ed|ie|ünk|etek|iük)))\b",
+    re.I,
+)
+_ARRIVAL_IDIOM = re.compile(
+    r"\bérj(?:ek|en(?:ek)?|ünk|etek|él)?\s+(?:rá|véget|hozzá|utol|össze)\b", re.I
+)
+_ARRIVAL_PLACE = re.compile(
+    r"\b(?:haza|ide|oda|(?:a|az)\s+(?:[\w-]+\s+){0,5}[\w-]{3,}(?:ra|re|ba|be|hoz|hez|höz))\b",
+    re.I,
+)
+# Proper names without an article, such as Budapestre or Szentendrére.
+_ARRIVAL_PROPER_PLACE = re.compile(
+    r"\b[A-ZÁÉÍÓÖŐÚÜŰ][^\W\d_]{2,}(?:ra|re|ba|be|hoz|hez|höz)\b"
+)
+
+
 def travel_request(text):
-    return bool(isinstance(text, str) and re.search(
+    if not isinstance(text, str):
+        return False
+    if re.search(
         r"\b(?:waze|menetidő\w*|indulás\w*|(?:el)?induljak|(?:el)?indulnom|(?:el)?indulnia|odaér\w*)\b",
-        text, re.I))
+        text, re.I):
+        return True
+    if not _ARRIVAL_VERB.search(text) or _ARRIVAL_IDIOM.search(text):
+        return False
+    return bool(_ARRIVAL_PLACE.search(text) or _ARRIVAL_PROPER_PLACE.search(text))
 
 
 # Explicit reminder-list requests only. Keep calendar, timer, memory and

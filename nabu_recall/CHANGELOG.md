@@ -1,3 +1,9 @@
+## 4.0.2 — Természetes érkezési kérés
+
+- Az „érjen a pályaudvarra”, „érjek Budapestre”, „érkezzen a munkahelyére” típusú explicit érkezési kérés felismerése célhelyet jelző kifejezéssel. A kétértelmű „érjen rá”, „érjen véget”, „érjen hozzá” nem elegendő utazási szándékhoz; az AI önmagában nem választhat utazási feladatot.
+- A helyfeloldás, koordináta- és forrásellenőrzés, Waze, jóváhagyás, kézbesítés és adattárolás változatlan. R03.1 élő hiba reprodukálva a napló és a forrás alapján; célzott regressziós tesztek hozzáadva. Az új élő próbát még el kell végezni.
+- A 4.0.1 célzott R02 próba 5/5 PASS, az eredeti nyugtázási hiba oka ismeretlen. Közvetlen főági karbantartás, az állandó tesztcsatorna változatlan. Visszaállítás: stable-4.0.1-before-4.0.2.
+
 ## 4.0.1 — R02 javító kiadás
 
 - A 4.0.1-alpha.1 futási logikája változatlan; verzió, csomagstátusz, dokumentáció és rollback aktualizálva. Az alpha.1 CI 48356120117 PASS.

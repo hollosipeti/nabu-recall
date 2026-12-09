@@ -1,4 +1,4 @@
-# Nabu Recall 4.0.1 — APP
+# Nabu Recall 4.0.2 — APP
 
 Az R02 listázási javítás és hangos nyugtázási diagnosztika a stabil main kiadásban. A nyugtázási hiba oka és a javított AI-bemondás még élő ellenőrzést igényel.
 
@@ -25,10 +25,10 @@ A HA konfigurációban külön engedélyezhető proaktív működés, kézbesít
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## Stabil 4.0.1 frissítése
+## Stabil 4.0.2 frissítése
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
-2. A meglévő stabil APP-ot frissítsd 4.0.1-re. Ha nem látszik az új verzió, `ha store reload`.
+2. A meglévő stabil APP-ot frissítsd 4.0.2-re. Ha nem látszik az új verzió, `ha store reload`.
 3. A HA terminálban telepítsd az integrációt:
 
 ```sh
@@ -51,3 +51,5 @@ A 4.0.0 futási logikája az alpha.32 jelöltre épül. Alpha.32 CI: 48337997660
 - [Nabu Recall Agenda Lovelace-kártya](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LOVELACE_HU.md)
 
 A 4.0.1 előzménye: alpha.1 CI 48356120117 PASS. Az éles 4.0.0 R01 10/10 PASS; R02 6/8 PASS, 2 PARTIAL. A két natív HA ask_question próba PASS. A javítás után a tényleges éles nyugtázást és listázást ellenőrizni kell. Az éles feladatok listázása közös háztartási olvasás, nem hitelesített személyes hozzáférés. A hangos módosítás és törlés védelme változatlan. 4.0.0 visszaállítása: stable-4.0.0-before-4.0.1, APP-mentés.
+
+A 4.0.2 a természetes érkezési határidős utazási kérés útvonalát javítja; nem változtat a Waze helyfeloldás, jóváhagyás és kézbesítés szabályain. R01 10/10 PASS; a 4.0.1 célzott R02 újratesztelése 5/5 PASS, a nyugtázási hiba eredeti oka továbbra sem ismert. R03 élő újratesztelés szükséges. 4.0.1 visszaállítása: stable-4.0.1-before-4.0.2 és frissítés előtti APP-mentés.

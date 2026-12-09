@@ -512,6 +512,64 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("question", self.turn)
         self.registry.create.assert_not_awaited()
 
+    def test_arrival_intent_inflections_and_non_travel_boundaries(self):
+        routing = importlib.import_module(NAME + ".proactive_intent")
+        for text in (
+            "Emlékeztesd Apát, hogy holnap délelőtt tízre érjen a budapesti Nyugati pályaudvarra!",
+            "Emlékeztesd Apát, hogy a pályaudvarra tízre érjen!",
+            "Emlékeztess, hogy délre érjek Budapestre!",
+            "Emlékeztesd Apát, hogy hatra érjen haza!",
+            "Emlékeztesd Apát, hogy tízre érkezzen a munkahelyére!",
+            "Emlékeztess, hogy délre a Test stationhoz érjen.",
+            "Emlékeztess, mikor kell elindulnom!",
+        ):
+            self.assertTrue(routing.travel_request(text), text)
+        for text in (
+            "Emlékeztess öt perc múlva, hogy igyak vizet!",
+            "Emlékeztesd Apát, hogy tízre érjen rá!",
+            "Emlékeztesd Apát, hogy tízre érjen véget a teszt!",
+            "Emlékeztesd Apát, hogy ne érjen hozzá a kábelhez!",
+            "Emlékeztesd Apát, ha megérkezik a futár!",
+            "Emlékeztesd Apát, hogy tízre érjen meg a sütemény!",
+            "Emlékeztesd Apát, hogy tízre legyen kész a teszt!",
+        ):
+            self.assertFalse(routing.travel_request(text), text)
+
+    async def test_natural_arrival_prepares_live_proposal_without_mutation(self):
+        routing = importlib.import_module(NAME + ".proactive_intent")
+        text = "Emlékeztesd Apát, hogy holnap délelőtt tízre érjen a budapesti Nyugati pályaudvarra!"
+        self.turn.update(travel_requested=routing.travel_request(text), request_text=text)
+        self.entry.options.update(proactive_waze_enabled=True, proactive_delivery_enabled=True)
+        self.hass.services = SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.states["zone.home"] = object()
+        self.hass.states["person.test"].attributes["friendly_name"] = "Apa"
+        args = {"operation":"create","recipient":"Apa","message":"Indulási emlékeztető.",
+                "arrival_at":"2099-01-01T10:00:00+01:00","destination":"budapesti Nyugati pályaudvar",
+                "destination_coordinates":"47.510364,19.056870",
+                "destination_resolved":"Nyugati pályaudvar, Budapest, Hungary",
+                "destination_source":"https://example.org/station"}
+        with patch.object(self.module, "completed_web_search", return_value=False):
+            self.assertTrue((await self.call(args)).error)
+        self.registry.create.assert_not_awaited()
+        with patch.object(self.module, "completed_web_search", return_value=True), patch.object(
+                self.module, "prepare", return_value={"recipient":"person.test"}) as prepare:
+            result = await self.call(args)
+            self.assertFalse(result.error)
+            self.assertTrue(result.data["confirmation_required"])
+            self.assertFalse(result.data["saved"])
+            self.assertEqual(prepare.call_args.args[4]["type"], "travel")
+            self.assertEqual(prepare.call_args.args[4]["destination"], args["destination"])
+        self.registry.create.assert_not_awaited()
+
+    async def test_non_travel_request_cannot_be_promoted_by_model_fields(self):
+        routing = importlib.import_module(NAME + ".proactive_intent")
+        text = "Emlékeztesd Apát, hogy tízre érjen véget a teszt!"
+        self.turn.update(travel_requested=routing.travel_request(text), request_text=text)
+        self.assertTrue((await self.call({"operation":"create","recipient":"person.test",
+            "message":"Test","arrival_at":"2099-01-01T10:00:00+01:00",
+            "destination":"zone.home"})).error)
+        self.registry.create.assert_not_awaited()
+
     async def test_named_route_requires_coordinates_and_real_search(self):
         self.turn.update(travel_requested=True, request_text="Emlékeztesd, hogy délre a Test stationhoz érjen.")
         self.entry.options["proactive_waze_enabled"] = True

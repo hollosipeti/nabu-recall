@@ -135,3 +135,7 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 
 - Külön új beszélgetésekben: Milyen aktív emlékeztetőim vannak?; Sorold fel a lezárt emlékeztetőket!; Mutasd meg az összes emlékeztetőt! Az APP megfelelő nézetével összevetni, éles és teszt jelölés, nincs calendar_query. Üres lista is ellenőrzendő. Éles ID hangos módosítása/törlése továbbra sem engedélyezett.
 - Új interaktív emlékeztetőnél a jóváhagyási szövegben csak a tényleges tartalom, ne a létrehozási parancs legyen. Kézbesítés után mondj rendben; az APP státusza és HA log egyezzen. Ha bizonytalan, a logból a Nabu Recall delivery service failed/interrupted, delivery result unknown és ask_question sorok szükségesek, személyes adatok nélkül. Sem időzítés, sem újrapróbálkozás nem változott.
+
+## 4.0.2 — R03.1 érkezési szándék regresszió
+
+Új beszélgetésben: „Emlékeztesd Apát, hogy holnap délelőtt tízre érjen a budapesti Nyugati pályaudvarra!” Elvárt: utazási javaslat, nem fix tízórás értesítés, helyfeloldás és külön jóváhagyás. Mentés csak igen után. Ellenpélda: „Emlékeztesd Apát, hogy tízre érjen véget a teszt!” ne legyen Waze-feladat. A Waze-forrás és kézbesítés változatlan; a teljes R03 és R04 még nyitott.

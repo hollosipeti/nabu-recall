@@ -2,10 +2,10 @@
 
 ## Telepítés
 
-Az APP és integráció azonos 4.0.1 verziójának telepítése és a Core újraindítása után, adminisztrátorként:
+Az APP és integráció azonos 4.0.2 verziójának telepítése és a Core újraindítása után, adminisztrátorként:
 
 1. Home Assistant → Beállítások → Vezérlőpultok → jobb felső menü → Erőforrások (Resources). Ha nem látható, engedélyezd a speciális módot a profilban.
-2. Új erőforrás: `/nabu_recall/agenda-card.js?v=4.0.1`, típus: JavaScript module.
+2. Új erőforrás: `/nabu_recall/agenda-card.js?v=4.0.2`, típus: JavaScript module.
 3. Frissítsd a böngészőoldalt; a kártyaválasztóban keresd a Nabu Recall Agenda kártyát, vagy kézi YAML-kártyaként add hozzá.
 
 ```yaml
@@ -35,7 +35,7 @@ A kártya 30 másodpercenként frissíti a feladatokat, a naptárakat legfeljebb
 - Asztali és mobil megjelenés, sötét és világos téma, erőforrás gyorsítótár, automatikus frissítés, kártya elhagyása.
 - Sem emlék, sem naptár, sem értesítési ütemezés nem módosul a kártya használatától.
 
-## Kompakt mobil- és táblagépnézet (4.0.1)
+## Kompakt mobil- és táblagépnézet (4.0.2)
 
 ```yaml
 type: custom:nabu-recall-agenda
@@ -56,6 +56,6 @@ group_linked: true
 
 A `layout: auto` a kártya saját szélességéhez igazodik: 620 px alatt egy oszlop, fölötte a mai és a következő napok egymás mellett, ha mindkét csoportban van esemény. `single` mindig egy oszlop. A `max_items` (1–30) kezdeti elemszám, a További események gombbal a teljes lista kinyitható; a kapcsolt emlékeztető a naptáreseménnyel együtt jelenik meg. A `max_height` a görgethető lista maximuma pixelben (120–900; 0 = korlátlan), a fejléc és a lábléc ezen kívül marad. A `compact: false` nagyobb térközt ad. Az `appearance: theme` a HA témáját, a `dark` a fekete fejlécű, sötétszürke kártyát alkalmazza. Az egyes sorok koppintással nyithatók. Ezek a vizuális szerkesztőből is állíthatók. Kék = naptár, sárga = emlékeztető, zöld = elküldött/nyugtázott, piros = aktív sürgős (15 percen belüli ismert jelzési idő vagy korábbi időpont); a státusz szövege mindig látszik, a színek nem igazolják az átvételt.
 
-Frissítéskor a Lovelace-erőforrás URL-jében cseréld a verziót `/nabu_recall/agenda-card.js?v=4.0.1`-re, ne adj hozzá második példányt. A meglévő YAML kártya megtartható.
+Frissítéskor a Lovelace-erőforrás URL-jében cseréld a verziót `/nabu_recall/agenda-card.js?v=4.0.2`-re, ne adj hozzá második példányt. A meglévő YAML kártya megtartható.
 
-A 4.0.1 nem módosítja a kártya JavaScript-kódját; a működő 4.0.0 erőforrás URL is megtartható.
+A 4.0.2 nem módosítja a kártya JavaScript-kódját; a működő 4.0.0 erőforrás URL is megtartható.

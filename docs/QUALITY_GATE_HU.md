@@ -48,3 +48,7 @@ Az alpha.32 CI (48337997660) sikeres. Az élő Waze telefonos próba az alpha.28
 ## 4.0.1 javító kiadás
 
 Az éles R01 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. A 4.0.1-alpha.1 CI 48356120117 PASS. A tulajdonos az éles rendszeren történő további tesztet kérte. A listázás és bemondás célzott élő ellenőrzése, valamint a hangos nyugtázás hibadiagnosztikája még nyitott. Nem igazolt teljes élő regresszió vagy páros teljesítményjavulás.
+
+## 4.0.2
+
+4.0.1 célzott R02 újrateszt 5/5 PASS. R03.1 természetes érkezési kérés felismerési hibájának célzott javítása; teljes élő R03/R04 és páros teljesítménymérés még nincs igazolva. Ne jelöld ezeket PASS-nak.
