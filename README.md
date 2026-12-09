@@ -3,14 +3,14 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-> **4.0.1-alpha.1 — javító jelölt.** A main továbbra is 4.0.0 stabil. Ez a jelölt az R02 listázási hibát és kézbesítési diagnosztikát célozza; az állandó tesztcsatorna használható a CI után. Az alábbi telepítési útmutató a stabil főverzióra vonatkozik.
+> **4.0.1 — javító kiadás.** A stabil main csatornán az R02 emlékeztető-listázási javítások, természetesebb bemondási utasítás és célzott kézbesítési diagnosztika érhetők el. A hangos nyugtázás hibájának oka még nem igazolt; célzott élő újratesztelés szükséges.
 >
 > Új: idő- és állapotvezérelt emlékeztetők, Waze-alapú utazási feladatok, jelenlétfüggő telefonos/hangos kézbesítés, párbeszéd és halasztás, APP feladatkezelő, 14 napos előzmények és reszponzív Lovelace Agenda.
 
 | Komponens | Aktuális fő kiadás |
 | --- | --- |
-| Nabu Recall HAOS alkalmazás (APP) | **4.0.0** |
-| Nabu Recall HA-integráció | **4.0.0** |
+| Nabu Recall HAOS alkalmazás (APP) | **4.0.1** |
+| Nabu Recall HA-integráció | **4.0.1** |
 
 **Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
@@ -64,7 +64,7 @@ Két külön telepítendő része van:
 1. **Nabu Recall alkalmazás:** tárolja a beszélgetéseket és a tartós emlékeket, valamint megnyitja a Web UI kezelőfelületet.
 2. **Nabu Recall-integráció:** összekapcsolja a Nabu Recall memóriáját a már működő OpenAI Conversation beszélgetési ügynökkel.
 
-Az alkalmazás és az integráció frissítése külön történik; a 4.0.0 kiadásban mindkettő verziója 4.0.0.
+Az alkalmazás és az integráció frissítése külön történik; a 4.0.1 kiadásban mindkettő verziója 4.0.1.
 
 ## 2. Amire szükség lesz
 
@@ -176,6 +176,8 @@ Az integráció konfigurációjában engedélyezd a proaktív működést; alapb
 Az APP Proactive Intelligence felületén az aktív és lezárt feladatok külön nézetben kezelhetők; az előzmények alapból 14 napig maradnak meg a lezárástól. A tényleges szolgáltatáshívás eredménye nem igazolja az emberi átvételt. A tárolási korlát 500 feladat. A tároló HA-oldali, nem a titkosított memóriaadatbázis; ne helyezz bele érzékeny adatot. A csak olvasható [Lovelace Agenda](docs/LOVELACE_HU.md) adminisztrátori hozzáférést igényel.
 
 ## 4. Frissítés
+
+A 4.0.0 → 4.0.1 javítás a meglévő éles APP és integráció helyben frissítésével telepíthető, mentés után. A proaktív tároló, az éles emlékek és a config entry változatlan. Nem szükséges teszt APP-ra váltani. Az előző 4.0.0 kód mentőága: `stable-4.0.0-before-4.0.1`; [visszaállítás és célzott próba](docs/RELEASE_4_HU.md).
 
 Az APP és a HA-integráció egymástól függetlenül frissíthető. Nem kell mindkettőt újratelepíteni, ha csak az egyik változott.
 
@@ -339,7 +341,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 | Az eszközvezérlés nem működik | Az integrációnál a megfelelő, korábban működő OpenAI Conversation ügynök van-e kiválasztva? |
 | Naptári esemény nem jön létre | Van-e kiválasztott naptár, engedélyezett-e az Assist LLM API, és megadtad-e a szükséges dátumot (időzített eseménynél kezdési időt is)? A naptár támogatja-e az eseménylétrehozást? |
 | A Google Naptár eseménye nem helyezhető át | Ellenőrizd a Google-bővítés kapcsolóját, a naptár írhatóságát, a HA-integráció verzióját és a pipeline-naplót. |
-| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 4.0.0 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
+| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 4.0.1 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
 | Részleges naptári művelet | Ellenőrizd a tényleges naptárállapotot; ne ismételd meg automatikusan az írást. |
 | Másik helyiség szenzorértékét kapod | Ellenőrizd a HA területneveket, aliasokat és az OpenAI Instructions eszközazonosítási szabályait. |
 
@@ -357,7 +359,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 - **Szemantikai kontextusvizsgálat:** a már meglévő AI-visszakeresési hívás legfeljebb 12 rövid korábbi szöveges üzenetet is vizsgálhat; a modell maszkolási javaslatait az integráció ellenőrzi. Nem szükséges külön AI-hívás; a tokenigény változhat.
 - **Tanulási és visszakeresési javítások:** pontosabb forrásazonosítás, aktuális tulajdonlási kérdések védelme, ténylegesen megerősített közvetlen válaszok rögzítése a HA-beszélgetésben.
 - **Naptár:** relatív dátumparaméterek javítása, naptár/memória útvonalak pontosítása; a 3.2.0 naptári funkciói megmaradtak.
-- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. A jelenlegi kiadásban mindkét komponens 4.0.0.
+- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. A jelenlegi kiadásban mindkét komponens 4.0.1.
 - **Ellenőrzés:** a kiadás alapjául szolgáló alpha.4 CI-je 414/414 PASS, Docker-build és import PASS; a tulajdonos két élő HA tesztkörében 29/29 PASS. Észlelt gyorsulás, de azonos feltételű páros késleltetés- és tokenmérés még nincs. Az eredmény nem általános 100%-os AI-pontossági garancia.
 
 ## Bővitett 3.2.0 naptári képességek
@@ -371,7 +373,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 ## Dokumentáció
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (javító jelölt: 4.0.1-alpha.1). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó publikált tesztverzió: 4.0.0-alpha.32). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).

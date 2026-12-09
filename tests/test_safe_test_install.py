@@ -57,7 +57,7 @@ exit 1
         self.assertEqual((self.storage / "core.config_entries").read_text(), "synthetic untouched configuration")
 
     def test_final_main_install_preserves_configuration(self):
-        self.fixture("main", "4.0.0")
+        self.fixture("main", "4.0.1")
         result = self.run_install("main")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.dest / "new.py").read_text(), "new")
@@ -79,6 +79,13 @@ exit 1
             self.fixture(branch, "4.0.1-alpha.1")
             self.assertNotEqual(self.run_install(branch).returncode, 0)
             self.unchanged()
+
+    def test_patch_rollback_branch_is_allowed(self):
+        self.fixture("stable-4.0.0-before-4.0.1", "4.0.0")
+        result = self.run_install("stable-4.0.0-before-4.0.1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads((self.dest / "manifest.json").read_text())["version"], "4.0.0")
+        self.assertEqual((self.storage / "core.config_entries").read_text(), "synthetic untouched configuration")
 
     def test_explicit_opt_in(self):
         self.fixture()

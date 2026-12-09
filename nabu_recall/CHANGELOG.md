@@ -1,3 +1,10 @@
+## 4.0.1 — R02 javító kiadás
+
+- A 4.0.1-alpha.1 futási logikája változatlan; verzió, csomagstátusz, dokumentáció és rollback aktualizálva. Az alpha.1 CI 48356120117 PASS.
+- Az explicit aktív/lezárt/összes emlékeztető listázás a megfelelő proaktív eszközt használja, éles feladatokat is olvas; az éles hangos írás/törlés továbbra sem engedélyezett. A közös hangasszisztens nem hitelesíti a személyt.
+- Pontosított szemantikai bemondási utasítás és biztonságos szolgáltatás-/kivétel-diagnosztika. A hangos nyugtázási hiba még nem reprodukált és nem igazoltan javított. A két közvetlen natív HA próba PASS.
+- A tulajdonos kérésére az éles rendszerben folytatódik a célzott teszt, nem szükséges teszt APP-ra váltás. A tárolási séma, emlékeztető-ütemezés és kézbesítési időkorlátok változatlanok. Mentés és rollback: stable-4.0.0-before-4.0.1.
+
 ## 4.0.1-alpha.1 — R02 listázás és hangos nyugtázás diagnosztika
 
 - Explicit természetes magyar emlékeztető-listakérések: aktív, lezárt, lejárt, nyugtázott és összes; naptári/időzítő/vegyes kérések útvonala nem bővül. Az aktív lista valódi és száraz tesztfeladatokat is visszaad, elkülönített státusszal. Csak olvasható, minimális adatok; beszélő nincs hitelesítve. Élő feladat hangos módosítása/törlése továbbra is tiltott.

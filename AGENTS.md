@@ -53,3 +53,7 @@
 
 - Utolsó funkcionális jelölt: 4.0.0-alpha.32, commit b94afe9efe67a7dec1bbf95ecf31c0a308a1fd03; CI 48337997660 PASS. Állandó tesztcsatorna megőrzendő.
 - Végleges csomag: release-4.0.0, CI 48341944200 PASS (677/677 Python teszt, JavaScript, Docker/import). A tulajdonos a Lovelace mobil/tablet működését visszaigazolta és a main főkiadást jóváhagyta. A teljes élő regresszió, külön Waze+hang próba és páros teljesítménymérés nincs dokumentálva; ne jelöld ezeket PASS-nak. Visszaállítás: stable-3.4.0-before-4.0.0; lásd docs/RELEASE_4_HU.md.
+
+## 4.0.1 — R02 javító kiadás
+
+R01 éles 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. Az aktív emlékeztető kifejezés nem jutott proaktív ágra, és a list eszköz az éles feladatokat kizárta. A hangos kérdés két közvetlen HA-hívással sikeres, a Recall-kivétel oka ismeretlen. Az alpha.1 CI 48356120117 PASS; a tulajdonos kérésére az éles main frissítése után célzott újratesztelés. Ne jelöld a nyugtázást vagy a szemantikai AI-bemondást PASS-nak élő bizonyíték nélkül. Mentőág: stable-4.0.0-before-4.0.1. Az állandó tesztcsatorna nem módosul.

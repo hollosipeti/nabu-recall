@@ -39,3 +39,15 @@ curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/release-4.0
 ```
 
 Siker esetén `ha core restart`. Az éles 3.4.0 APP-ot indítsd, ellenőrizd a konfigurációt, pipeline-t és az eredeti emlékeket. A Lovelace Agenda kártyát vedd ki vagy rejtsd el, amíg a 4.0 integráció nem fut. A proaktív tárolót ne töröld manuálisan. A mentés és helyreállítás sikerét csak a valódi HA rendszerben lehet igazolni.
+
+## 4.0.1 — javító frissítés a meglévő éles rendszeren
+
+A 4.0.1 az R02 listázási hibák javítása és a hangos nyugtázás diagnosztikája. Az alpha.1 CI 48356120117 sikeres. A tulajdonos kifejezetten az éles rendszeren kérte a további próbát; ez nem jelenti, hogy a nyugtázási hiba megoldott. Készíts mentést, frissítsd a meglévő stabil APP-ot 4.0.1-re, majd a fent megadott main telepítővel a HA-integrációt. A teszt APP-ot nem kell bekapcsolni vagy átállítani. Ellenőrizd a meglévő emlékeket, az aktív/lezárt/összes emlékeztető listát az APP-pal összevetve, és hozz létre új interaktív emlékeztetőt. A HA-naplóban `Nabu Recall delivery service failed/interrupted`, `delivery result unknown` és `supported reply` sorok adnak diagnosztikát. A sikeres nyugtázás az APP-ban acknowledged státuszt igényel. A részletes élő eredmény még nyitott.
+
+Visszaállítás a közvetlen előző 4.0.0-ra: kapcsold ki a kézbesítést, várd meg a folyamatban lévő hívásokat, állítsd le az APP-ot, szükség esetén állítsd vissza a frissítés előtti APP-mentést, majd:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh stable-4.0.0-before-4.0.1
+```
+
+Siker esetén `ha core restart`. A mentés és helyreállítás sikerét a tényleges HA rendszeren ellenőrizd. Az éles konfigurációt és emlékeztető-tárolót ne töröld.

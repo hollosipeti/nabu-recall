@@ -1,6 +1,6 @@
-# Nabu Recall 4.0.1-alpha.1 — teszt APP
+# Nabu Recall 4.0.1 — APP
 
-Javító jelölt, a stabil main 4.0.0 változatlan. Az alábbi stabil telepítési útmutató nem a teszt APP frissítési útmutatója. A tesztcsatorna telepítése külön, --test kapcsolóval történik.
+Az R02 listázási javítás és hangos nyugtázási diagnosztika a stabil main kiadásban. A nyugtázási hiba oka és a javított AI-bemondás még élő ellenőrzést igényel.
 
 A Proactive Intelligence és a Lovelace Agenda kiadása. A stabil main csatornáról a meglévő APP és integráció azonos verzióra frissíthető. Egy Core alatt egyszerre egy integrációkód-verzió fut; a teszt APP adatai elkülönülnek.
 
@@ -25,10 +25,10 @@ A HA konfigurációban külön engedélyezhető proaktív működés, kézbesít
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## Stabil 4.0.0 frissítése
+## Stabil 4.0.1 frissítése
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
-2. A meglévő stabil APP-ot frissítsd 4.0.0-ra. Ha nem látszik az új verzió, `ha store reload`.
+2. A meglévő stabil APP-ot frissítsd 4.0.1-re. Ha nem látszik az új verzió, `ha store reload`.
 3. A HA terminálban telepítsd az integrációt:
 
 ```sh
@@ -49,3 +49,5 @@ A Nabu Recall memória- és naptárutasításai a repóban találhatók; az ált
 A 4.0.0 futási logikája az alpha.32 jelöltre épül. Alpha.32 CI: 48337997660 (Python, JavaScript, Docker/import PASS). A 4.0.0 csomag CI-je 48341944200: 677/677 Python teszt, JavaScript, Docker és import PASS. A mobilos és tabletes működést a tulajdonos visszaigazolta. A teljes élő regresszió és páros teljesítménymérés még nem dokumentált. Visszaállítás: stable-3.4.0-before-4.0.0 és frissítés előtti HA APP-mentés.
 
 - [Nabu Recall Agenda Lovelace-kártya](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LOVELACE_HU.md)
+
+A 4.0.1 előzménye: alpha.1 CI 48356120117 PASS. Az éles 4.0.0 R01 10/10 PASS; R02 6/8 PASS, 2 PARTIAL. A két natív HA ask_question próba PASS. A javítás után a tényleges éles nyugtázást és listázást ellenőrizni kell. Az éles feladatok listázása közös háztartási olvasás, nem hitelesített személyes hozzáférés. A hangos módosítás és törlés védelme változatlan. 4.0.0 visszaállítása: stable-4.0.0-before-4.0.1, APP-mentés.

@@ -44,3 +44,7 @@ Alpha.4: 414/414 determinisztikus teszt, Docker-build/import PASS, tulajdonosi �
 ## 4.0.0 kiadási ellenőrzés
 
 Az alpha.32 CI (48337997660) sikeres. Az élő Waze telefonos próba az alpha.28-on igazolt, nem a teljes 4.0 regresszió. A 4.0.0 csomag CI 48341944200 sikeres, 677/677 Python teszt, JavaScript és Docker/import PASS. A tulajdonos visszaigazolta a mobilos és tabletes Lovelace-működést és jóváhagyta a főkiadást. A teljes élő regresszió és páros teljesítménymérés továbbra sincs dokumentálva. A végleges kiadási csomag és a még ellenőrizendő pontok: [RELEASE_4_HU.md](RELEASE_4_HU.md). A korábbi minőségi kapuk változatlanok.
+
+## 4.0.1 javító kiadás
+
+Az éles R01 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. A 4.0.1-alpha.1 CI 48356120117 PASS. A tulajdonos az éles rendszeren történő további tesztet kérte. A listázás és bemondás célzott élő ellenőrzése, valamint a hangos nyugtázás hibadiagnosztikája még nyitott. Nem igazolt teljes élő regresszió vagy páros teljesítményjavulás.
