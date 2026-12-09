@@ -1,6 +1,6 @@
 # Nabu Recall 4.0.0 — kiadási ellenőrzés és frissítés
 
-A `release-4.0.0` ág a végleges kiadás előkészített csomagja, nem a stabil csatorna. A `main` publikálása külön művelet. Az alpha.32 futási logikája változatlan; verzió, csomagstátusz, telepítő és dokumentáció aktualizálva.
+A `release-4.0.0` ág a végleges kiadás rögzített csomagja; a stabil telepítési csatorna a `main`. A tulajdonos a mobilos és tabletes Lovelace-működést visszaigazolta, és a főkiadást jóváhagyta a még nyitott mérési korlátok ismeretében. Az alpha.32 futási logikája változatlan; verzió, csomagstátusz, telepítő és dokumentáció aktualizálva.
 
 ## Bizonyítékok és nyitott kapuk
 
@@ -8,13 +8,14 @@ A `release-4.0.0` ág a végleges kiadás előkészített csomagja, nem a stabil
 |---|---|
 | Alpha.32 determinisztikus CI, JavaScript, Docker/import | PASS — [48337997660](https://github.com/hollosipeti/nabu-recall/actions/runs/48337997660) |
 | Alpha.28 Waze telefonos kézbesítés | PASS — 2026.12.09. 11:36:07, 34 perc, 11:46 indulás, 12:30 érkezési határidő |
-| 4.0.0 csomag CI | Külön futtatandó, a kiadási ág Actions eredménye mérvadó |
-| Alpha.32 teljes élő HA regresszió, Waze + hang, mobil/tablet | Nem dokumentált |
+| 4.0.0 csomag CI | PASS — [48341944200](https://github.com/hollosipeti/nabu-recall/actions/runs/48341944200), 677/677 Python teszt, JavaScript, Docker/import |
+| Alpha.32 Lovelace mobil/tablet | Tulajdonosi visszaigazolás: működik mindkét eszközön (részletes tesztjegyzőkönyv nélkül) |
+| Alpha.32 teljes élő HA regresszió, Waze + hang | Nem dokumentált |
 | Azonos feltételű páros teljesítménymérés | Nem dokumentált |
 
 A [LIVE_TEST_HU.md](LIVE_TEST_HU.md) A–E és alpha.29–32 szakaszai alapján ellenőrizd a kritikus eseteket. Ne tekintsd az offline CI-t élő HA-tesztnek. Az adminisztrátori Lovelace-hozzáférés szándékos; a hangos nyugtázás nem személyazonosítás.
 
-## Stabil frissítés — csak a main 4.0.0 publikálása után
+## Stabil frissítés — main 4.0.0
 
 1. Készíts ellenőrzött teljes HA-mentést az éles APP adataival és beállításaival együtt. A recall.sqlite3 és recall.key együtt szükséges. Jegyezd fel az éles config entry, pipeline, upstream és APP Hostname kapcsolatát; titkokat ne küldj a repóba.
 2. Kapcsold ki a teszt proaktív kézbesítést, várd meg a folyamatban lévő kézbesítések végét; tiltsd le a teszt entry-t és állítsd le a teszt APP-ot. Ne töröld a tesztadatokat. Ne irányítsd az éles bejegyzést a teszt APP-ra.

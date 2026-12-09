@@ -52,4 +52,4 @@
 ## 4.0.0 kiadási előkészítés — 2026-12-09
 
 - Utolsó funkcionális jelölt: 4.0.0-alpha.32, commit b94afe9efe67a7dec1bbf95ecf31c0a308a1fd03; CI 48337997660 PASS. Állandó tesztcsatorna megőrzendő.
-- Végleges csomag: release-4.0.0, a main publikálás külön kiadási művelet. A teljes élő regresszió, a Lovelace mobil/tablet ellenőrzés és a páros teljesítménymérés nincs dokumentálva. Ne jelöld ezeket PASS-nak. Visszaállítás: stable-3.4.0-before-4.0.0; lásd docs/RELEASE_4_HU.md.
+- Végleges csomag: release-4.0.0, CI 48341944200 PASS (677/677 Python teszt, JavaScript, Docker/import). A tulajdonos a Lovelace mobil/tablet működését visszaigazolta és a main főkiadást jóváhagyta. A teljes élő regresszió, külön Waze+hang próba és páros teljesítménymérés nincs dokumentálva; ne jelöld ezeket PASS-nak. Visszaállítás: stable-3.4.0-before-4.0.0; lásd docs/RELEASE_4_HU.md.

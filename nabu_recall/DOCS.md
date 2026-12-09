@@ -1,6 +1,6 @@
 # Nabu Recall 4.0.0 — APP
 
-A Proactive Intelligence és a Lovelace Agenda kiadása. A stabil main publikálása után a meglévő APP és integráció azonos verzióra frissíthető. Egy Core alatt egyszerre egy integrációkód-verzió fut; a teszt APP adatai elkülönülnek.
+A Proactive Intelligence és a Lovelace Agenda kiadása. A stabil main csatornáról a meglévő APP és integráció azonos verzióra frissíthető. Egy Core alatt egyszerre egy integrációkód-verzió fut; a teszt APP adatai elkülönülnek.
 
 - [4.0.0 kiadási ellenőrzés, telepítés és rollback](https://github.com/hollosipeti/nabu-recall/blob/main/docs/RELEASE_4_HU.md)
 - [Élő tesztjegyzőkönyv](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LIVE_TEST_HU.md)
@@ -23,7 +23,7 @@ A HA konfigurációban külön engedélyezhető proaktív működés, kézbesít
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## Stabil 4.0.0 frissítése (main publikálása után)
+## Stabil 4.0.0 frissítése
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
 2. A meglévő stabil APP-ot frissítsd 4.0.0-ra. Ha nem látszik az új verzió, `ha store reload`.
@@ -44,6 +44,6 @@ A Nabu Recall memória- és naptárutasításai a repóban találhatók; az ált
 
 ## Tesztelt állapot
 
-A 4.0.0 futási logikája az alpha.32 jelöltre épül. Alpha.32 CI: 48337997660 (Python, JavaScript, Docker/import PASS). A 4.0.0 csomag saját CI-je és az élő eredmények külön ellenőrzendők a kiadási útmutatóban. Visszaállítás: stable-3.4.0-before-4.0.0 és frissítés előtti HA APP-mentés.
+A 4.0.0 futási logikája az alpha.32 jelöltre épül. Alpha.32 CI: 48337997660 (Python, JavaScript, Docker/import PASS). A 4.0.0 csomag CI-je 48341944200: 677/677 Python teszt, JavaScript, Docker és import PASS. A mobilos és tabletes működést a tulajdonos visszaigazolta. A teljes élő regresszió és páros teljesítménymérés még nem dokumentált. Visszaállítás: stable-3.4.0-before-4.0.0 és frissítés előtti HA APP-mentés.
 
 - [Nabu Recall Agenda Lovelace-kártya](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LOVELACE_HU.md)

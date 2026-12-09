@@ -3,7 +3,7 @@
 - Az alpha.32 futási logikája változatlan. Idő- és állapotvezérelt emlékeztetők, külön jóváhagyás, Waze-alapú dinamikus indulás, konfigurált címzettek, telefonos és jelenlétfüggő hangos kézbesítés, interaktív nyugtázás és halasztás.
 - APP proaktív konfiguráció és feladatkezelés; aktív/előzmények nézet, 14 napos konfigurálható megőrzés, részletes szolgáltatáshívási eredmények. Reszponzív, csak olvasható, adminisztrátori Lovelace Agenda naptárakkal, címzett- és időszakszűréssel.
 - Változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és integrációs domain. A proaktív tároló külön, config entry szerint; a teszt és stabil APP adatai nem egyesülnek. Alapból kikapcsolt proaktív működés és kézbesítés. Mentés szükséges.
-- Alpha.32 CI 48337997660 sikeres. A 2026.12.09-i alpha.28 élő Waze telefonos jelzés igazolt (34 perc, 11:36:07); a teljes alpha.32 élő regresszió, mobil/tablet és páros teljesítménymérés nem dokumentált. Kiadási állapot és visszaállítás: docs/RELEASE_4_HU.md. Végleges main publikálás csak a kiadási kapu ellenőrzése után.
+- Alpha.32 CI 48337997660 és a 4.0.0 csomag CI 48341944200 sikeres (677/677 Python teszt, JavaScript, Docker/import). A 2026.12.09-i alpha.28 élő Waze telefonos jelzés igazolt (34 perc, 11:36:07). A tulajdonos a mobilos és tabletes Lovelace-próbát visszaigazolta és jóváhagyta a főkiadást. A teljes élő regresszió, külön Waze+hang próba és páros teljesítménymérés továbbra sincs dokumentálva. Kiadási állapot és visszaállítás: docs/RELEASE_4_HU.md.
 
 ## 4.0.0-alpha.32 — Kompakt mobil/tablet Lovelace Agenda
 

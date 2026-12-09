@@ -3,7 +3,7 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-> **4.0.0 — Proactive Intelligence és Nabu Recall Agenda.** A végleges kiadás a main ágra történő jóváhagyott publikálás után telepíthető a megszokott stabil csatornáról. A kiadási ág előkészített csomag, nem automatikus éles frissítés. [Kiadási ellenőrzés és visszaállítás](docs/RELEASE_4_HU.md).
+> **4.0.0 — Proactive Intelligence és Nabu Recall Agenda.** A végleges kiadás a megszokott stabil main csatornáról telepíthető. A tulajdonos visszaigazolta a mobilos és tabletes Lovelace-próbát, és jóváhagyta a kiadást. A teljes élő regresszió és kontrollált páros teljesítménymérés még nincs dokumentálva. [Kiadási ellenőrzés és visszaállítás](docs/RELEASE_4_HU.md).
 >
 > Új: idő- és állapotvezérelt emlékeztetők, Waze-alapú utazási feladatok, jelenlétfüggő telefonos/hangos kézbesítés, párbeszéd és halasztás, APP feladatkezelő, 14 napos előzmények és reszponzív Lovelace Agenda.
 
