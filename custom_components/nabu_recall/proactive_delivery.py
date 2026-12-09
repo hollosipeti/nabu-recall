@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from zoneinfo import ZoneInfo
+from time import monotonic
 from datetime import datetime, timezone
 from homeassistant.components.assist_satellite import AssistSatelliteEntityFeature
 from .proactive_people import recipient_ids, display_name, normalize_satellites
@@ -49,7 +50,21 @@ async def dispatch(hass, task, domain, service, data, **kwargs):
     attempt = {"target": data["entity_id"], "channel": "phone" if domain == "notify" else "voice",
                "service": service, "at": datetime.now(timezone.utc).isoformat(), "status": "unknown"}
     report["attempts"].append(attempt)
-    result = await hass.services.async_call(domain, service, data, **kwargs)
+    started = monotonic()
+    try:
+        result = await hass.services.async_call(domain, service, data, **kwargs)
+    except asyncio.CancelledError:
+        # A caller timeout or shutdown may cancel this service call. Its
+        # downstream effect is unknown; never replay it.
+        _LOGGER.warning("Nabu Recall delivery service interrupted: %s.%s after %.2fs (CancelledError)",
+                        domain, service, monotonic() - started)
+        raise
+    except Exception as exc:
+        # Avoid including service data, reminder content, raw exception text,
+        # response text, or coordinates in shared logs.
+        _LOGGER.warning("Nabu Recall delivery service failed: %s.%s after %.2fs (%s)",
+                        domain, service, monotonic() - started, type(exc).__name__)
+        raise
     attempt["status"] = "submitted"
     return result
 
@@ -66,7 +81,12 @@ async def ask_for_reply(hass, entry, task, registry, target, message, tz):
             {"entity_id": target, "question": question, "preannounce": False},
             blocking=True, return_response=True)
     parsed = parse_reply(result.get("sentence")) if isinstance(result, dict) else None
-    if not parsed or expected_config != revision(entry.options):
+    if not parsed:
+        _LOGGER.info("Nabu Recall ask_question returned: recognized_sentence=%s, supported_reply=False",
+                     isinstance(result, dict) and bool(result.get("sentence")))
+        return "submitted"
+    if expected_config != revision(entry.options):
+        _LOGGER.info("Nabu Recall supported reply ignored: configuration changed")
         return "submitted"
     if not entry.options.get("proactive_enabled") or not entry.options.get("proactive_delivery_enabled") or not entry.options.get("proactive_conversation_enabled"):
         return "submitted"
@@ -76,7 +96,9 @@ async def ask_for_reply(hass, entry, task, registry, target, message, tz):
     if operation == "snooze" and not can_snooze:
         return "submitted"
     if not await registry.respond(task["id"], task["delivery_started_at"], operation, minutes):
+        _LOGGER.info("Nabu Recall supported reply not persisted: registry rejected response")
         return "submitted"
+    _LOGGER.info("Nabu Recall supported reply persisted: %s", operation)
     feedback = "Rendben, nyugtáztam." if operation == "acknowledge" else f"Rendben, {minutes} perc múlva újra szólok."
     # Feedback is optional; never undo an already persisted response or retry it.
     try:

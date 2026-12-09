@@ -11,8 +11,9 @@ from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.util import dt as dt_util
 
 from .proactive import DOMAIN, RUNTIME_KEY
-from .proactive_intent import reminder_turn
-from .proactive_store import normalize_trigger, task_revision
+from .proactive_intent import reminder_turn, reminder_list_scope
+from .proactive_store import normalize_trigger, task_revision, is_history
+from .agenda_data import agenda_row
 from .proactive_people import recipient_ids, display_name, recipient_names, resolve_recipient
 from .proactive_confirmation import prepare, CHANNELS, validate_fixed_trip
 from .proactive_travel_task import build_travel_trigger
@@ -151,14 +152,14 @@ class ReminderTool(Tool):
     title = "Manage one proactive reminder"
     integration = DOMAIN
     description = (
-        "Only for the current explicit reminder request. Live creation prepares a proposal for a separate user confirmation. Existing live tasks are managed by an administrator. List before selecting a test task for update/delete; "
+        "Only for the current explicit reminder request. Live creation prepares a proposal for a separate user confirmation. Read-only list includes live and dry-run reminders, with active/closed scope determined by the user request. Existing live tasks can only be modified by an administrator. List before selecting a test task for update/delete; "
         "use the exact returned ID and ask if ambiguous. For create or update provide message and either "
         "an offset-aware ISO timestamp (at), an exact exposed entity_id and target state (to), OR a travel arrival_at and destination. For a travel request the arrival time is NOT the reminder time; do not supply at. The scheduler computes departure and reminder time from Waze and configured buffers. A state transition requires no time. Use the proactive entity discovery tool for a named device or area before creating a state trigger; never invent IDs. For an explicit departure reminder use travel fields instead. For named places use the original destination/origin label plus *_coordinates (latitude,longitude), *_resolved (actual found place/address) and *_source (source URL) from a completed Web Search in this turn, unless coordinates were explicitly supplied. Use zone.home for home. No invented coordinates or internet travel times. "
         "Recipient accepts the exact configured person ID, name or alias; unknown or ambiguous recipients require clarification. Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
         "Channel meanings: phone = phone notification; omit channel for configured default; voice = one-way spoken announcement without listening (travel also sends phone); "
         "conversation = explicitly requested interactive spoken reminder: ask, listen or wait for a reply, acknowledge or allow snooze. "
         "If the user asks for a reply or acknowledgement after speaking, choose conversation, not voice, even if they also mention an announcement or voice assistant. "
-        "Do not silently substitute one mode for another. Never claim a proposal was saved."
+        "Do not silently substitute one mode for another. For message, supply only the actual content to be spoken to the recipient, not the command to create the reminder. Preserve requested meaning and quoted custom text. Never claim a proposal was saved."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
     parameters = probatio.Schema({
@@ -224,10 +225,23 @@ class ReminderTool(Tool):
             if op == "list":
                 if turn["operation"] not in ("list", "update", "delete") or turn.get("attempted"):
                     raise ValueError("A listázás ebben a körben nem engedélyezett.")
-                tasks = [task for task in await registry.list_tasks() if not task.get("deliver_enabled")]
-                turn["listed"] = {task["id"]: task_revision(task) for task in tasks}
+                tasks = await registry.list_tasks()
                 if turn["operation"] == "list":
+                    # Pure reads may include real tasks. No mutation revisions
+                    # or raw delivery reports/route metadata leave the registry.
+                    scope = reminder_list_scope(turn.get("request_text", ""))
+                    selected = [task for task in tasks if scope == "all"
+                                or (scope == "active" and not is_history(task))
+                                or (scope == "history" and is_history(task))
+                                or (scope in ("expired", "acknowledged") and task["status"] == scope)]
+                    rows = [dict(agenda_row(hass, task), delivery_enabled=task.get("deliver_enabled") is True)
+                            for task in selected]
                     turn["verified"] = True
+                    return ToolResult(data={"tasks": rows, "total": len(rows), "scope": scope,
+                                            "identity_verified": False, "read_only": True})
+                # Existing voice mutation path remains dry-run-only.
+                tasks = [task for task in tasks if not task.get("deliver_enabled")]
+                turn["listed"] = {task["id"]: task_revision(task) for task in tasks}
                 return ToolResult(data={"tasks": tasks, "delivery_enabled": False})
             if op != turn["operation"] or turn.get("attempted"):
                 raise ValueError("Ez a művelet nem engedélyezett ebben a kérésben.")
@@ -335,6 +349,8 @@ def reminder_tools(hass, entry):
         f"Allowed recipients (IDs, display names and explicitly configured HA aliases): {list(recipient_names(hass, entry.options).items())}; household means everyone. "
         f"Allowed proactive calendars (IDs and display names): {[(key, display_name(hass, key)) for key in entry.options.get('proactive_calendars', []) if hass.states.get(key) is not None]}. Fixed zones: {[(state.entity_id, display_name(hass, state.entity_id)) for state in hass.states.async_all('zone')][:100]}. "
         "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Omit channel unless the user explicitly requests a mode; the integration chooses the configured default (phone normally; travel can default to phone plus primary voice). Explicit phone-only requests use channel=phone. For travel without a custom message, use exactly Indulási emlékeztető. as message; the delivery adapter generates the destination, Waze duration, departure and arrival deadline. Preserve explicit custom message content. A requested one-way spoken announcement uses channel=voice; an explicit request to wait for an answer, ask for acknowledgement or allow a spoken response uses channel=conversation. Interpret the meaning, including Hungarian inflections and paraphrases, not a keyword. For example, 'várj választ a hangasszisztensen', 'kérdezz vissza', 'kérj nyugtázást' describe interactive conversation, not just voice. Explicit interaction takes precedence over a generic mention of voice. A plain announcement stays voice; do not infer conversation or silently downgrade it if disabled. Keep delivery instructions out of the reminder message. Never put sensitive data into a reminder. "
+        "For operation list use the returned scope and actual task records only. Active is the default; explicitly requested history or all tasks is separate. Distinguish real delivery from dry-run, and submitted from acknowledged. If empty, say so. The speaker is not authenticated: do not claim a personal list; report configured recipient names. Never claim delivery or completion from a pending or unknown status. "
+        "For message, extract the actual reminder content in natural spoken Hungarian, addressed directly to the recipient, not the creation command, recipient name, schedule, or delivery instructions. The adapter adds the recipient name and optional acknowledgement instructions. Example: 'Emlékeztesd Apát a tesztre' -> 'Ne feledkezz meg a tesztről!'; 'emlékeztesd, hogy ellenőrizze a garázst' -> 'Ellenőrizd a garázst!'. Preserve explicit quoted/custom message content and meaning; do not rewrite stored tasks. "
         "Report a change only after confirmed tool success. "
         f"Current local date/time: {dt_util.now().isoformat()}."
     ))

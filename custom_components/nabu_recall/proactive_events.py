@@ -183,9 +183,9 @@ class EventManager:
                         status = "delivery_blocked"
                 else:
                     status = await deliver(self.hass, self.entry, task, self.registry)
-            except Exception:
+            except Exception as exc:
                 status = "delivery_unknown"
-                _LOGGER.warning("Nabu Recall delivery result unknown; no retry")
+                _LOGGER.warning("Nabu Recall delivery result unknown; no retry (%s)", type(exc).__name__)
             if task.get("delivery_report"):
                 await self.registry.finish_delivery(task_id, status, report=task["delivery_report"], expected_delivery=task.get("delivery_started_at"))
             else:

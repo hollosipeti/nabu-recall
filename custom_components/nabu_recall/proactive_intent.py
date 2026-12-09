@@ -27,13 +27,41 @@ def travel_request(text):
         text, re.I))
 
 
+# Explicit reminder-list requests only. Keep calendar, timer, memory and
+# combined device-control commands on their established routes.
+_LIST_NOUN = r"emlékeztető(?:im|ink|k|imet|inket|ket|m|t)?"
+_LIST_QUALIFIER = r"(?:aktív|függőben lévő|várakozó|esedékes|jövőbeli|lezárt|korábbi|lejárt|teljesített|nyugtázott|összes|minden)"
+_LIST_OBJECT = rf"(?:az? )?(?:{_LIST_QUALIFIER} )?{_LIST_NOUN}"
+_LIST_QUERY = re.compile(
+    rf"(?:kérlek,? )?(?:(?:milyen|melyik|melyek|mik|hány) {_LIST_OBJECT}(?: vannak| van| maradtak| maradt| vannak még)?"
+    rf"|(?:sorold fel|mutasd meg|listázd|listázd ki|mondd el) {_LIST_OBJECT}"
+    rf"|(?:van|vannak) (?:még )?(?:{_LIST_QUALIFIER} )?{_LIST_NOUN}"
+    rf"|{_LIST_OBJECT} (?:listája|listázása|előzményei|előzményeit))"
+    r"[?!. ]*"
+)
+
+
+def reminder_list_scope(text):
+    """Classify an explicit list request, never infer an authenticated speaker."""
+    normalized = " ".join((text or "").casefold().split())
+    if re.search(r"\blejárt\b", normalized):
+        return "expired"
+    if re.search(r"\b(?:teljesített|nyugtázott)\b", normalized):
+        return "acknowledged"
+    if re.search(r"\b(?:lezárt|korábbi|előzményei|előzményeit)\b", normalized):
+        return "history"
+    if re.search(r"\b(?:összes|minden)\b", normalized):
+        return "all"
+    return "active"
+
+
 def reminder_operation(text):
     if not isinstance(text, str) or native_timer_request(text):
         return None
     text = " ".join(text.casefold().strip().split())
     if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|mikor|holnap|ma|holnapután))\b", text):
         return "create"
-    if re.fullmatch(r"(?:milyen|mik|mik a|sorold fel|mutasd meg) (?:a )?emlékeztető(?:im|ink|k|imet|inket|ket)(?: vannak)?[?!. ]*", text):
+    if _LIST_QUERY.fullmatch(text):
         return "list"
     if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", text) and re.search(r"\bemlékeztető\w*\b", text):
         return "delete" if re.match(r"^(?:kérlek,? )?töröl", text) else "update"
