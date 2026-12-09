@@ -105,7 +105,10 @@ class ReminderTool(Tool):
         "use the exact returned ID and ask if ambiguous. For create or update provide message and either "
         "an offset-aware ISO timestamp (at) OR an exact exposed entity_id and target state (to). A state transition requires no time. Use the proactive entity discovery tool for a named device or area before creating a state trigger; never invent IDs. For an explicit departure reminder use travel fields instead. "
         "Recipient accepts the exact configured person ID, name or alias; unknown or ambiguous recipients require clarification. Do not guess identities, dates, entity IDs or missing fields. Only one mutation per turn. "
-        "Choose phone by default; voice or conversation only when explicitly requested. Never claim a proposal was saved."
+        "Channel meanings: phone = phone notification (default); voice = one-way spoken announcement without listening; "
+        "conversation = explicitly requested interactive spoken reminder: ask, listen or wait for a reply, acknowledge or allow snooze. "
+        "If the user asks for a reply or acknowledgement after speaking, choose conversation, not voice, even if they also mention an announcement or voice assistant. "
+        "Do not silently substitute one mode for another. Never claim a proposal was saved."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
     parameters = probatio.Schema({
@@ -269,7 +272,7 @@ def reminder_tools(hass, entry):
         "For create with missing data call operation clarify with the appropriate missing field. Never save until complete. Ask for the explicitly named recipient for creation. Never infer the speaker. "
         f"Allowed recipients (IDs, display names and explicitly configured HA aliases): {list(recipient_names(hass, entry.options).items())}; household means everyone. "
         f"Allowed proactive calendars (IDs and display names): {[(key, display_name(hass, key)) for key in entry.options.get('proactive_calendars', []) if hass.states.get(key) is not None]}. Fixed zones: {[(state.entity_id, display_name(hass, state.entity_id)) for state in hass.states.async_all('zone')][:100]}. "
-        "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Default to phone; voice or conversation only if explicitly requested. Never put sensitive data into a reminder. "
+        "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Default to phone. A requested one-way spoken announcement uses channel=voice; an explicit request to wait for an answer, ask for acknowledgement or allow a spoken response uses channel=conversation. Interpret the meaning, including Hungarian inflections and paraphrases, not a keyword. For example, 'várj választ a hangasszisztensen', 'kérdezz vissza', 'kérj nyugtázást' describe interactive conversation, not just voice. Explicit interaction takes precedence over a generic mention of voice. A plain announcement stays voice; do not infer conversation or silently downgrade it if disabled. Keep delivery instructions out of the reminder message. Never put sensitive data into a reminder. "
         "Report a change only after confirmed tool success. "
         f"Current local date/time: {dt_util.now().isoformat()}."
     ))

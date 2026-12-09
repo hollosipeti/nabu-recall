@@ -93,3 +93,11 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 3. Ismételd meg az állapotvezérelt feladat létrehozását (tesztadat, ne legyen párhuzamos ismételt mentés). Ellenőrizd az igazolt create eredményt és a végső intent-end időpontot. A sikeres eszközeredmény után ne legyen újabb modellforduló.
 4. Ismételt, azonos feltételű mérésekben hasonlítsd a mediánt és p95-öt, a keresési/mentési időt és az upstream időt. A 25,85 s egyetlen alpha.25 mérés, nem statisztikai referencia.
 5. Ellenőrizd a feladatlistát, állapotváltozást és blokkolt kézbesítést, valamint az önálló Timer, normál memória és naptár változatlan működését.
+
+
+### Alpha.27 párbeszédes kézbesítés és jóváhagyási szöveg
+
+- Azonos állapotfeltétel mellett külön egyirányú bemondás és explicit választ váró emlékeztető: channel=voice, illetve channel=conversation. A második esetben a jóváhagyás is jelzi, hogy választ vár. Többféle magyar megfogalmazással ismételd meg, ne csak egy mondattal. Hibás mód esetén ne hagyd jóvá.
+- Eredeti entitásnév vagy tényleges HA-alias, fel-/lekapcsolás természetes megfogalmazása, üzenet és címzett változatlan. Nincs dupla pont; egyértelmű mentési kérdés.
+- A javaslat tool result saved=false, confirmation_required=true; az APP-ban még nincs új feladat. A jóváhagyási kérdésig ne kelljen újabb modellforduló. Igen után egyetlen feladat, mégsem után nincs mentés. Mérd a javaslat eszközeredménye és intent-end közötti időt.
+- Hangos kérdés esetén ellenőrizd a tényleges STT-választ és az APP Nyugtázva állapotát, illetve halasztás esetén az azonos ID-t, új időpontot és halasztásszámot. Natív szolgáltatás elérhetősége önmagában nem bizonyít élő ESPHome-kompatibilitást.

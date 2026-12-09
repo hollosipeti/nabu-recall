@@ -1,4 +1,4 @@
-# Nabu Recall 4.0.0-alpha.26 — fejlesztői APP
+# Nabu Recall 4.0.0-alpha.27 — fejlesztői APP
 
 Ez a 4.0 fejlesztői jelölt. A stabil 3.4.0 APP nem frissítendő erre. A meglévő állandó tesztcsatorna megőrzendő. A jelölt publikálása és ellenőrzött mentés után a teszt APP és a HA-integráció azonos verzióval próbálható. Egy Core alatt egyszerre csak egy integrációkód-verzió fut.
 

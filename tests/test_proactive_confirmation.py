@@ -99,3 +99,51 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
     def test_unknown_session(self):
         self.assertFalse(drafts.Drafts().put_confirmation(None, self.proposal()))
+
+
+    def test_natural_state_confirmation_preserves_actual_entity_and_message(self):
+        self.hass.states["person.test"].attributes["friendly_name"] = "Apa"
+        self.hass.states["light.test"] = SimpleNamespace(attributes={"friendly_name":"Garázsvilágítás"})
+        self.trigger = {"type":"state", "entity_id":"light.test", "to":"off"}
+        proposal = confirmation.prepare(self.hass, self.entry, "person.test",
+                                        "Ellenőrizd a multimétert.", self.trigger, "voice")
+        spoken = confirmation.describe(self.hass, proposal)
+        self.assertIn("lekapcsolódik a Garázsvilágítás", spoken)
+        self.assertIn("Apa", spoken)
+        self.assertIn("Ellenőrizd a multimétert.", spoken)
+        self.assertNotIn("..", spoken)
+        self.assertNotIn("állapota erre változik: off", spoken)
+        self.assertIn("Mentsem", spoken)
+        self.assertEqual(proposal["trigger"], self.trigger)
+
+    def test_light_on_and_switch_off_are_distinguished_from_binary_sensor(self):
+        for entity, state, expected in (("light.test", "on", "felkapcsolódik"),
+                                         ("switch.test", "off", "kikapcsol"),
+                                         ("binary_sensor.test", "on", "aktív lesz")):
+            with self.subTest(entity=entity):
+                self.hass.states[entity] = SimpleNamespace(attributes={"friendly_name":"Teszt"})
+                self.trigger = {"type":"state", "entity_id":entity, "to":state}
+                spoken = confirmation.describe(self.hass, self.proposal())
+                self.assertIn(expected, spoken)
+                self.assertIn("Teszt", spoken)
+
+    def test_unknown_state_keeps_exact_target(self):
+        self.trigger = {"type":"state", "entity_id":"sensor.test", "to":"custom_state"}
+        self.assertIn("custom_state", confirmation.describe(self.hass, self.proposal()))
+
+    def test_confirmation_explicitly_distinguishes_question_from_announcement(self):
+        self.entry.options["proactive_conversation_enabled"] = True
+        spoken = confirmation.describe(self.hass, self.proposal("conversation"))
+        self.assertIn("választ is várok", spoken)
+        self.assertNotIn("választ is várok", confirmation.describe(self.hass, self.proposal("voice")))
+        self.assertIn("telefonos", spoken)
+
+    def test_registered_alias_used_only_when_named_in_request(self):
+        self.hass.states["light.test"] = SimpleNamespace(attributes={"friendly_name":"Garage light"})
+        self.trigger = {"type":"state", "entity_id":"light.test", "to":"off"}
+        proposal = self.proposal("voice")
+        with patch.object(confirmation, "_entity_aliases", return_value=["Garázsvilágítás", "Másik alias"]):
+            self.assertIn("Garázsvilágítás", confirmation.describe(self.hass, proposal,
+                          request_text="amikor lekapcsolódik a garázsvilágítás"))
+            self.assertIn("Garage light", confirmation.describe(self.hass, proposal,
+                          request_text="amikor lekapcsolódik a lámpa"))

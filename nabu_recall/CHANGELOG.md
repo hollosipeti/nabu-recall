@@ -1,3 +1,10 @@
+## 4.0.0-alpha.27 — Interaktív kézbesítési mód és természetes jóváhagyás
+
+- Alpha.26 élő teszt: az állapotvezérelt hangos kézbesítés sikeres, de a „várj választ” kérést az AI egyszerű voice módnak értelmezte. A proaktív eszközleírás és prompt pontosan elkülöníti a telefonos, egyirányú hangos és választ váró párbeszédes módokat. Az explicit interakció elsőbbséget élvez az általános hangos megfogalmazással szemben; nincs automatikus csendes visszaminősítés, új AI-hívás vagy kulcsszavas kényszerítés. A szemantikai javulás élő tesztet igényel.
+- Az ellenőrzött javaslatból készített természetes magyar visszaigazolás: lámpa fel-/lekapcsolása, kapcsoló be-/kikapcsolása, bináris érzékelő aktív/inaktív állapota. A kérésben szereplő, az adott entitáshoz ténylegesen beállított HA-alias használható; különben a valós név marad. Ismeretlen állapotérték változatlan. Az üzenet, időpont, címzett, utazási paraméterek és kézbesítési mód megmaradnak, nincs hozzáadott dupla mondatzáró jel.
+- A teljes natív eszközstream befejezése után az igazolt, még nem mentett jóváhagyási javaslat determinisztikus szövege lezárhatja a fölösleges AI-iterációt. A külön, munkamenethez kötött felhasználói jóváhagyás, lejárat, konfigurációellenőrzés és egyszeri mentés változatlan. Hibás vagy nem teljes eszközeredménynél nincs gyors lezárás.
+- Alpha.26 CI: 635/635, Docker/import sikeres. Élő sikeres száraz mentés: 5,81 s, mentés utáni visszaigazolás 4 ms. Alpha.27 CI, interaktív módválasztás és tényleges nyugtázás/halasztás élő tesztje külön szükséges.
+
 ## 4.0.0-alpha.26 — APP feladatkezelő kapcsoló és gyors visszaigazolás
 
 - Az APP beállításszerkesztés kapcsolója megjelenik a HA opciós űrlapon; a közös kapcsolólista a megjelenítés és mentés forrása. Korábbi űrlapból hiányzó APP-kapcsoló esetén megőrizzük a meglévő állapotot. Új telepítésnél kikapcsolt, explicit engedélyezés szükséges. A többi kapcsoló mentési viselkedése és a kézbesítési védelem változatlan. Az angol Google Calendar kapcsoló fordítása javítva.
