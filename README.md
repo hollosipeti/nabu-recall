@@ -372,6 +372,8 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 
 ## Dokumentáció
 
+- [Aktuális fejlesztési ütemterv, döntések és nyitott tesztek](ROADMAP.md)
+
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
 - **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó publikált tesztverzió: 4.0.0-alpha.32). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
 

@@ -1,0 +1,135 @@
+# Nabu Recall – központi fejlesztési ütemterv
+
+**Állapotfelvétel: 2026. december 10. | Stabil kiadás: 4.0.3 (APP + HA integration).**
+Ez a dokumentum a jelenlegi fejlesztési célok, döntések, tesztbizonyítékok és nyitott feladatok központi nyilvántartása. Nem új funkciólista vagy kiadási ígéret. A korábbi műszaki tervek történeti források; eltérés esetén az újabb igazolt kód és teszteredmény az irányadó.
+
+## 1. Küldetés és kötelező alapelvek
+
+A Home Assistant meglévő magyar hangasszisztensének bővítése tartós és történeti memóriával, ellenőrzött naptárműveletekkel, opcionális proaktív intelligenciával. A HA marad a vezérlés és automatizáció gazdája. A Recall gyors, egyszerű, megbízható és rugalmas legyen; ne a kivételszabályok vagy a konkrét tesztmondatok számát növeljük.
+
+- Két komponens: HA custom integration és APP. Az eredeti OpenAI Conversation és natív Assist/Timer/eszközvezérlés megmarad. Fail-open a normál Assist útvonalon, ahol az upstream elérhető; fail-closed bizonytalan proaktív műveleteknél.
+- Általános viselkedés, természetes magyar TTS, háztartási és HA-vezérlési utasítások a HA OpenAI Instructions mezőben; Nabu-specifikus memória-, naptár- és proaktív technikai szabályok a repóban. Nincs duplikált általános prompt. Angol HA entitás- és területnevek maradhatnak.
+- Az AI jelentést értelmez; a program validál, végrehajt és tényleges tool-eredmény alapján igazol. Nincs kitalált aktuális tény, menetidő, mentés, naptári művelet vagy kézbesítési siker. Egyetlen lámpa kérése nem területnyi vezérlés.
+- 45 napos forgó, kereshető napló és tartós emlékek. Tény, szándék, terv, történeti állítás és aktuális állapot különüljön el; a törölt vagy felülírt aktuális tény ne térjen vissza a régi naplóból.
+- SQLCipher memóriaadatbázis; adatbázis és kulcs együtt mentendő; hibás kulcsnál nincs újrainicializálás. Banki adat és hitelesítési titok nem tárolható. Közös hangasszisztens nem hitelesíti a személyt. A HA-oldali proaktív tároló nem titkosított memóriavault; érzékeny szöveg ne kerüljön oda.
+- Minden funkcionális változtatás verziózott, reprodukciós teszttel, changeloggal, CI-vel és rollbackkel. Korábbi működés vagy mért teljesítmény romlása nem elfogadott. Nem lazítunk tesztet a kód kedvéért. Éles adat módosítása csak engedéllyel.
+- Stabil main és állandó tesztcsatorna: alpha-3.3.0-3, külön APP-adatbázis, kulcs, konfiguráció. Egy HA Core-ban egy integrációverzió. Új tesztkiadás nem igényel új APP-ot. Az éles 4.0.x célzott javítások a tulajdonos kérésére a main ágra kerültek sikeres jelölt-CI után; ez nem általános felhatalmazás minden jövőbeli éles fejlesztésre.
+- Tömör magyar kommunikáció, ismétlések és szükségtelen technikai részletek nélkül; az ellenőrizhető részletek az APP-ban. Jóváhagyáskor a tényleges jelöltet kell azonosítani, nem szabad eltakarni egy eltérő találatot. Tesztkézbesítéseket lehetőség szerint 1–5 percen belül esedékesre tervezzünk.
+
+## 2. Megvalósított képességek és bizonyítékok
+
+Jelölés: **KÉSZ** = implementált, nem jelent minden élő esetre garanciát; **TESZTELENDŐ** = implementált, hiányos élő igazolás; **NYITOTT** = konkrét vizsgálat vagy munka; **JAVASLAT** = még nem végleges fejlesztési döntés; **NEM CÉL** = elvetett vagy kifejezetten scope-on kívüli.
+
+| ID | Terület | Állapot / megjegyzés |
+|---|---|---|
+| MEM-01 | Kettős memória, automatikus tanulás, recall, explicit javítás/törlés, aktuális tények védelme, zajszűrés | KÉSZ; 3.x és R01 célzott regressziók igazolják |
+| MEM-02 | SQLCipher, jelszóval védett APP UI, memória- és tárhelykezelés, 45 napos karbantartás, kiválasztott naplótörlés | KÉSZ; mentés-visszaállítás külön élő ellenőrzés |
+| MEM-03 | Közös HTTP session, Fast Path, kötegenkénti zárolás, hibás tanulási válasz újrapróbálása | KÉSZ a 3.4.0-ban; objektív páros teljesítménymérés hiányzik |
+| CAL-01 | Saját Calendar Engine: friss lekérdezés, létrehozás, módosítás, törlés, visszaellenőrzés, opcionális Google Calendar API meglévő OAuth alapján | KÉSZ; sorozatkezelés biztonsági korlátokkal; egyedi kivételek/following tesztje megőrzendő |
+| HA-01 | Natív vezérlés, időzítő, vegyes memória/HA/naptár kérések, HA prompt elkülönítése | KÉSZ; R01 PASS |
+| PRO-01 | Explicit idő- és állapotvezérelt emlékeztető, HA natív feliratkozások, külön per-entry feladattároló | KÉSZ; nem általános eseményfigyelő |
+| PRO-02 | Konfigurálható Person–Notify célpontok, rendezett hangvégpontok, elsődleges műhold, egyedi engedélyek, dry-run, külön megerősítés | KÉSZ; nincs új személyprofil-adatbázis |
+| PRO-03 | Telefon, otthoni jelenlét szerinti hang, 08:00–22:00 konfigurálható időablak, foglaltság- és képességellenőrzés | KÉSZ; határhelyzetek TESZTELENDŐ |
+| PRO-04 | Natív ask_question, feladathoz kötött nyugtázás és halasztás (1–120 perc, maximum 3; utazás nem halasztható) | Nyugtázás élő PASS; halasztás TESZTELENDŐ |
+| PRO-05 | Waze dinamikus útvonal, helyfeloldás forrással/koordinátával, érkezési határidő, készülődés és tartalék | KÉSZ; normál érkezési ragozás javítva 4.0.2 |
+| PRO-06 | Explicit naptári eseményhez kapcsolt utazás; eseményváltozásnál újraellenőrzés, eltérésnél needs_review | TESZTELENDŐ élőben; nem automatikus összes naptár pásztázása |
+| PRO-07 | Telefon + elsődleges otthoni hang együtt; explicit telefon-only felülbírál; sikertelen/uncertain hívás nem automatikusan ismételt | R03 kombinált próba PASS; további edge case-ek nyitottak |
+| PRO-08 | APP konfiguráció és feladatkezelés, aktív/lezárt/összes lista, kézbesítési napló, 14 nap alapértelmezett history retention | KÉSZ; retention 0/7/14/30/45/90 nap, 0 kikapcsolt törlés; aktív feladat nem törlődik; 500 rekord limit |
+| PRO-09 | Admin-only, read-only reszponzív Lovelace Agenda: naptár + emlékeztetők, szűrés, külön mai/jövőbeli elemek | Mobil/tablet korábbi tulajdonosi PASS; R04 regresszió nyitott |
+| PRO-10 | 4.0.3 rövid jóváhagyás, magyar helyfeloldási instrukció, eredeti helynév a kézbesítésben, technikai metaadatok megőrzése | CI PASS; tulajdonosi pozitív visszajelzés, teljes szöveg/trace külön nincs rögzítve |
+
+A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul; ez helyi utakra tervezett policy, nem hosszú utak garanciája. A szolgáltatás elfogadása (submitted) nem emberi átvétel; acknowledged tényleges válasz vagy adminisztrátori nyugtázás. Megszakított hívás bizonytalan, nem játszandó újra. Nincs exactly-once külső szolgáltatási garancia.
+
+## 3. Éles és automatizált tesztállapot
+
+| Bizonyíték | Eredmény |
+|---|---|
+| 3.3.0 alpha.4 és stabil célzott élő próbák | 29/29 és 23/23 PASS; nem független statisztikai minta |
+| 3.4.0 alpha.7 | 432/432 CI; célzott élő 7/7 PASS; teljes regresszió és kontrollált mérés nyitott |
+| 4.0.0 | 677/677 Python; JS, Docker/import PASS; mobil/tablet jóváhagyás |
+| R01 – alapfunkciók | 10/10 PASS |
+| R02 – proaktivitás (4.0.0) | 6/8 PASS, 2 PARTIAL |
+| R02 célzott újrateszt (4.0.1) | 5/5 PASS; listázás, természetes szöveg, nyugtázás; korábbi intermittáló ask_question hiba gyökéroka nem bizonyított |
+| R03 (4.0.2) | 5/6 PASS, 1 PARTIAL (angol helynév); telefon, hang, napló és duplikációmentesség igazolt az adott próbán |
+| 4.0.3 | 689/689 Python; JS, HAOS Docker és szerverimport PASS; CI 48585050446; main funkcionális alapcommit 8bea95b0646cb771f52028e1380dd75ddf5f00d5 |
+| R04 | Nyitott |
+
+Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs közvetlen hozzáférés a futó HA-hoz. Az automatizált tesztek nem egyenértékűek a teljes élő szemantikai, hardveres vagy hosszú távú igazolással.
+
+## 4. Elsőbbségi feladatlista – 4.0.x lezárás
+
+| ID | Feladat | Elfogadási feltétel |
+|---|---|---|
+| S-01 | 4.0.3 szövegteszt | Egy magyar célhely, rövid jóváhagyás, helyes idő és tartalék, telefon/hang szöveg. Idegen/ambivalens helynévnél pontosítás; forrás és koordináta megmarad. Pozitív visszajelzés már van; részletes bizonyíték még nincs |
+| S-02 | R04 Lovelace | Naptár és feladat időrend, ma/jövő, szűrők, azonos időpontú független elemek külön, explicit egyedi kapcsolat csoportosítható; mobil/tablet, frissítés és hibajelzés |
+| S-03 | R04 history retention | 14 nap alap; 0 kikapcsol; aktív rekordok megmaradnak; csak megfelelően lezárt régi rekord törlődik; hibás dátum ne okozzon törlést. Szintetikus öregített fixture vagy időbeli megfigyelés, nem éles óra/DB kézi módosítás |
+| S-04 | Hangos halasztás és válaszok | 1–2 perces próba: azonos task ID, új időpont, egyszeri jelzés; timeout/ismeretlen válasz nem nyugtázás, natív timer sértetlen; korábbi intermittáló hibát naplózni, ha újra előfordul |
+| S-05 | Újraindítás/kiesés/rollback | Függő feladat és emlék megmarad; félbeszakadt kézbesítés nem ismétlődik; lejárt feladat nem játszódik vissza; normál Assist upstream fail-open ahol elérhető; DB+kulcs mentés valódi helyreállítási ellenőrzése |
+| S-06 | Naptárhoz kötött Waze és dinamikus változás | Egyedi timed event, időpont/hely ellenőrzése, tényleges Waze terv, módosított vagy törölt esemény needs_review; naptár nem módosul |
+| S-07 | Címzett távol, foglalt/offline végpont, explicit phone-only | Jóváhagyott csatorna, elsődleges-only Waze hang, tiltott/foglalt helyzetben nincs hang és nincs másodlagos rejtett fallback; nincs hamis siker vagy ismételt hívás |
+| S-08 | Éjszakai policy és független tűzjelzés | 07:59/08:00/21:59/22:00, éjfél/DST; normál hang tiltott, kézi Assist működik; natív tűzjelzés függetlensége biztonságos szimulációval. Valódi tűzjelzést nem tiltunk le |
+| S-09 | Konfiguráció és biztonság | Megszakított vagy stale mentés ne írjon felül; rossz célpont elutasítás; dry-run nincs kézbesítés; engedélyezett entitáskör és jogosultság; személyazonosság nem állítható hang alapján |
+| S-10 | Régi nyitott memóriaproveniencia | source_turn esetleges újrahasználatának és explicit módosítások eredetének ellenőrzése; csak reprodukált probléma esetén javítás |
+| S-11 | Éles használat közbeni stabilizálás | Új hibát reprodukció, célzott minimális javítás és teljes CI alapján kezelni; nem újabb nagy refaktor |
+
+S-01–S-09 elsődleges lezárási lista; S-10–S-11 meglévő minőségi feladat. A korábban egyeztetett 25 elfogadási eset részletes alapját a december 8-i műszaki terv tartalmazza; az itt összevont feladatok nem törlik a korábbi T01–T25 követelményeket.
+
+## 5. Minőségi és teljesítményadósság (3.x óta)
+
+**NYITOTT**, nem újraindítandó nulláról. A meglévő QA harness és tesztek továbbépítendők: qa/context_runner.py, qa/retrieval_runner.py, qa/perf_summary.py, qa/hungarian_natural.json. A szintetikus kontextuspróba 90 sablonvariációja, illetve a 20 kézi magyar példa nem teljes élő mérés.
+
+- Q-01: 300–500 verziózott természetes magyar kérés fokozatos kiépítése, többfordulós kérdés, ragozás, szórend, visszautalás, tagadás, helyesbítés, ékezet/STT, vegyes magyar–angol nevek, időbeliség, bizonytalanság, vegyes műveletek.
+- Q-02: tényleges end-to-end harness tanulásra, recallra, módosításra, naptárra, HA-útvonalra; mesterséges adatok, izolált környezet, API-költségkeret és explicit fizetős futtatás. A naptári sorozatok és törlés-visszaellenőrzés regressziója maradjon.
+- Q-03: azonos adatok/modellek/beállítások mellett páros mérés, ismétlésekkel: medián/p95 végponti válaszidő, háttértanulás áteresztőképessége, tokenek, API-hívások és költség. Helyi és provider késleltetés elkülönítése. Észlelt gyorsulás nem objektív bizonyíték.
+- Q-04: dokumentált javasolt szemantikai célok: egyértelmű kérdés/aktuális tény ≥99%; automatikus tanulás/történet/vegyes kérés ≥98%; kétértelmű értelmezés vagy helyes pontosítás ≥95%. Ezek célok, nem mért eredmények. Nulla kritikus hiba és igazolt regresszió, minden determinisztikus teszt PASS.
+- Q-05: memória/tárhely és AI-használat mérhető diagnosztikája. Korábbi javaslat: darabszám/trend, DB méret és szabad hely, API-hívás/token/költség, pending/processed; a meglévő UI tényleges lefedettségét külön ellenőrizni. Nem használunk félrevezető fix kapacitásszázalékot per-request limit alapján.
+
+## 6. Hermes Agent: mit vettünk át, mit nem?
+
+Az eredeti cél nem egy második agent telepítése, hanem bizonyított minták átvétele.
+
+| ID | Irány | Állapot |
+|---|---|---|
+| H-01 | Eseményvezérelt proaktív intelligencia | Elfogadott irány; explicit feladatok és determinisztikus végrehajtás elkészült |
+| H-02 | Célzott terület/domain/név/alias entitásfelderítés | Alpha.24 óta megvalósítva HA natív Assist-katalógussal; read-only, legfeljebb 20 találat és 4 keresés/kör; friss exposure/entitásellenőrzés |
+| H-03 | Megszakítható pontosítás, új kérés nem örökli a régi piszkozatot | Alpha.24/25 óta megvalósítva; feladathoz kötött session, validált feltétel megőrzése és külön jóváhagyás |
+| H-04 | Elkülönített feladatspecifikus tool scope | Megvalósítva; nincs általános eszközvezérlés a reminder toolkészletben |
+| H-05 | Általános intelligens eszközazonosítás | Elfogadott érdeklődési irány, opcionális későbbi bővítés; nem végleges scope |
+| H-06 | Esemény–memória–naptár–aktuális kontextus összekapcsolása | Elfogadott proaktív irány, általános döntési réteg még nyitott; konkrét esetek egyeztetendők |
+| H-07 | Helyi/FTS5 keresési minták, memória prompt-injection védelem | Korábban tanulmányozásra javasolt; nem elfogadott új fejlesztési kötelezettség. Meglévő védelem/keresés auditja csak mért indokkal |
+
+A konkrét inspirációt a docs/proactive-design.md Alpha.24 szakasza rögzíti: Hermes Home Assistant tools, clarify gateway, Hermes HA Conversation integráció. A natív HA megoldás marad, nincs Hermes runtime vagy párhuzamos adatbázis. Eljárásmemória, automatikusan tanult személyprofilok/rutinok és jelenetek nem relevánsak a különböző napirendű háztartás számára. Böngészőautomatizálás, többügynökös architektúra, automatikus scriptgenerálás, külön cron, általános eseménytovábbítás, folyamatos AI-polling, harmadik szemantikus memória és felügyelet nélküli AI-eszközvezérlés **NEM CÉL**.
+
+## 7. Következő nagy fejlesztési szakasz – egyeztetendő
+
+A 4.1 (Contextual Intelligence) és 4.2 (Intelligent Assistant) csak javasolt munkanevek, nem elfogadott kiadási számok. Előbb a 4.0.x lezárása és a napi használat tapasztalatai.
+
+| ID | Cél | Megvalósítási határ / döntés |
+|---|---|---|
+| F-01 | Kontextusérzékeny proaktív intelligencia | Engedélyezett HA esemény → helyi relevanciaszűrés → minimális friss kontextus/memória/naptár → szükség esetén AI strukturált javaslat → determinisztikus policy → értesítés vagy kérdés. Konkrét első use case-eket tulajdonossal egyeztetni. Nincs minden entitás/naptár figyelése, autonóm vezérlés vagy kötelező AI-hívás |
+| F-02 | Intelligens hangvégpont-választás | Kifejezett emelet vagy megbízható eseményhelyszín, HA area/floor registry, elsődleges végpont. Otthoni telefonjelenlét nem bizonyít emeletet. Fallback és többes bemondás külön policy; Waze primary-only szabály megőrzendő, amíg más nincs jóváhagyva |
+| F-03 | Intelligens naptárkapcsolat | Csak kiválasztott eseményhez kapcsolt előkészület, utazás, releváns emlék. Ne duplikálja a meglévő reggeli naptári jelentést. Automatikus felismerés scope/engedély egyeztetendő |
+| F-04 | Emlékalapú utánkövetés | Korábbi kifejezett teendőből releváns visszakérdezés; nincs önkényes emlékeztető-létrehozás emlékből. Javaslatként őrzendő, nem elfogadott teljes funkció |
+| F-05 | Általános intelligens eszközazonosítás | Célzott, HA registry-alapú eszközkontextus és magyar/angol aliasok a normál Assist útvonalon; csak mért pontossági/latency előny, változatlan vezérlési határok |
+| F-06 | Biztonság és mérhető policy | Szűk esemény-allowlist, debounce/cooldown/TTL, kontextus minimális, hibás AI válasz nincs végrehajtás, költségkeret, diagnosztika. A korábbi 100 ms p95 helyi szűrés, 0 AI determinisztikus eseménynél, legfeljebb 1 AI normál eseménynél és 100 duplikált eseményből 1 logikai feladat javasolt cél, nem mért állapot |
+
+Nyitott tervezési döntések: engedélyezett eseményforrások, kontextus/AI budget, emelet meghatározás, éjjel keletkező feladat reggeli aktualitása (jelenlegi telefonos fallback policy ne változzon hallgatólagosan), hosszú utazások és megosztott Waze kvóta, registry átnevezés és bővített diagnosztika, GUI részletes utazásmódosítás, hangos éles módosítás/törlés (jelenleg admin kezelés és csak olvasó listázás; jogosultságot nem szélesítünk automatikusan). A tűzjelzés natív HA-ban és fizikai riasztón marad függetlenül a Recalltól; nem F-01 AI kivétel. Pontos riasztási konfiguráció és teszt a telepítésben ellenőrizendő.
+
+## 8. Fejlesztés folytatása és nyilvántartás
+
+**Következő konkrét feladat: S-01 visszaigazolása és S-02/S-03 R04**, utána rövid S-04–S-09 tesztek. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
+
+A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési munkaterület ennek ember számára olvasható tükre. A beszélgetések megőrzendők, de nem egyetlen hosszú chatre vagy automatikus emlékezetre támaszkodunk. Új beszélgetés elején ROADMAP.md + AGENTS.md + érintett forrás + aktuális main ellenőrzése. Befejezett feladatnál dátum, verzió, commit, teszt és bizonyíték; részleges eset PARTIAL, nem PASS. A roadmap aktualizálása a fejlesztési ciklus része, nem automatikus háttérfolyamat. Dokumentációs konszolidáció önmagában nem új futási kiadás; 4.0.3 verzió marad.
+
+## 9. Ellenőrizhető források
+
+- [GitHub README](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
+- [Fejlesztői szabályok és történeti átadások – AGENTS.md](https://github.com/hollosipeti/nabu-recall/blob/main/AGENTS.md)
+- [Proactive Intelligence történeti terv, Hermes Alpha.24](https://github.com/hollosipeti/nabu-recall/blob/main/docs/proactive-design.md)
+- [Minőségi kapu](https://github.com/hollosipeti/nabu-recall/blob/main/docs/QUALITY_GATE_HU.md)
+- [Élő tesztprotokoll](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LIVE_TEST_HU.md)
+- [Kiadási és visszaállítási útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/docs/RELEASE_4_HU.md)
+- [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
+- [4.0.3 sikeres CI](https://github.com/hollosipeti/nabu-recall/actions/runs/48585050446)
+
+A konszolidáció a korábbi beszélgetések elérhető kivonatai, 2026. december 8-i 4.0 műszaki terv, tulajdonosi éles eredmények, AGENTS, kiadási és QA dokumentáció alapján készült. Nem állít teljes, szó szerinti auditot minden régi beszélgetésre. A jövőbeli konkrét feature-ök és verziószámok nincsenek hallgatólagosan jóváhagyva.
