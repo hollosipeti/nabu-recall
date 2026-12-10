@@ -126,6 +126,24 @@ def _state_condition(hass, trigger, request_text):
     return f"Amikor {subject} állapota erre változik: {state}"
 
 
+def _travel_place(hass, trigger, point):
+    """Say one actual proposed place, retaining meaningful disambiguation."""
+    requested = trigger[point]
+    if requested == "zone.home":
+        return "otthon"
+    if requested.startswith("zone."):
+        return display_name(hass, requested)
+    # The resolved label is the actual candidate to approve. The model
+    # supplies a concise localized label; never hide a different candidate.
+    resolved = trigger.get(point + "_resolved")
+    coordinates = trigger.get(point + "_coordinates")
+    if resolved:
+        return resolved
+    if coordinates and coordinates != requested:
+        return f"{requested} (koordináták: {coordinates})"
+    return requested
+
+
 def describe(hass, proposal, options=None, request_text=""):
     """Natural Hungarian, based exclusively on the validated proposal."""
     trigger = proposal["trigger"]
@@ -136,27 +154,20 @@ def describe(hass, proposal, options=None, request_text=""):
         intro = f"{at:%Y.%m.%d. %H:%M} időpontban {recipient} ezt az emlékeztetőt kapja: "
     elif trigger["type"] == "travel":
         at = parse_arrival(trigger["arrival_at"]).astimezone(ZoneInfo(hass.config.time_zone))
-        origin, dest = (display_name(hass, trigger[k]) if trigger[k].startswith("zone.") else trigger[k] for k in ("origin", "destination"))
-        for point, label in (("origin", origin), ("destination", dest)):
-            resolved = trigger.get(point + "_resolved")
-            coordinates = trigger.get(point + "_coordinates")
-            if resolved:
-                # The actual search result is proposed, not independently
-                # authenticated by HA. Ask the user to confirm this place.
-                label += f" (talált hely: {resolved})"
-            elif coordinates:
-                label += f" (koordináták: {coordinates})"
-            if point == "origin":
-                origin = label
-            else:
-                dest = label
+        dest = _travel_place(hass, trigger, "destination")
+        origin = _travel_place(hass, trigger, "origin")
         buffer, prep = effective_buffers(trigger, common_buffers(options or {}))
-        intro = (f"{recipient} indulási emlékeztetője. Indulás: {origin}. Cél: {dest}. "
-                 f"Érkezés: {at:%Y.%m.%d. %H:%M}. Készülődés: {prep} perc, "
-                 f"érkezési tartalék: {buffer} perc. A Waze menetidejét az induláshoz közeledve számítom ki. ")
+        intro = f"{recipient} indulási emlékeztetője. Cél: {dest}. "
+        if trigger["origin"] != "zone.home":
+            intro += f"Indulási hely: {origin}. "
+        intro += (f"Érkezés: {at:%Y.%m.%d.}, {at.hour} óra {at.minute:02d} perc. "
+                  f"A Waze alapján szólok, {prep} perc készülődési és {buffer} perc érkezési tartalékkal. ")
         if trigger.get("calendar"):
             intro += _sentence(f'Naptári esemény: {trigger["calendar"]["title"]}') + " "
-        intro += "Az üzenet: "
+        if message == "Indulási emlékeztető.":
+            message = ""
+        else:
+            intro += "Üzenet: "
     else:
         intro = f"{_state_condition(hass, trigger, request_text)}, {recipient} ezt az emlékeztetőt kapja: "
     mode = {
@@ -165,8 +176,8 @@ def describe(hass, proposal, options=None, request_text=""):
         "conversation": "A közös hangasszisztensen szólok, és választ is várok. Szükség esetén telefonos értesítést küldök, ha elérhető.",
     }[proposal["channel"]]
     if trigger["type"] == "travel" and proposal["channel"] == "voice":
-        mode = "Telefonos értesítést küldök, és ha a címzett otthon van és a bemondás engedélyezett, az elsődleges hangasszisztensen is szólok."
-    return f"{intro}{message} {mode} Mentsem az emlékeztetőt?"
+        mode = "Telefonos értesítést küldök, és otthoni jelenlét esetén, ha engedélyezett, az elsődleges hangasszisztensen is szólok."
+    return f"{intro}{message + ' ' if message else ''}{mode} Mentsem az emlékeztetőt?"
 
 
 async def commit(hass, entry, registry, proposal):

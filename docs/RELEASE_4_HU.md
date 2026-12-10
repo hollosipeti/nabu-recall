@@ -55,3 +55,7 @@ Siker esetén `ha core restart`. A mentés és helyreállítás sikerét a tény
 ## 4.0.2 — R03.1 javítás
 
 A meglévő éles APP és integráció helyben frissíthető a main telepítővel, előzetes mentés után. Az adattárolás és konfiguráció változatlan. A 4.0.1 célzott R02 eredménye 5/5 PASS. A természetes érkezési kérés javítását az R03.1 újratesztelésével ellenőrizd. Visszaállításkor használd a `stable-4.0.1-before-4.0.2` ágat az integráció telepítőjével és a frissítés előtti APP-mentést. A 4.0.2 nem módosítja a Lovelace JavaScriptet.
+
+## 4.0.3 — kommunikációs javítás
+
+A meglévő éles APP és integráció helyben frissíthető a main telepítővel, előzetes mentés után. Adattárolás és konfiguráció változatlan. 4.0.2 R03: 5 PASS, 1 PARTIAL (angol helynév). A 4.0.3 a tényleges jelölt egyszeri, tömör jóváhagyását és az eredeti célhely kézbesítését célozza; az AI nyelvi választása még ellenőrizendő. Mentőág stable-4.0.2-before-4.0.3; APP-mentés. Lovelace JavaScript változatlan.

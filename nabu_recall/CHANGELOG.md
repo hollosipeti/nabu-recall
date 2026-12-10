@@ -1,3 +1,9 @@
+## 4.0.3 — Rövidebb, magyar utazási kommunikáció
+
+- Jóváhagyáskor egy tényleges feloldott helynév (AI-tól kért tömör magyar megnevezés, szükséges pontosítással), nincs eredeti+feloldott név ismétlés. Alapértelmezett zone.home nem kerül felolvasásra; más indulási hely, időpont, tartalékok, naptári kapcsolat, egyedi üzenet és kézbesítési mód megmarad. A belső alapüzenet nem hangzik el.
+- A telefonos és hangos kézbesítés az eredeti kért célnevet használja; a feloldott név, koordináták, forrás, Waze, jóváhagyási kapu és kézbesítési mechanizmus változatlan. Az AI magyar helynév-választása élő próbát igényel, nem garantált fordítás.
+- A 4.0.2 éles R03 5/6 PASS, egy PARTIAL az angol helynév miatt. A kétcsatornás jelzés és duplikációmentesség a próbában igazolt. Célzott szövegteszt és R04 nyitott. Visszaállítás: stable-4.0.2-before-4.0.3.
+
 ## 4.0.2 — Természetes érkezési kérés
 
 - Az „érjen a pályaudvarra”, „érjek Budapestre”, „érkezzen a munkahelyére” típusú explicit érkezési kérés felismerése célhelyet jelző kifejezéssel. A kétértelmű „érjen rá”, „érjen véget”, „érjen hozzá” nem elegendő utazási szándékhoz; az AI önmagában nem választhat utazási feladatot.

@@ -52,3 +52,7 @@ Az éles R01 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. A 4.0.1-alpha.1 CI 48356120117
 ## 4.0.2
 
 4.0.1 célzott R02 újrateszt 5/5 PASS. R03.1 természetes érkezési kérés felismerési hibájának célzott javítása; teljes élő R03/R04 és páros teljesítménymérés még nincs igazolva. Ne jelöld ezeket PASS-nak.
+
+## 4.0.3
+
+R03 éles 4.0.2: 5/6 PASS, a nyelvi megjelenítés PARTIAL. Kétcsatornás kézbesítés igazolt az adott próbában. 4.0.3 célzott kommunikációs regresszió és R04 élő teszt nyitott; nem állítható teljes élő regresszió.

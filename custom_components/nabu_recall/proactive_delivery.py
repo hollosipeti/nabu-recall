@@ -22,7 +22,9 @@ def format_message(task, profile, tz):
         trigger = task.get("trigger", {})
         if trigger.get("type") == "travel" and trigger.get("destination") and trigger.get("arrival_at"):
             arrival = datetime.fromisoformat(trigger["arrival_at"]).astimezone(tz)
-            destination = trigger.get("destination_resolved") or trigger["destination"]
+            # Keep the original requested label for phone and speech;
+            # the search metadata remains available in the APP.
+            destination = trigger["destination"]
             opening = "ideje indulni!" if plan.get("departure_overdue") or plan.get("preparation") == 0 else "ideje készülődni!"
             message = (f'{profile["name"]}, {opening} Úti cél: {destination}. '
                        f'A Waze szerint {plan["travel_minutes"]} perc az út. ')

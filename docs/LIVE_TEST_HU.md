@@ -139,3 +139,7 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 ## 4.0.2 — R03.1 érkezési szándék regresszió
 
 Új beszélgetésben: „Emlékeztesd Apát, hogy holnap délelőtt tízre érjen a budapesti Nyugati pályaudvarra!” Elvárt: utazási javaslat, nem fix tízórás értesítés, helyfeloldás és külön jóváhagyás. Mentés csak igen után. Ellenpélda: „Emlékeztesd Apát, hogy tízre érjen véget a teszt!” ne legyen Waze-feladat. A Waze-forrás és kézbesítés változatlan; a teljes R03 és R04 még nyitott.
+
+## 4.0.3 — R03 szövegpróba
+
+Otthoni jelenlét mellett: „Emlékeztesd Apát, hogy húsz perc múlva érjen a budapesti Nyugati pályaudvarra!” A jóváhagyás egy tényleges feloldott, lehetőség szerint magyar helynevet tartalmazzon, az alapértelmezett otthoni zónanév és a belső üzenetsablon nélkül. Időpont, tartalékok, mód és külön jóváhagyás megmarad. A telefon és hang az eredeti célnevet mondja egyszer, az APP-ban a technikai adatok megmaradnak. Másik indulási hely és egyedi üzenet ne vesszen el. Ha a tervezett indulás elmúlt, ne állítsa, hogy az érkezési határidő biztosan tartható.

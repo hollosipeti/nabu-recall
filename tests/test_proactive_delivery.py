@@ -163,12 +163,14 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
 
     def test_structured_travel_message_and_overdue(self):
         self.task.update(message="Indulási emlékeztető.",
-            trigger={"type":"travel", "destination":"Nyugati pályaudvar", "arrival_at":"2099-01-01T12:30:00+01:00"},
+            trigger={"type":"travel", "destination":"Nyugati pályaudvar", "destination_resolved":"Budapest-Nyugati railway station, Budapest, Hungary", "arrival_at":"2099-01-01T12:30:00+01:00"},
             travel_plan={"travel_minutes":34, "departure_at":"2099-01-01T11:46:00+01:00", "preparation":10})
         message = delivery.format_message(self.task, {"name":"Apa"}, ZoneInfo("Europe/Budapest"))
         for part in ("ideje készülődni", "Nyugati pályaudvar", "34 perc", "11 óra 46 perc", "12:30"):
             self.assertIn(part, message)
         self.assertNotIn("Indulási emlékeztető.", message)
+        self.assertNotIn("railway station", message)
+        self.assertEqual(message.count("Nyugati pályaudvar"), 1)
         self.task["travel_plan"]["departure_overdue"] = True
         self.assertIn("már elmúlt", delivery.format_message(self.task, {"name":"Apa"}, ZoneInfo("Europe/Budapest")))
 

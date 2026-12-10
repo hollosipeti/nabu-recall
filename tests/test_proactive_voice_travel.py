@@ -127,7 +127,39 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.hass.services.async_call.await_count, 2)
         proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
         self.assertIn("Station, Test city", confirmation.describe(self.hass, proposal, self.entry.options))
-        self.assertIn("Test destination", confirmation.describe(self.hass, proposal, self.entry.options))
+        self.assertNotIn("Test destination", confirmation.describe(self.hass, proposal, self.entry.options))
+
+    async def test_compact_hungarian_travel_confirmation_keeps_actual_candidate(self):
+        trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values,
+            message="Indulási emlékeztető.", destination="Budapesti Nyugati pályaudvar",
+            destination_coordinates="47.5108,19.0575",
+            destination_resolved="Nyugati pályaudvar, Budapest",
+            destination_source="https://example.org/station"))
+        self.hass.states["zone.home"].attributes["friendly_name"] = "English Home"
+        proposal = confirmation.prepare(self.hass, self.entry, "person.test",
+                                        "Indulási emlékeztető.", trigger)
+        spoken = confirmation.describe(self.hass, proposal, self.entry.options)
+        self.assertEqual(spoken.casefold().count("nyugati pályaudvar"), 1)
+        for part in ("Nyugati pályaudvar, Budapest", "18 óra 00 perc", "20 perc", "25 perc", "Mentsem"):
+            self.assertIn(part, spoken)
+        for part in ("English Home", "talált hely", "47.5108"):
+            self.assertNotIn(part, spoken)
+        self.assertNotIn("Üzenet:", spoken)
+        self.assertEqual(proposal["trigger"], trigger)
+        self.registry.create.assert_not_awaited()
+
+    async def test_other_origin_and_custom_message_and_distinct_candidate_are_preserved(self):
+        trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values,
+            origin="Másik cím", origin_coordinates="47,19",
+            destination="Állomás", destination_coordinates="48,20",
+            destination_resolved="Keleti pályaudvar, Budapest",
+            destination_source="https://example.org/station"))
+        proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Vidd a jegyed!", trigger)
+        spoken = confirmation.describe(self.hass, proposal, self.entry.options)
+        for part in ("Másik cím", "47,19", "Keleti pályaudvar, Budapest", "Vidd a jegyed!"):
+            self.assertIn(part, spoken)
+        self.assertEqual(spoken.count("Keleti pályaudvar"), 1)
+        self.assertNotIn("talált hely", spoken)
 
     async def test_calendar_coordinates_do_not_replace_event_location(self):
         self.hass.services.async_call.return_value = {"calendar.test":{"events":[

@@ -61,3 +61,7 @@ R01 éles 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. Az aktív emlékeztető kifejezé
 ## 4.0.2 — R03.1
 
 4.0.1 célzott élő R02 újrateszt 5/5 PASS, nyugtázási hiba oka nem bizonyított. R03.1 elutasítás: a természetes „érjen a pályaudvarra” kérés travel_request hamis eredményt adott, bár az AI helyes utazási mezőket adott. A javítás célhelyet jelző kifejezéshez köti az új érkezési alakokat; a tool guard, helykeresés és jóváhagyás nem lazul. Élő R03/R04 nyitott. Mentőág stable-4.0.1-before-4.0.2.
+
+## 4.0.3 — utazási kommunikáció
+
+R03 éles 4.0.2: 5 PASS, 1 PARTIAL, a feloldott angol helynév megismétlése miatt. A kétcsatornás kézbesítés sikeres. A jóváhagyás egyetlen tényleges feloldott jelöltet mond ki; ne takard el az eltérő jelöltet az eredeti névvel. Az AI-tól magyar, tömör, de pontos helynevet kérünk. Kézbesítés az eredeti kért célhelynévvel; koordináták, forrás, tároló, Waze és jóváhagyás változatlan. Nyelvi élő próba és R04 nyitott.
