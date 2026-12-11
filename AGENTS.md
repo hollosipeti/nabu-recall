@@ -75,3 +75,7 @@ R03 éles 4.0.2: 5 PASS, 1 PARTIAL, a feloldott angol helynév megismétlése mi
 A 4.0.3 R04–R06 élő 21/21 PASS. R07: a létrehozó tool helyszín mezője hiányzott, a kapcsolt utazás konkrét naptárazonosítót követelt és a hiányzó helyszín nem jutott célzott pontosításig. Helyszín továbbítása és ellenőrzése, célzott read-only naptári keresés, változatlan engedélykör és jóváhagyás. Éles R07 újrateszt és szemantikai/latency regresszió nyitott. Ne jelöld PASS-nak. Az éles 4.0.3 mentőága: stable-4.0.3-before-4.0.4.
 
 4.0.4 kiadási CI 48750767931, 703/703 Python, JS, Docker/import PASS; main kiadási commit fbc4939c8ac60b93c3cf2e7f76678b28ecb7604a. Következő: R07 újrateszt az éles rendszeren; ne feltételezd a helyszín vagy az automatikus naptárválasztás élő sikerét előzetesen.
+
+## 4.0.5 — R09 helyzet és routing
+
+A szóköz nélküli emlékeztetőparancs célzott normalizálása mellett a naptárlétrehozás guardja is vizsgálja az eredeti utterance-t. Új utazás: alapértelmezett origin a konfigurált címzett, explicit fix origin megőrzése; HA lokális koordinátafeloldás, frissesség 60 perc, ismert pontosság 500 m, frissen igazolt home esetén konfigurált zóna; más személy tilos, nincs away home fallback. Hat órán belül egy foreground Waze-előbecslés a jóváhagyás előtt, irreális idő esetén figyelmeztetés, külön igen, később újraolvasott helyzet. Régi feladatokat nem migrálunk. Mérendő az új Waze-hívás latenciája; nem állítunk változatlan válaszidőt vagy garantált GPS-frissességet. Élő R09 és határesetek még nyitottak. Mentőág stable-4.0.4-before-4.0.5.

@@ -72,3 +72,7 @@ R06 tulajdonosi élő teszt: 8/8 PASS, függő emlékeztető és tartós emlék 
 R08 4.0.4 tulajdonosi élő teszt: 5/5 PASS, explicit telefon-only felülbírálja a kombinált alapbeállítást. S-07 távollét és foglalt/offline végpont továbbra is nyitott. R04–R06 és R08 összesen 26/26 tételes PASS két futási verzión; R07 külön tulajdonosi PASS, tételes jegyzőkönyv nélkül.
 
 R09 4.0.4 blokkolt: szóhatár miatt téves naptári írás, valamint home origin alapértelmezés a távol lévő címzett dinamikus helyzete helyett. Kód alapján reprodukálható routing/tervezési hiányosság; konkrét Waze hívás nem igazolt. Javítási terv és célzott regresszió szükséges; programkód még változatlan.
+
+## 4.0.5 — R09 javítási jelölt
+
+A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készültek. Címzetthez kötött origin, újraolvasott pozíció, hibás/stale GPS, explicit fix override, téves naptári írás tiltása, Waze-előbecslés és irreális érkezés. A hat órán belüli út előzetes Waze-hívása szándékos funkcionális többlet; páros végponti latency mérés és tényleges HA GPS/voice ellenőrzés még nyitott.

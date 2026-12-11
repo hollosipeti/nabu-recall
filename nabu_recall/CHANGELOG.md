@@ -1,3 +1,11 @@
+## 4.0.5 — Dinamikus címzettpozíció és Waze-előbecslés
+
+- R09 reprodukció: egybeírt emlékeztető-felszólítás elvesztette a proaktív routingot; független naptárírási guard és a hiányzó szóköz célzott normalizálása. Nem általános helyesírás-javító.
+- Új utazási feladat alapértelmezett origin a kiválasztott konfigurált person entitás; explicit fix indulási hely megtartható. Másik személy vagy tetszőleges device_tracker nem választható. A koordinátát a HA helyben olvassa ki minden új Waze-hívásnál; nem kerül a promptba, a feladatba vagy a Recall naplóba. Korábbi feladatok explicit originje változatlan.
+- Érvényes koordináta és legfeljebb 60 perces HA jelentési időbélyeg szükséges; ha ismert, a GPS-pontosság legfeljebb 500 méter. Ezek konzervatív kezdeti küszöbök, nem garantált új GPS-fix. Frissen igazolt home állapot koordináta nélkül a konfigurált home zónából oldható fel; távol/unknown esetén nincs home fallback. Közeli kérésnél hiányzó helyadat esetén pontosítás, Waze-kiesésnél nincs mentés. A későbbi ütemezett ellenőrzések újraolvassák az aktuális pozíciót és hibánál nem becsülnek találomra.
+- A következő hat órán belüli élő utazási javaslat egyszeri, legfeljebb 20 s Waze-előbecslést kér; nem módosítja a megadott érkezési határidőt, tényleges becsléssel figyelmeztet, ha az azonnali indulás sem elég. Készülődési és érkezési tartalék megmarad, mentéshez külön igen szükséges. Távoli utaknál a szokásos későbbi számítás; nincs új folyamatos polling. A kézbesítés friss becslésből számol.
+- R09 éles újrateszt, helyadatforrás-kompatibilitás és páros válaszidőmérés szükséges. APP adatbázis, slug, titkosítás, Lovelace JavaScript, csatornapolicy változatlan. Mentőág: stable-4.0.4-before-4.0.5.
+
 ## 4.0.4 — Naptári helyszín és kapcsolt Waze-emlékeztető
 
 - R07 élő próba: a naptáresemény létrehozó tool nem támogatott helyszínt; a kapcsolt utazás feleslegesen konkrét naptárat kért. Az előző teljes kérés újraírása nem oldotta meg. A pontos okot a konkrét tool trace nélkül nem állítjuk minden egyes sikertelen körre.

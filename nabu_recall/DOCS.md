@@ -1,4 +1,4 @@
-# Nabu Recall 4.0.4 — APP
+# Nabu Recall 4.0.5 — APP
 
 Az R02 listázási javítás és hangos nyugtázási diagnosztika a stabil main kiadásban. A nyugtázási hiba oka és a javított AI-bemondás még élő ellenőrzést igényel.
 
@@ -25,10 +25,10 @@ A HA konfigurációban külön engedélyezhető proaktív működés, kézbesít
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## Stabil 4.0.4 frissítése
+## 4.0.5 frissítése
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
-2. A meglévő stabil APP-ot frissítsd 4.0.4-re. Ha nem látszik az új verzió, `ha store reload`.
+2. A meglévő stabil APP-ot frissítsd 4.0.5-re. Ha nem látszik az új verzió, `ha store reload`.
 3. A HA terminálban telepítsd az integrációt:
 
 ```sh
@@ -59,3 +59,7 @@ A 4.0.3 a jóváhagyás és kézbesítés szövegét rövidíti. A jóváhagyás
 ## 4.0.4 — Naptári helyszín
 
 A naptár létrehozó tool opcionális helyszínt továbbít és visszaellenőriz. Megnevezés nélkül a beállított alapértelmezett naptár az írási cél. Kapcsolt utazás csak engedélyezett, Assist számára elérhető naptárból olvasható, egyedi cím és nap alapján. Hiányzó helyszín esetén célhely pontosítás; a külön jóváhagyás változatlan. Élő R07 még nyitott. Visszaállítás: stable-4.0.3-before-4.0.4, előzetes APP-mentés.
+
+## 4.0.5 — Dinamikus utazási kiindulópont
+
+Új utazásnál a konfigurált címzett person entitása az alapértelmezés, nem az otthoni zóna. A HA helyjelentését használja, a nyers koordináta nem kerül a feladatba. Explicit indulási hely felülbírál. A 60 perces frissességi és ismert 500 m GPS-pontossági küszöb kezdeti policy; hiányos adatnál nincs csendes home fallback. Hat órán belüli élő kérésnél egy előzetes Waze-lekérdezés és külön jóváhagyás, nem tartható érkezés esetén figyelmeztetés. Az APP adatbázisa változatlan; régi fix feladatok nem migrálódnak. R09 élő újrateszt szükséges. Visszaállítás: stable-4.0.4-before-4.0.5, előzetes APP-mentés.

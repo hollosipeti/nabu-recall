@@ -63,3 +63,7 @@ A meglévő éles APP és integráció helyben frissíthető a main telepítőve
 ## 4.0.4 — R07 helyszín és naptárfeloldás
 
 Frissítés a meglévő stabil APP és integráció helyben frissítésével, előzetes HA/APP-mentés után. Nincs adatbázis- vagy proaktív tárolómigráció. A Lovelace erőforrás változatlan kódú. Visszaállítás: stable-4.0.3-before-4.0.4, előzetes APP-mentés. R07 célzott élő újrateszt: docs/LIVE_TEST_HU.md. A konfigurált alapértelmezett naptár legyen a proaktív engedélyezett és Assist-exposed naptárak között, ha annak eseményeihez indulási emlékeztetőt kérsz.
+
+## 4.0.5 — R09 dinamikus címzettpozíció
+
+A futási változás a HA-integrációban van; az APP verziót szinkronizáljuk, nincs adatbázis- vagy tárolómigráció. A jelölt ág release-4.0.5, előző mentőág stable-4.0.4-before-4.0.5. Régi fix feladatokat nem módosítunk automatikusan. Éles R09 újrateszt szükséges, költség/latency mérés nyitott; új Waze-előbecslés csak a hat órán belüli élő utazási kéréshez. A helyadat és küszöb értelmezése a changelogban.
