@@ -90,3 +90,5 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 4.0.5 R14: 6/6 tulajdonosi PASS: sikeres mentés és telefon, foglalt elsődleges végpont bemondását nem szakítja meg, nincs másodlagos fallback, nincs későbbi ismétlés, helyes előzmény. Távolléti kézbesítés külön nyitott. R08/R10/R13/R14 összesen 24/24 tételes PASS, nem teljes S-07 lezárás. Nincs futási kódváltozás.
 
 4.0.5 R15: 7/7 tulajdonosi PASS: ideiglenesen tiltott hangos időszakban mentés, telefon, nincs bemondás egyik asszisztensen sem; normál Assist és natív időzítő működik, APP előzmény helyes. Valódi éjszakai határidők, DST és független natív tűzjelzés külön nyitott. R08/R10/R13/R14/R15 összesen 31/31 tételes PASS; nem teljes S-07/S-08 lezárás. Nincs futási kódváltozás.
+
+4.0.5 R16 blokkolt: Blokkolt a javaslati szakaszban: egyértelmű „öt perc múlva” kérésre az upstream operation=clarify, missing=time hívást adott, a ReminderTool ezt ellenőrzés nélkül elfogadta. Helyi idő szerepel a tool promptban; GetDateTime nem része az izolált eszközkörnek. Nem történt mentés; stale konfiguráció jóváhagyása nem tesztelt. Javítási terv egyeztetendő; a meglévő R15 7/7 PASS változatlan.

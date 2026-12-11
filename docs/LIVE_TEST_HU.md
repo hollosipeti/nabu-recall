@@ -201,3 +201,8 @@ R08, R10, R13, R14 együtt 24/24 tételes PASS két futási verzión. Következ�
 
 7/7 tulajdonosi PASS: ideiglenesen tiltott hangos időszakban mentés, telefon, nincs bemondás egyik asszisztensen sem; normál Assist és natív időzítő működik, APP előzmény helyes. Valódi éjszakai határidők, DST és független natív tűzjelzés külön nyitott.
 R08/R10/R13/R14/R15 összesen 31/31 tételes PASS két futási verzión. Az eredeti 08:00–22:00 időszak visszaállítása kérve, még nem igazolt. A tűzjelzési automatizációt nem módosítjuk. Következő: S-09 konfigurációs biztonság.
+
+## 4.0.5 — R16 blokkolt (2026-12-11)
+
+Blokkolt a javaslati szakaszban: egyértelmű „öt perc múlva” kérésre az upstream operation=clarify, missing=time hívást adott, a ReminderTool ezt ellenőrzés nélkül elfogadta. Helyi idő szerepel a tool promptban; GetDateTime nem része az izolált eszközkörnek. Nem történt mentés; stale konfiguráció jóváhagyása nem tesztelt.
+A tool prompt aktuális helyi időt tartalmaz. A kérés 10:24:14 UTC, a várt idő +5 perc (11:29:14 CET). A trace nem igazolja a modell tévedésének belső okát. Javasolt célzott determinisztikus relatív időfeloldás és a már ismert időpont megőrzése pontosítások között; nem általános nyelvi parser. Futási kód még változatlan.
