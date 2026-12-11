@@ -229,3 +229,8 @@ R17.1 APP update és warning megszűnése PASS; R17.2 emlékek/feladatok PASS; R
 
 6/6 tulajdonosi PASS: tömör jóváhagyási javaslat, telefonos értesítés, konyhai hangasszisztens, nem tartható határidő figyelmeztetése a kézbesítés elején, természetes rövid szöveg, helyes előzmény és nincs duplikáció. R17.6 jóváhagyott másfél órás feladat kézbesítése függőben; R09 távolléti kézbesítés és páros teljesítménymérés nyitott.
 R17.6 állapotpontosítás: a tulajdonos közlése szerint jóváhagyott, még esedékességre/kézbesítésre vár. R17 és R18 együtt 14 PASS, 0 FAIL, 1 függőben. Nem teljes regresszió, nincs futási kódváltozás.
+
+## 4.0.7 — R19 távolléti kézbesítés
+
+6 PASS, 0 FAIL, 1 nem tesztelt (R19.2). Tulajdonosi PASS: címzett, jóváhagyás/mentés, telefonos kézbesítés távol levő címzettnek, egyik otthoni hangasszisztens sem szól, helyes telefonos előzmény, nincs duplikáció. R09 távolléti kézbesítés lezárható; GPS origin és Waze-menetidő ellenőrzése külön nyitott. R17.6 kézbesítése továbbra is függőben.
+R19.1, R19.3–R19.7 PASS; R19.2 NEM TESZTELT. R17–R19 összesen 20 PASS, 0 FAIL, 2 nyitott. Tényleges Waze origin service trace és menetidő külön igazolandó; nem feltételezünk GPS-validációt a kézbesítés sikeréből. Következő: S-06 naptári eseményváltozás; R17.6-ot nem módosítjuk.
