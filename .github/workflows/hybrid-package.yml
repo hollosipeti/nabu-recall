@@ -1,0 +1,105 @@
+name: Native FP32 APP packaging (dev only)
+on:
+  push:
+    branches:
+      - dev-4.1.0-hybrid-search
+    paths:
+      - 'qa/Dockerfile.fp32'
+      - 'qa/hybrid_package_smoke.py'
+      - '.github/workflows/hybrid-package.yml'
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export pinned model once for both architectures
+        run: |
+          python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install sentence-transformers==5.1.2 onnx==1.19.1 onnxruntime==1.23.2
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("intfloat/multilingual-e5-small",
+                            revision="fd1525a9fd15316a2d503bf26ab031a61d056e98",
+                            local_dir="e5-model",
+                            allow_patterns=["*.json","model.safetensors","sentencepiece.bpe.model","1_Pooling/config.json"])
+          PY
+          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python qa/hybrid_search_onnx.py export e5-model e5-onnx
+          mkdir package-model
+          cp e5-onnx/model.fp32.onnx e5-onnx/tokenizer.json e5-onnx/encoder.json package-model/
+          cd package-model
+          sha256sum model.fp32.onnx tokenizer.json encoder.json > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pinned-fp32-model
+          path: package-model/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+  native:
+    needs: export
+    name: FP32 native package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            platform: linux/amd64
+            machine: x86_64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-fp32-model
+          path: .qa-model
+      - name: Check native architecture and model integrity
+        run: |
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          cd .qa-model
+          sha256sum -c SHA256SUMS
+      - name: Probe official Alpine base wheel availability
+        run: |
+          # Installation failure is reported, not misrepresented as inference failure.
+          docker run --rm --entrypoint sh ghcr.io/home-assistant/base:3.22 -c 'apk add --no-cache python3 py3-pip && python3 -m venv /tmp/probe && /tmp/probe/bin/pip download --only-binary=:all: --no-deps onnxruntime==1.23.2 -d /tmp/wheels' && echo ALPINE_WHEEL_AVAILABLE || echo ALPINE_PROBE_FAILED
+      - name: Build glibc APP candidate with offline model
+        run: |
+          docker buildx build --load --platform "${{ matrix.platform }}" -f qa/Dockerfile.fp32 -t recall-fp32-qa:local .
+          docker image inspect recall-fp32-qa:local --format '{{.Size}}'
+          test "$(docker run --rm --entrypoint uname recall-fp32-qa:local -m)" = "${{ matrix.machine }}"
+      - name: Verify actual APP and hybrid retrieval without external network
+        run: |
+          docker run --rm --network none --tmpfs /data:rw,mode=0700 --entrypoint /venv/bin/python recall-fp32-qa:local /qa/hybrid_package_smoke.py
+      - name: Verify native model quality K40 and K80
+        run: |
+          mkdir -p "$RUNNER_TEMP/package-report"
+          docker run --rm --network none -v "$RUNNER_TEMP/package-report:/report" --entrypoint /venv/bin/python recall-fp32-qa:local /qa/hybrid_search_runner.py --execute --backend onnx-fp32 --model-path /opt/e5 --limit 20 --repeats 1 --output /report/native.json
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads((Path(os.environ["RUNNER_TEMP"])/"package-report/native.json").read_text())
+          print("PACKAGE_QUALITY",json.dumps({k:v for k,v in r.items() if k!="rows"},ensure_ascii=False))
+          assert r["cases"]==300 and r["wide_hybrid"]["40"]["complete"]==300
+          assert r["wide_hybrid"]["80"]["complete"]==300
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-fp32-${{ matrix.arch }}
+          path: ${{ runner.temp }}/package-report/native.json
+          retention-days: 7

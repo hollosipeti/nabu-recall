@@ -1,0 +1,18 @@
+# Dev-only candidate; not the Supervisor-distributed APP Dockerfile.
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends jq libgomp1 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m venv /venv
+COPY nabu_recall/requirements.txt /tmp/requirements.txt
+RUN /venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt \
+    && /venv/bin/pip install --no-cache-dir --only-binary=:all: \
+        onnxruntime==1.23.2 tokenizers==0.22.2 numpy==2.2.6
+COPY nabu_recall/*.py /app/
+COPY nabu_recall/run.sh /run.sh
+COPY qa/*.py /qa/
+COPY .qa-model/ /opt/e5/
+RUN chmod +x /run.sh && cd /opt/e5 && sha256sum -c SHA256SUMS
+ENV PYTHONPATH=/app HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false
+WORKDIR /app
+CMD ["/run.sh"]
