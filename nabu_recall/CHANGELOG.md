@@ -1,3 +1,10 @@
+## 4.0.7 — Rövid, figyelmeztetés-központú utazási kommunikáció és APP build
+
+- Nem tartható érkezésnél a figyelmeztetés a javaslat és a kézbesítés elején hangzik el. A kért idő, legkorábbi érkezés, tényleges Waze-menetidő, konkrét cél és explicit indulási hely megmarad. Közeli útnál van becslés; későbbi útnál nem állítunk nem ellenőrzött menetidőt vagy garantált érkezést.
+- Alapértelmezett készülődési és érkezési tartalék, GPS-mód, kézbesítési csatorna nem része a normál bemondásnak. Explicit csatorna, per-trip tartalék (nulla is), naptári esemény, egyedi üzenet, eltérő dátum és konkrét kiindulópont továbbra is szerepelnek. Külön jóváhagyás és feladatadatok változatlanok.
+- APP: elavult build.yaml eltávolítása, közvetlen ghcr.io/home-assistant/base:3.22 FROM. A korábbi Alpine 3.21 már nem támogatott HA alap; 3.22 a legközelebbi támogatott verzió. CI külön natív amd64 és arm64 buildet, architektúra-ellenőrzést és szerverimportot végez. APP slug, adatok és függőségi specifikáció változatlanok.
+- Mentőág stable-4.0.6-before-4.0.7. Élő Supervisor-frissítés, R17 relatív idő és rövid utazási szöveg, tényleges válaszidőmérés szükséges.
+
 ## 4.0.6 — Relatív időfeloldás és utazási szöveg
 
 - R16 intermittáló hiba: egyértelmű relatív idő (pl. öt perc múlva, negyedóra, fél óra, másfél óra) helyi UTC időszámítással, a kéréshez kötve. A már feloldott időpont pontosításokon át megmarad. Szűk nyelvtani határok: többértelmű, összetett, feltételes, idézett vagy üzenettartalomban álló időt nem írunk felül automatikusan. Utazásnál csak egyértelmű érkezési határidő, nem indulási idő.

@@ -1,4 +1,4 @@
-# Nabu Recall 4.0.6 — APP
+# Nabu Recall 4.0.7 — APP
 
 Az R02 listázási javítás és hangos nyugtázási diagnosztika a stabil main kiadásban. A nyugtázási hiba oka és a javított AI-bemondás még élő ellenőrzést igényel.
 
@@ -25,10 +25,10 @@ A HA konfigurációban külön engedélyezhető proaktív működés, kézbesít
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## 4.0.6 frissítése
+## 4.0.7 frissítése
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
-2. A meglévő stabil APP-ot frissítsd 4.0.6-re. Ha nem látszik az új verzió, `ha store reload`.
+2. A meglévő stabil APP-ot frissítsd 4.0.7-re. Ha nem látszik az új verzió, `ha store reload`.
 3. A HA terminálban telepítsd az integrációt:
 
 ```sh
@@ -67,3 +67,7 @@ A naptár létrehozó tool opcionális helyszínt továbbít és visszaellenőri
 ## 4.0.6 — Relatív időpont és rövidebb utazási szöveg
 
 Egyértelmű relatív időpontot a HA-integráció számol a kéréskor; az ismert idő pontosítások között megmarad. Többértelmű időnél marad az AI/pontosítás. Utazásnál az érkezési határidő, Waze-becslés és külön jóváhagyás megmarad. Nincs adatbázis-migráció. Mentőág stable-4.0.5-before-4.0.6; élő teszt szükséges.
+
+## 4.0.7 — Rövid utazási bemondás és APP csomagolás
+
+Nem tartható érkezés esetén először figyelmeztetünk; a tényleges Waze-adatok és külön jóváhagyás megmaradnak. Alapértelmezett műszaki beállítások nem hangzanak el; explicit eltérés igen. A build.yaml megszűnik, hivatalos többarchitektúrás HA base:3.22 Dockerfile-ban. Nincs tárolómigráció vagy új APP slug. Mentőág stable-4.0.6-before-4.0.7. Éles Supervisor- és hangpróba szükséges.

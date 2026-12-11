@@ -100,3 +100,7 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 A R16 intermittáló time-clarify reprodukciójára célzott regressziós eset; UTC időszámítás DST átlépéskor, magyar szavak és számok, többértelmű határesetek, modellidő felülbírálásának megakadályozása, arrival_at és at elkülönítése, draft megőrzése, kommunikációs címke- és dátumteszt. Éles R17 és páros válaszidő/token mérés nyitott. Nem módosítjuk a kézbesítési policy-t vagy az APP tárolást.
 
 4.0.6 kiadási CI 48765067757, commit d0535c3050f30b61a3a921c1f90e57cbaf89ac66: 725/725 Python, JS, HAOS Docker és ADDON_IMPORT_OK PASS. Az első jelölt CI-ben egy AST tesztbefoglalóból hiányzó import miatt egy hiba volt; javítva, teljes CI újrafuttatva. Main közzétéve. R17 élő próba, természetes nyelvi határesetek és páros válaszidőmérés nyitott.
+
+## 4.0.7 jelölt
+
+Tartalmi regressziók: warning-first, alapértelmezett technikai részletek kihagyása, explicit eltérések és tényleges route-adatok megőrzése, közeli és távoli út, másnapi érkezés, külön jóváhagyás. Dockerfile multi-arch base:3.22, build.yaml nincs; CI natív amd64/aarch64 build, szerverimport és architektúra ellenőrzés. Élő R17, Supervisor update és páros latency mérés nyitott. Forrás: https://github.com/home-assistant/docker-base (támogatott Alpine verziók, többarchitektúrás image-ek).

@@ -71,3 +71,7 @@ A futási változás a HA-integrációban van; az APP verziót szinkronizáljuk,
 ## 4.0.6 — relatív idő és utazási kommunikáció
 
 Futási változás a HA-integrációban, APP verzió szinkronizálva. Mentőág stable-4.0.5-before-4.0.6, jelölt release-4.0.6. Nincs tárolómigráció vagy új kötelező AI-hívás; szűk parser csak a ténylegesen egyértelmű relatív időt oldja fel. Külön jóváhagyás és kézbesítés változatlan. Éles R17 szükséges.
+
+## 4.0.7 — rövid bemondás és APP build
+
+Warning-first javaslat és kézbesítés, alapértelmezett műszaki beállítások elhagyása, explicit eltérések és külön jóváhagyás változatlanok. APP build.yaml törlés, hivatalos multi-arch HA base:3.22. CI mindkét platformon, éles frissítés és R17 nyitott. Mentőág stable-4.0.6-before-4.0.7; jelölt release-4.0.7. DB/slug/függőségi specifikáció változatlan.
