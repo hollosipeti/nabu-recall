@@ -191,3 +191,8 @@ R11 javaslati szakasz sikeres a bemásolt válasz alapján: explicit fix origin,
 
 5/5 tulajdonosi PASS: mentés, telefonos kézbesítés, offline elsődleges végpont mellett nincs másodlagos bemondás, nincs ismétlés, nincs hamis hangos kézbesítési siker. Foglalt végpont és távollét külön nyitott.
 R12 éles GPS-határeset elhalasztva; következő R14 foglalt végpont. Az offline végpont tesztje nem igazolja a foglalt állapotot.
+
+## 4.0.5 — R14 foglalt elsődleges hangasszisztens
+
+6/6 tulajdonosi PASS: sikeres mentés és telefon, foglalt elsődleges végpont bemondását nem szakítja meg, nincs másodlagos fallback, nincs későbbi ismétlés, helyes előzmény. Távolléti kézbesítés külön nyitott.
+R08, R10, R13, R14 együtt 24/24 tételes PASS két futási verzión. Következő: S-08 hangkorlátozás, kézi Assist és független natív tűzjelzés külön, biztonságos próbákban. Nincs valódi tűzjelzés letiltása.

@@ -86,3 +86,5 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 4.0.5 — R11 javaslati szakasz sikeres a bemásolt válasz alapján: explicit fix origin, Waze 119 perc, irreális határidő és külön jóváhagyás. Tényleges origin service trace nem igazolt; célhelynév stilisztikai ismétlése nyitott. Mentés/kézbesítés nem cél, elutasítás visszajelzése még nincs.
 
 4.0.5 R13: 5/5 tulajdonosi PASS: mentés, telefonos kézbesítés, offline elsődleges végpont mellett nincs másodlagos bemondás, nincs ismétlés, nincs hamis hangos kézbesítési siker. Foglalt végpont és távollét külön nyitott. R12 éles próba halasztva. Nincs futási kódváltozás.
+
+4.0.5 R14: 6/6 tulajdonosi PASS: sikeres mentés és telefon, foglalt elsődleges végpont bemondását nem szakítja meg, nincs másodlagos fallback, nincs későbbi ismétlés, helyes előzmény. Távolléti kézbesítés külön nyitott. R08/R10/R13/R14 összesen 24/24 tételes PASS, nem teljes S-07 lezárás. Nincs futási kódváltozás.
