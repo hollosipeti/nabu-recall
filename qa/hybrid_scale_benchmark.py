@@ -14,6 +14,7 @@ from encoder_arbiter import EncoderArbiter
 from hybrid_fixture import DOCUMENTS, CASES
 from hybrid_retrieval import Retrieval
 from hybrid_search import Document
+from hybrid_search_vectorized import VectorizedHybridIndex
 from hybrid_search_onnx import local_onnx_encoder
 from store import Store
 
@@ -125,7 +126,8 @@ async def run(model_path, sizes):
                     insert(store,docs[previous:],int(time.time()))
                     indexing=await populate(cache,arbiter)
                     previous=size
-                    retrieval=Retrieval(cache,arbiter,legacy,timeout=10)
+                    retrieval=Retrieval(cache,arbiter,legacy,timeout=10,index_factory=VectorizedHybridIndex)
+                    reference=Retrieval(cache,arbiter,legacy,timeout=10)
                     query=CASES[0][1]
                     # Cold index includes actual SQLCipher snapshot and feature
                     # preparation. Separate model loading and embedding backfill.
@@ -135,6 +137,10 @@ async def run(model_path, sizes):
                     if cold.path!="hybrid":
                         raise RuntimeError("Cold retrieval failed: "+cold.reason)
                     times=[]
+                    reference_times=[]
+                    rank_drift=[]
+                    regressions=[]
+                    reference_missing=[]
                     missing=[]
                     paths=Counter()
                     for i,(_,query,mem,turns) in enumerate(CASES,1):
@@ -142,8 +148,35 @@ async def run(model_path, sizes):
                         result=await retrieval.retrieve(query,eligible=True)
                         times.append(elapsed(start))
                         paths[result.path+":"+result.reason]+=1
-                        if not includes(result,mem,turns):
+                        start=time.perf_counter()
+                        original_result=await reference.retrieve(query,eligible=True)
+                        reference_times.append(elapsed(start))
+                        original_ok=includes(original_result,mem,turns)
+                        candidate_ok=includes(result,mem,turns)
+                        if not original_ok:
+                            reference_missing.append(i)
+                        if original_ok and not candidate_ok:
+                            regressions.append(i)
+                        if (original_result.path!=result.path or
+                            [r["id"] for r in original_result.memories]!=[r["id"] for r in result.memories] or
+                            [r["id"] for r in original_result.turns]!=[r["id"] for r in result.turns]):
+                            rank_drift.append(i)
+                        if not candidate_ok:
                             missing.append(i)
+                    wider={}
+                    for k in (80,160):
+                        retrieval.limit=k
+                        wide_times=[]
+                        wide_missing=[]
+                        for i,(_,query,mem,turns) in enumerate(CASES,1):
+                            start=time.perf_counter()
+                            result=await retrieval.retrieve(query,eligible=True)
+                            wide_times.append(elapsed(start))
+                            if not includes(result,mem,turns):
+                                wide_missing.append(i)
+                        wider[str(k)]={"complete":len(CASES)-len(wide_missing),
+                                       "missing_cases":wide_missing,"warm":stats(wide_times)}
+                    retrieval.limit=40
                     # Compare the real 250ms experimental budget on a warm index.
                     retrieval.timeout=.25
                     deadline_paths=Counter()
@@ -188,6 +221,8 @@ async def run(model_path, sizes):
                     report={"documents":size,"cases":len(CASES),"indexing":indexing,
                             "cold_ms":round(cold_ms,3),"warm":stats(times),
                             "complete":len(CASES)-len(missing),"missing_cases":missing,
+                            "reference":{"warm":stats(reference_times),"missing_cases":reference_missing},
+                            "rank_drift":rank_drift,"regressions":regressions,"wider":wider,
                             "paths":dict(paths),"deadline_250ms":{"paths":dict(deadline_paths),"latency":stats(deadline_times)},
                             "parallel":parallel,"metadata_rebuild_ms":round(metadata_ms,3),
                             "repair":repair,"checks":checks,"event_loop_lag":stats(heartbeat),
@@ -214,7 +249,7 @@ def main():
     report=asyncio.run(run(args.model_path,args.sizes))
     Path(args.output).write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
     # Keep the original quality gate visible: no silent widening or discarded cases.
-    return int(any(r["missing_cases"] or not all(r["checks"].values())
+    return int(any(r["missing_cases"] or r["rank_drift"] or r["regressions"] or not all(r["checks"].values())
                    or any(p["complete"]!=p["width"] for p in r["parallel"])
                    for r in report["reports"]))
 

@@ -90,6 +90,12 @@ class HybridIndex:
             raise ValueError("Invalid query embedding count")
         return self.rank_vector(query,vectors[0],limit=limit)
 
+    def _scores(self, q, tokens, norm, subset, limit):
+        sparse={i: fsum(v*self.lexical[i].get(k,0) for k,v in tokens.items())/(norm*self.lexical_norm[i])
+                if norm and self.lexical_norm[i] else 0.0 for i in subset}
+        dense={i:cosine(q,self.vectors[i]) for i in subset}
+        return sparse,dense
+
     def rank_vector(self, query, vector, *, limit=20):
         if not isinstance(query,str) or not query.strip() or len(query)>4000 or not 1<=limit<=160:
             raise ValueError("Invalid query or limit")
@@ -101,9 +107,7 @@ class HybridIndex:
         results={}
         for kind in ("memory","turn"):
             subset=[i for i,d in enumerate(self.documents) if d.kind==kind]
-            sparse={i: fsum(v*self.lexical[i].get(k,0) for k,v in tokens.items())/(norm*self.lexical_norm[i])
-                    if norm and self.lexical_norm[i] else 0.0 for i in subset}
-            dense={i:cosine(q,self.vectors[i]) for i in subset}
+            sparse,dense=self._scores(q,tokens,norm,subset,limit)
             lex=sorted((i for i in subset if sparse[i]>0),key=lambda i:(-sparse[i],self.documents[i].id))
             sem=sorted(subset,key=lambda i:(-dense[i],self.documents[i].id))
             # RRF combines ranks, not incomparable lexical and embedding scores.

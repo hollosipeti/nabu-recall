@@ -9,6 +9,7 @@ on:
       - 'qa/hybrid_retrieval.py'
       - 'qa/embedding_cache.py'
       - 'qa/hybrid_search.py'
+      - 'qa/hybrid_search_vectorized.py'
 permissions:
   contents: read
 jobs:
@@ -18,6 +19,7 @@ jobs:
     env:
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
       TOKENIZERS_PARALLELISM: 'false'
       PYTHONPATH: nabu_recall
     steps:

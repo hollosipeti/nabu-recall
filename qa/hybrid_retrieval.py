@@ -22,7 +22,7 @@ class Candidates:
 
 class Retrieval:
     def __init__(self, cache, arbiter, legacy, *, limit=40, timeout=0.25,
-                 max_sources=10000):
+                 max_sources=10000, index_factory=HybridIndex):
         if type(limit) is not int or not 1 <= limit <= 160:
             raise ValueError("Invalid candidate limit")
         if not 0 < timeout <= 10:
@@ -35,6 +35,7 @@ class Retrieval:
         self.limit = limit
         self.timeout = timeout
         self.max_sources = max_sources
+        self.index_factory = index_factory
         self._prepared = None
         self._prepare_lock = asyncio.Lock()
 
@@ -42,7 +43,7 @@ class Retrieval:
         # Pure CPU work over copies; never access SQLCipher in a worker thread.
         docs = [Document(snap.kind,snap.id,snap.text)
                 for snap,_,_ in snapshot.values()]
-        return HybridIndex(docs,precomputed={key:value[2]
+        return self.index_factory(docs,precomputed={key:value[2]
                                               for key,value in snapshot.items()})
 
     def _valid(self, prepared):
