@@ -80,3 +80,5 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 4.0.5 kiadási CI 48755900904, commit bddd179e6edac01cc7ac86a1dc4c423fb17ab215: 713/713 Python, JS, HAOS Docker és ADDON_IMPORT_OK, sikeres. Main közzétéve. Élő R09, tényleges GPS-frissesség és páros válaszidőmérés nyitott.
 
 4.0.5 R09 javaslati szakasz: tulajdonosi sikeres visszajelzés, helyes routing, dinamikus kiindulópont közlése, 157 perc Waze-becslés és irreális határidő figyelmeztetés, külön jóváhagyás. Nem történt jóváhagyás; mentés és kézbesítés nem tesztelt. Tényleges Waze-hívás origin és naptári readback külön igazolandó. Nem teljes R09 PASS.
+
+4.0.5 R10 tulajdonosi élő teszt: 8/8 PASS, otthoni dinamikus origin, Waze-előbecslés, irreális határidő, mentés, telefon és elsődleges hang, duplikációmentesség, előzmény. Nem teljes regresszió; R09 távolléti kézbesítés, fix origin és GPS-határesetek nyitottak.
