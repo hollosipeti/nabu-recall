@@ -1,0 +1,202 @@
+"""Dev-only persistent vector cache over the existing keyed Store connection.
+
+Not imported by APP. Use only a temporary synthetic Store in tests.
+No inference, external calls, plaintext sidecar or modification of source rows.
+"""
+from dataclasses import dataclass
+import hashlib
+import json
+import math
+import struct
+import time
+
+from store import RETENTION_DAYS
+
+TABLE = "experimental_embedding_cache_v1"
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    kind: str
+    id: int
+    text: str
+    digest: str
+
+
+def _snapshot(kind, row):
+    parts = [row["fact"]] if kind == "memory" else [row["user_text"], row["assistant_text"]]
+    digest = hashlib.sha256(json.dumps(parts, ensure_ascii=False,
+                                      separators=(",", ":")).encode("utf-8")).hexdigest()
+    text = parts[0] if kind == "memory" else "Felhasználó: " + parts[0] + " Asszisztens: " + parts[1]
+    return Snapshot(kind, int(row["id"]), text, digest)
+
+
+class EmbeddingCache:
+    """Single synchronous Store connection; no awaits/threads in transactions.
+
+    model_key must identify the exact model revision, encoder, pooling, tokenizer
+    and preprocessing format. Changing it invalidates coverage, not source data.
+    """
+    def __init__(self, store, model_key, dimension):
+        if not isinstance(model_key, str) or not 1 <= len(model_key) <= 256:
+            raise ValueError("Invalid model identity")
+        if type(dimension) is not int or not 1 <= dimension <= 4096:
+            raise ValueError("Invalid dimension")
+        self.db = store.db
+        self.model_key = model_key
+        self.dimension = dimension
+        if not self.db.execute("PRAGMA cipher_version").fetchone():
+            raise ValueError("SQLCipher required")
+        self._idle()
+        # Insert triggers also invalidate reused IDs / explicit restore.
+        self.db.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS experimental_embedding_cache_v1 (
+                kind TEXT NOT NULL CHECK(kind IN ('memory','turn')),
+                source_id INTEGER NOT NULL,
+                model_key TEXT NOT NULL,
+                dimension INTEGER NOT NULL,
+                digest TEXT NOT NULL,
+                vector BLOB NOT NULL,
+                PRIMARY KEY(kind,source_id)
+            );
+            CREATE TRIGGER IF NOT EXISTS exp_embedding_memory_insert
+            AFTER INSERT ON memories BEGIN
+                DELETE FROM experimental_embedding_cache_v1
+                WHERE kind='memory' AND source_id=NEW.id;
+            END;
+            CREATE TRIGGER IF NOT EXISTS exp_embedding_memory_update
+            AFTER UPDATE OF fact,id ON memories BEGIN
+                DELETE FROM experimental_embedding_cache_v1
+                WHERE kind='memory' AND source_id IN (OLD.id,NEW.id);
+            END;
+            CREATE TRIGGER IF NOT EXISTS exp_embedding_memory_delete
+            AFTER DELETE ON memories BEGIN
+                DELETE FROM experimental_embedding_cache_v1
+                WHERE kind='memory' AND source_id=OLD.id;
+            END;
+            CREATE TRIGGER IF NOT EXISTS exp_embedding_turn_insert
+            AFTER INSERT ON turns BEGIN
+                DELETE FROM experimental_embedding_cache_v1
+                WHERE kind='turn' AND source_id=NEW.id;
+            END;
+            CREATE TRIGGER IF NOT EXISTS exp_embedding_turn_update
+            AFTER UPDATE OF user_text,assistant_text,created,id ON turns BEGIN
+                DELETE FROM experimental_embedding_cache_v1
+                WHERE kind='turn' AND source_id IN (OLD.id,NEW.id);
+            END;
+            CREATE TRIGGER IF NOT EXISTS exp_embedding_turn_delete
+            AFTER DELETE ON turns BEGIN
+                DELETE FROM experimental_embedding_cache_v1
+                WHERE kind='turn' AND source_id=OLD.id;
+            END;
+            COMMIT;
+        """)
+
+    def _idle(self):
+        if self.db.in_transaction:
+            raise RuntimeError("Cache cannot commit a caller's transaction")
+
+    def _cutoff(self, now):
+        return int(time.time() if now is None else now) - RETENTION_DAYS * 86400
+
+    def _sources(self, kind, cutoff, source_id=None):
+        if kind == "memory":
+            sql, params = "SELECT id,fact FROM memories WHERE 1=1", []
+        elif kind == "turn":
+            sql, params = ("SELECT id,user_text,assistant_text FROM turns WHERE created>=?",
+                           [cutoff])
+        else:
+            raise ValueError("Unknown source kind")
+        if source_id is not None:
+            sql += " AND id=?"
+            params.append(source_id)
+        return self.db.execute(sql + " ORDER BY id", params)
+
+    def pending(self, limit=32, now=None):
+        """Bounded backfill batch. The caller encodes outside the DB transaction."""
+        if type(limit) is not int or not 1 <= limit <= 128:
+            raise ValueError("Invalid batch size")
+        self._idle()
+        cutoff = self._cutoff(now)
+        result = []
+        # Query missing or obsolete model/dimension entries, without scanning
+        # and decoding the entire existing embedding table in each batch.
+        for kind, source, fields, condition, params in (
+            ("memory", "memories", "s.id,s.fact", "1=1", []),
+            ("turn", "turns", "s.id,s.user_text,s.assistant_text", "s.created>=?", [cutoff]),
+        ):
+            remaining = limit - len(result)
+            if not remaining:
+                break
+            rows = self.db.execute(
+                f"SELECT {fields} FROM {source} s LEFT JOIN {TABLE} c "
+                "ON c.kind=? AND c.source_id=s.id AND c.model_key=? AND c.dimension=? "
+                f"WHERE {condition} AND c.source_id IS NULL ORDER BY s.id LIMIT ?",
+                (kind, self.model_key, self.dimension, *params, remaining))
+            result.extend(_snapshot(kind, r) for r in rows)
+        return result
+
+    def _encode(self, vector):
+        values = tuple(float(v) for v in vector)
+        if len(values) != self.dimension or not all(math.isfinite(v) for v in values):
+            raise ValueError("Invalid vector")
+        norm = math.sqrt(math.fsum(v*v for v in values))
+        if not math.isfinite(norm) or norm <= 0:
+            raise ValueError("Invalid vector norm")
+        return struct.pack("<" + "f"*self.dimension, *(v/norm for v in values))
+
+    def put(self, snapshot, vector, now=None):
+        """CAS against source contents after inference. False means discard."""
+        if not isinstance(snapshot, Snapshot):
+            raise ValueError("Invalid snapshot")
+        payload = self._encode(vector)
+        self._idle()
+        cutoff = self._cutoff(now)
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            row = self._sources(snapshot.kind, cutoff, snapshot.id).fetchone()
+            if row is None or _snapshot(snapshot.kind, row) != snapshot:
+                return False
+            self.db.execute(
+                f"INSERT OR REPLACE INTO {TABLE}(kind,source_id,model_key,dimension,digest,vector) "
+                "VALUES(?,?,?,?,?,?)",
+                (snapshot.kind, snapshot.id, self.model_key, self.dimension,
+                 snapshot.digest, payload))
+        return True
+
+    def complete_vectors(self, now=None, max_sources=10000):
+        """Consistent full coverage or None. Never use a partial/stale index.
+
+        A future runtime must fallback to legacy on None or exceptions. Source
+        changes after this snapshot still need final validation before selection.
+        """
+        if type(max_sources) is not int or not 1 <= max_sources <= 10000:
+            raise ValueError("Invalid source cap")
+        self._idle()
+        cutoff = self._cutoff(now)
+        result = {}
+        with self.db:
+            self.db.execute("BEGIN")
+            for kind in ("memory", "turn"):
+                for row in self._sources(kind, cutoff):
+                    if len(result) >= max_sources:
+                        return None
+                    snap = _snapshot(kind, row)
+                    cached = self.db.execute(
+                        f"SELECT digest,vector FROM {TABLE} WHERE kind=? AND source_id=? "
+                        "AND model_key=? AND dimension=?",
+                        (kind, snap.id, self.model_key, self.dimension)).fetchone()
+                    if cached is None or cached["digest"] != snap.digest:
+                        return None
+                    blob = cached["vector"]
+                    if not isinstance(blob, bytes) or len(blob) != self.dimension*4:
+                        return None
+                    vector = struct.unpack("<" + "f"*self.dimension, blob)
+                    if not all(math.isfinite(v) for v in vector):
+                        return None
+                    if not math.isclose(math.fsum(v*v for v in vector), 1.0,
+                                        rel_tol=1e-5, abs_tol=1e-5):
+                        return None
+                    result[(kind,snap.id)] = vector
+        return result
