@@ -592,6 +592,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         trigger = self.registry.create.call_args.args[1]
         self.assertEqual(trigger["destination"], "Test station")
         self.assertEqual(trigger["destination_coordinates"], "47.51072,19.05748")
+        self.assertEqual(trigger["origin"], "person.test")
 
     async def test_explicit_coordinates_need_no_web_search(self):
         self.turn.update(travel_requested=True, request_text="Waze, cél: 47.51072, 19.05748")
@@ -730,3 +731,46 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.call(self.calendar_args())).error)
         self.hass.services.async_call.assert_not_awaited()
         self.registry.create.assert_not_awaited()
+
+    async def test_live_near_term_trip_preview_and_missing_gps(self):
+        from datetime import timedelta
+        self.turn.update(travel_requested=True,request_text="EmlékeztesdTesztet, hogy húsz perc múlva érjen a célhoz!")
+        self.entry.options.update(proactive_waze_enabled=True,proactive_delivery_enabled=True,
+                                  proactive_recipients={"person.test":"notify.test"})
+        self.hass.states["notify.test"]=object()
+        self.hass.states["zone.work"]=object()
+        self.hass.services=SimpleNamespace(has_service=Mock(return_value=True),async_call=AsyncMock(return_value={"routes":[{"duration":180}]}))
+        self.hass.config=SimpleNamespace(time_zone="Europe/Budapest")
+        args={"operation":"create","recipient":"person.test","message":"Indulási emlékeztető.",
+              "arrival_at":(datetime.now(timezone.utc)+timedelta(minutes=20)).isoformat(),
+              "destination":"zone.work","origin":"zone.home"}
+        # Stale model default does not replace the recipient origin.
+        result=await self.call(args)
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.turn["missing"],"origin")
+        self.assertNotIn("proposal",self.turn)
+        self.hass.services.async_call.assert_not_awaited()
+        self.registry.create.assert_not_awaited()
+        self.turn.clear()
+        self.turn.update(entry_id="test",operation="create",active=True,travel_requested=True,
+                         request_text="EmlékeztesdTesztet, hogy húsz perc múlva érjen a célhoz!")
+        self.hass.states["person.test"]=SimpleNamespace(state="not_home",last_updated=datetime.now(timezone.utc),
+                                    attributes={"friendly_name":"Test Parent","latitude":47.68,"longitude":16.58})
+        result=await self.call(args)
+        self.assertFalse(result.error,result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        self.assertEqual(self.turn["proposal"]["trigger"]["origin"],"person.test")
+        self.assertTrue(self.turn["proposal"]["travel_preview"]["arrival_unreachable"])
+        self.assertEqual(self.hass.services.async_call.call_args.args[2]["origin"],"47.68,16.58")
+        self.registry.create.assert_not_awaited()
+        self.assertEqual(self.hass.services.async_call.await_count,1)
+
+    async def test_explicit_fixed_home_is_not_replaced(self):
+        self.turn.update(travel_requested=True,request_text="Emlékeztesd, hogy otthonról induljon a Waze szerint!")
+        self.entry.options["proactive_waze_enabled"]=True
+        self.hass.services=SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.states.update({"zone.home":object(),"zone.work":object()})
+        result=await self.call({"operation":"create","recipient":"person.test","message":"Test",
+            "origin":"zone.home","destination":"zone.work","arrival_at":"2099-01-01T10:00:00+00:00"})
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.registry.create.call_args.args[1]["origin"],"zone.home")

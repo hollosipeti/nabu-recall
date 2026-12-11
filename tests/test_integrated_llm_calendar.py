@@ -965,5 +965,21 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.data["location"],args["location"])
             self.assertEqual(self.services.calls,[])
 
+    async def test_reminder_intent_never_creates_calendar_event(self):
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        for request in ("EmlékeztesdTesztet, hogy húsz perc múlva érjen a pályaudvarra!",
+                        "Emlékeztesd Tesztet, hogy húsz perc múlva érjen a pályaudvarra!"):
+            turn=calendar_turn.set({})
+            utterance=calendar_user_text.set(request)
+            try:
+                tool=self.get_tools().tools[1]
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args={"title":"Test","date":"holnap","start_hour":10}),self.ctx)
+                self.assertTrue(result.error,result.data)
+                self.assertIn("emlékeztető kérés",result.data["error"])
+                self.assertEqual(self.services.calls,[])
+            finally:
+                calendar_user_text.reset(utterance)
+                calendar_turn.reset(turn)
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 """Offline tests for the voice-to-travel boundary, using mocked HA services."""
 import importlib
+from datetime import datetime, timedelta, timezone
 import sys
 import unittest
 from pathlib import Path
@@ -24,7 +25,8 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
             "proactive_arrival_buffer": 25, "proactive_preparation": 20,
         })
         self.hass = SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Budapest"),
-            states={"person.test": SimpleNamespace(attributes={"friendly_name": "Test"}),
+            states={"person.test": SimpleNamespace(state="not_home", last_updated=datetime.now(timezone.utc),
+                           attributes={"friendly_name": "Test", "latitude": 47.68, "longitude": 16.58, "gps_accuracy": 15}),
                     "notify.test": object(), "zone.home": SimpleNamespace(attributes={"friendly_name": "Otthon"})},
             services=SimpleNamespace(has_service=Mock(return_value=True), async_call=AsyncMock()))
         self.registry = SimpleNamespace(create=AsyncMock(return_value="task"))
@@ -33,7 +35,7 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_build_and_confirm(self):
         trigger = await trip.build_travel_trigger(self.hass, self.entry, self.values)
-        self.assertEqual(trigger["origin"], "zone.home")
+        self.assertEqual(trigger["origin"], "person.test")
         proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
         self.registry.create.assert_not_awaited()
         self.hass.services.async_call.assert_not_awaited()
@@ -83,10 +85,16 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
             await confirmation.commit(self.hass, self.entry, self.registry, proposal)
         self.registry.create.assert_not_awaited()
 
-    async def test_dynamic_origin_blocked_in_voice(self):
+    async def test_dynamic_origin_allowed_only_for_recipient(self):
         trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values, origin="person.test"))
+        self.assertEqual(confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)["trigger"], trigger)
+        self.entry.options["proactive_recipients"]["person.other"] = ""
         with self.assertRaises(ValueError):
-            confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
+            await trip.build_travel_trigger(self.hass, self.entry, dict(self.values, origin="person.other"))
+        with self.assertRaises(ValueError):
+            confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", dict(trigger, origin="person.other"))
+        with self.assertRaises(ValueError):
+            await trip.build_travel_trigger(self.hass, self.entry, dict(self.values, origin="device_tracker.other"))
 
     async def test_unavailable_waze(self):
         trigger = await trip.build_travel_trigger(self.hass, self.entry, self.values)
@@ -123,7 +131,7 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, "pending")
             self.assertEqual(plan["travel_minutes"], 34)
             self.assertEqual(self.hass.services.async_call.call_args.args[2]["destination"], "47.51072,19.05748")
-            self.assertEqual(self.hass.services.async_call.call_args.args[2]["origin"], "zone.home")
+            self.assertEqual(self.hass.services.async_call.call_args.args[2]["origin"], "47.68,16.58")
         self.assertEqual(self.hass.services.async_call.await_count, 2)
         proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
         self.assertIn("Station, Test city", confirmation.describe(self.hass, proposal, self.entry.options))
@@ -171,3 +179,76 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trigger["calendar"]["location"], "Station")
         self.assertEqual(trigger["destination"], "Station")
         self.assertTrue(await trip.revalidate_calendar(self.hass, self.entry, trigger))
+
+    async def test_each_evaluation_uses_new_recipient_location_not_home(self):
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,self.values)
+        self.hass.services.async_call.return_value={"routes":[{"duration":180}]}
+        for lat,lon in ((47.68,16.58),(47.5,19.1)):
+            self.hass.states["person.test"].attributes.update(latitude=lat,longitude=lon)
+            status,plan=await trip.evaluate_travel(self.hass,self.entry,{"recipient":"person.test","trigger":trigger})
+            self.assertEqual(status,"pending")
+            self.assertEqual(self.hass.services.async_call.call_args.args[2]["origin"],f"{lat},{lon}")
+            self.assertEqual(trigger["origin"],"person.test")
+            self.assertNotIn("origin_coordinates",trigger)
+            self.assertNotIn("origin_coordinates",plan)
+        self.assertEqual(self.hass.services.async_call.await_count,2)
+
+    async def test_fixed_home_override_preserves_existing_route(self):
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,dict(self.values,origin="zone.home"))
+        self.hass.states["person.test"].state="unavailable"
+        self.hass.services.async_call.return_value={"routes":[{"duration":30}]}
+        await trip.evaluate_travel(self.hass,self.entry,{"recipient":"person.test","trigger":trigger})
+        self.assertEqual(self.hass.services.async_call.call_args.args[2]["origin"],"zone.home")
+
+    async def test_invalid_stale_or_low_accuracy_location_never_queries_waze(self):
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,self.values)
+        state=self.hass.states["person.test"]
+        base=dict(state.attributes)
+        for changes,stamp,availability in (
+            ({},datetime.now(timezone.utc)-timedelta(hours=2),"not_home"),
+            ({"latitude":float("nan")},datetime.now(timezone.utc),"not_home"),
+            ({"longitude":181},datetime.now(timezone.utc),"not_home"),
+            ({"gps_accuracy":1500},datetime.now(timezone.utc),"not_home"),
+            ({},datetime.now(timezone.utc),"unavailable"),
+            ({"source":"device_tracker.missing"},datetime.now(timezone.utc),"not_home"),
+        ):
+            state.attributes={**base,**changes}
+            state.last_updated=stamp
+            state.state=availability
+            with self.assertRaises(trip.RecipientLocationError):
+                await trip.evaluate_travel(self.hass,self.entry,{"recipient":"person.test","trigger":trigger})
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_stale_tracker_rejected_even_when_person_state_recent(self):
+        state=self.hass.states["person.test"]
+        state.attributes["source"]="device_tracker.test"
+        self.hass.states["device_tracker.test"]=SimpleNamespace(state="not_home",
+            last_updated=datetime.now(timezone.utc)-timedelta(hours=2),attributes={})
+        with self.assertRaises(trip.RecipientLocationError):
+            trip.recipient_position(self.hass,"person.test")
+
+    async def test_short_deadline_preview_warns_and_preserves_requested_deadline(self):
+        arrival=(datetime.now(timezone.utc)+timedelta(minutes=20)).isoformat()
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,dict(self.values,arrival_at=arrival))
+        self.hass.services.async_call.return_value={"routes":[{"duration":180}]}
+        plan=await trip.preview_travel(self.hass,self.entry,"person.test",trigger)
+        self.assertTrue(plan["arrival_unreachable"])
+        proposal=confirmation.prepare(self.hass,self.entry,"person.test","Test trip",trigger)
+        proposal["travel_preview"]=plan
+        spoken=confirmation.describe(self.hass,proposal,self.entry.options)
+        self.assertIn("180 perc",spoken)
+        self.assertIn("nem tartható",spoken)
+        self.assertIn("legkorábban",spoken)
+        self.assertNotIn("47.68",spoken)
+        self.assertNotIn("person.test",spoken)
+        self.assertEqual(trigger["arrival_at"],arrival)
+        self.registry.create.assert_not_awaited()
+        await confirmation.commit(self.hass,self.entry,self.registry,proposal)
+        self.registry.create.assert_awaited_once()
+        self.assertEqual(self.hass.services.async_call.await_count,1)
+
+    def test_joined_reminder_imperative_is_routed(self):
+        for phrase in ("EmlékeztesdTesztet, hogy húsz perc múlva érjen a budapesti Nyugati pályaudvarra!",
+                       "emlékeztesdtesztet holnap", "Kérlek, emlékeztesdTesztet holnap!"):
+            self.assertEqual(routing.reminder_operation(phrase),"create")
+        self.assertIsNone(routing.reminder_operation("Hozz létre egy emlékeztető nevű naptáreseményt."))
