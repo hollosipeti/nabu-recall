@@ -733,7 +733,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.registry.create.assert_not_awaited()
 
     async def test_live_near_term_trip_preview_and_missing_gps(self):
-        from datetime import timedelta
+        from datetime import datetime, timedelta, timezone
         self.turn.update(travel_requested=True,request_text="EmlékeztesdTesztet, hogy húsz perc múlva érjen a célhoz!")
         self.entry.options.update(proactive_waze_enabled=True,proactive_delivery_enabled=True,
                                   proactive_recipients={"person.test":"notify.test"})

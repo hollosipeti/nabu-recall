@@ -252,3 +252,13 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
                        "emlékeztesdtesztet holnap", "Kérlek, emlékeztesdTesztet holnap!"):
             self.assertEqual(routing.reminder_operation(phrase),"create")
         self.assertIsNone(routing.reminder_operation("Hozz létre egy emlékeztető nevű naptáreseményt."))
+
+    def test_confirmed_home_without_gps_uses_configured_zone(self):
+        state=self.hass.states["person.test"]
+        state.state="home"
+        state.attributes={"friendly_name":"Test"}
+        self.hass.states["zone.home"].attributes.update(latitude=47.6,longitude=19.0)
+        self.assertEqual(trip.recipient_position(self.hass,"person.test"),"47.6,19.0")
+        state.state="not_home"
+        with self.assertRaises(trip.RecipientLocationError):
+            trip.recipient_position(self.hass,"person.test")

@@ -355,7 +355,13 @@ class ReminderTool(Tool):
                             raise ValueError("Csak a címzett dinamikus helyzete használható.")
                     elif "origin" in values:
                         text = _search_text(turn.get("request_text", ""))
-                        if not (turn.get("answered_missing") == "origin" or re.search(r"\b(?:indulasi hely|kiindulasi pont|honnan|origin)\b|\b[\w-]+(?:bol|bel|rol|tol|tel)\b", text)):
+                        cue = bool(re.search(r"\b(?:indulasi hely|kiindulasi pont|honnan|origin)\b|\b[\w-]+(?:bol|rol|tol)\b", text))
+                        if values["origin"] == "zone.home":
+                            # Never accept the old default from an unrelated temporal
+                            # expression such as "mostantól".
+                            cue = bool(re.search(r"\b(?:otthonrol|hazulrol|haztol|hazbol)\b|zone\.home\b", text)
+                                       or (cue and re.search(r"\botthon\b", text)))
+                        if not (turn.get("answered_missing") == "origin" or cue):
                             values.pop("origin", None)
                             for key in ("origin_coordinates", "origin_resolved", "origin_source"):
                                 values.pop(key, None)

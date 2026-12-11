@@ -31,10 +31,17 @@ def recipient_position(hass, recipient, now=None):
             tracker is None or getattr(tracker, "state", None) in (None, "unknown", "unavailable")):
         raise RecipientLocationError("A címzett helyadatforrása nem elérhető.")
     sample = tracker if tracker is not None else state
-    stamp = getattr(sample, "last_updated", None)
+    stamp = getattr(sample, "last_reported", None) or getattr(sample, "last_updated", None)
     if not isinstance(stamp, datetime) or stamp.tzinfo is None or not timedelta(0) <= now - stamp <= MAX_LOCATION_AGE:
         raise RecipientLocationError("A címzett helyadata nem elég friss.")
     lat, lon = attrs.get("latitude"), attrs.get("longitude")
+    # A fresh, positively known home state can resolve the actual configured
+    # home zone even when a non-GPS home tracker has no coordinates. This is
+    # not a fallback for an absent, unknown or away recipient.
+    if lat is None and lon is None and state.state == "home":
+        home = hass.states.get("zone.home")
+        if home is not None:
+            lat, lon = home.attributes.get("latitude"), home.attributes.get("longitude")
     accuracy = attrs.get("gps_accuracy")
     if accuracy is None and tracker is not None:
         accuracy = tracker.attributes.get("gps_accuracy")
