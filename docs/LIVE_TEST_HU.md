@@ -163,3 +163,7 @@ Egyperces hangos emlékeztető, válaszvárás, „Szólj újra két perc múlva
 3. Jóváhagyás után Waze és kézbesítés ellenőrzése. Hiányzó helyszínű külön próba: konkrét célhely visszakérdezése, a naptár változatlan. Azonos címmel több engedélyezett naptárban: pontosítás, nincs önkényes választás. Külön explicit másik naptár létrehozáskor és utazásnál. Módosított vagy törölt esemény needs_review; nem igazolt helyszín, részleges naptárválasz vagy megszakadt művelet nem jelent sikert.
 
 2026-12-11: a két javított R07 kérés után a tulajdonos PASS, majd „Sikeres!” visszajelzést adott. Normál folyamat sikeres a tulajdonosi beszámoló szerint; tételes R07.1–R07.8 eredmény, trace, kézbesítési adatok és módosított/törölt esemény külön igazolása nem érkezett. Következő: S-07 kézbesítési határesetek.
+
+## 4.0.4 — R08 tulajdonosi élő teszt
+
+Otthoni jelenlét mellett explicit kizárólag telefonos Waze-emlékeztető, változatlan kombinált alapbeállításokkal. R08.1 létrehozás PASS; R08.2 jóváhagyás csak telefon PASS; R08.3 telefonos értesítés PASS; R08.4 nincs hangos bemondás egyik végponton sem PASS; R08.5 előzmény csak telefon PASS. Összesen 5/5 PASS. Távollét és foglalt/offline végpont külön próba. Következő: R09 távollét.
