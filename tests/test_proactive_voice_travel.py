@@ -39,8 +39,11 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
         self.registry.create.assert_not_awaited()
         self.hass.services.async_call.assert_not_awaited()
-        self.assertIn("20 perc", confirmation.describe(self.hass, proposal, self.entry.options))
-        self.assertIn("25 perc", confirmation.describe(self.hass, proposal, self.entry.options))
+        spoken = confirmation.describe(self.hass, proposal, self.entry.options)
+        self.assertNotIn("20 perc", spoken)
+        self.assertNotIn("25 perc", spoken)
+        self.assertEqual(confirmation.common_buffers(self.entry.options),
+                         {"preparation": 20, "arrival_buffer": 25})
         await confirmation.commit(self.hass, self.entry, self.registry, proposal)
         self.registry.create.assert_awaited_once()
 
@@ -51,11 +54,14 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         self.hass.states["assist_satellite.primary"] = object()
         proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger)
         self.assertEqual(proposal["channel"], "voice")
-        self.assertIn("Telefonos értesítést küldök", confirmation.describe(self.hass, proposal, self.entry.options))
-        self.assertIn("elsődleges hangasszisztensen", confirmation.describe(self.hass, proposal, self.entry.options))
+        spoken = confirmation.describe(self.hass, proposal, self.entry.options)
+        self.assertNotIn("telefon", spoken.casefold())
+        self.assertNotIn("hangasszisztens", spoken.casefold())
         await confirmation.commit(self.hass, self.entry, self.registry, proposal)
         self.assertTrue(self.registry.create.await_args.kwargs["allow_shared_voice"])
-        self.assertEqual(confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger, "phone")["channel"], "phone")
+        explicit = confirmation.prepare(self.hass, self.entry, "person.test", "Test trip", trigger, "phone")
+        self.assertEqual(explicit["channel"], "phone")
+        self.assertIn("Csak telefonon", confirmation.describe(self.hass, explicit, self.entry.options))
 
     async def test_evaluate_real_path(self):
         trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values, arrival_buffer=0))
@@ -148,9 +154,9 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
                                         "Indulási emlékeztető.", trigger)
         spoken = confirmation.describe(self.hass, proposal, self.entry.options)
         self.assertEqual(spoken.casefold().count("nyugati pályaudvar"), 1)
-        for part in ("Nyugati pályaudvar, Budapest", "18 óra 00 perc", "20 perc", "25 perc", "Mentsem"):
+        for part in ("Nyugati pályaudvar, Budapest", "18 óra", "Mentsem"):
             self.assertIn(part, spoken)
-        for part in ("English Home", "talált hely", "47.5108"):
+        for part in ("English Home", "talált hely", "47.5108", "20 perc", "25 perc"):
             self.assertNotIn(part, spoken)
         self.assertNotIn("Üzenet:", spoken)
         self.assertEqual(proposal["trigger"], trigger)
@@ -274,9 +280,53 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(spoken.count("Budapest"),1)
         self.assertIn("157 perc",spoken)
         self.assertIn("nem tartható",spoken)
-        self.assertIn("2099.01.02. 13:23",spoken)
+        self.assertIn("2099.01.02., 13 óra 23 perc",spoken)
         self.assertIn("Ennek ellenére mentsem?",spoken)
-        self.assertIn("20 perc",spoken)
-        self.assertIn("25 perc",spoken)
+        self.assertNotIn("20 perc",spoken)
+        self.assertNotIn("25 perc",spoken)
+        self.assertTrue(spoken.startswith("Test kért érkezése a Waze szerint nem tartható."))
         self.assertEqual(trigger["destination_resolved"],"Budapest-Nyugati pályaudvar, Budapest")
         self.registry.create.assert_not_awaited()
+
+    async def test_unreachable_warning_leads_and_overrides_are_retained(self):
+        trigger = await trip.build_travel_trigger(self.hass, self.entry, dict(self.values,
+            origin="Győr", origin_coordinates="47.68,17.63", origin_resolved="Győr",
+            origin_source="https://example.org/city", destination="Nyugati pályaudvar",
+            destination_resolved="Budapest-Nyugati pályaudvar, Budapest",
+            destination_coordinates="47.51,19.05", destination_source="https://example.org/station",
+            preparation=0, arrival_buffer=7))
+        proposal = confirmation.prepare(self.hass, self.entry, "person.test", "Vidd a jegyed!", trigger, "phone")
+        proposal["travel_preview"] = {"travel_minutes":115,"arrival_unreachable":True,
+                                      "earliest_arrival_at":"2099-01-02T14:00:00+01:00"}
+        spoken=confirmation.describe(self.hass,proposal,self.entry.options)
+        self.assertTrue(spoken.startswith("Test kért érkezése a Waze szerint nem tartható."))
+        for part in ("Győr","115 perc","18 óra","2099.01.02., 14 óra","0 perc készülődés",
+                     "7 perc érkezési tartalék","Csak telefonon","Vidd a jegyed!","Ennek ellenére mentsem?"):
+            self.assertIn(part,spoken)
+        self.assertEqual(proposal["trigger"],trigger)
+        self.registry.create.assert_not_awaited()
+
+    async def test_reachable_and_deferred_proposals_are_short_without_promises(self):
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,self.values)
+        proposal=confirmation.prepare(self.hass,self.entry,"person.test","Indulási emlékeztető.",trigger)
+        deferred=confirmation.describe(self.hass,proposal,self.entry.options)
+        self.assertIn("A Waze alapján számolom ki az indulást",deferred)
+        self.assertNotIn("perc az út",deferred)
+        self.assertNotIn("nem tartható",deferred)
+        proposal["travel_preview"]={"travel_minutes":34}
+        spoken=confirmation.describe(self.hass,proposal,self.entry.options)
+        self.assertIn("34 perc",spoken)
+        self.assertIn("18 óra",spoken)
+        self.assertNotIn("tartalék",spoken)
+        self.assertNotIn("telefon",spoken.casefold())
+        self.assertNotIn("jelenlegi helyzet",spoken)
+        self.assertLess(len(spoken.split()),30)
+        self.assertTrue(spoken.endswith("Mentsem az emlékeztetőt?"))
+
+    async def test_overdue_warning_precedes_destination(self):
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,self.values)
+        proposal=confirmation.prepare(self.hass,self.entry,"person.test","Indulási emlékeztető.",trigger)
+        proposal["travel_preview"]={"travel_minutes":34,"departure_overdue":True}
+        spoken=confirmation.describe(self.hass,proposal,self.entry.options)
+        self.assertTrue(spoken.startswith("Test tervezett indulási ideje már elmúlt."))
+        self.assertTrue(spoken.endswith("Ennek ellenére mentsem?"))

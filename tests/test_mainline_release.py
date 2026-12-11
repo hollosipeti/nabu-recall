@@ -44,3 +44,16 @@ class MainlineReleaseTests(unittest.TestCase):
                     with self.subTest(module=node.module):
                         self.assertIn(local_file.name, copied)
         self.assertIn("structured_context.py", copied)
+
+    def test_multiarchitecture_dockerfile_without_deprecated_build_yaml(self):
+        addon = ROOT / "nabu_recall"
+        self.assertFalse((addon / "build.yaml").exists())
+        dockerfile=(addon/"Dockerfile").read_text()
+        self.assertIn("FROM ghcr.io/home-assistant/base:3.22",dockerfile)
+        self.assertNotIn("BUILD_FROM",dockerfile)
+        config=(addon/"config.yaml").read_text()
+        for arch in ("amd64","aarch64"):
+            self.assertIn(f"  - {arch}",config)
+        workflow=(ROOT/".github/workflows/tests.yml").read_text()
+        for platform in ("linux/amd64","linux/arm64"):
+            self.assertIn(platform,workflow)

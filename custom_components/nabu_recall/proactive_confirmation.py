@@ -56,6 +56,7 @@ def prepare(hass, entry, recipient, message, trigger, channel=None):
         raise ValueError("Jövőbeli időpont szükséges.")
     if trigger["type"] == "state" and hass.states.get(trigger["entity_id"]) is None:
         raise ValueError("Az entitás nem elérhető.")
+    explicit_channel = channel is not None
     if channel is None:
         channel = "voice" if trigger["type"] == "travel" and opts.get("proactive_travel_voice") is True else "phone"
     if channel not in CHANNELS:
@@ -77,7 +78,8 @@ def prepare(hass, entry, recipient, message, trigger, channel=None):
         if channel == "conversation" and not opts.get("proactive_conversation_enabled"):
             raise ValueError("A kezdeményezett párbeszéd nincs engedélyezve.")
     return {"recipient": recipient, "message": message.strip(), "trigger": trigger,
-            "channel": channel, "revision": revision(opts)}
+            "channel": channel, "revision": revision(opts),
+            **({"explicit_channel": explicit_channel} if trigger["type"] == "travel" else {})}
 
 
 def _entity_aliases(hass, entity_id):
@@ -153,6 +155,79 @@ def _travel_place(hass, trigger, point):
     return requested
 
 
+def _describe_travel(hass, proposal, options):
+    """Lead with the warning; speak only decision-relevant details.
+
+    The stored trigger and channel are unchanged. Explicit fixed origin,
+    custom message, calendar event and per-trip overrides stay audible.
+    A preview is an estimate, never a promise of timely arrival.
+    """
+    trigger = proposal["trigger"]
+    recipient = display_name(hass, proposal["recipient"])
+    dest = _travel_place(hass, trigger, "destination")
+    tz = ZoneInfo(hass.config.time_zone)
+    today = datetime.now(tz).date()
+    at = parse_arrival(trigger["arrival_at"]).astimezone(tz)
+
+    def label(value):
+        clock = f"{value.hour} óra"
+        if value.minute:
+            clock += f" {value.minute} perc"
+        return clock if value.date() == today else f"{value:%Y.%m.%d.}, {clock}"
+
+    preview = proposal.get("travel_preview") or {}
+    unreachable = bool(preview.get("arrival_unreachable"))
+    overdue = bool(preview.get("departure_overdue"))
+    due = bool(preview.get("reminder_due"))
+    parts = []
+    if unreachable:
+        parts.append(f"{recipient} kért érkezése a Waze szerint nem tartható.")
+        parts.append(f"Úti cél: {dest}.")
+    elif overdue:
+        parts.append(f"{recipient} tervezett indulási ideje már elmúlt.")
+        parts.append(f"Úti cél: {dest}.")
+    elif due:
+        parts.append(f"{recipient}, ideje készülődni.")
+        parts.append(f"Úti cél: {dest}.")
+    else:
+        parts.append(f"{recipient} indulási emlékeztetője: {dest}.")
+    if not trigger["origin"].startswith("person."):
+        parts.append(f"Indulás: {_travel_place(hass, trigger, 'origin')}.")
+    if preview:
+        parts.append(f"A Waze szerint {preview['travel_minutes']} perc az út.")
+    else:
+        parts.append("A Waze alapján számolom ki az indulást.")
+    parts.append(f"Kért érkezés: {label(at)}.")
+    if unreachable:
+        earliest = parse_arrival(preview["earliest_arrival_at"]).astimezone(tz)
+        parts.append(f"Azonnali indulással a legkorábbi érkezés: {label(earliest)}.")
+    # Default buffers and channels remain in structured data but do not
+    # burden every confirmation. Explicit zero is an important override.
+    if "preparation" in trigger or "arrival_buffer" in trigger:
+        buffer, prep = effective_buffers(trigger, common_buffers(options))
+        overrides = []
+        if "preparation" in trigger:
+            overrides.append(f"{prep} perc készülődés")
+        if "arrival_buffer" in trigger:
+            overrides.append(f"{buffer} perc érkezési tartalék")
+        parts.append("Beállítás: " + ", ".join(overrides) + ".")
+    if trigger.get("calendar"):
+        parts.append(_sentence(f'Naptári esemény: {trigger["calendar"]["title"]}'))
+    message = _sentence(proposal["message"])
+    if message != "Indulási emlékeztető.":
+        parts.append("Üzenet: " + message)
+    default_channel = "voice" if options.get("proactive_travel_voice") is True else "phone"
+    channel = proposal["channel"]
+    if proposal.get("explicit_channel") or channel != default_channel:
+        parts.append({
+            "phone": "Csak telefonon szólok.",
+            "voice": "Telefonon és otthon, ha lehetséges, hangosan szólok.",
+            "conversation": "Választ is várok a hangasszisztensen; szükség esetén telefonon szólok, ha elérhető.",
+        }[channel])
+    parts.append("Ennek ellenére mentsem?" if unreachable or overdue else "Mentsem az emlékeztetőt?")
+    return " ".join(parts)
+
+
 def describe(hass, proposal, options=None, request_text=""):
     """Natural Hungarian, based exclusively on the validated proposal."""
     trigger = proposal["trigger"]
@@ -162,46 +237,7 @@ def describe(hass, proposal, options=None, request_text=""):
         at = datetime.fromisoformat(trigger["at"]).astimezone(ZoneInfo(hass.config.time_zone))
         intro = f"{at:%Y.%m.%d. %H:%M} időpontban {recipient} ezt az emlékeztetőt kapja: "
     elif trigger["type"] == "travel":
-        at = parse_arrival(trigger["arrival_at"]).astimezone(ZoneInfo(hass.config.time_zone))
-        dest = _travel_place(hass, trigger, "destination")
-        origin = _travel_place(hass, trigger, "origin")
-        buffer, prep = effective_buffers(trigger, common_buffers(options or {}))
-        tz = ZoneInfo(hass.config.time_zone)
-        today = datetime.now(tz).date()
-        deadline = f"{at.hour} óra {at.minute:02d} perc"
-        if at.date() != today:
-            deadline = f"{at:%Y.%m.%d.}, {deadline}"
-        preview = proposal.get("travel_preview")
-        intro = f"{recipient} indulási emlékeztetője: {dest}. "
-        if trigger["origin"].startswith("person."):
-            intro += "A jelenlegi helyzetéből "
-        elif trigger["origin"] == "zone.home":
-            intro += "Otthonról "
-        else:
-            intro += f"Indulási hely: {origin}. "
-        if preview:
-            if trigger["origin"].startswith("person.") or trigger["origin"] == "zone.home":
-                intro += f"a Waze szerint {preview['travel_minutes']} perc az út. "
-            else:
-                intro += f"A Waze szerint {preview['travel_minutes']} perc az út. "
-            intro += f"Kért érkezés: {deadline}. "
-            if preview.get("arrival_unreachable"):
-                earliest = parse_arrival(preview["earliest_arrival_at"]).astimezone(tz)
-                earliest_label = f"{earliest:%H:%M}" if earliest.date() == today else f"{earliest:%Y.%m.%d. %H:%M}"
-                intro += f"Ez nem tartható; azonnali indulással legkorábban {earliest_label}-re érhet oda. "
-            elif preview.get("departure_overdue") or preview.get("reminder_due"):
-                intro += "Már ideje készülődni vagy indulni. "
-        else:
-            if trigger["origin"].startswith("person.") or trigger["origin"] == "zone.home":
-                intro += "számolok majd. "
-            intro += f"Érkezés: {deadline}. "
-        intro += f"Tartalék: {prep} perc készülődés, {buffer} perc érkezés. "
-        if trigger.get("calendar"):
-            intro += _sentence(f'Naptári esemény: {trigger["calendar"]["title"]}') + " "
-        if message == "Indulási emlékeztető.":
-            message = ""
-        else:
-            intro += "Üzenet: "
+        return _describe_travel(hass, proposal, options or {})
     else:
         intro = f"{_state_condition(hass, trigger, request_text)}, {recipient} ezt az emlékeztetőt kapja: "
     mode = {
@@ -209,11 +245,7 @@ def describe(hass, proposal, options=None, request_text=""):
         "voice": "A jelzés közös hangos bemondás lesz, szükség esetén telefonos értesítés, ha elérhető.",
         "conversation": "A közös hangasszisztensen szólok, és választ is várok. Szükség esetén telefonos értesítést küldök, ha elérhető.",
     }[proposal["channel"]]
-    if trigger["type"] == "travel" and proposal["channel"] == "voice":
-        mode = "Telefonos értesítést küldök, otthon pedig az elsődleges hangasszisztensen is szólok, ha lehetséges."
-    question = ("Ennek ellenére mentsem?" if trigger["type"] == "travel" and
-                proposal.get("travel_preview", {}).get("arrival_unreachable") else "Mentsem az emlékeztetőt?")
-    return f"{intro}{message + ' ' if message else ''}{mode} {question}"
+    return f"{intro}{message + ' ' if message else ''}{mode} Mentsem az emlékeztetőt?"
 
 
 async def commit(hass, entry, registry, proposal):

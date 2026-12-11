@@ -235,3 +235,13 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         for phrase in ("Igen", "Rendben, de mégsem", "Szólj újra 0 perc múlva",
                        "Szólj újra 121 perc múlva", "Indíts 20 perces időzítőt"):
             self.assertIsNone(delivery.parse_reply(phrase))
+
+    def test_unreachable_delivery_warning_is_first(self):
+        self.task.update(message="Vidd a jegyed!",
+            trigger={"type":"travel","destination":"Nyugati pályaudvar","arrival_at":"2099-01-01T23:55:00+01:00"},
+            travel_plan={"travel_minutes":115,"departure_at":"2099-01-01T22:00:00+01:00",
+                         "arrival_unreachable":True,"earliest_arrival_at":"2099-01-02T00:15:00+01:00"})
+        spoken=delivery.format_message(self.task,{"name":"Apa"},ZoneInfo("Europe/Budapest"))
+        self.assertTrue(spoken.startswith("Apa, a kért érkezés a Waze szerint nem tartható!"))
+        for part in ("Nyugati pályaudvar","115 perc","23:55","2099.01.02. 00:15","Vidd a jegyed!"):
+            self.assertIn(part,spoken)

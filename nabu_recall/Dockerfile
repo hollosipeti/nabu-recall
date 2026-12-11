@@ -1,5 +1,4 @@
-ARG BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.21
-FROM ${BUILD_FROM}
+FROM ghcr.io/home-assistant/base:3.22
 RUN apk add --no-cache python3 py3-pip jq && python3 -m venv /venv
 COPY requirements.txt /tmp/requirements.txt
 RUN /venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt
