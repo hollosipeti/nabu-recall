@@ -70,3 +70,5 @@ R06 tulajdonosi élő teszt: 8/8 PASS, függő emlékeztető és tartós emlék 
 2026-12-11: R07 4.0.4 élő javítási újrateszt tulajdonosi PASS. A teljes naptári utazási határeset-készlet és tételes kézbesítési igazolás továbbra sem lezárt.
 
 R08 4.0.4 tulajdonosi élő teszt: 5/5 PASS, explicit telefon-only felülbírálja a kombinált alapbeállítást. S-07 távollét és foglalt/offline végpont továbbra is nyitott. R04–R06 és R08 összesen 26/26 tételes PASS két futási verzión; R07 külön tulajdonosi PASS, tételes jegyzőkönyv nélkül.
+
+R09 4.0.4 blokkolt: szóhatár miatt téves naptári írás, valamint home origin alapértelmezés a távol lévő címzett dinamikus helyzete helyett. Kód alapján reprodukálható routing/tervezési hiányosság; konkrét Waze hívás nem igazolt. Javítási terv és célzott regresszió szükséges; programkód még változatlan.

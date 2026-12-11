@@ -167,3 +167,7 @@ Egyperces hangos emlékeztető, válaszvárás, „Szólj újra két perc múlva
 ## 4.0.4 — R08 tulajdonosi élő teszt
 
 Otthoni jelenlét mellett explicit kizárólag telefonos Waze-emlékeztető, változatlan kombinált alapbeállításokkal. R08.1 létrehozás PASS; R08.2 jóváhagyás csak telefon PASS; R08.3 telefonos értesítés PASS; R08.4 nincs hangos bemondás egyik végponton sem PASS; R08.5 előzmény csak telefon PASS. Összesen 5/5 PASS. Távollét és foglalt/offline végpont külön próba. Következő: R09 távollét.
+
+## 4.0.4 — R09 megszakított élő próba (2026-12-11)
+
+Tulajdonosi trace: szóköz nélkül egybeírt felszólítás és címzett mellett a normál agent naptáreseményt hozott létre (Google create igazolt). A helyesen tagolt utazási kérés jóváhagyása és mentése megtörtént. A kód vizsgálata: reminder_operation szóhatárt vár; build_travel_trigger alapértelmezése zone.home, voice validáció tiltja a person origin-t. A konkrét mentett trigger és Waze service trace nem áll rendelkezésre. R09 blokkolt; a téves naptári bejegyzés és az érintett tesztfeladat ellenőrizendő. Új követelmény: a kiválasztott, engedélyezett címzett friss HA helyzete, explicit indulási hely elsőbbsége; hibás/hiányzó pozíció és túl rövid érkezési idő kezelése. A normál kézbesítési eredményeket még nem minősítjük.
