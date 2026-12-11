@@ -1,0 +1,102 @@
+name: Publish verified FP32 development images
+on:
+  workflow_dispatch:
+    inputs:
+      packaging_run:
+        description: Successful native package workflow run ID
+        required: true
+        type: string
+      unit_run:
+        description: Successful unit workflow run ID for the same commit
+        required: true
+        type: string
+      source_commit:
+        description: Exact tested development commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fp32-alpha-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/dev-4.1.0-hybrid-search'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PACKAGING_RUN: ${{ inputs.packaging_run }}
+      UNIT_RUN: ${{ inputs.unit_run }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      VERSION: 4.1.0-alpha.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate exact source and successful CI
+        run: |
+          set -euo pipefail
+          [[ "$PACKAGING_RUN" =~ ^[0-9]+$ ]]
+          [[ "$UNIT_RUN" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PACKAGING_RUN" > "$RUNNER_TEMP/package-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UNIT_RUN" > "$RUNNER_TEMP/unit-run.json"
+          python qa/fp32_publish_gate.py --packaging "$RUNNER_TEMP/package-run.json" --unit "$RUNNER_TEMP/unit-run.json" --commit "$SOURCE_COMMIT" --repo "$GITHUB_REPOSITORY"
+      - name: Download verified archives
+        run: |
+          gh run download "$PACKAGING_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'tested-app-image-*' --dir distribution
+      - name: Check both images before registry authentication
+        run: |
+          set -euo pipefail
+          for arch in amd64 aarch64; do
+            DIR="distribution/tested-app-image-$arch"
+            (cd "$DIR" && sha256sum -c SHA256SUMS)
+            python qa/fp32_distribution_verify.py check --directory "$DIR" --arch "$arch" --version "$VERSION" --commit "$SOURCE_COMMIT"
+            docker load -i "$DIR/image.tar.gz"
+            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
+            test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "$DIR/image-inspect.json")"
+          done
+      - name: Check license notice explicitly before publication
+        run: |
+          # A release reviewer must validate upstream license and copyright notice.
+          # The dedicated marker is intentionally absent until that review.
+          test -f qa/FP32_LICENSE_REVIEWED.md
+          grep -F "$SOURCE_COMMIT" qa/FP32_LICENSE_REVIEWED.md
+      - name: Log in and prevent overwriting existing version tags
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for arch in amd64 aarch64; do
+            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
+            if docker manifest inspect "$IMAGE" >/dev/null 2>"$RUNNER_TEMP/registry-$arch.err"; then
+              echo "Refusing to overwrite existing tag $IMAGE" >&2
+              exit 1
+            fi
+            # Only an explicit missing manifest permits first publication.
+            grep -Ei 'manifest unknown|no such manifest|manifest not found' "$RUNNER_TEMP/registry-$arch.err"
+          done
+      - name: Publish exactly the tested images
+        run: |
+          set -euo pipefail
+          for arch in amd64 aarch64; do
+            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
+            docker push "$IMAGE"
+            docker image inspect "$IMAGE" --format '{{json .RepoDigests}}'
+          done
+          docker logout ghcr.io
+      - name: Verify anonymous pull and identical image ID
+        run: |
+          set -euo pipefail
+          for arch in amd64 aarch64; do
+            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
+            docker image rm "$IMAGE"
+            PLATFORM=linux/amd64
+            if [ "$arch" = aarch64 ]; then PLATFORM=linux/arm64; fi
+            docker pull --platform "$PLATFORM" "$IMAGE"
+            test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "distribution/tested-app-image-$arch/image-inspect.json")"
+          done
+          echo ANONYMOUS_PULL_VERIFIED
