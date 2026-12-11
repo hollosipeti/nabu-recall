@@ -1,6 +1,6 @@
 # Nabu Recall – központi fejlesztési ütemterv
 
-**Állapotfelvétel: 2026. december 10. | Stabil kiadás: 4.0.3 (APP + HA integration).**
+**Állapotfelvétel: 2026. december 10. | 4.0.4 kiadási jelölt (APP + HA integration); előző igazolt élő stabil verzió 4.0.3.**
 Ez a dokumentum a jelenlegi fejlesztési célok, döntések, tesztbizonyítékok és nyitott feladatok központi nyilvántartása. Nem új funkciólista vagy kiadási ígéret. A korábbi műszaki tervek történeti források; eltérés esetén az újabb igazolt kód és teszteredmény az irányadó.
 
 ## 1. Küldetés és kötelező alapelvek
@@ -67,7 +67,7 @@ Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs
 | S-03 | R04 history retention | 14 napos beállítás R04 PASS; tényleges törlés és 0 napos beállítás élő igazolása nyitott. Aktív rekordok megmaradnak; csak megfelelően lezárt régi rekord törlődik; hibás dátum ne okozzon törlést. Szintetikus öregített fixture vagy időbeli megfigyelés, nem éles óra/DB kézi módosítás |
 | S-04 | Hangos halasztás és válaszok | R05 7/7 PASS: 1 perc után hangos kérdés, 2 perc halasztás, ugyanaz a feladat, egyszeri ismétlés és nyugtázás. Timeout/ismeretlen válasz, halasztási korlátok és timer-regresszió külön ellenőrizendők; korábbi intermittáló hibát naplózni, ha újra előfordul |
 | S-05 | Újraindítás/kiesés/rollback | R06 8/8 PASS: függő feladat, időpont, Agenda, egyszeri időben történő kézbesítés, előzmény és tartós emlék Core restart után. APP-kiesés, félbeszakadt kézbesítés, lejárt feladat, upstream fail-open és DB+kulcs mentésből helyreállítás külön ellenőrizendő |
-| S-06 | Naptárhoz kötött Waze és dinamikus változás | Egyedi timed event, időpont/hely ellenőrzése, tényleges Waze terv, módosított vagy törölt esemény needs_review; naptár nem módosul |
+| S-06 | Naptárhoz kötött Waze és dinamikus változás | R07 kezdeti próba blokkolt: helyszín mező hiányzott a létrehozásból, külön naptárválasztás és hiányzó helyszín kezelése. 4.0.4 célzott javítás; élő újrateszt szükséges. Egyedi timed event, időpont/hely ellenőrzése, Waze, módosított/törölt esemény needs_review; naptár nem módosul |
 | S-07 | Címzett távol, foglalt/offline végpont, explicit phone-only | Jóváhagyott csatorna, elsődleges-only Waze hang, tiltott/foglalt helyzetben nincs hang és nincs másodlagos rejtett fallback; nincs hamis siker vagy ismételt hívás |
 | S-08 | Éjszakai policy és független tűzjelzés | 07:59/08:00/21:59/22:00, éjfél/DST; normál hang tiltott, kézi Assist működik; natív tűzjelzés függetlensége biztonságos szimulációval. Valódi tűzjelzést nem tiltunk le |
 | S-09 | Konfiguráció és biztonság | Megszakított vagy stale mentés ne írjon felül; rossz célpont elutasítás; dry-run nincs kézbesítés; engedélyezett entitáskör és jogosultság; személyazonosság nem állítható hang alapján |
@@ -119,7 +119,7 @@ Nyitott tervezési döntések: engedélyezett eseményforrások, kontextus/AI bu
 
 ## 8. Fejlesztés folytatása és nyilvántartás
 
-**Következő konkrét feladat: S-06 (naptárhoz kötött Waze-feladat), majd S-07–S-09.** R04 6/6, R05 7/7, R06 8/8 PASS (21/21); S-02–S-05 további határesetei, tényleges retention törlés és S-01 részletes szövegigazolás nyitottak. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
+**Következő konkrét feladat: 4.0.4 célzott R07 újrateszt (S-06), majd S-07–S-09.** R04 6/6, R05 7/7, R06 8/8 PASS (21/21); S-02–S-05 további határesetei, tényleges retention törlés és S-01 részletes szövegigazolás nyitottak. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
 
 A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési munkaterület ennek ember számára olvasható tükre. A beszélgetések megőrzendők, de nem egyetlen hosszú chatre vagy automatikus emlékezetre támaszkodunk. Új beszélgetés elején ROADMAP.md + AGENTS.md + érintett forrás + aktuális main ellenőrzése. Befejezett feladatnál dátum, verzió, commit, teszt és bizonyíték; részleges eset PARTIAL, nem PASS. A roadmap aktualizálása a fejlesztési ciklus része, nem automatikus háttérfolyamat. Dokumentációs konszolidáció önmagában nem új futási kiadás; 4.0.3 verzió marad.
 

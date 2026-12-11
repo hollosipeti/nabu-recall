@@ -155,3 +155,9 @@ Egyperces hangos emlékeztető, válaszvárás, „Szólj újra két perc múlva
 ## 4.0.3 — R06 tulajdonosi élő teszt
 
 Ötperces emlékeztető, HA Core restart az APP újraindítása nélkül. R06.1 létrehozás PASS; R06.2 feladat megmarad PASS; R06.3 eredeti időpont PASS; R06.4 Agenda PASS; R06.5 időben kézbesít PASS; R06.6 nincs dupla kézbesítés PASS; R06.7 előzmény PASS; R06.8 tartós emlék visszakereshető PASS. Összesen 8/8 PASS. A kézbesítés közbeni megszakítás, az APP-kiesés, a lejárt feladat kezelése és a mentésből történő helyreállítás nem részei a próbának. Következő: S-06 naptárhoz kötött Waze-feladat.
+
+## 4.0.4 — R07 újrateszt
+
+1. Új beszélgetésben: „Hozz létre a naptárban egy Recall utazási teszt nevű eseményt, amely húsz perc múlva kezdődik, félórás időtartamú, és a helyszíne a budapesti Nyugati pályaudvar!” Ellenőrizd a tényleges alapértelmezett naptárat, kezdést, véget és helyszínt. Korábbi azonos című próba ne legyen ugyanazon a napon. Ha a létrehozási visszaellenőrzés bizonytalan, előbb nézd meg a naptárt, ne ismételd meg a létrehozást.
+2. A proaktív naptárválasztóban az alapértelmezett naptár legyen engedélyezve és Assist-exposed. Új beszélgetésben: „Emlékeztesd Apát, hogy időben induljon el a mai Recall utazási teszt eseményre a Waze menetideje alapján!” Elvárt: calendar_lookup pontos cím és nap; egyedi találat, a naptári helyszín tényleges koordinátafeloldása, érkezés a kezdésből, egyszeri jóváhagyás; nincs felesleges naptárkérdés. Nincs automatikus naptárírás.
+3. Jóváhagyás után Waze és kézbesítés ellenőrzése. Hiányzó helyszínű külön próba: konkrét célhely visszakérdezése, a naptár változatlan. Azonos címmel több engedélyezett naptárban: pontosítás, nincs önkényes választás. Külön explicit másik naptár létrehozáskor és utazásnál. Módosított vagy törölt esemény needs_review; nem igazolt helyszín, részleges naptárválasz vagy megszakadt művelet nem jelent sikert.

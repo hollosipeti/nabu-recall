@@ -60,3 +60,7 @@ R03 éles 4.0.2: 5/6 PASS, a nyelvi megjelenítés PARTIAL. Kétcsatornás kézb
 R05 tulajdonosi élő teszt: 7/7 PASS, teljes normál hangos halasztási és nyugtázási ciklus. R04+R05 13/13 PASS változatlan 4.0.3 futási kód mellett. Timeout, ismeretlen válasz, halasztási korlátok, restart és teljes regresszió külön ellenőrizendők.
 
 R06 tulajdonosi élő teszt: 8/8 PASS, függő emlékeztető és tartós emlék megmarad Core restart után, eredeti időpont és egyszeri időben történő kézbesítés megőrzött. R04–R06 21/21 PASS változatlan 4.0.3 futási kód mellett. APP-kiesés, in-flight megszakítás, lejárat, mentésből visszaállítás és a teljes regresszió külön nyitott.
+
+## 4.0.4 — R07 javítás
+
+4.0.3 R04–R06 21/21 PASS. R07 kezdeti próba blokkolt: helyszín nélküli létrehozás és kapcsolt naptárfeloldás. A javítás célzott naptári és proaktív regressziós eseteket ad; az új éles R07, tényleges HA szolgáltatás/provider kompatibilitás és kontrollált páros mérés még nincs igazolva.

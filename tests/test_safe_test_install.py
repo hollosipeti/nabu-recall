@@ -57,7 +57,7 @@ exit 1
         self.assertEqual((self.storage / "core.config_entries").read_text(), "synthetic untouched configuration")
 
     def test_final_main_install_preserves_configuration(self):
-        self.fixture("main", "4.0.3")
+        self.fixture("main", "4.0.4")
         result = self.run_install("main")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.dest / "new.py").read_text(), "new")

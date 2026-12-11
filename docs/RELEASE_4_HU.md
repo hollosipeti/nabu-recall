@@ -59,3 +59,7 @@ A meglévő éles APP és integráció helyben frissíthető a main telepítőve
 ## 4.0.3 — kommunikációs javítás
 
 A meglévő éles APP és integráció helyben frissíthető a main telepítővel, előzetes mentés után. Adattárolás és konfiguráció változatlan. 4.0.2 R03: 5 PASS, 1 PARTIAL (angol helynév). A 4.0.3 a tényleges jelölt egyszeri, tömör jóváhagyását és az eredeti célhely kézbesítését célozza; az AI nyelvi választása még ellenőrizendő. Mentőág stable-4.0.2-before-4.0.3; APP-mentés. Lovelace JavaScript változatlan.
+
+## 4.0.4 — R07 helyszín és naptárfeloldás
+
+Frissítés a meglévő stabil APP és integráció helyben frissítésével, előzetes HA/APP-mentés után. Nincs adatbázis- vagy proaktív tárolómigráció. A Lovelace erőforrás változatlan kódú. Visszaállítás: stable-4.0.3-before-4.0.4, előzetes APP-mentés. R07 célzott élő újrateszt: docs/LIVE_TEST_HU.md. A konfigurált alapértelmezett naptár legyen a proaktív engedélyezett és Assist-exposed naptárak között, ha annak eseményeihez indulási emlékeztetőt kérsz.

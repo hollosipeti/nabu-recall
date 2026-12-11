@@ -69,3 +69,7 @@ R01 éles 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. Az aktív emlékeztető kifejezé
 ## 4.0.3 — utazási kommunikáció
 
 R03 éles 4.0.2: 5 PASS, 1 PARTIAL, a feloldott angol helynév megismétlése miatt. A kétcsatornás kézbesítés sikeres. A jóváhagyás egyetlen tényleges feloldott jelöltet mond ki; ne takard el az eltérő jelöltet az eredeti névvel. Az AI-tól magyar, tömör, de pontos helynevet kérünk. Kézbesítés az eredeti kért célhelynévvel; koordináták, forrás, tároló, Waze és jóváhagyás változatlan. Nyelvi élő próba és R04 nyitott.
+
+## 4.0.4 — R07 helyszín és naptárfeloldás
+
+A 4.0.3 R04–R06 élő 21/21 PASS. R07: a létrehozó tool helyszín mezője hiányzott, a kapcsolt utazás konkrét naptárazonosítót követelt és a hiányzó helyszín nem jutott célzott pontosításig. Helyszín továbbítása és ellenőrzése, célzott read-only naptári keresés, változatlan engedélykör és jóváhagyás. Éles R07 újrateszt és szemantikai/latency regresszió nyitott. Ne jelöld PASS-nak. Az éles 4.0.3 mentőága: stable-4.0.3-before-4.0.4.

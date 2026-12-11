@@ -1,3 +1,10 @@
+## 4.0.4 — Naptári helyszín és kapcsolt Waze-emlékeztető
+
+- R07 élő próba: a naptáresemény létrehozó tool nem támogatott helyszínt; a kapcsolt utazás feleslegesen konkrét naptárat kért. Az előző teljes kérés újraírása nem oldotta meg. A pontos okot a konkrét tool trace nélkül nem állítjuk minden egyes sikertelen körre.
+- Helyszín mező a natív egyszeri, ismétlődő és opt-in Google létrehozási útvonalakon. Natív helyszínes létrehozás után egy olvasási visszaellenőrzés, Google POST/azonos ID readback a helyszínt is ellenőrzi. Bizonytalan írás nincs automatikusan ismételve. A helyszín nélküli kérések útvonala változatlan.
+- Alapértelmezett naptár létrehozáskor; másik naptár csak a jelenlegi kérésben megnevezve. Pontos cím/nap szerinti read-only naptári keresés a kapcsolt utazás toolban, egy lekérdezés az engedélyezett és Assist-exposed naptárakra, alapértelmezett előre sorolva, explicit cél szűkít. Duplikáció vagy hiányzó adat esetén nem mentünk találomra; a kiválasztott esemény újraellenőrzése és külön jóváhagyás megmarad. Helyszín hiányában az úti cél pontosítható. Új, explicit naptári létrehozás lezárhat egy korábbi emlékeztető-pontosítást; más műveleti kör és függő jóváhagyás védelme változatlan.
+- R04–R06 4.0.3 éles 21/21 PASS. Új R07 és teljes regresszió külön igazolandó. Mentőág: stable-4.0.3-before-4.0.4. Tároló, titkosítás, APP slug, kézbesítési logika és Lovelace JavaScript változatlan.
+
 ## 4.0.3 — Rövidebb, magyar utazási kommunikáció
 
 - Jóváhagyáskor egy tényleges feloldott helynév (AI-tól kért tömör magyar megnevezés, szükséges pontosítással), nincs eredeti+feloldott név ismétlés. Alapértelmezett zone.home nem kerül felolvasásra; más indulási hely, időpont, tartalékok, naptári kapcsolat, egyedi üzenet és kézbesítési mód megmarad. A belső alapüzenet nem hangzik el.
