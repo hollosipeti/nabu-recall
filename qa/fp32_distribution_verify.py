@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 ARCH = {"amd64":"amd64","aarch64":"arm64"}
-MODEL_FILES = {"model.fp32.onnx","tokenizer.json","encoder.json","UPSTREAM_MODEL_CARD.md"}
+MODEL_FILES = {"model.fp32.onnx","tokenizer.json","encoder.json","UPSTREAM_MODEL_CARD.md","UPSTREAM_LICENSE.txt"}
 
 
 def model_hashes(manifest):

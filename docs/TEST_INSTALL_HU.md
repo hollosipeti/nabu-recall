@@ -58,3 +58,5 @@ A frissítés és a rollback tényleges sikerét csak a HA rendszeren lehet igaz
 Az állandó tesztcsatorna URL-je és slugja nem változik. A 4.1.0-alpha.1 jelenleg kizárólag dev-4.1.0-hybrid-search ágon, CI image artifact előkészítéssel; ne telepítsd az integrációt éles HA-ra. A `recall_search_mode` alapértéke legacy, shadow csak összehasonlít; aktív hibrid még nincs. Az image publikálás, anonymous pull ellenőrzés, tesztcsatorna történetmegőrző integrációja és CI gate után következhet a valódi HA frissítés. Mentés: a teszt APP adatbázisa és kulcsa együtt, plusz HA integráció beállításainak megőrzése. A main 4.0.7 változatlan.
 
 A GHCR közzététel csak azonos commitú sikeres natív és unit CI után, kézi publish workflow-val lehetséges. A modelllicenc ellenőrzése és mindkét anonim pull PASS kötelező. Az állandó tesztágon semmilyen frissítés nem történt.
+
+A közzététel indítása az explicit qa/FP32_PUBLISH_REQUEST.json dev commiton keresztül történik (nem létezik még). A rögzített upstream modelllicenc és a projekt licencszövege a konténerben marad, az ellenőrzés natív architektúrán történik.

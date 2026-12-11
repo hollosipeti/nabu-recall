@@ -6,6 +6,7 @@ on:
     paths:
       - 'qa/Dockerfile.fp32'
       - 'qa/fp32_distribution_verify.py'
+      - 'qa/UPSTREAM_LICENSE.txt'
       - 'qa/hybrid_package_smoke.py'
       - 'nabu_recall/hybrid_runtime.py'
       - 'nabu_recall/server.py'
@@ -40,8 +41,9 @@ jobs:
           mkdir package-model
           cp e5-onnx/model.fp32.onnx e5-onnx/tokenizer.json e5-onnx/encoder.json package-model/
           cp e5-model/README.md package-model/UPSTREAM_MODEL_CARD.md
+          cp qa/UPSTREAM_LICENSE.txt package-model/UPSTREAM_LICENSE.txt
           cd package-model
-          sha256sum model.fp32.onnx tokenizer.json encoder.json UPSTREAM_MODEL_CARD.md > SHA256SUMS
+          sha256sum model.fp32.onnx tokenizer.json encoder.json UPSTREAM_MODEL_CARD.md UPSTREAM_LICENSE.txt > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -132,22 +134,39 @@ jobs:
           retention-days: 7
   distribution-check:
     needs: native
-    runs-on: ubuntu-latest
+    name: Native distribution reload (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            machine: x86_64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: tested-app-image-*
+          name: tested-app-image-${{ matrix.arch }}
           path: distribution
-      - name: Verify both tested images without publishing
+      - name: Verify identical image on native architecture
         run: |
-          for arch in amd64 aarch64; do
-            DIR="distribution/tested-app-image-$arch"
-            (cd "$DIR" && sha256sum -c SHA256SUMS)
-            python qa/fp32_distribution_verify.py check --directory "$DIR" --arch "$arch" --version 4.1.0-alpha.1 --commit "$GITHUB_SHA"
-            docker load -i "$DIR/image.tar.gz"
-            test "$(docker image inspect "ghcr.io/hollosipeti/nabu-recall-dev-$arch:4.1.0-alpha.1" --format '{{.Id}}')" = "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "$DIR/image-inspect.json")"
-            docker image rm "ghcr.io/hollosipeti/nabu-recall-dev-$arch:4.1.0-alpha.1"
-          done
-          echo DISTRIBUTION_IMAGES_VERIFIED
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          (cd distribution && sha256sum -c SHA256SUMS)
+          python qa/fp32_distribution_verify.py check --directory distribution --arch "$ARCH" --version 4.1.0-alpha.1 --commit "$GITHUB_SHA"
+          docker version
+          docker load -i distribution/image.tar.gz
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:4.1.0-alpha.1"
+          ACTUAL="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
+          EXPECTED="$(python -c 'import json; print(json.load(open("distribution/image-inspect.json"))["Id"])')"
+          echo "IMAGE_ID expected=$EXPECTED actual=$ACTUAL"
+          test "$ACTUAL" = "$EXPECTED"
+          docker run --rm --network none --entrypoint sh "$IMAGE" -c 'cd /opt/e5 && sha256sum -c SHA256SUMS && test -s /opt/notices/NABU_RECALL_LICENSE'
+          echo DISTRIBUTION_IMAGE_VERIFIED

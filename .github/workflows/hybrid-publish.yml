@@ -1,19 +1,10 @@
 name: Publish verified FP32 development images
 on:
-  workflow_dispatch:
-    inputs:
-      packaging_run:
-        description: Successful native package workflow run ID
-        required: true
-        type: string
-      unit_run:
-        description: Successful unit workflow run ID for the same commit
-        required: true
-        type: string
-      source_commit:
-        description: Exact tested development commit SHA
-        required: true
-        type: string
+  push:
+    branches:
+      - dev-4.1.0-hybrid-search
+    paths:
+      - 'qa/FP32_PUBLISH_REQUEST.json'
 permissions:
   contents: read
   actions: read
@@ -22,8 +13,17 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    name: Publish verified image (${{ matrix.arch }})
     if: github.ref == 'refs/heads/dev-4.1.0-hybrid-search'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -31,72 +31,74 @@ jobs:
       packages: write
     env:
       GH_TOKEN: ${{ github.token }}
-      PACKAGING_RUN: ${{ inputs.packaging_run }}
-      UNIT_RUN: ${{ inputs.unit_run }}
-      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      ARCH: ${{ matrix.arch }}
       VERSION: 4.1.0-alpha.1
     steps:
       - uses: actions/checkout@v4
+      - name: Read explicit versioned publication request
+        run: |
+          python - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          r=json.loads(Path("qa/FP32_PUBLISH_REQUEST.json").read_text())
+          assert set(r)=={"packaging_run","unit_run","source_commit","version"}
+          assert r["version"]==os.environ["VERSION"]
+          for key in ("packaging_run","unit_run"):
+              assert type(r[key]) is int and r[key]>0
+          assert re.fullmatch(r"[a-f0-9]{40}",r["source_commit"])
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              for key in ("packaging_run","unit_run","source_commit"):
+                  f.write(f"{key.upper()}={r[key]}\n")
+          PY
       - name: Validate exact source and successful CI
         run: |
           set -euo pipefail
-          [[ "$PACKAGING_RUN" =~ ^[0-9]+$ ]]
-          [[ "$UNIT_RUN" =~ ^[0-9]+$ ]]
-          [[ "$SOURCE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PACKAGING_RUN" > "$RUNNER_TEMP/package-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UNIT_RUN" > "$RUNNER_TEMP/unit-run.json"
           python qa/fp32_publish_gate.py --packaging "$RUNNER_TEMP/package-run.json" --unit "$RUNNER_TEMP/unit-run.json" --commit "$SOURCE_COMMIT" --repo "$GITHUB_REPOSITORY"
-      - name: Download verified archives
+      - name: Download exact native archive
         run: |
-          gh run download "$PACKAGING_RUN" --repo "$GITHUB_REPOSITORY" --pattern 'tested-app-image-*' --dir distribution
-      - name: Check both images before registry authentication
+          gh run download "$PACKAGING_RUN" --repo "$GITHUB_REPOSITORY" --name "tested-app-image-$ARCH" --dir distribution
+      - name: Verify image and license before registry authentication
         run: |
           set -euo pipefail
-          for arch in amd64 aarch64; do
-            DIR="distribution/tested-app-image-$arch"
-            (cd "$DIR" && sha256sum -c SHA256SUMS)
-            python qa/fp32_distribution_verify.py check --directory "$DIR" --arch "$arch" --version "$VERSION" --commit "$SOURCE_COMMIT"
-            docker load -i "$DIR/image.tar.gz"
-            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
-            test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "$DIR/image-inspect.json")"
-          done
-      - name: Check license notice explicitly before publication
-        run: |
-          # A release reviewer must validate upstream license and copyright notice.
-          # The dedicated marker is intentionally absent until that review.
+          (cd distribution && sha256sum -c SHA256SUMS)
+          python qa/fp32_distribution_verify.py check --directory distribution --arch "$ARCH" --version "$VERSION" --commit "$SOURCE_COMMIT"
           test -f qa/FP32_LICENSE_REVIEWED.md
-          grep -F "$SOURCE_COMMIT" qa/FP32_LICENSE_REVIEWED.md
-      - name: Log in and prevent overwriting existing version tags
+          grep -F 'fd1525a9fd15316a2d503bf26ab031a61d056e98' qa/FP32_LICENSE_REVIEWED.md
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=json.loads(Path("distribution/provenance.json").read_text())
+          assert p["model_sha256"]["UPSTREAM_LICENSE.txt"]==hashlib.sha256(Path("qa/UPSTREAM_LICENSE.txt").read_bytes()).hexdigest()
+          PY
+          docker load -i distribution/image.tar.gz
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:$VERSION"
+          EXPECTED="$(python -c 'import json; print(json.load(open("distribution/image-inspect.json"))["Id"])')"
+          test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$EXPECTED"
+          docker run --rm --network none --entrypoint sh "$IMAGE" -c 'cd /opt/e5 && sha256sum -c SHA256SUMS && test -s /opt/notices/NABU_RECALL_LICENSE'
+      - name: Publish exact image without overwriting existing tags
         run: |
           set -euo pipefail
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:$VERSION"
+          EXPECTED="$(python -c 'import json; print(json.load(open("distribution/image-inspect.json"))["Id"])')"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for arch in amd64 aarch64; do
-            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
-            if docker manifest inspect "$IMAGE" >/dev/null 2>"$RUNNER_TEMP/registry-$arch.err"; then
-              echo "Refusing to overwrite existing tag $IMAGE" >&2
-              exit 1
-            fi
-            # Only an explicit missing manifest permits first publication.
-            grep -Ei 'manifest unknown|no such manifest|manifest not found' "$RUNNER_TEMP/registry-$arch.err"
-          done
-      - name: Publish exactly the tested images
-        run: |
-          set -euo pipefail
-          for arch in amd64 aarch64; do
-            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
+          if docker manifest inspect "$IMAGE" >/dev/null 2>"$RUNNER_TEMP/registry.err"; then
+            # A partial previous publication is retryable only if identical.
+            docker pull "$IMAGE"
+            test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$EXPECTED"
+            echo "Identical tag already present; no overwrite"
+          else
+            grep -Ei 'manifest unknown|no such manifest|manifest not found' "$RUNNER_TEMP/registry.err"
             docker push "$IMAGE"
-            docker image inspect "$IMAGE" --format '{{json .RepoDigests}}'
-          done
+          fi
+          docker image inspect "$IMAGE" --format '{{json .RepoDigests}}'
           docker logout ghcr.io
       - name: Verify anonymous pull and identical image ID
         run: |
           set -euo pipefail
-          for arch in amd64 aarch64; do
-            IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$arch:$VERSION"
-            docker image rm "$IMAGE"
-            PLATFORM=linux/amd64
-            if [ "$arch" = aarch64 ]; then PLATFORM=linux/arm64; fi
-            docker pull --platform "$PLATFORM" "$IMAGE"
-            test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "distribution/tested-app-image-$arch/image-inspect.json")"
-          done
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:$VERSION"
+          docker image rm "$IMAGE"
+          docker pull "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$(python -c 'import json; print(json.load(open("distribution/image-inspect.json"))["Id"])')"
           echo ANONYMOUS_PULL_VERIFIED
