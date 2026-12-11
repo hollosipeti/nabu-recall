@@ -1,0 +1,34 @@
+# 4.1.0 — hibrid keresés, izolált fejlesztési kísérlet
+
+Ág: dev-4.1.0-hybrid-search. Stabil APP és integráció: 4.0.7, változatlan. Az első kísérlet nem telepíthető új HA-verzió: a futási útvonal még nem változik. A stabil main és az állandó HA tesztcsatorna érintetlen.
+
+## Miért így?
+
+A P01-ben a keresőkifejezés-generálás mediánja 2,24 s; ez a mért APP recall idő legnagyobb része. Magyar nyelvi szabadság nem áldozható fel. A jelölt ékezet-toleráns token- és karaktertrigram-keresést, valamint többnyelvű E5 embeddinget kombinál rangalapú RRF-fúzióval. A dokumentumvektorok a benchmark elején előállnak, RAM-ban maradnak; kérésenként egy query embedding. A jelölt kizárólag bizonyítékjelölteket rangsorol, nem határoz meg aktuális tényeket és nem válaszol. A score és margin nem kalibrált bizonyosság.
+
+## Próbafuttatás
+
+A helyi fejlesztői gép külön Python 3.12 virtuális környezetében, a repón kívül. A HAOS APP-ra nem kerül PyTorch, modell vagy új függőség. A modelldownload külön, kifejezett művelet; először a CPU-s intfloat/multilingual-e5-small modellt próbálnánk. A model card: https://huggingface.co/intfloat/multilingual-e5-small (query:/passage: előtag mindegyik nyelven).
+
+```sh
+python qa/hybrid_search_runner.py
+python -m pip install sentence-transformers
+# A modellt előzetesen töltsd le a helyi gépre.
+python qa/hybrid_search_runner.py --execute --model-path /abszolut/helyi/e5-small --repeats 3 --output /tmp/recall-hybrid.json
+```
+
+A dry-run nem tölti be a modellt és nem hív API-t. A runner előre letöltött helyi modellt igényel, offline módban, trust_remote_code=False. Modellbetöltés és indexépítés külön a meleg lekérdezési időtől. A fixture teljesen mesterséges: 30 különböző magyar kérés, emlék és napló, megtévesztő hasonló rekordok, ragozás, szinonimák, tulajdonos, több tény, régi érték és javítás/törlés. A rangsorolás determinisztikus tesztjeiben helyettesítő vektorok vannak; ezek nem bizonyítanak valódi szemantikai minőséget.
+
+Külön opcionális, fizetős legacy összevetés a jelenlegi APP keresőkifejezés-AI-jával és tényleges Store keresésével; csak a beépített mesterséges korpusz, ideiglenes SQLCipher adatbázis, nem éles adat. Egy ismétlés 30 API-hívás, három 90. A modell egyezzen a P01 APP modelljével.
+
+```sh
+python -m pip install -r nabu_recall/requirements.txt
+# OPENAI_API_KEY helyben, ne írd be a repóba vagy a parancsba.
+python qa/hybrid_search_runner.py --execute --model-path /abszolut/helyi/e5-small --compare-legacy --memory-model gpt-4.1-mini --repeats 1 --output /tmp/recall-hybrid-ab.json
+```
+
+## Elfogadási kapu
+
+Az egyenlő K-s lexikális, embedding, hibrid és legacy találati lefedettséget mérjük, valamint a jelenlegi teljes (160 durable / 57 journal) jelöltlista lefedettségét külön. Egy szükséges bizonyíték hiánya nem PASS. Nincs nyelvi PASS állítás valódi modellteszt nélkül. A jelenlegi legacy AI-relevanciaszűrő, aktív history mask, deletion/ownership/current-facts szabályok és upstream válaszadás a következő integrált A/B lépcsőben változatlanok maradnak. A mostani runner kizárólag jelölt-visszakeresést mér, nem a végső válaszokat vagy a teljes HA-latenciát.
+
+Következő: a valódi modell és a legacy mérés után a korpusz bővítése legalább 300–500 természetes magyar kérésre, negatív és többfordulós esetekkel. Csak mért előny, semmilyen funkcionális regresszió, azonos ellenőrző relevanciaszűrő és páros medián/p95 mérések után kísérleti APP-integráció. Bizonytalan/hiányos/hibás index esetén a meglévő AI-keresés visszaállítása; az alacsony score önmagában nem megbízható határ, kalibrálni kell. Az éles index tartósítása csak titkosított SQLCipher tárolóban, verziózott modellel, tartalom-azonosítóval és módosítás/törlés/purge/restore szinkronizálásával; a mostani kísérlet szándékosan nem ír ilyen indexet és nem használ éles emlékeket.

@@ -63,3 +63,7 @@ python qa/perf_summary.py new-app.log new-core.log --baseline baseline.json > ca
 ```
 
 Csak a mérési időablak naplóját add meg, ne duplikáld az APP és Core sorokat. A HA loggerben a custom_components.nabu_recall INFO szint szükséges. A riport nem tartalmaz kérdésszöveget. Azonos modell, tesztadat és kérdéssorrend, legalább 20 ismétlés kategóriánként ajánlott. A p95 nearest-rank; a különböző státuszok nem keverednek. Az API stage count a mért kísérleteket, NR_USAGE a szolgáltatói válaszokat jelzi, nem az upstream HA modell tokenjeit. A returned státusz nem szemantikai PASS. A mérés STT/TTS nélkül történik; nincs időadatokból automatikus funkcionális minősítés. A mérési naplók nyers fájljai egyéb HA adatokat is tartalmazhatnak; megosztás előtt szűrd NR_PERF/NR_USAGE sorokra.
+
+## 4.1.0 hibrid retrieval kísérlet (dev ág)
+
+Lásd [HYBRID_SEARCH_HU.md](../docs/HYBRID_SEARCH_HU.md). A `python qa/hybrid_search_runner.py` csak dry-run, a valódi helyi modell futtatása külön opt-in; a legacy API-összevetés szintén külön opt-in. Nem módosítja az APP futási kódját vagy a valós adatbázist.
