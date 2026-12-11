@@ -121,3 +121,66 @@ class HybridRetrievalTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await self.retrieval.retrieve("Kérdés",eligible=False)
         self.assertEqual(self.legacy_calls,["Kérdés"])
+
+    async def test_warm_index_reused_and_source_update_invalidates(self):
+        from unittest.mock import patch
+        ident = self.add("Eredeti tény")
+        self.fill()
+        with patch.object(self.cache,"complete_snapshot",wraps=self.cache.complete_snapshot) as load:
+            first = await self.retrieval.retrieve("Kérdés",eligible=True)
+            second = await self.retrieval.retrieve("Másik kérdés",eligible=True)
+            self.assertEqual((first.path,second.path),("hybrid","hybrid"))
+            self.assertEqual(load.call_count,1)
+            self.store.apply([{"action":"update","id":ident,"fact":"Új tény"}])
+            third = await self.retrieval.retrieve("Kérdés",eligible=True)
+            self.assertEqual(third.path,"legacy")
+            self.fill()
+            fourth = await self.retrieval.retrieve("Kérdés",eligible=True)
+            self.assertEqual(fourth.path,"hybrid")
+            self.assertEqual(fourth.memories[0]["fact"],"Új tény")
+            self.assertEqual(load.call_count,3)
+
+    async def test_cache_damage_invalidates_prepared_index(self):
+        self.add("Tény")
+        self.fill()
+        self.assertEqual((await self.retrieval.retrieve("Kérdés",eligible=True)).path,"hybrid")
+        with self.store.db:
+            self.store.db.execute("UPDATE experimental_embedding_cache_v1 SET vector=?",(b"bad",))
+        result = await self.retrieval.retrieve("Kérdés",eligible=True)
+        self.assertEqual((result.path,result.reason),("legacy","index_unavailable"))
+
+    async def test_metadata_update_rebuilds_index(self):
+        ident = self.add("Tény")
+        self.fill()
+        first = await self.retrieval.retrieve("Kérdés",eligible=True)
+        with self.store.db:
+            self.store.db.execute("UPDATE memories SET updated=updated+1 WHERE id=?",(ident,))
+        second = await self.retrieval.retrieve("Kérdés",eligible=True)
+        self.assertEqual(second.path,"hybrid")
+        self.assertEqual(second.memories[0]["updated"],first.memories[0]["updated"]+1)
+
+    async def test_retention_expires_without_database_write(self):
+        import time
+        from unittest.mock import patch
+        from store import RETENTION_DAYS
+        now = int(time.time())
+        self.store.add_turn("Régi kérdés","Válasz",created=now-RETENTION_DAYS*86400)
+        self.fill()
+        first = await self.retrieval.retrieve("Kérdés",eligible=True)
+        self.assertEqual(first.path,"hybrid")
+        with patch("time.time",return_value=now+2):
+            second = await self.retrieval.retrieve("Kérdés",eligible=True)
+        self.assertEqual(second.path,"legacy")
+        self.assertEqual(second.turns,[])
+
+    async def test_second_connection_write_invalidates_index(self):
+        ident = self.add("Régi tény")
+        self.fill()
+        self.assertEqual((await self.retrieval.retrieve("Kérdés",eligible=True)).path,"hybrid")
+        other = Store(Path(self.tmp.name)/"test.sqlite3")
+        try:
+            other.remove_memory(ident)
+        finally:
+            other.db.close()
+        result = await self.retrieval.retrieve("Kérdés",eligible=True)
+        self.assertEqual(result.path,"legacy")

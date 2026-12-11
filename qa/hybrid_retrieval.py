@@ -6,6 +6,7 @@ the existing AI selector, and final revalidation after the selector's await.
 import asyncio
 from dataclasses import dataclass
 import logging
+import time
 from hybrid_search import Document, HybridIndex
 
 LOG = logging.getLogger(__name__)
@@ -34,25 +35,51 @@ class Retrieval:
         self.limit = limit
         self.timeout = timeout
         self.max_sources = max_sources
+        self._prepared = None
+        self._prepare_lock = asyncio.Lock()
 
-    def _rank(self, snapshot, query, vector):
+    def _build(self, snapshot):
         # Pure CPU work over copies; never access SQLCipher in a worker thread.
         docs = [Document(snap.kind,snap.id,snap.text)
                 for snap,_,_ in snapshot.values()]
-        index = HybridIndex(docs,precomputed={key:value[2]
+        return HybridIndex(docs,precomputed={key:value[2]
                                               for key,value in snapshot.items()})
-        return index.rank_vector(query,vector,limit=self.limit)
+
+    def _valid(self, prepared):
+        revision, expiry, _, _ = prepared
+        return (revision == self.cache.revision()
+                and (expiry is None or time.time() < expiry))
+
+    async def _prepare(self):
+        async with self._prepare_lock:
+            if self._prepared is not None and self._valid(self._prepared):
+                return self._prepared
+            self._prepared = None
+            revision = self.cache.revision()
+            snapshot = self.cache.complete_snapshot(max_sources=self.max_sources)
+            if not snapshot or revision != self.cache.revision():
+                return None
+            expiry = self.cache.expiration(snapshot)
+            index = await asyncio.to_thread(self._build,snapshot)
+            prepared = (revision,expiry,snapshot,index)
+            if not self._valid(prepared):
+                return None
+            self._prepared = prepared
+            return prepared
 
     async def _hybrid(self, query):
-        snapshot = self.cache.complete_snapshot(max_sources=self.max_sources)
-        if snapshot is None or not snapshot:
+        prepared = await self._prepare()
+        if prepared is None:
             return None,"index_unavailable"
+        _,_,snapshot,index = prepared
         vectors = await self.arbiter.infer(["query: "+query],foreground=True,
                                           wait_timeout=self.timeout)
         if len(vectors)!=1:
             raise ValueError("Invalid query vector count")
-        rank = await asyncio.to_thread(self._rank,snapshot,query,vectors[0])
-        if not self.cache.sources_match(snapshot):
+        rank = await asyncio.to_thread(index.rank_vector,query,vectors[0],limit=self.limit)
+        if not self._valid(prepared):
+            if self._prepared is prepared:
+                self._prepared = None
             return None,"source_changed"
         memories = [snapshot[("memory",i)][1].copy() for i in rank["memory"]["hybrid"]]
         # Preserve the legacy recent-journal window in addition to the K40

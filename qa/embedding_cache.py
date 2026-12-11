@@ -90,8 +90,36 @@ class EmbeddingCache:
                 DELETE FROM experimental_embedding_cache_v1
                 WHERE kind='turn' AND source_id=OLD.id;
             END;
+            CREATE TABLE IF NOT EXISTS experimental_embedding_revision_v1 (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                revision INTEGER NOT NULL
+            );
+            INSERT OR IGNORE INTO experimental_embedding_revision_v1 VALUES(1,0);
             COMMIT;
         """)
+        # Revision changes transactionally, including direct SQL, maintenance,
+        # metadata-only changes, cache repairs, and writes from other connections.
+        # Keep trigger names separate from invalidation triggers.
+        with self.db:
+            for table in ("memories","turns",TABLE):
+                for event in ("INSERT","UPDATE","DELETE"):
+                    self.db.execute(
+                        f"CREATE TRIGGER IF NOT EXISTS exp_revision_{table}_{event.lower()} "
+                        f"AFTER {event} ON {table} BEGIN "
+                        "UPDATE experimental_embedding_revision_v1 SET revision=revision+1 WHERE id=1; END;")
+
+    def revision(self):
+        self._idle()
+        row = self.db.execute("SELECT revision FROM experimental_embedding_revision_v1 WHERE id=1").fetchone()
+        if row is None:
+            raise RuntimeError("Missing embedding revision")
+        return int(row[0])
+
+    def expiration(self, snapshot):
+        """First instant any included journal row ages out, independent of writes."""
+        return min((value[1]["created"] + RETENTION_DAYS*86400 + 1
+                    for key,value in snapshot.items() if key[0]=="turn"),default=None)
+
 
     def _idle(self):
         if self.db.in_transaction:
