@@ -56,7 +56,16 @@ def export_model(source, output):
     print("ONNX_MODEL", (output / "encoder.json").read_text())
 
 
-def local_onnx_encoder(path, compact=False):
+def onnx_model_filename(backend):
+    models = {"onnx-fp32": "model.fp32.onnx",
+              "onnx-int8": "model.int8.onnx",
+              "onnx-compact": "model.compact.onnx"}
+    if backend not in models:
+        raise ValueError("Unknown ONNX backend")
+    return models[backend]
+
+
+def local_onnx_encoder(path, backend="onnx-int8"):
     # No transformers, torch or network dependency for inference.
     import numpy as np
     import onnxruntime as ort
@@ -69,7 +78,7 @@ def local_onnx_encoder(path, compact=False):
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
-    session = ort.InferenceSession(str(path / ("model.compact.onnx" if compact else "model.int8.onnx")),
+    session = ort.InferenceSession(str(path / onnx_model_filename(backend)),
                                    sess_options=options,
                                    providers=["CPUExecutionProvider"])
 
@@ -116,6 +125,8 @@ def compare_reports(baseline, quantized):
                 "baseline": baseline["wide_hybrid"][limit],
                 "candidate": quantized["wide_hybrid"][limit]}
     return {
+        "baseline_backend": baseline.get("backend"),
+        "candidate_backend": quantized.get("backend"),
         "wide_comparison": wide,
         "paired_samples": len(a),
         "int8_regressions": sorted({k[0] for k in a
@@ -156,7 +167,8 @@ def main():
                                  json.loads(args.quantized.read_text()))
         print("ONNX_COMPARISON", json.dumps(result, ensure_ascii=False))
         # A quantization regression fails this experiment, never the stable release.
-        return int(bool(result["int8_regressions"]))
+        return int(bool(result["int8_regressions"] or any(
+            scope["regressions"] for scope in result["wide_comparison"].values())))
     return 0
 
 

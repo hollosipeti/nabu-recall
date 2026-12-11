@@ -64,6 +64,9 @@ jobs:
           "$RUNNER_TEMP/onnx-runtime/bin/python" -m pip freeze > onnx-dependencies.txt
           "$RUNNER_TEMP/onnx-runtime/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("torch") is None'
           HF_HUB_OFFLINE=1 "$RUNNER_TEMP/onnx-runtime/bin/python" qa/hybrid_search_runner.py --execute --backend onnx-int8 --model-path e5-onnx --repeats 3 --output hybrid-int8.json
+      - name: Benchmark full precision FP32 in torch-free runtime
+        run: |
+          HF_HUB_OFFLINE=1 "$RUNNER_TEMP/onnx-runtime/bin/python" qa/hybrid_search_runner.py --execute --backend onnx-fp32 --model-path e5-onnx --repeats 3 --output hybrid-fp32.json
       - name: Compact the large word embedding table
         run: python qa/hybrid_search_onnx.py compact e5-onnx
       - name: Benchmark compact model in torch-free runtime
@@ -72,6 +75,7 @@ jobs:
       - name: Evaluate all model pairs without hiding failures
         run: |
           status=0
+          python qa/hybrid_search_onnx.py compare hybrid-results.json hybrid-fp32.json || status=1
           python qa/hybrid_search_onnx.py compare hybrid-results.json hybrid-int8.json || status=1
           python qa/hybrid_search_onnx.py compare hybrid-int8.json hybrid-compact.json || status=1
           python qa/hybrid_search_onnx.py compare hybrid-results.json hybrid-compact.json || status=1
@@ -84,6 +88,7 @@ jobs:
             hybrid-results.json
             hybrid-dependencies.txt
             hybrid-int8.json
+            hybrid-fp32.json
             onnx-dependencies.txt
             e5-onnx/encoder.json
             e5-onnx/compact.json

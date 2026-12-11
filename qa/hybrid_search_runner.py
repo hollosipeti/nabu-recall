@@ -180,7 +180,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute",action="store_true")
     parser.add_argument("--model-path",help="Local directory with a pre-downloaded multilingual E5 model")
-    parser.add_argument("--backend",choices=("torch","onnx-int8","onnx-compact"),default="torch")
+    parser.add_argument("--backend",choices=("torch","onnx-fp32","onnx-int8","onnx-compact"),default="torch")
     parser.add_argument("--limit",type=int,default=20)
     parser.add_argument("--repeats",type=int,default=3)
     parser.add_argument("--compare-legacy",action="store_true",help="Paid OpenAI search on fixed synthetic corpus only")
@@ -199,9 +199,9 @@ def main():
     if args.compare_legacy and not os.environ.get("OPENAI_API_KEY"):
         parser.error("--compare-legacy requires OPENAI_API_KEY")
     started=perf_counter()
-    if args.backend in ("onnx-int8","onnx-compact"):
+    if args.backend in ("onnx-fp32","onnx-int8","onnx-compact"):
         from hybrid_search_onnx import local_onnx_encoder
-        encode=local_onnx_encoder(Path(args.model_path), compact=args.backend=="onnx-compact")
+        encode=local_onnx_encoder(Path(args.model_path), backend=args.backend)
     else:
         encode=local_encoder(Path(args.model_path))
     model_load_ms=(perf_counter()-started)*1000

@@ -9,7 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"qa"))
 from hybrid_search import Document, HybridIndex, features, unit
 from hybrid_fixture import DOCUMENTS, CASES, NEGATIVE_QUERIES
 from hybrid_search_runner import coverage, complete, stats, candidate_diagnostics
-from hybrid_search_onnx import compare_reports
+from hybrid_search_onnx import compare_reports, onnx_model_filename
 
 
 class HybridSearchTests(unittest.TestCase):
@@ -91,6 +91,13 @@ class HybridSearchTests(unittest.TestCase):
         self.assertEqual(result["missing_memory"], [2])
         self.assertEqual(result["missing_turn"], [6])
         self.assertEqual(result["candidate_count"], 3)
+
+    def test_onnx_backend_selection_is_explicit(self):
+        self.assertEqual(onnx_model_filename("onnx-fp32"), "model.fp32.onnx")
+        self.assertEqual(onnx_model_filename("onnx-int8"), "model.int8.onnx")
+        self.assertEqual(onnx_model_filename("onnx-compact"), "model.compact.onnx")
+        with self.assertRaises(ValueError):
+            onnx_model_filename("unknown")
 
     def test_onnx_comparison_detects_regression_even_with_equal_total(self):
         def report(first, second):
