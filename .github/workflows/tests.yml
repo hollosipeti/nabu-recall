@@ -48,3 +48,40 @@ jobs:
           assert server.app is not None; print('ADDON_IMPORT_OK')"
       - name: Verify packaged architecture
         run: test "$(docker run --rm --entrypoint uname nabu-recall-qa:local -m)" = "${{ matrix.machine }}"
+  supervisor-image:
+    name: Supervisor registry image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            machine: x86_64
+            image_id: sha256:db01983cba4231c293c65db3e8e799d42a2ee621b4f4850930705e08d63489ce
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+            image_id: sha256:db4d7cdceae902b22bd24c1ee9b54978f36e3a81320858579bf4284c9b6859bf
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve actual Supervisor config image and anonymously pull
+        env:
+          ARCH: ${{ matrix.arch }}
+          EXPECTED_ID: ${{ matrix.image_id }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          TEMPLATE="$(sed -n 's/^image: //p' nabu_recall/config.yaml)"
+          VERSION="$(sed -n 's/^version: "\(.*\)"$/\1/p' nabu_recall/config.yaml)"
+          IMAGE="${TEMPLATE/\{arch\}/$ARCH}:$VERSION"
+          test "$IMAGE" = "ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:4.1.0-alpha.1"
+          docker pull "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = "$EXPECTED_ID"
+          echo "SUPERVISOR_IMAGE_ID_OK $IMAGE"
+          echo "VERIFIED_IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Verify actual registry APP legacy and shadow lifecycle offline
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --tmpfs /data:rw,mode=0700 --entrypoint /venv/bin/python "$VERIFIED_IMAGE" /qa/hybrid_package_smoke.py
+          docker run --rm --network none --tmpfs /data:rw,mode=0700 -e SMOKE_MODE=shadow --entrypoint /venv/bin/python "$VERIFIED_IMAGE" /qa/hybrid_package_smoke.py

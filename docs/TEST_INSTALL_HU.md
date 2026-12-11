@@ -62,3 +62,5 @@ A GHCR közzététel csak azonos commitú sikeres natív és unit CI után, kéz
 A közzététel indítása az explicit qa/FP32_PUBLISH_REQUEST.json dev commiton keresztül történik (nem létezik még). A rögzített upstream modelllicenc és a projekt licencszövege a konténerben marad, az ellenőrzés natív architektúrán történik.
 
 A natív terjesztési kapu PASS (48878364675), az explicit 4.1.0-alpha.1 publish request elkészült. A registry és a Supervisor frissítés még nincs igazolva.
+
+Előkészítő ág: staging-4.1.0-alpha.1, a tervezett Supervisor image konfigurációval. Az ARM64 registry pull sikeres, AMD64 push elsőre denied, újrapróbálás folyamatban. Nem telepítési utasítás: a meglévő alpha-3.3.0-3 csatorna csak mindkét natív registry gate és regressziós CI PASS után frissíthető. A GHCR csak telepítés/frissítés során kell; a helyi FP32 modell a letöltött konténerben marad.

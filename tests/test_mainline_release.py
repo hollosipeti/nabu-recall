@@ -57,3 +57,11 @@ class MainlineReleaseTests(unittest.TestCase):
         workflow=(ROOT/".github/workflows/tests.yml").read_text()
         for platform in ("linux/amd64","linux/arm64"):
             self.assertIn(platform,workflow)
+
+    def test_supervisor_uses_verified_architecture_image(self):
+        config=(ROOT/"nabu_recall/config.yaml").read_text()
+        self.assertIn("image: ghcr.io/hollosipeti/nabu-recall-dev-{arch}\n",config)
+        self.assertIn("recall_search_mode: legacy",config)
+        workflow=(ROOT/".github/workflows/tests.yml").read_text()
+        self.assertIn("SUPERVISOR_IMAGE_ID_OK",workflow)
+        self.assertIn("SMOKE_MODE=shadow",workflow)
