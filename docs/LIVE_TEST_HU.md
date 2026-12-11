@@ -219,3 +219,8 @@ Eredeti kérés ismétlése: Emlékeztesd Apát öt perc múlva, hogy ez egy kon
 ## 4.0.7 — R17 kommunikációs folytatás és APP-frissítés
 
 4.0.6 tulajdonosi észrevétel: túl hosszú Győr–Nyugati javaslat, 115 perc Waze, 13:05 kért/14:00 legkorábbi érkezés; figyelmeztetés későn. A Supervisor naplóban 4.0.6 APP update success, build.yaml deprecated. 4.0.7 elvárt: figyelmeztetés első mondat, rövid javaslat, konkrét cél/explicit origin, kért és legkorábbi idő, külön jóváhagyás. Tartható és előbecslés nélküli út, explicit telefon-only és egyedi tartalék, éjfél átlépése külön. Supervisor update warning hiánya és APP indítás/állapot, emlékek és feladatok megmaradása ellenőrizendő. R17 relatív idő tételes eredmény továbbra is nyitott.
+
+## 4.0.7 — R17 éles eredmény (2026-12-11)
+
+8/9 tervezett pontból 8 PASS, 0 FAIL, R17.6 másfél óra nem tesztelt. APP frissítés és build.yaml warning megszűnése, emlékek/feladatok megmaradása, öt perc/negyedóra/fél óra, warning-first rövid utazási javaslat, explicit origin, másnapi út: tulajdonosi PASS. Kézbesítési szöveg és teljesítmény külön nyitott.
+R17.1 APP update és warning megszűnése PASS; R17.2 emlékek/feladatok PASS; R17.3 öt perc PASS; R17.4 negyedóra PASS; R17.5 fél óra PASS; R17.6 másfél óra NEM TESZTELT; R17.7 warning-first rövid javaslat PASS; R17.8 explicit origin PASS; R17.9 másnapi út PASS. Nincs teljes 9/9 vagy kézbesítési PASS állítás. Futási kód változatlan.
