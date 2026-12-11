@@ -1,0 +1,68 @@
+"""Pure relative time cases and ambiguity boundaries."""
+import importlib
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import ModuleType
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
+package = ModuleType("_recall_relative_time_test")
+package.__path__ = [str(ROOT)]
+sys.modules[package.__name__] = package
+resolve = importlib.import_module(package.__name__ + ".proactive_relative_time").resolve_relative_time
+
+
+class RelativeTimeTests(unittest.TestCase):
+    now = datetime(2026, 12, 11, 10, 24, 14, tzinfo=timezone.utc)
+
+    def test_numeric_and_hungarian_units(self):
+        for phrase, seconds in (
+            ("öt perc", 300), ("5 perc", 300), ("huszonkét perc", 1320),
+            ("tizenhét perc", 1020), ("negyedóra", 900), ("negyed óra", 900),
+            ("fél óra", 1800), ("félóra", 1800), ("másfél óra", 5400),
+            ("másfélóra", 5400), ("háromnegyed óra", 2700),
+            ("két óra", 7200), ("harminc másodperc", 30), ("egy nap", 86400),
+        ):
+            with self.subTest(phrase=phrase):
+                result=resolve(f"Emlékeztesd Apát {phrase} múlva, hogy ez egy teszt!",self.now)
+                self.assertEqual(result,{"field":"at","value":(self.now+timedelta(seconds=seconds)).isoformat(),
+                                         "recipient_text":"apát"})
+
+    def test_travel_deadline_not_departure_time(self):
+        result=resolve("EmlékeztesdEnikőt, hogy húsz perc múlva érjen a Nyugati pályaudvarra!",self.now,travel=True)
+        self.assertEqual(result,{"field":"arrival_at","value":(self.now+timedelta(minutes=20)).isoformat()})
+
+    def test_ambiguous_or_message_time_not_locked(self):
+        for text, travel in (
+            ("Emlékeztesd Apát, hogy öt perc múlva kapcsolja le a lámpát!",False),
+            ("Emlékeztesd Apát öt vagy tíz perc múlva!",False),
+            ("Emlékeztesd Apát egy óra húsz perc múlva!",False),
+            ("Emlékeztesd Apát öt perc múlva vagy tíz perc múlva!",False),
+            ("Emlékeztesd Apát, amikor öt perc múlva bekapcsol a lámpa!",False),
+            ("Emlékeztesd Apát nem öt perc múlva!",False),
+            ('Emlékeztesd Apát „öt perc múlva” szöveggel!',False),
+            ("Emlékeztesd Apát öt perc múlva indulásra!",True),
+            ("Emlékeztesd Apát öt perc múlva, hogy a naptári eseményre érjen!",True),
+            ("Emlékeztesd Apát nulla perc múlva!",False),
+            ("Emlékeztesd Apát 0 perc múlva!",False),
+            ("Indíts időzítőt öt perc múlva!",False),
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(resolve(text,self.now,travel=travel))
+
+    def test_time_clarification_is_scoped(self):
+        self.assertIsNone(resolve("öt perc múlva",self.now))
+        self.assertEqual(resolve("öt perc múlva",self.now,clarification=True),
+                         {"field":"at","value":(self.now+timedelta(minutes=5)).isoformat()})
+
+    def test_dst_elapsed_duration(self):
+        local=datetime(2026,3,29,1,55,tzinfo=ZoneInfo("Europe/Budapest"))
+        result=resolve("Emlékeztesd Apát tíz perc múlva!",local)
+        self.assertEqual(datetime.fromisoformat(result["value"]).astimezone(ZoneInfo("Europe/Budapest")).hour,3)
+
+    def test_channel_instructions_not_auto_recovered(self):
+        result=resolve("Emlékeztesd Apát öt perc múlva, hogy ez egy teszt, hangosan!",self.now)
+        self.assertEqual(result["field"],"at")
+        self.assertNotIn("recipient_text",result)

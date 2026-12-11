@@ -376,6 +376,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
             return SimpleNamespace(conversation_id="chat")
 
         env = dict(MUTATION_ACK=routing.MUTATION_ACK, travel_request=routing.travel_request, reminder_turn=self.module.reminder_turn,
+                   resolve_relative_time=importlib.import_module(NAME + ".proactive_relative_time").resolve_relative_time,
                    reminder_tool_scope=lambda chat:nullcontext(), suppress_nested_text=nullcontext,
                    conversation=SimpleNamespace(async_converse=upstream), session_key=drafts.session_key,
                    recipient_names=self.module.recipient_names, extract_spoken_answer=lambda result:"",
@@ -774,3 +775,55 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
             "origin":"zone.home","destination":"zone.work","arrival_at":"2099-01-01T10:00:00+00:00"})
         self.assertFalse(result.error,result.data)
         self.assertEqual(self.registry.create.call_args.args[1]["origin"],"zone.home")
+
+    async def test_r16_false_time_clarification_recovers_without_second_call(self):
+        from datetime import datetime, timedelta, timezone
+        from importlib import import_module
+        resolver=import_module(NAME+".proactive_relative_time").resolve_relative_time
+        received=datetime.now(timezone.utc)
+        self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+        text="Emlékeztesd Apát öt perc múlva, hogy ez egy konfigurációs teszt!"
+        self.turn.update(request_text=text, relative_time=resolver(text,received),travel_requested=False)
+        self.entry.options.update(proactive_delivery_enabled=True, proactive_recipients={"person.test":"notify.test"})
+        self.hass.states["notify.test"]=object()
+        self.hass.services=SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.config=SimpleNamespace(time_zone="Europe/Budapest")
+        result=await self.call({"operation":"clarify","missing":"time","message":"Ez egy konfigurációs teszt!"})
+        self.assertFalse(result.error,result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        self.assertNotIn("question",self.turn)
+        self.assertEqual(self.turn["proposal"]["recipient"],"person.test")
+        self.assertEqual(self.turn["proposal"]["trigger"]["at"],(received+timedelta(minutes=5)).isoformat())
+        self.registry.create.assert_not_awaited()
+
+    async def test_resolved_relative_time_wins_over_model_clock_drift(self):
+        from datetime import datetime, timedelta, timezone
+        received=datetime.now(timezone.utc)
+        value=(received+timedelta(minutes=5)).isoformat()
+        self.turn["relative_time"]={"field":"at","value":value}
+        result=await self.call(dict(self.args,at=(received+timedelta(minutes=15)).isoformat()))
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.registry.create.await_args.args[1]["at"],value)
+
+    async def test_relative_time_clarification_never_invents_travel_or_recipient(self):
+        from datetime import datetime, timedelta, timezone
+        value=(datetime.now(timezone.utc)+timedelta(minutes=20)).isoformat()
+        for travel,field in ((True,"arrival_at"),(False,"at")):
+            self.turn.update(relative_time={"field":field,"value":value},travel_requested=travel)
+            result=await self.call({"operation":"clarify","missing":"time","message":"Test"})
+            self.assertTrue(result.error)
+            self.assertEqual(result.data[field],value)
+            self.assertNotIn("question",self.turn)
+        self.registry.create.assert_not_awaited()
+
+    async def test_relative_arrival_uses_canonical_deadline(self):
+        from datetime import datetime, timedelta, timezone
+        value=(datetime.now(timezone.utc)+timedelta(hours=1)).isoformat()
+        self.turn.update(relative_time={"field":"arrival_at","value":value},travel_requested=True,
+                         request_text="Emlékeztesd Apát, hogy egy óra múlva érjen a célhoz!")
+        self.entry.options["proactive_waze_enabled"]=True
+        self.hass.services=SimpleNamespace(has_service=Mock(return_value=True))
+        self.hass.states["zone.work"]=object()
+        result=await self.call({"operation":"create","recipient":"person.test","message":"Test","destination":"zone.work"})
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.registry.create.await_args.args[1]["arrival_at"],value)

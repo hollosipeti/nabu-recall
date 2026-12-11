@@ -11,6 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
 from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request, timer_control_request, MUTATION_ACK
 from .proactive_draft import Drafts, session_key, is_cancel
+from .proactive_relative_time import resolve_relative_time
 from .proactive_confirmation import is_confirmation, describe, commit
 from .proactive_people import recipient_names, resolve_recipient
 from .exact_recall import extract_precise
@@ -308,7 +309,7 @@ class RecallAgent(ConversationEntity):
                         names = recipient_names(self.hass, self.entry.options)
                         recipient = resolve_recipient(user_input.text, names)
                         if recipient is None:
-                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"))
+                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"))
                             choices = ", ".join(aliases[0] for aliases in names.values())
                             question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
@@ -485,6 +486,16 @@ class RecallAgent(ConversationEntity):
                         + "\nUser clarification: " + user_input.text) if draft else user_input.text
             turn["travel_requested"] = travel_request(original)
             turn["request_text"] = original
+            # A resolved relative deadline stays bound to its original request
+            # across clarification turns; never shift it to the time of approval.
+            relative = draft.get("relative_time") if draft else None
+            if operation == "create" and not relative:
+                if not draft:
+                    relative = resolve_relative_time(user_input.text, travel=turn["travel_requested"])
+                elif draft.get("missing") in ("time", "arrival_at"):
+                    relative = resolve_relative_time(user_input.text, travel=turn["travel_requested"], clarification=True)
+            if relative:
+                turn["relative_time"] = relative
             if draft:
                 turn["answered_missing"] = draft.get("missing")
             if draft and draft.get("trigger") is not None:
@@ -511,7 +522,7 @@ class RecallAgent(ConversationEntity):
                         context=user_input.context, language=user_input.language,
                         agent_id=upstream, device_id=user_input.device_id,
                         satellite_id=user_input.satellite_id,
-                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar mutation, memory or device action. For an explicit calendar-linked trip, use the reminder tool calendar_lookup to obtain the exact event, date and location; do not ask for a calendar if a unique allowed event can be found. For travel, use the requested arrival deadline and let Waze calculate departure and notification times; use Web Search only for actual place coordinates, never travel estimates. Preserve the full original request and use the explicit clarification answer; do not ask for a field that was answered. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else "") + (" A validated trigger is retained from this draft; omit its fields or supply exactly the same trigger." if turn.get("retained_trigger") else ""))
+                        extra_system_prompt="Only manage the current explicit reminder request, not earlier drafts or tool results. For an event-triggered reminder use entity discovery before asking for missing trigger details; a state transition does not need a date or time. No calendar mutation, memory or device action. For an explicit calendar-linked trip, use the reminder tool calendar_lookup to obtain the exact event, date and location; do not ask for a calendar if a unique allowed event can be found. For travel, use the requested arrival deadline and let Waze calculate departure and notification times; use Web Search only for actual place coordinates, never travel estimates. Preserve the full original request and use the explicit clarification answer; do not ask for a field that was answered. A live reminder proposal is not saved until a separate confirmation." + (f" Explicit recipient resolved by Home Assistant: {resolved_recipient}. Do not ask for that recipient again." if resolved_recipient else "") + (" A validated trigger is retained from this draft; omit its fields or supply exactly the same trigger." if turn.get("retained_trigger") else "") + (f" The requested relative time is already resolved: {relative['field']}={relative['value']}. Use this value; never ask for it again." if relative else ""))
                 if result.conversation_id != result_id:
                     raise RuntimeError("Reminder session changed")
                 if turn.get("proposal") and not turn.get("attempted"):
@@ -532,7 +543,7 @@ class RecallAgent(ConversationEntity):
                                     and ack.content == spoken)
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
-                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger"), missing=turn.get("missing")):
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time")):
                         spoken = turn["question"]
                         if spoken == "Kit emlékeztessek?":
                             choices = ", ".join(aliases[0] for aliases in recipient_names(self.hass, self.entry.options).values())

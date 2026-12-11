@@ -262,3 +262,21 @@ class VoiceTripTests(unittest.IsolatedAsyncioTestCase):
         state.state="not_home"
         with self.assertRaises(trip.RecipientLocationError):
             trip.recipient_position(self.hass,"person.test")
+
+    async def test_travel_preview_compact_deduplication_preserves_actual_candidate(self):
+        trigger=await trip.build_travel_trigger(self.hass,self.entry,dict(self.values,
+            destination="Nyugati pályaudvar",destination_resolved="Budapest-Nyugati pályaudvar, Budapest",
+            destination_coordinates="47.51,19.05",destination_source="https://example.org/station"))
+        proposal=confirmation.prepare(self.hass,self.entry,"person.test","Indulási emlékeztető.",trigger)
+        proposal["travel_preview"]={"travel_minutes":157,"arrival_unreachable":True,
+                                    "earliest_arrival_at":"2099-01-02T13:23:00+01:00"}
+        spoken=confirmation.describe(self.hass,proposal,self.entry.options)
+        self.assertEqual(spoken.count("Budapest"),1)
+        self.assertIn("157 perc",spoken)
+        self.assertIn("nem tartható",spoken)
+        self.assertIn("2099.01.02. 13:23",spoken)
+        self.assertIn("Ennek ellenére mentsem?",spoken)
+        self.assertIn("20 perc",spoken)
+        self.assertIn("25 perc",spoken)
+        self.assertEqual(trigger["destination_resolved"],"Budapest-Nyugati pályaudvar, Budapest")
+        self.registry.create.assert_not_awaited()
