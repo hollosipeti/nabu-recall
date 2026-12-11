@@ -926,5 +926,20 @@ class Alpha32GoogleCreateTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["ha_sync_confirmed"])
         self.assertEqual(self.session.request.call_count,1)
 
+    async def test_google_creation_location_is_verified(self):
+        item,start,end=self.set_response()
+        item["location"]="Test station"
+        self.plan(self.reply(200,item))
+        result=await google.create_google_event(None,self.target,"Próba",start,end,location="Test station")
+        self.assertTrue(result["location_verified"])
+        self.assertEqual(self.session.request.call_args.kwargs["json"]["location"],"Test station")
+
+    async def test_google_creation_location_mismatch_not_success(self):
+        item,start,end=self.set_response()
+        self.plan(self.reply(200,item),self.reply(200,item))
+        with self.assertRaisesRegex(ValueError,"nem igazolt"):
+            await google.create_google_event(None,self.target,"Próba",start,end,location="Test station")
+        self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["POST","GET"])
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

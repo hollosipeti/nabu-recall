@@ -178,8 +178,11 @@ async def _lookup_trip_calendar(hass, entry, llm_context, turn, values):
         raise CalendarLookupError("A naptári esemény nem azonosítható egyértelműen.")
     turn["calendar_lookup_count"] = turn.get("calendar_lookup_count", 0) + 1
     ids = _calendar_candidates(hass, entry, llm_context.assistant, values.get("calendar_entity"))
-    return await find_calendar_snapshot(hass, entry, ids, values.get("event_title"),
-                                        values.get("event_day"), getattr(llm_context, "context", None))
+    snapshot = await find_calendar_snapshot(hass, entry, ids, values.get("event_title"),
+                                          values.get("event_day"), getattr(llm_context, "context", None))
+    if datetime.fromisoformat(snapshot["arrival_at"]) <= datetime.now(timezone.utc):
+        raise CalendarLookupError("A naptári esemény kezdési időpontja már elmúlt; válassz jövőbeli eseményt.")
+    return snapshot
 
 
 def _calendar_problem(turn, exc):
@@ -252,6 +255,7 @@ class ReminderTool(Tool):
                 if (turn["operation"] != "create" or not turn.get("travel_requested") or turn.get("attempted")
                         or turn.get("question") or not self.entry.options.get("proactive_waze_enabled")):
                     raise ValueError("Naptári utazás keresése ebben a körben nem engedélyezett.")
+                # Calendar reading is narrowly scoped to the current explicit travel request.
                 # Clear previous selection before a new lookup; no stale result reuse.
                 turn.pop("calendar_snapshot", None)
                 turn.pop("failure_message", None)
@@ -274,6 +278,8 @@ class ReminderTool(Tool):
                 missing = values.get("missing")
                 if turn.get("travel_requested") and missing == "time":
                     missing = "arrival_at"
+                if missing == "calendar" and turn.get("calendar_snapshot"):
+                    raise ValueError("A naptári esemény már egyértelműen azonosított.")
                 if turn.get("travel_requested") and missing == turn.get("answered_missing"):
                     raise ValueError("Erre a mezőre már érkezett válasz; használd a teljes kérést és a pontosítást.")
                 questions["arrival_at"] = "Mikorra kell megérkezni?"
@@ -347,7 +353,7 @@ class ReminderTool(Tool):
                                 snapshot = await _lookup_trip_calendar(hass, self.entry, llm_context, turn, values)
                             link = snapshot["calendar"]
                             # Keep the actual selected event; fresh lookup is required after a different selection.
-                            if any(k in values and values[k] != link[field] for k, field in (("event_title", "title"), ("event_day", "day"))):
+                            if any(k in values and values[k] != link[field] for k, field in (("event_day", "day"),)) or ("event_title" in values and values["event_title"].strip().casefold() != link["title"].casefold()):
                                 raise CalendarLookupError("A naptári esemény eltér a megtalált eseménytől.")
                             if "calendar_entity" in values and link["entity_id"] not in _calendar_candidates(hass, self.entry, llm_context.assistant, values["calendar_entity"]):
                                 raise CalendarLookupError("A naptár eltér a megtalált eseménytől.")

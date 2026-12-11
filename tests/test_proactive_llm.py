@@ -629,3 +629,104 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.module.completed_web_search(self.turn))
             chat.content.append(old)
             self.assertTrue(self.module.completed_web_search(self.turn))
+
+
+    def calendar_trip_fixture(self, location="zone.work"):
+        self.turn.update(travel_requested=True,request_text="Emlékeztesd Apát a Test event eseményre a Waze alapján!")
+        self.entry.options.update(calendar_entity="calendar.default",proactive_calendars=["calendar.other","calendar.default"],
+                                  proactive_waze_enabled=True)
+        for eid,name in (("calendar.default","Default"),("calendar.other","Other")):
+            self.hass.states[eid]=SimpleNamespace(state="off",attributes={"friendly_name":name})
+        self.hass.states.update({"zone.home":object(),"zone.work":object()})
+        self.hass.config=SimpleNamespace(time_zone="Europe/Budapest")
+        event={"summary":"Test event","start":"2099-01-01T10:00:00+01:00","location":location}
+        self.hass.services=SimpleNamespace(has_service=Mock(return_value=True),async_call=AsyncMock())
+        async def service(domain,action,data,**kwargs):
+            ids=data["entity_id"]
+            ids=ids if isinstance(ids,list) else [ids]
+            return {eid:{"events":[dict(event)] if eid=="calendar.default" else []} for eid in ids}
+        self.hass.services.async_call.side_effect=service
+        return event
+
+    def calendar_args(self, operation="calendar_lookup", **extra):
+        return {"operation":operation,"event_title":"Test event","event_day":"2099-01-01",**extra}
+
+    async def test_calendar_lookup_default_and_create_link_without_named_calendar(self):
+        self.calendar_trip_fixture()
+        result=await self.call(self.calendar_args())
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(result.data["calendar"]["entity_id"],"calendar.default")
+        self.assertEqual(result.data["calendar"]["location"],"zone.work")
+        self.assertEqual(self.hass.services.async_call.call_args.args[2]["entity_id"],["calendar.default","calendar.other"])
+        self.registry.create.assert_not_awaited()
+        result=await self.call(self.calendar_args("create",recipient="person.test",message="Test"))
+        self.assertFalse(result.error,result.data)
+        trigger=self.registry.create.call_args.args[1]
+        self.assertEqual(trigger["destination"],"zone.work")
+        self.assertEqual(trigger["calendar"]["entity_id"],"calendar.default")
+        self.assertEqual(trigger["arrival_at"],"2099-01-01T09:00:00+00:00")
+        self.assertEqual(self.hass.services.async_call.await_count,2)
+
+    async def test_calendar_lookup_honors_named_calendar_and_exposure(self):
+        self.calendar_trip_fixture()
+        result=await self.call(self.calendar_args(calendar_entity="Default"))
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.hass.services.async_call.call_args.args[2]["entity_id"],"calendar.default")
+        with patch.object(self.module,"async_should_expose",return_value=False):
+            result=await self.call(self.calendar_args(calendar_entity="calendar.default"))
+            self.assertTrue(result.error or result.data.get("question"))
+        self.registry.create.assert_not_awaited()
+        self.assertEqual(self.hass.services.async_call.await_count,1)
+
+    async def test_calendar_lookup_ambiguous_never_guesses_default(self):
+        event=self.calendar_trip_fixture()
+        self.hass.services.async_call.side_effect=None
+        self.hass.services.async_call.return_value={eid:{"events":[event]} for eid in self.entry.options["proactive_calendars"]}
+        result=await self.call(self.calendar_args())
+        self.assertFalse(result.error)
+        self.assertEqual(self.turn["missing"],"calendar")
+        self.assertIn("Több naptárban",result.data["question"])
+        self.registry.create.assert_not_awaited()
+
+    async def test_calendar_lookup_partial_response_never_selects(self):
+        event=self.calendar_trip_fixture()
+        self.hass.services.async_call.side_effect=None
+        self.hass.services.async_call.return_value={"calendar.default":{"events":[event]}}
+        result=await self.call(self.calendar_args())
+        self.assertTrue(result.error)
+        self.assertNotIn("calendar_snapshot",self.turn)
+        self.assertIn("lekérdezése nem igazolt",self.turn["failure_message"])
+        self.registry.create.assert_not_awaited()
+
+    async def test_empty_calendar_location_asks_and_explicit_destination_can_continue(self):
+        self.calendar_trip_fixture(location="")
+        result=await self.call(self.calendar_args())
+        self.assertTrue(result.data["location_missing"])
+        result=await self.call(self.calendar_args("create",recipient="person.test",message="Test"))
+        self.assertEqual(self.turn["missing"],"destination")
+        self.assertIn("nincs helyszíne",result.data["question"])
+        self.registry.create.assert_not_awaited()
+        self.turn.clear()
+        self.turn.update(entry_id="test",operation="create",active=True,travel_requested=True,
+                         answered_missing="destination",request_text="Test event. User clarification: zone.work")
+        result=await self.call(self.calendar_args("create",recipient="person.test",message="Test",destination="zone.work"))
+        self.assertFalse(result.error,result.data)
+        trigger=self.registry.create.call_args.args[1]
+        self.assertEqual(trigger["destination"],"zone.work")
+        self.assertEqual(trigger["calendar"]["location"],"")
+
+    async def test_calendar_lookup_changed_event_blocks_proposal(self):
+        event=self.calendar_trip_fixture()
+        self.assertFalse((await self.call(self.calendar_args())).error)
+        event["start"]="2099-01-01T11:00:00+01:00"
+        result=await self.call(self.calendar_args("create",recipient="person.test",message="Test"))
+        self.assertTrue(result.error)
+        self.assertIn("megváltozott",result.data["error"])
+        self.registry.create.assert_not_awaited()
+
+    async def test_calendar_lookup_only_on_travel_creation(self):
+        self.calendar_trip_fixture()
+        self.turn["travel_requested"]=False
+        self.assertTrue((await self.call(self.calendar_args())).error)
+        self.hass.services.async_call.assert_not_awaited()
+        self.registry.create.assert_not_awaited()

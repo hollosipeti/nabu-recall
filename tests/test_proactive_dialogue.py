@@ -197,3 +197,14 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.turn("Emlékeztesd Annát holnap a tesztre."), "isolated")
         self.assertNotIn("draft", self.agent._process_reminder.call_args.kwargs)
         self.assertIsNone(self.cache.take(self.key))
+
+    async def test_fresh_calendar_creation_replaces_reminder_clarification(self):
+        self.cache.put(self.key,"create","Melyik naptárban van az esemény?","Emlékeztesd a tesztcímzettet a Waze alapján.",missing="calendar")
+        self.env["calendar_action"]=lambda text: "naptárban" in text
+        self.env["direct_agenda"]=AsyncMock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            await self.turn("Hozz létre a naptárban egy teszteseményt!")
+        self.agent._process_reminder.assert_not_awaited()
+        self.assertIsNone(self.cache.take(self.key))
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.env["direct_agenda"].assert_awaited_once()

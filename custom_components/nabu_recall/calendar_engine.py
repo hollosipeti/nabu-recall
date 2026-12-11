@@ -1,6 +1,7 @@
 """Shared calendar execution engine. No AI or tool schema dependencies."""
 from contextlib import AsyncExitStack
 import asyncio
+import re
 from datetime import datetime, time, timedelta
 from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.components.calendar.const import CalendarEntityFeature, DATA_COMPONENT
@@ -240,6 +241,13 @@ class CalendarEngine:
         calendars = self.calendars()
         target = select_calendar(calendars, values["calendar"]) if "calendar" in values else self.default_id
         info = calendars.get(target)
+        utterance = calendar_user_text.get()
+        if "calendar" in values and target != self.default_id and utterance and info:
+            # Never inherit an arbitrary non-default target from conversation history.
+            labels = [target, info["name"], *info["aliases"]]
+            text = normalize_title(utterance)
+            if not any(label and re.search(r"(?<!\w)" + re.escape(normalize_title(label)) + r"(?!\w)", text) for label in labels):
+                raise ValueError("A cél naptár nem szerepel a jelenlegi kérésben. Naptár megnevezése nélkül az alapértelmezett naptárt használd.")
         if not target:
             raise ValueError("Nincs alapértelmezett naptár; nevezd meg a cél naptárat")
         if not info or not info["available"] or not info["writable"]:
