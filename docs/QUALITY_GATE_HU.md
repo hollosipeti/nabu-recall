@@ -88,3 +88,5 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 4.0.5 R13: 5/5 tulajdonosi PASS: mentés, telefonos kézbesítés, offline elsődleges végpont mellett nincs másodlagos bemondás, nincs ismétlés, nincs hamis hangos kézbesítési siker. Foglalt végpont és távollét külön nyitott. R12 éles próba halasztva. Nincs futási kódváltozás.
 
 4.0.5 R14: 6/6 tulajdonosi PASS: sikeres mentés és telefon, foglalt elsődleges végpont bemondását nem szakítja meg, nincs másodlagos fallback, nincs későbbi ismétlés, helyes előzmény. Távolléti kézbesítés külön nyitott. R08/R10/R13/R14 összesen 24/24 tételes PASS, nem teljes S-07 lezárás. Nincs futási kódváltozás.
+
+4.0.5 R15: 7/7 tulajdonosi PASS: ideiglenesen tiltott hangos időszakban mentés, telefon, nincs bemondás egyik asszisztensen sem; normál Assist és natív időzítő működik, APP előzmény helyes. Valódi éjszakai határidők, DST és független natív tűzjelzés külön nyitott. R08/R10/R13/R14/R15 összesen 31/31 tételes PASS; nem teljes S-07/S-08 lezárás. Nincs futási kódváltozás.

@@ -196,3 +196,8 @@ R12 éles GPS-határeset elhalasztva; következő R14 foglalt végpont. Az offli
 
 6/6 tulajdonosi PASS: sikeres mentés és telefon, foglalt elsődleges végpont bemondását nem szakítja meg, nincs másodlagos fallback, nincs későbbi ismétlés, helyes előzmény. Távolléti kézbesítés külön nyitott.
 R08, R10, R13, R14 együtt 24/24 tételes PASS két futási verzión. Következő: S-08 hangkorlátozás, kézi Assist és független natív tűzjelzés külön, biztonságos próbákban. Nincs valódi tűzjelzés letiltása.
+
+## 4.0.5 — R15 időszakos hangkorlátozás
+
+7/7 tulajdonosi PASS: ideiglenesen tiltott hangos időszakban mentés, telefon, nincs bemondás egyik asszisztensen sem; normál Assist és natív időzítő működik, APP előzmény helyes. Valódi éjszakai határidők, DST és független natív tűzjelzés külön nyitott.
+R08/R10/R13/R14/R15 összesen 31/31 tételes PASS két futási verzión. Az eredeti 08:00–22:00 időszak visszaállítása kérve, még nem igazolt. A tűzjelzési automatizációt nem módosítjuk. Következő: S-09 konfigurációs biztonság.
