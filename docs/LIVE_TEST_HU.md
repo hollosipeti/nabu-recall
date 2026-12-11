@@ -234,3 +234,7 @@ R17.6 állapotpontosítás: a tulajdonos közlése szerint jóváhagyott, még e
 
 6 PASS, 0 FAIL, 1 nem tesztelt (R19.2). Tulajdonosi PASS: címzett, jóváhagyás/mentés, telefonos kézbesítés távol levő címzettnek, egyik otthoni hangasszisztens sem szól, helyes telefonos előzmény, nincs duplikáció. R09 távolléti kézbesítés lezárható; GPS origin és Waze-menetidő ellenőrzése külön nyitott. R17.6 kézbesítése továbbra is függőben.
 R19.1, R19.3–R19.7 PASS; R19.2 NEM TESZTELT. R17–R19 összesen 20 PASS, 0 FAIL, 2 nyitott. Tényleges Waze origin service trace és menetidő külön igazolandó; nem feltételezünk GPS-validációt a kézbesítés sikeréből. Következő: S-06 naptári eseményváltozás; R17.6-ot nem módosítjuk.
+
+## 4.0.7 — R19.2 és R20 kiegészítő bizonyíték
+
+R19.2: két Assist trace (4,565 és 5,712 s), a címzett implicit origin, Waze 168/169 perc; HA call_service esemény tényleges távoli koordináta átadását mutatja, nincs home fallback. A konkrét person entitással való koordináta-egyezést a tulajdonos külön nem igazolta; nyers GPS-adat nem kerül dokumentációba. R20 első kérés régi, még exponált naptárscriptet választott (helyszín hiányzott); tulajdonos eltávolította a scriptet. Későbbi screenshot: kapcsolt indulási feladat Ellenőrizendő, lezárva, miután az esemény korábbra került. Módosítás felismerése PASS, a naptári helyszín readback és elmaradt kézbesítés külön nincs igazolva; törölt esemény tesztje nyitott.
