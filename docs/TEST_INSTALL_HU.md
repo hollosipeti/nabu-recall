@@ -52,3 +52,7 @@ ha core restart
 4. Ha bármelyik éles adat vagy beállítás megváltozott, állj meg, és az ellenőrzött mentésből állítsd vissza a megfelelő komponenst. A teszt proaktív feladatokat hagyd elkülönítve, ne töröld automatikusan.
 
 A frissítés és a rollback tényleges sikerét csak a HA rendszeren lehet igazolni. Nincs garantált párhuzamos 3.4/4.0 integráció ugyanazon Core alatt.
+
+### 4.1.0-alpha.1 fejlesztési jelölt (még nem telepíthető a Supervisorból)
+
+Az állandó tesztcsatorna URL-je és slugja nem változik. A 4.1.0-alpha.1 jelenleg kizárólag dev-4.1.0-hybrid-search ágon, CI image artifact előkészítéssel; ne telepítsd az integrációt éles HA-ra. A `recall_search_mode` alapértéke legacy, shadow csak összehasonlít; aktív hibrid még nincs. Az image publikálás, anonymous pull ellenőrzés, tesztcsatorna történetmegőrző integrációja és CI gate után következhet a valódi HA frissítés. Mentés: a teszt APP adatbázisa és kulcsa együtt, plusz HA integráció beállításainak megőrzése. A main 4.0.7 változatlan.

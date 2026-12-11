@@ -11,6 +11,7 @@ COPY nabu_recall/*.py /app/
 COPY nabu_recall/run.sh /run.sh
 COPY qa/*.py /qa/
 COPY .qa-model/ /opt/e5/
+LABEL org.opencontainers.image.source="https://github.com/hollosipeti/nabu-recall"
 RUN chmod +x /run.sh && cd /opt/e5 && sha256sum -c SHA256SUMS
 ENV PYTHONPATH=/app:/qa HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
     OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 TOKENIZERS_PARALLELISM=false

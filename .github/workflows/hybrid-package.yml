@@ -5,6 +5,7 @@ on:
       - dev-4.1.0-hybrid-search
     paths:
       - 'qa/Dockerfile.fp32'
+      - 'qa/fp32_distribution_verify.py'
       - 'qa/hybrid_package_smoke.py'
       - 'nabu_recall/hybrid_runtime.py'
       - 'nabu_recall/server.py'
@@ -33,13 +34,14 @@ jobs:
           snapshot_download("intfloat/multilingual-e5-small",
                             revision="fd1525a9fd15316a2d503bf26ab031a61d056e98",
                             local_dir="e5-model",
-                            allow_patterns=["*.json","model.safetensors","sentencepiece.bpe.model","1_Pooling/config.json"])
+                            allow_patterns=["*.json","model.safetensors","sentencepiece.bpe.model","1_Pooling/config.json","README.md"])
           PY
           HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python qa/hybrid_search_onnx.py export e5-model e5-onnx
           mkdir package-model
           cp e5-onnx/model.fp32.onnx e5-onnx/tokenizer.json e5-onnx/encoder.json package-model/
+          cp e5-model/README.md package-model/UPSTREAM_MODEL_CARD.md
           cd package-model
-          sha256sum model.fp32.onnx tokenizer.json encoder.json > SHA256SUMS
+          sha256sum model.fp32.onnx tokenizer.json encoder.json UPSTREAM_MODEL_CARD.md > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -103,9 +105,49 @@ jobs:
           assert r["cases"]==300 and r["wide_hybrid"]["40"]["complete"]==300
           assert r["wide_hybrid"]["80"]["complete"]==300
           PY
+      - name: Save exact tested image and provenance
+        run: |
+          mkdir -p "$RUNNER_TEMP/distribution"
+          VERSION="$(sed -n 's/^version: "\(.*\)"$/\1/p' nabu_recall/config.yaml)"
+          test "$VERSION" = "4.1.0-alpha.1"
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-${{ matrix.arch }}:$VERSION"
+          docker tag recall-fp32-qa:local "$IMAGE"
+          docker save "$IMAGE" | gzip -1 > "$RUNNER_TEMP/distribution/image.tar.gz"
+          docker image inspect "$IMAGE" --format '{{json .}}' > "$RUNNER_TEMP/distribution/image-inspect.json"
+          python qa/fp32_distribution_verify.py create --directory "$RUNNER_TEMP/distribution" --arch "${{ matrix.arch }}" --version "$VERSION" --commit "$GITHUB_SHA" --model-manifest .qa-model/SHA256SUMS
+          cd "$RUNNER_TEMP/distribution"
+          sha256sum image.tar.gz image-inspect.json provenance.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-app-image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/distribution/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: native-fp32-${{ matrix.arch }}
           path: ${{ runner.temp }}/package-report/native.json
           retention-days: 7
+  distribution-check:
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tested-app-image-*
+          path: distribution
+      - name: Verify both tested images without publishing
+        run: |
+          for arch in amd64 aarch64; do
+            DIR="distribution/tested-app-image-$arch"
+            (cd "$DIR" && sha256sum -c SHA256SUMS)
+            python qa/fp32_distribution_verify.py check --directory "$DIR" --arch "$arch" --version 4.1.0-alpha.1 --commit "$GITHUB_SHA"
+            docker load -i "$DIR/image.tar.gz"
+            test "$(docker image inspect "ghcr.io/hollosipeti/nabu-recall-dev-$arch:4.1.0-alpha.1" --format '{{.Id}}')" = "$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "$DIR/image-inspect.json")"
+            docker image rm "ghcr.io/hollosipeti/nabu-recall-dev-$arch:4.1.0-alpha.1"
+          done
+          echo DISTRIBUTION_IMAGES_VERIFIED
