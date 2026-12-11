@@ -79,3 +79,5 @@ A 4.0.3 R04–R06 élő 21/21 PASS. R07: a létrehozó tool helyszín mezője hi
 ## 4.0.5 — R09 helyzet és routing
 
 A szóköz nélküli emlékeztetőparancs célzott normalizálása mellett a naptárlétrehozás guardja is vizsgálja az eredeti utterance-t. Új utazás: alapértelmezett origin a konfigurált címzett, explicit fix origin megőrzése; HA lokális koordinátafeloldás, frissesség 60 perc, ismert pontosság 500 m, frissen igazolt home esetén konfigurált zóna; más személy tilos, nincs away home fallback. Hat órán belül egy foreground Waze-előbecslés a jóváhagyás előtt, irreális idő esetén figyelmeztetés, külön igen, később újraolvasott helyzet. Régi feladatokat nem migrálunk. Mérendő az új Waze-hívás latenciája; nem állítunk változatlan válaszidőt vagy garantált GPS-frissességet. Élő R09 és határesetek még nyitottak. Mentőág stable-4.0.4-before-4.0.5.
+
+4.0.5 kiadási CI 48755900904, 713/713 Python, JS, Docker/import PASS; main kiadási commit bddd179e6edac01cc7ac86a1dc4c423fb17ab215. R09 élő újrateszt előtt a korábbi hibás feladat és tesztesemény célzott ellenőrzése/törlése. A tényleges Waze-pozíció és kézbesítés nem tekinthető igazoltnak.

@@ -76,3 +76,5 @@ R09 4.0.4 blokkolt: szóhatár miatt téves naptári írás, valamint home origi
 ## 4.0.5 — R09 javítási jelölt
 
 A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készültek. Címzetthez kötött origin, újraolvasott pozíció, hibás/stale GPS, explicit fix override, téves naptári írás tiltása, Waze-előbecslés és irreális érkezés. A hat órán belüli út előzetes Waze-hívása szándékos funkcionális többlet; páros végponti latency mérés és tényleges HA GPS/voice ellenőrzés még nyitott.
+
+4.0.5 kiadási CI 48755900904, commit bddd179e6edac01cc7ac86a1dc4c423fb17ab215: 713/713 Python, JS, HAOS Docker és ADDON_IMPORT_OK, sikeres. Main közzétéve. Élő R09, tényleges GPS-frissesség és páros válaszidőmérés nyitott.

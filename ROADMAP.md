@@ -1,6 +1,6 @@
 # Nabu Recall – központi fejlesztési ütemterv
 
-**Állapotfelvétel: 2026. december 11. | 4.0.5 kiadási jelölt (APP + HA integration); stabil main 4.0.4 az élő R09 újrateszt előtt.**
+**Állapotfelvétel: 2026. december 11. | Stabil kiadás: 4.0.5 (APP + HA integration); élő R09 újrateszt nyitott.**
 Ez a dokumentum a jelenlegi fejlesztési célok, döntések, tesztbizonyítékok és nyitott feladatok központi nyilvántartása. Nem új funkciólista vagy kiadási ígéret. A korábbi műszaki tervek történeti források; eltérés esetén az újabb igazolt kód és teszteredmény az irányadó.
 
 ## 1. Küldetés és kötelező alapelvek
@@ -60,6 +60,7 @@ A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul
 | R08 (4.0.4) | 5/5 PASS: explicit telefon-only kérés felülbírálja a kombinált alapértelmezést, jóváhagyás, telefonos kézbesítés, nincs hang, előzmény csak telefon |
 | R09 (4.0.4) | Blokkolt/FAIL a kiindulópont és a hibás parancsútvonal tekintetében: egybeírt emlékeztetőparancs téves naptári írást okozott; szabályos kérésnél a voice utazás alapértelmezett origin=zone.home, nem a távol lévő címzett helyzete. A kézbesítési résztesztek nem értékelhetők még |
 | 4.0.4 | 703/703 Python; JS, HAOS Docker és szerverimport PASS; CI 48750767931; kiadási kód fbc4939c8ac60b93c3cf2e7f76678b28ecb7604a |
+| 4.0.5 | 713/713 Python; JS, HAOS Docker és ADDON_IMPORT_OK PASS; CI 48755900904; kiadási kód bddd179e6edac01cc7ac86a1dc4c423fb17ab215; élő R09 még nem igazolt |
 
 Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs közvetlen hozzáférés a futó HA-hoz. Az automatizált tesztek nem egyenértékűek a teljes élő szemantikai, hardveres vagy hosszú távú igazolással.
 
