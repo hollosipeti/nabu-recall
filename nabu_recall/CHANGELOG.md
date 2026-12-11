@@ -1,3 +1,10 @@
+## 4.0.6 — Relatív időfeloldás és utazási szöveg
+
+- R16 intermittáló hiba: egyértelmű relatív idő (pl. öt perc múlva, negyedóra, fél óra, másfél óra) helyi UTC időszámítással, a kéréshez kötve. A már feloldott időpont pontosításokon át megmarad. Szűk nyelvtani határok: többértelmű, összetett, feltételes, idézett vagy üzenettartalomban álló időt nem írunk felül automatikusan. Utazásnál csak egyértelmű érkezési határidő, nem indulási idő.
+- A téves time/arrival_at pontosítás nem generál felhasználói időpont-kérdést. Egyszerű, függetlenül azonosított címzettű kérésnél a meglévő üzenettel azonos tool hívásban készülhet javaslat; egyébként a tool az ismert időponttal kér helyes mezőket. Nincs új kötelező modellhívás vagy külső időszolgáltatás; összetett esetben korrekciós modellforduló lehetséges. Külön jóváhagyás, konfigurációs revízió, engedélyezett címzett és csatornák változatlanok.
+- Rövidebb Waze-javaslat: azonos kezdő városnév megismétlésének eltávolítása a felolvasott, két részből álló címkéből; más jelölt vagy eltérő cím nem rejtőzik el. Napi dátum csak ha szükséges, menetidő, kért érkezés, nem tartható határidő, legkorábbi érkezés, tartalék és csatorna megmarad. Éjfél átlépésekor dátum is elhangzik. Eredeti strukturált adatok és egyedi üzenet megmaradnak. Kézbesítési szöveg rövidebb figyelmeztetése.
+- APP adatbázis, slug, titkosítás, Lovelace JavaScript, Waze ütemezés és GPS-policy változatlan. Mentőág: stable-4.0.5-before-4.0.6. Éles időfeloldási és kommunikációs újrateszt, páros latency mérés szükséges.
+
 ## 4.0.5 — Dinamikus címzettpozíció és Waze-előbecslés
 
 - R09 reprodukció: egybeírt emlékeztető-felszólítás elvesztette a proaktív routingot; független naptárírási guard és a hiányzó szóköz célzott normalizálása. Nem általános helyesírás-javító.

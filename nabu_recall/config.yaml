@@ -1,5 +1,5 @@
 name: Nabu Recall
-version: "4.0.5"
+version: "4.0.6"
 slug: nabu_recall
 description: AI memory, calendar and proactive reminders for Home Assistant
 arch:

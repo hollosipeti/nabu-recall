@@ -67,3 +67,7 @@ Frissítés a meglévő stabil APP és integráció helyben frissítésével, el
 ## 4.0.5 — R09 dinamikus címzettpozíció
 
 A futási változás a HA-integrációban van; az APP verziót szinkronizáljuk, nincs adatbázis- vagy tárolómigráció. A jelölt ág release-4.0.5, előző mentőág stable-4.0.4-before-4.0.5. Régi fix feladatokat nem módosítunk automatikusan. Éles R09 újrateszt szükséges, költség/latency mérés nyitott; új Waze-előbecslés csak a hat órán belüli élő utazási kéréshez. A helyadat és küszöb értelmezése a changelogban.
+
+## 4.0.6 — relatív idő és utazási kommunikáció
+
+Futási változás a HA-integrációban, APP verzió szinkronizálva. Mentőág stable-4.0.5-before-4.0.6, jelölt release-4.0.6. Nincs tárolómigráció vagy új kötelező AI-hívás; szűk parser csak a ténylegesen egyértelmű relatív időt oldja fel. Külön jóváhagyás és kézbesítés változatlan. Éles R17 szükséges.

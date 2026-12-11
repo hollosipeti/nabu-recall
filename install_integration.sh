@@ -8,7 +8,7 @@ MODE="${2:-}"
 case "$MODE" in ""|--test) ;; *) echo "HIBA: ismeretlen kapcsoló." >&2; exit 1 ;; esac
 case "$BRANCH" in
   main|stable-2026-11-24-before-v2|dev-2.0.3-qa|stable-2.0.6-before-3.0.0|stable-3.0.0-before-3.0.1|dev-3.0.1-qa|alpha-3.0.0-baseline|development-post-alpha|beta-3.1.0-1-baseline|beta-3.1.0-2-baseline|beta-3.1.0-3-baseline|beta-3.1.0-4-baseline|beta-3.1.0-5|beta-3.1.0-6|beta-3.1.0-7|beta-3.1.0-8|beta-3.1.0-9|alpha-3.2.0-1|alpha-3.2.0-2|release-3.2.0|stable-3.0.0-before-3.2.0|alpha-3.3.0-1|alpha-3.3.0-2|alpha-3.3.0-3|alpha-3.3.0|stable-3.2.0-before-3.3.0|release-3.3.0|stable-3.3.0-before-3.4.0|release-3.4.0) ;;
-  stable-3.4.0-before-4.0.0|stable-4.0.0-before-4.0.1|release-4.0.1|stable-4.0.1-before-4.0.2|release-4.0.2|stable-4.0.2-before-4.0.3|release-4.0.3|stable-4.0.3-before-4.0.4|release-4.0.4|stable-4.0.4-before-4.0.5|release-4.0.5) ;;
+  stable-3.4.0-before-4.0.0|stable-4.0.0-before-4.0.1|release-4.0.1|stable-4.0.1-before-4.0.2|release-4.0.2|stable-4.0.2-before-4.0.3|release-4.0.3|stable-4.0.3-before-4.0.4|release-4.0.4|stable-4.0.4-before-4.0.5|release-4.0.5|stable-4.0.5-before-4.0.6|release-4.0.6) ;;
   release-4.0.0) [ "$MODE" = "--test" ] || { echo "HIBA: a kiadási ág próbatelepítéséhez --test szükséges; az éles kiadás main-ről telepítendő." >&2; exit 1; } ;;
   alpha-4.0.1) [ "$MODE" = "--test" ] || { echo "HIBA: a 4.0.1 fejlesztési ághoz --test kapcsoló szükséges." >&2; exit 1; } ;;
   alpha-4.0.0) [ "$MODE" = "--test" ] || { echo "HIBA: a 4.0 fejlesztési ághoz --test kapcsoló szükséges." >&2; exit 1; } ;;

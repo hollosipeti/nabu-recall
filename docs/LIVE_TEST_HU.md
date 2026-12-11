@@ -211,3 +211,7 @@ A tool prompt aktuális helyi időt tartalmaz. A kérés 10:24:14 UTC, a várt i
 
 6/6 tulajdonosi PASS: javaslat, konfigurációmentés, stale jóváhagyás elutasítása, nincs új feladat vagy kézbesítés, eredeti konfiguráció visszaállítható. A korábbi intermittáló relatív időfeloldási hiba továbbra is nyitott.
 R16.1–R16.6 mind PASS. A korábbi visszakérdezési hibát megőrizzük külön javítási tételként. Az S-09 egyéb konfigurációs és jogosultsági határesetei nyitottak.
+
+## 4.0.6 — R17 relatív idő és kommunikáció (tervezett élő próba)
+
+Eredeti kérés ismétlése: Emlékeztesd Apát öt perc múlva, hogy ez egy konfigurációs teszt! Elvárt: nincs idő-visszakérdezés; kérés ideje +300 s; külön jóváhagyás, elutasításkor nincs feladat. Külön egyszerű relatív formák: negyedóra, fél óra, másfél óra, számmal megadott perc; időt megőrző címzettpontosítás, ne számolja újra a jóváhagyáskor. Utazási próba: egyértelmű húsz perc múlva érkezés; rövid természetes javaslat, tényleges Waze-becslés, kért és legkorábbi érkezés, szükséges dátum, ismétlődő városnév nélkül; tartalék és csatorna, külön jóváhagyás. Feltételes emlékeztető és natív időzítő külön regresszió. Többértelmű/összetett időnél nincs automatikus felülbírálás. Az eredeti R16 stale konfiguráció 6/6 PASS korábbi futási verzión; változatlan viselkedést ellenőrizni kell.

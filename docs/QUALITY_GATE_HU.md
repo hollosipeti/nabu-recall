@@ -94,3 +94,7 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 4.0.5 R16 blokkolt: Blokkolt a javaslati szakaszban: egyértelmű „öt perc múlva” kérésre az upstream operation=clarify, missing=time hívást adott, a ReminderTool ezt ellenőrzés nélkül elfogadta. Helyi idő szerepel a tool promptban; GetDateTime nem része az izolált eszközkörnek. Nem történt mentés; stale konfiguráció jóváhagyása nem tesztelt. Javítási terv egyeztetendő; a meglévő R15 7/7 PASS változatlan.
 
 4.0.5 R16 újrateszt: 6/6 tulajdonosi PASS: javaslat, konfigurációmentés, stale jóváhagyás elutasítása, nincs új feladat vagy kézbesítés, eredeti konfiguráció visszaállítható. A korábbi intermittáló relatív időfeloldási hiba továbbra is nyitott. Nincs futási kódváltozás; R16 teljesítése nem igazolja a relatív időfeloldás javítását.
+
+## 4.0.6 — relatív idő és Waze-kommunikáció jelölt
+
+A R16 intermittáló time-clarify reprodukciójára célzott regressziós eset; UTC időszámítás DST átlépéskor, magyar szavak és számok, többértelmű határesetek, modellidő felülbírálásának megakadályozása, arrival_at és at elkülönítése, draft megőrzése, kommunikációs címke- és dátumteszt. Éles R17 és páros válaszidő/token mérés nyitott. Nem módosítjuk a kézbesítési policy-t vagy az APP tárolást.
