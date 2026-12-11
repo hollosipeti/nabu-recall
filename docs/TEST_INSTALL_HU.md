@@ -60,3 +60,5 @@ Az állandó tesztcsatorna URL-je és slugja nem változik. A 4.1.0-alpha.1 jele
 A GHCR közzététel csak azonos commitú sikeres natív és unit CI után, kézi publish workflow-val lehetséges. A modelllicenc ellenőrzése és mindkét anonim pull PASS kötelező. Az állandó tesztágon semmilyen frissítés nem történt.
 
 A közzététel indítása az explicit qa/FP32_PUBLISH_REQUEST.json dev commiton keresztül történik (nem létezik még). A rögzített upstream modelllicenc és a projekt licencszövege a konténerben marad, az ellenőrzés natív architektúrán történik.
+
+A natív terjesztési kapu PASS (48878364675), az explicit 4.1.0-alpha.1 publish request elkészült. A registry és a Supervisor frissítés még nincs igazolva.
