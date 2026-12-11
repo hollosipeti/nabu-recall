@@ -56,7 +56,7 @@ def export_model(source, output):
     print("ONNX_MODEL", (output / "encoder.json").read_text())
 
 
-def local_onnx_encoder(path):
+def local_onnx_encoder(path, compact=False):
     # No transformers, torch or network dependency for inference.
     import numpy as np
     import onnxruntime as ort
@@ -69,7 +69,7 @@ def local_onnx_encoder(path):
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
-    session = ort.InferenceSession(str(path / "model.int8.onnx"),
+    session = ort.InferenceSession(str(path / ("model.compact.onnx" if compact else "model.int8.onnx")),
                                    sess_options=options,
                                    providers=["CPUExecutionProvider"])
 
@@ -122,12 +122,20 @@ def main():
     export = sub.add_parser("export")
     export.add_argument("source", type=Path)
     export.add_argument("output", type=Path)
+    compact = sub.add_parser("compact")
+    compact.add_argument("directory", type=Path)
     compare = sub.add_parser("compare")
     compare.add_argument("baseline", type=Path)
     compare.add_argument("quantized", type=Path)
     args = parser.parse_args()
     if args.command == "export":
         export_model(args.source, args.output)
+    elif args.command == "compact":
+        from hybrid_search_compact import compact_embeddings
+        result = compact_embeddings(args.directory / "model.int8.onnx",
+                                    args.directory / "model.compact.onnx")
+        print("COMPACT_MODEL", json.dumps(result))
+        (args.directory / "compact.json").write_text(json.dumps(result), encoding="utf-8")
     else:
         result = compare_reports(json.loads(args.baseline.read_text()),
                                  json.loads(args.quantized.read_text()))
