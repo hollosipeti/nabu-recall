@@ -1,0 +1,49 @@
+name: Hybrid FP32 scale benchmark (dev only)
+on:
+  push:
+    branches:
+      - dev-4.1.0-hybrid-search
+    paths:
+      - 'qa/hybrid_scale_benchmark.py'
+      - '.github/workflows/hybrid-scale.yml'
+      - 'qa/hybrid_retrieval.py'
+      - 'qa/embedding_cache.py'
+      - 'qa/hybrid_search.py'
+permissions:
+  contents: read
+jobs:
+  scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+      PYTHONPATH: nabu_recall
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export pinned model
+        run: |
+          python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install sentence-transformers==5.1.2 onnx==1.19.1 onnxruntime==1.23.2
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("intfloat/multilingual-e5-small",revision="fd1525a9fd15316a2d503bf26ab031a61d056e98",
+                            local_dir="e5-model",allow_patterns=["*.json","model.safetensors","sentencepiece.bpe.model","1_Pooling/config.json"])
+          PY
+          HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python qa/hybrid_search_onnx.py export e5-model e5-onnx
+      - name: Measure real FP32 and SQLCipher retrieval at scale
+        run: |
+          python -m venv "$RUNNER_TEMP/scale-runtime"
+          "$RUNNER_TEMP/scale-runtime/bin/python" -m pip install onnxruntime==1.23.2 tokenizers==0.22.2 numpy sqlcipher3==0.6.2
+          "$RUNNER_TEMP/scale-runtime/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("torch") is None'
+          HF_HUB_OFFLINE=1 "$RUNNER_TEMP/scale-runtime/bin/python" qa/hybrid_scale_benchmark.py --model-path e5-onnx --output hybrid-scale.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hybrid-fp32-scale
+          path: hybrid-scale.json
+          retention-days: 7
