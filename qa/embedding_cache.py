@@ -102,9 +102,9 @@ class EmbeddingCache:
 
     def _sources(self, kind, cutoff, source_id=None):
         if kind == "memory":
-            sql, params = "SELECT id,fact FROM memories WHERE 1=1", []
+            sql, params = "SELECT id,created,updated,fact,source_turn FROM memories WHERE 1=1", []
         elif kind == "turn":
-            sql, params = ("SELECT id,user_text,assistant_text FROM turns WHERE created>=?",
+            sql, params = ("SELECT id,created,user_text,assistant_text FROM turns WHERE created>=?",
                            [cutoff])
         else:
             raise ValueError("Unknown source kind")
@@ -209,6 +209,10 @@ class EmbeddingCache:
         return next_cursor, removed
 
     def complete_vectors(self, now=None, max_sources=10000):
+        snapshot = self.complete_snapshot(now=now,max_sources=max_sources)
+        return None if snapshot is None else {key: value[2] for key,value in snapshot.items()}
+
+    def complete_snapshot(self, now=None, max_sources=10000):
         """Consistent full coverage or None. Never use a partial/stale index.
 
         A future runtime must fallback to legacy on None or exceptions. Source
@@ -235,5 +239,24 @@ class EmbeddingCache:
                     vector = self._decode(cached["vector"])
                     if vector is None:
                         return None
-                    result[(kind,snap.id)] = vector
+                    result[(kind,snap.id)] = (snap,dict(row),vector)
         return result
+
+    def sources_match(self, snapshot, now=None):
+        """Recheck the entire source set after asynchronous ranking.
+
+        No await between this check and handing over candidate copies.
+        Source metadata and newly inserted/deleted records are included.
+        """
+        self._idle()
+        cutoff = self._cutoff(now)
+        count = 0
+        with self.db:
+            self.db.execute("BEGIN")
+            for kind in ("memory","turn"):
+                for row in self._sources(kind,cutoff):
+                    count += 1
+                    previous = snapshot.get((kind,row["id"]))
+                    if previous is None or dict(row) != previous[1]:
+                        return False
+        return count == len(snapshot)

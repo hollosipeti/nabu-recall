@@ -55,7 +55,7 @@ class HybridIndex:
     An invalid index or query vector raises; no silent lexical-only success.
     No model downloads, database writes, or decisions about current facts here.
     """
-    def __init__(self, documents, encode, batch_size=32):
+    def __init__(self, documents, encode=None, batch_size=32, *, precomputed=None):
         self.documents = tuple(documents)
         if not self.documents or len(self.documents)>10000 or not 1<=batch_size<=128:
             raise ValueError("Invalid corpus size or batch")
@@ -66,12 +66,19 @@ class HybridIndex:
         self.lexical = [features(d.text) for d in self.documents]
         self.lexical_norm = [sqrt(fsum(v*v for v in x.values())) for x in self.lexical]
         self.vectors = []
-        for start in range(0,len(self.documents),batch_size):
-            batch = self.documents[start:start+batch_size]
-            vectors = list(encode(["passage: "+d.text for d in batch]))
-            if len(vectors)!=len(batch):
-                raise ValueError("Incomplete embedding batch")
-            self.vectors.extend(unit(v) for v in vectors)
+        if precomputed is not None:
+            if set(precomputed) != set(keys):
+                raise ValueError("Incomplete precomputed corpus")
+            self.vectors = [unit(precomputed[key]) for key in keys]
+        else:
+            if not callable(encode):
+                raise ValueError("Missing encoder")
+            for start in range(0,len(self.documents),batch_size):
+                batch = self.documents[start:start+batch_size]
+                vectors = list(encode(["passage: "+d.text for d in batch]))
+                if len(vectors)!=len(batch):
+                    raise ValueError("Incomplete embedding batch")
+                self.vectors.extend(unit(v) for v in vectors)
         if len({len(v) for v in self.vectors}) != 1:
             raise ValueError("Inconsistent embedding dimensions")
 
@@ -81,7 +88,14 @@ class HybridIndex:
         vectors = list(self.encode(["query: "+query]))
         if len(vectors)!=1:
             raise ValueError("Invalid query embedding count")
-        q = unit(vectors[0])
+        return self.rank_vector(query,vectors[0],limit=limit)
+
+    def rank_vector(self, query, vector, *, limit=20):
+        if not isinstance(query,str) or not query.strip() or len(query)>4000 or not 1<=limit<=160:
+            raise ValueError("Invalid query or limit")
+        q = unit(vector)
+        if len(q) != len(self.vectors[0]):
+            raise ValueError("Embedding dimension mismatch")
         tokens = features(query)
         norm = sqrt(fsum(v*v for v in tokens.values()))
         results={}
