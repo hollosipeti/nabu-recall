@@ -280,6 +280,12 @@ class RecallAgent(ConversationEntity):
                 if reminder_chat is not None:
                     reminder_chat._nabu_reminder_pending = None
                 return await self._process_reminder(user_input, upstream, operation, key=key)
+            if (draft and draft["operation"] == "create" and calendar_action(user_input.text)
+                    and re.match(r"^\s*(?:kérlek,?\s+)?(?:hozz létre|írd be|vegyél fel|rögzíts)\b", user_input.text, re.I)
+                    and not reminder_operation(user_input.text)):
+                if reminder_chat is not None:
+                    reminder_chat._nabu_reminder_pending = None
+                draft = marker = None
             if draft or marker is not None:
                 if not enabled or not draft:
                     if reminder_chat is not None:
@@ -536,7 +542,7 @@ class RecallAgent(ConversationEntity):
                     else:
                         spoken = turn["question"] + " Kérlek, ismételd meg a teljes kérést."
                 else:
-                    spoken = "Nem történt igazolt feladatművelet. Kérlek, ismételd meg a teljes kérést."
+                    spoken = turn.get("failure_message") or "Nem történt igazolt feladatművelet. Kérlek, ismételd meg a teljes kérést."
             except Exception:
                 spoken = "A proaktív művelet eredménye nem ellenőrizhető."
                 _LOGGER.warning("Nabu Recall reminder turn failed")

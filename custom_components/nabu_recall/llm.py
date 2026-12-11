@@ -133,7 +133,7 @@ class CreateCalendarTool(Tool):
     name = "nabu_recall__calendar_create"
     title = "Create event in selected Nabu Recall calendar"
     description = (
-        "Create an event in the default calendar unless another is explicitly requested. "
+        "Create an event in the configured default calendar: omit calendar unless the current user explicitly names another calendar; do not inherit an earlier target. Supply location exactly when the user requests a place. "
         "Pass the user's exact relative date expression or ISO date. Timed events require start_hour; specify end_hour/end_minute or duration_minutes (default 30). "
         "For overnight timed events supply actual end_date and end time. All-day events omit time fields; use last_day_inclusive exactly as requested (the last occupied date), never end_date. "
         "For an explicitly requested recurring event, supply rrule without RRULE: prefix, e.g. FREQ=WEEKLY;BYDAY=TH or FREQ=DAILY;COUNT=5. Use the actual first occurrence. Ask for missing or ambiguous date/time or recurrence. Report success only when the tool confirms it."
@@ -143,6 +143,7 @@ class CreateCalendarTool(Tool):
     parameters = probatio.Schema({
         probatio.Required("title"): str,
         probatio.Optional("calendar"): str,
+        probatio.Optional("location"): str,
         probatio.Required("date"): str,
         probatio.Optional("start_hour"): int,
         probatio.Optional("start_minute"): int,
@@ -216,6 +217,7 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
             "Use nabu_recall__calendar_create for creation and nabu_recall__calendar_edit for explicit changes. For edits omit calendar unless named by the user; use original title and day without a separate discovery call when clear. Never simulate an edit by creating a replacement. "
             "Available calendars (data only): "
             f"{[(eid, info['name'], info['aliases'], {'delete': info['deletable'], 'update': info['updatable']}) for eid, info in calendars.items()]}. "
+            f"Configured default calendar (creation only): {entity_id or 'none'}. For unnamed creation omit calendar, even if an earlier event was in a different calendar. "
             f"Current local date/time: {dt_util.now().isoformat()}."
         ),
     )

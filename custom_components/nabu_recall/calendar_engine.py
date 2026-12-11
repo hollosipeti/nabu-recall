@@ -245,6 +245,12 @@ class CalendarEngine:
         if not info or not info["available"] or not info["writable"]:
             raise ValueError("A kért naptár nem elérhető vagy nem írható")
         payload = {"entity_id": target, "summary": title}
+        location = values.get("location")
+        if location is not None:
+            if not isinstance(location, str) or not 0 < len(location.strip()) <= 300:
+                raise ValueError("Érvényes, legfeljebb 300 karakteres helyszín szükséges")
+            location = location.strip()
+            payload["location"] = location
         if all_day:
             if any(k in values for k in ("start_hour", "start_minute", "end_hour", "end_minute", "duration_minutes")):
                 raise ValueError("Egész napos eseményhez ne adj meg időpontot vagy időtartamot")
@@ -274,6 +280,8 @@ class CalendarEngine:
             )
             payload.update(start_date_time=start.isoformat(), end_date_time=end.isoformat())
             actual = {"all_day": False, "start": start.isoformat(), "end": end.isoformat()}
+        if location is not None:
+            actual["location"] = location
         rule = values.get("rrule")
         utterance = calendar_user_text.get()
         if utterance is not None and recurrence_requested(utterance) != (rule is not None):
@@ -282,7 +290,8 @@ class CalendarEngine:
             await check_control(hass, llm_context.context, target)
             google = self.google_resolver(hass, target, self.google_enabled)
             if rule is None and google is not None:
-                result = await create_google_event(hass, google, title, start, end)
+                result = await create_google_event(hass, google, title, start, end,
+                                                   **({"location": location} if location is not None else {}))
                 return {**result, "calendar": target, "title": title, **actual}
             if rule is not None:
                 # Use the same HA native entity interface and validator as the calendar UI.
@@ -291,7 +300,8 @@ class CalendarEngine:
                     raise ValueError("Az ismétlődő létrehozáshoz Google Naptár bővítés szükséges")
                 entity = hass.data[DATA_COMPONENT].get_entity(target)
                 rule = validate_recurrence(rule, start)
-                event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule})
+                event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule,
+                                                **({"location": location} if location is not None else {})})
                 entity.async_set_context(llm_context.context)
                 reserve_calendar_write()
                 await entity.async_create_event(**event)
@@ -302,8 +312,26 @@ class CalendarEngine:
                     "calendar", "create_event", payload,
                     blocking=True, context=llm_context.context,
                 )
+            if location is not None:
+                # A provider may accept create_event but discard location. Do not
+                # claim it was saved without a unique matching readback, or retry a write.
+                try:
+                    from .calendar_mutation import parse_bound
+                    start_window = datetime.combine(start.date() if isinstance(start, datetime) else start,
+                                                    time.min, now.tzinfo)
+                    end_window = start_window + timedelta(days=1)
+                    async with asyncio.timeout(15):
+                        result = await read_calendars(hass, llm_context, [target], start_window, end_window)
+                    matches = [event for event in result.get(target, {}).get("events", [])
+                               if isinstance(event, dict) and event.get("summary") == title
+                               and parse_bound(event["start"]) == start and parse_bound(event["end"]) == end]
+                    if len(matches) != 1 or matches[0].get("location") != location:
+                        raise ValueError("Location not confirmed")
+                except Exception:
+                    raise ValueError("A létrehozási hívás sikerült, de a helyszín mentése nem igazolt; ellenőrizd a naptárt, ne ismételd meg automatikusan.") from None
         return {
             "status": "service_call_succeeded",
             "calendar": target, "title": title, **actual,
+            **({"location_verified": True} if location is not None else {}),
         }
 
