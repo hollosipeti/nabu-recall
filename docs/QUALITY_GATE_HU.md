@@ -66,3 +66,5 @@ R06 tulajdonosi élő teszt: 8/8 PASS, függő emlékeztető és tartós emlék 
 4.0.3 R04–R06 21/21 PASS. R07 kezdeti próba blokkolt: helyszín nélküli létrehozás és kapcsolt naptárfeloldás. A javítás célzott naptári és proaktív regressziós eseteket ad; az új éles R07, tényleges HA szolgáltatás/provider kompatibilitás és kontrollált páros mérés még nincs igazolva.
 
 4.0.4 kiadási CI 48750767931 (commit fbc4939c8ac60b93c3cf2e7f76678b28ecb7604a): 703/703 Python, JS, HAOS Docker és ADDON_IMPORT_OK, sikeres. Stabil main közzétéve. Élő R07 még nem igazolt.
+
+2026-12-11: R07 4.0.4 élő javítási újrateszt tulajdonosi PASS. A teljes naptári utazási határeset-készlet és tételes kézbesítési igazolás továbbra sem lezárt.
