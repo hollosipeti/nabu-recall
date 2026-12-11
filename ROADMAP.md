@@ -54,6 +54,7 @@ A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul
 | 4.0.3 | 689/689 Python; JS, HAOS Docker és szerverimport PASS; CI 48585050446; main funkcionális alapcommit 8bea95b0646cb771f52028e1380dd75ddf5f00d5 |
 | R04 (4.0.3) | 6/6 PASS: aktív feladat, Agenda időrend, kézbesítés, lezárt előzmény, Agenda frissítés, 14 napos megőrzési beállítás. Tényleges automatikus törlés nem igazolt |
 | R05 (4.0.3) | 7/7 PASS: létrehozás, hangos kérdés, halasztás, azonos feladat, ismételt jelzés, nyugtázás, további ismétlés nélkül |
+| R06 (4.0.3) | 8/8 PASS: Core restart előtt létrehozott feladat megmarad, időpont változatlan, Agenda helyreáll, időben egyszer kézbesít, előzmény és tartós emlék elérhető |
 
 Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs közvetlen hozzáférés a futó HA-hoz. Az automatizált tesztek nem egyenértékűek a teljes élő szemantikai, hardveres vagy hosszú távú igazolással.
 
@@ -65,7 +66,7 @@ Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs
 | S-02 | R04 Lovelace | R04 alapfolyamat PASS (aktív feladat időrendje és eltűnése lezárás után). Ma/jövő, szűrők, egyidejű független és explicit kapcsolt elemek, hibajelzés külön ellenőrizendők |
 | S-03 | R04 history retention | 14 napos beállítás R04 PASS; tényleges törlés és 0 napos beállítás élő igazolása nyitott. Aktív rekordok megmaradnak; csak megfelelően lezárt régi rekord törlődik; hibás dátum ne okozzon törlést. Szintetikus öregített fixture vagy időbeli megfigyelés, nem éles óra/DB kézi módosítás |
 | S-04 | Hangos halasztás és válaszok | R05 7/7 PASS: 1 perc után hangos kérdés, 2 perc halasztás, ugyanaz a feladat, egyszeri ismétlés és nyugtázás. Timeout/ismeretlen válasz, halasztási korlátok és timer-regresszió külön ellenőrizendők; korábbi intermittáló hibát naplózni, ha újra előfordul |
-| S-05 | Újraindítás/kiesés/rollback | Függő feladat és emlék megmarad; félbeszakadt kézbesítés nem ismétlődik; lejárt feladat nem játszódik vissza; normál Assist upstream fail-open ahol elérhető; DB+kulcs mentés valódi helyreállítási ellenőrzése |
+| S-05 | Újraindítás/kiesés/rollback | R06 8/8 PASS: függő feladat, időpont, Agenda, egyszeri időben történő kézbesítés, előzmény és tartós emlék Core restart után. APP-kiesés, félbeszakadt kézbesítés, lejárt feladat, upstream fail-open és DB+kulcs mentésből helyreállítás külön ellenőrizendő |
 | S-06 | Naptárhoz kötött Waze és dinamikus változás | Egyedi timed event, időpont/hely ellenőrzése, tényleges Waze terv, módosított vagy törölt esemény needs_review; naptár nem módosul |
 | S-07 | Címzett távol, foglalt/offline végpont, explicit phone-only | Jóváhagyott csatorna, elsődleges-only Waze hang, tiltott/foglalt helyzetben nincs hang és nincs másodlagos rejtett fallback; nincs hamis siker vagy ismételt hívás |
 | S-08 | Éjszakai policy és független tűzjelzés | 07:59/08:00/21:59/22:00, éjfél/DST; normál hang tiltott, kézi Assist működik; natív tűzjelzés függetlensége biztonságos szimulációval. Valódi tűzjelzést nem tiltunk le |
@@ -118,7 +119,7 @@ Nyitott tervezési döntések: engedélyezett eseményforrások, kontextus/AI bu
 
 ## 8. Fejlesztés folytatása és nyilvántartás
 
-**Következő konkrét feladat: S-05 (újraindítás utáni feladatmegőrzés), majd S-06–S-09.** R04 6/6 PASS, R05 7/7 PASS; S-02/S-03/S-04 további határesetei, tényleges retention törlés és S-01 részletes szövegigazolás nyitottak. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
+**Következő konkrét feladat: S-06 (naptárhoz kötött Waze-feladat), majd S-07–S-09.** R04 6/6, R05 7/7, R06 8/8 PASS (21/21); S-02–S-05 további határesetei, tényleges retention törlés és S-01 részletes szövegigazolás nyitottak. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
 
 A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési munkaterület ennek ember számára olvasható tükre. A beszélgetések megőrzendők, de nem egyetlen hosszú chatre vagy automatikus emlékezetre támaszkodunk. Új beszélgetés elején ROADMAP.md + AGENTS.md + érintett forrás + aktuális main ellenőrzése. Befejezett feladatnál dátum, verzió, commit, teszt és bizonyíték; részleges eset PARTIAL, nem PASS. A roadmap aktualizálása a fejlesztési ciklus része, nem automatikus háttérfolyamat. Dokumentációs konszolidáció önmagában nem új futási kiadás; 4.0.3 verzió marad.
 

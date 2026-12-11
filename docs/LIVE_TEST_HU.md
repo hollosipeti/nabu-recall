@@ -151,3 +151,7 @@ Háromperces telefonos emlékeztető, az APP és Lovelace Agenda ellenőrzése e
 ## 4.0.3 — R05 tulajdonosi élő teszt
 
 Egyperces hangos emlékeztető, válaszvárás, „Szólj újra két perc múlva!”, majd „Rendben!”. R05.1 létrehozás PASS; R05.2 hangos kérdés PASS; R05.3 halasztás PASS; R05.4 eredeti feladat új időponttal, másolat nélkül PASS; R05.5 ismételt hangjelzés PASS; R05.6 nyugtázva PASS; R05.7 nincs további ismétlés PASS. Összesen 7/7 PASS. A hibás/hiányzó válasz és a halasztási korlátok nem részei ennek a próbának. Következő: S-05 újraindítás utáni megőrzés.
+
+## 4.0.3 — R06 tulajdonosi élő teszt
+
+Ötperces emlékeztető, HA Core restart az APP újraindítása nélkül. R06.1 létrehozás PASS; R06.2 feladat megmarad PASS; R06.3 eredeti időpont PASS; R06.4 Agenda PASS; R06.5 időben kézbesít PASS; R06.6 nincs dupla kézbesítés PASS; R06.7 előzmény PASS; R06.8 tartós emlék visszakereshető PASS. Összesen 8/8 PASS. A kézbesítés közbeni megszakítás, az APP-kiesés, a lejárt feladat kezelése és a mentésből történő helyreállítás nem részei a próbának. Következő: S-06 naptárhoz kötött Waze-feladat.
