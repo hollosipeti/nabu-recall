@@ -71,3 +71,73 @@ CASES=[
     ("stt","Milyen dzsezt hallgatunk a probakon?",[12],[]),
     ("identity","Hol van Dani piros doboza, amiben a szerszámai vannak?",[14],[]),
 ]
+
+
+# Independent second batch: hard negatives with shared vocabulary and new facts.
+# Preserve original document IDs and cases so the first run remains comparable.
+EXTRA_FACTS = [
+    "A hálószobai párásítót desztillált vízzel töltjük.",
+    "Márk a keddi úszásra a zöld hátizsákot viszi.",
+    "A kék hátizsák Zsófié, pénteken edzésre használja.",
+    "A tartalék kapunyitó távirányító az előszobai fiókban van.",
+    "A kapunyitó eredeti távirányítója Márknál van.",
+    "Az erkély növényeit naplemente után öntözzük.",
+    "A dolgozószobában a ventilátor második fokozatát kedvelem.",
+    "A hálószobában a ventilátor első fokozata megfelelő.",
+    "Zsófi a citromos ásványvizet szereti.",
+    "Márk szénsavmentes vizet kér.",
+    "A kerékpár első lámpájába AAA elem kell.",
+    "A kerékpár hátsó lámpája USB-ről tölthető.",
+    "A nyomtató tartalék fekete patronja a dolgozószobai szekrényben van.",
+    "A nyomtató színes patronja még nincs beszerelve, a csomagja bontatlan.",
+    "A vasárnapi ebédet délben tervezzük, ha mindenki hazaér.",
+    "A születésnapi tortát szombaton szeretnénk átvenni.",
+    "A kerti szivattyú szűrőjét havonta tisztítjuk.",
+    "Az akvárium szűrőjét kéthetente tisztítjuk.",
+    "A tartalék laptop töltője a vendégszoba íróasztalán van.",
+    "A munkahelyi laptop töltője a fekete laptoptáskában van.",
+]
+EXTRA_TURNS = [
+    "Felhasználó: A zöld hátizsákot régebben Zsófi használta. Asszisztens: Értem.",
+    "Felhasználó: Mostantól a zöld hátizsák Márké. Asszisztens: A módosítást elmentettem.",
+    "Felhasználó: A tartalék távirányítót a konyhába tettem. Asszisztens: Rendben.",
+    "Felhasználó: Javítás: az előszobai fiókba került a tartalék kapunyitó. Asszisztens: Módosítottam.",
+    "Felhasználó: A kerti szivattyú szűrőjét korábban hetente tisztítottuk. Asszisztens: Értem.",
+    "Felhasználó: Mostantól havonta tisztítjuk a kerti szivattyú szűrőjét. Asszisztens: Megjegyeztem.",
+    "Felhasználó: Töröld a régi telefon töltőjének helyét. Asszisztens: Töröltem.",
+    "Felhasználó: Pénteken a színház előtt találkozunk. Asszisztens: Rendben.",
+]
+DOCUMENTS += tuple(Document("memory",1001+i,f) for i,f in enumerate(EXTRA_FACTS))
+DOCUMENTS += tuple(Document("turn",1001+i,t) for i,t in enumerate(EXTRA_TURNS))
+CASES += [
+    ("paraphrase","Milyen vizet öntsek a háló levegőnedvesítőjébe?",[1001],[]),
+    ("inflection","Mivel töltsük fel a hálószobai párásítónkat?",[1001],[]),
+    ("identity","Kié a zöld hátizsák, amivel uszodába mennek?",[1002],[1002]),
+    ("identity","Zsófi melyik táskájával megy pénteken sportolni?",[1003],[]),
+    ("history","Ki hordta régebben a zöld hátizsákot, és kinek adtuk?",[],[1001,1002]),
+    ("mixed","Márk és Zsófi melyik hátizsákot használja?",[1002,1003],[]),
+    ("paraphrase","Hová raktuk a pótkapunyitót?",[1004],[1004]),
+    ("identity","Kinél van a kapu elsődleges távirányítója?",[1005],[]),
+    ("history","Melyik két helyen említettük a tartalék kapunyitót?",[],[1003,1004]),
+    ("paraphrase","Mikor locsoljuk a balkon virágait?",[1006],[]),
+    ("stt","Dolgozoszobaban hanyason menjen a ventillator?",[1007],[]),
+    ("mixed","Milyen fokozaton járjon a ventilátor a hálóban és a dolgozóban?",[1007,1008],[]),
+    ("identity","Zsófi milyen ízesítésű vizet szeret?",[1009],[]),
+    ("paraphrase","Buborékos vagy sima vizet adjak Márknak?",[1010],[]),
+    ("mixed","Márk és Zsófi milyen vizet kér?",[1009,1010],[]),
+    ("paraphrase","Milyen méretű elem való a bicikli elülső világításába?",[1011],[]),
+    ("paraphrase","Hogyan töltsem fel a bringa hátsó fényét?",[1012],[]),
+    ("mixed","Milyen tápellátású a kerékpár két lámpája?",[1011,1012],[]),
+    ("inflection","Hol találom a nyomtatómhoz a fekete festékpatront?",[1013],[]),
+    ("paraphrase","Kibontottuk már a színes nyomtatókazettát?",[1014],[]),
+    ("paraphrase","Mikorra terveztük a vasárnapi közös étkezést?",[1015],[]),
+    ("paraphrase","Melyik nap megyünk a szülinapi süteményért?",[1016],[]),
+    ("paraphrase","Milyen sűrűn kell karbantartani a kerti pumpa szűrőjét?",[1017],[1006]),
+    ("history","Hogyan változott a kerti szivattyú szűrőtisztításának gyakorisága?",[],[1005,1006]),
+    ("identity","Milyen időközönként takarítsam a halas medence szűrőjét?",[1018],[]),
+    ("mixed","Milyen gyakran tisztítjuk a kerti pumpa és az akvárium szűrőjét?",[1017,1018],[]),
+    ("paraphrase","Hol keressek plusz tápegységet a vendégszobai laptophoz?",[1019],[]),
+    ("identity","Merre van a munkához használt notebook töltője?",[1020],[]),
+    ("deleted","Melyik töltő helyét kértem korábban elfelejteni?",[],[1007]),
+    ("history","Pénteken hol beszéltük meg a találkozást?",[],[1008]),
+]

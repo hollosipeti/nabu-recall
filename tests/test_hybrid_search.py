@@ -66,7 +66,8 @@ class HybridSearchTests(unittest.TestCase):
     def test_fixture_reference_integrity(self):
         keys={(d.kind,d.id) for d in DOCUMENTS}
         self.assertEqual(len(keys),len(DOCUMENTS))
-        self.assertGreaterEqual(len(CASES),30)
+        self.assertGreaterEqual(len(CASES),60)
+        self.assertEqual(len({query for _,query,_,_ in CASES}),len(CASES))
         for _,_,m,t in CASES:
             self.assertTrue(m or t)
             self.assertTrue(all(("memory",x) in keys for x in m))

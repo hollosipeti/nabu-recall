@@ -38,3 +38,11 @@ Következő: a valódi modell és a legacy mérés után a korpusz bővítése l
 Első kísérleti commit 85cd89d37f77810b884a9b893be1980dd46af206: [CI 48796299445](https://github.com/hollosipeti/nabu-recall/actions/runs/48796299445), 739/739 Python (9 új determinisztikus teszt), Lovelace JS és natív amd64/aarch64 APP build/import PASS. Ez nem igazolja az embedding nyelvi minőségét.
 
 A külön `Hybrid retrieval benchmark (dev only)` workflow a fejlesztési ágon, a GitHub CPU-runnerén futtatja a valódi E5 modellt a beépített mesterséges korpuszon. Rögzített modellrevízió: fd1525a9fd15316a2d503bf26ab031a61d056e98; csak safetensors súlyok és szükséges konfiguráció/tokenizer. Nincs API-kulcs vagy fizetős legacy hívás. A modellletöltés elkülönített, az inference offline; modellbetöltés, indexépítés és meleg query-idők külön jelennek meg. A CI hardvere nem a tulajdonos HA szervere. Az artifact csak szintetikus eredményeket tartalmaz. A mért minőséget az eredmény megérkezése előtt nem minősítjük PASS-nak.
+
+
+
+## Valódi E5 első mérés — 2026-12-11
+
+[CI 48796755500](https://github.com/hollosipeti/nabu-recall/actions/runs/48796755500), commit b68d9439b350667a1a0a4470bd5cb76d23b17de4. 280 dokumentum, 30 különböző kérdés, 3 ismétlés, K=20 dokumentumtípusonként. Teljes bizonyítéklefedettség: lexikális 84/90, szemantikai 90/90, hibrid 90/90. A lexikális hiányok a paraphrase kategóriában jelentkeztek (30/36). Meleg hibrid medián 16,465 ms, p95 17,868 ms; indexépítés 1334,788 ms; modellbetöltés 3630,959 ms. CPU GitHub runner, két OMP/MKL szál. A P01 keresőkifejezés-generálás mediánjához viszonyított arány ~136, de eltérő környezet és műveleti kör: nem páros gyorsulás, nem végponti eredmény. A 90 mérés csak 30 független kérdést jelent. Nincs fizetős legacy A/B, HA hardvermérés vagy végső válaszminőségi igazolás.
+
+Második kísérlet: 20 új tartós tény, 8 új történeti rekord, 30 új kérdés, összesen 308 dokumentum és 60 kérdés. Az új tények szándékosan hasonló tárgyakat, eltérő tulajdonost, helyet, aktuális és múltbeli értékeket tartalmaznak. Ez továbbra is szintetikus jelölt-visszakeresés, nem végleges minőségi kapu. A régi 30 eset és azonosítók megmaradnak. A teljes 300–500 kérdéses vizsgálat, negatív/no-evidence esetek, többfordulós és legacy A/B még nyitott. Futási kód és kiadási verzió változatlan.
