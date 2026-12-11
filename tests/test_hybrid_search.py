@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"qa"))
 from hybrid_search import Document, HybridIndex, features, unit
 from hybrid_fixture import DOCUMENTS, CASES
 from hybrid_search_runner import coverage, complete, stats
+from hybrid_search_onnx import compare_reports
 
 
 class HybridSearchTests(unittest.TestCase):
@@ -79,6 +80,19 @@ class HybridSearchTests(unittest.TestCase):
         self.assertEqual(coverage([1],[1,3]),.5)
         self.assertIsNone(coverage([1],[]))
         self.assertEqual(stats([1,2,3])["p95_ms"],3)
+
+    def test_onnx_comparison_detects_regression_even_with_equal_total(self):
+        def report(first, second):
+            return {"documents": 10, "cases": 2, "limit_per_kind": 3,
+                    "query_latency": {}, "rows": [
+                        {"case": i, "repeat": 1, "category": "exact",
+                         "hybrid": {"complete": value}}
+                        for i, value in enumerate((first, second), 1)]}
+        result = compare_reports(report(True, False), report(False, True))
+        self.assertEqual(result["int8_regressions"], [1])
+        self.assertEqual(result["int8_improvements"], [2])
+        with self.assertRaises(ValueError):
+            compare_reports(report(True, False), dict(report(True, False), cases=3))
 
 if __name__=="__main__":
     unittest.main()
