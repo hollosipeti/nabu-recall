@@ -1,6 +1,6 @@
 # Nabu Recall – központi fejlesztési ütemterv
 
-**Állapotfelvétel: 2026. december 11. | Stabil kiadás: 4.0.5 (APP + HA integration); élő R09 újrateszt nyitott.**
+**Állapotfelvétel: 2026. december 11. | Stabil kiadás: 4.0.5 (APP + HA integration); R09 javaslati szakasz sikeres; kézbesítés nyitott.**
 Ez a dokumentum a jelenlegi fejlesztési célok, döntések, tesztbizonyítékok és nyitott feladatok központi nyilvántartása. Nem új funkciólista vagy kiadási ígéret. A korábbi műszaki tervek történeti források; eltérés esetén az újabb igazolt kód és teszteredmény az irányadó.
 
 ## 1. Küldetés és kötelező alapelvek
@@ -60,7 +60,8 @@ A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul
 | R08 (4.0.4) | 5/5 PASS: explicit telefon-only kérés felülbírálja a kombinált alapértelmezést, jóváhagyás, telefonos kézbesítés, nincs hang, előzmény csak telefon |
 | R09 (4.0.4) | Blokkolt/FAIL a kiindulópont és a hibás parancsútvonal tekintetében: egybeírt emlékeztetőparancs téves naptári írást okozott; szabályos kérésnél a voice utazás alapértelmezett origin=zone.home, nem a távol lévő címzett helyzete. A kézbesítési résztesztek nem értékelhetők még |
 | 4.0.4 | 703/703 Python; JS, HAOS Docker és szerverimport PASS; CI 48750767931; kiadási kód fbc4939c8ac60b93c3cf2e7f76678b28ecb7604a |
-| 4.0.5 | 713/713 Python; JS, HAOS Docker és ADDON_IMPORT_OK PASS; CI 48755900904; kiadási kód bddd179e6edac01cc7ac86a1dc4c423fb17ab215; élő R09 még nem igazolt |
+| 4.0.5 | 713/713 Python; JS, HAOS Docker és ADDON_IMPORT_OK PASS; CI 48755900904; kiadási kód bddd179e6edac01cc7ac86a1dc4c423fb17ab215; élő R09 javaslati szakasz sikeres, kézbesítés nyitott |
+| R09 újrateszt (4.0.5) | Javaslati szakasz tulajdonosi PASS: egybeírt parancs, dinamikus origin közlése, Waze 157 perc, 11:06 kért és 13:23 legkorábbi érkezés, külön jóváhagyás. A tulajdonos nem hagyta jóvá; kézbesítés nem tesztelt. Tényleges origin service trace és naptári readback külön ellenőrizendő |
 
 Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs közvetlen hozzáférés a futó HA-hoz. Az automatizált tesztek nem egyenértékűek a teljes élő szemantikai, hardveres vagy hosszú távú igazolással.
 
@@ -125,7 +126,7 @@ Nyitott tervezési döntések: engedélyezett eseményforrások, kontextus/AI bu
 
 ## 8. Fejlesztés folytatása és nyilvántartás
 
-**Következő konkrét feladat: 4.0.5 célzott R09 újrateszt.** Jelölt kód: routing és naptárírás védelem; dinamikus címzett origin, ellenőrzött HA helyjelentés (60 perc, ismert GPS-pontosság legfeljebb 500 m), explicit fix origin, frissen igazolt home zóna, nincs távoli home fallback. Hat órán belül egyszeri előzetes Waze-becslés, irreális érkezés figyelmeztetése, külön jóváhagyás. Küszöbök kezdeti policy; tényleges HA és latency igazolás nyitott. R08 5/5 PASS. R07 javított normál folyamat tulajdonosi PASS; S-06 eseményváltozás és részletes határesetek nyitottak. R04 6/6, R05 7/7, R06 8/8 PASS (21/21); S-02–S-05 további határesetei, tényleges retention törlés és S-01 részletes szövegigazolás nyitottak. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
+**Következő konkrét feladat: R09 távolléti kézbesítés, egyeztetett tesztcímzettel; utána fix origin és GPS-határesetek.** A 4.0.5 javaslati szakasz sikeres, tényleges Waze origin és naptári írás hiánya külön trace/readback ellenőrzéssel igazolandó. Kiadott kód: routing és naptárírás védelem; dinamikus címzett origin, ellenőrzött HA helyjelentés (60 perc, ismert GPS-pontosság legfeljebb 500 m), explicit fix origin, frissen igazolt home zóna, nincs távoli home fallback. Hat órán belül egyszeri előzetes Waze-becslés, irreális érkezés figyelmeztetése, külön jóváhagyás. Küszöbök kezdeti policy; tényleges HA és latency igazolás nyitott. R08 5/5 PASS. R07 javított normál folyamat tulajdonosi PASS; S-06 eseményváltozás és részletes határesetek nyitottak. R04 6/6, R05 7/7, R06 8/8 PASS (21/21); S-02–S-05 további határesetei, tényleges retention törlés és S-01 részletes szövegigazolás nyitottak. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
 
 A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési munkaterület ennek ember számára olvasható tükre. A beszélgetések megőrzendők, de nem egyetlen hosszú chatre vagy automatikus emlékezetre támaszkodunk. Új beszélgetés elején ROADMAP.md + AGENTS.md + érintett forrás + aktuális main ellenőrzése. Befejezett feladatnál dátum, verzió, commit, teszt és bizonyíték; részleges eset PARTIAL, nem PASS. A roadmap aktualizálása a fejlesztési ciklus része, nem automatikus háttérfolyamat. Dokumentációs konszolidáció önmagában nem új futási kiadás; 4.0.3 verzió marad.
 
