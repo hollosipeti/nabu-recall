@@ -62,3 +62,7 @@ A GHCR közzététel csak azonos commitú sikeres natív és unit CI után, kéz
 A közzététel indítása az explicit qa/FP32_PUBLISH_REQUEST.json dev commiton keresztül történik (nem létezik még). A rögzített upstream modelllicenc és a projekt licencszövege a konténerben marad, az ellenőrzés natív architektúrán történik.
 
 A natív terjesztési kapu PASS (48878364675), az explicit 4.1.0-alpha.1 publish request elkészült. A registry és a Supervisor frissítés még nincs igazolva.
+
+### 4.1.0-alpha.1 tesztcsatorna frissítés igazolva
+
+A meglévő alpha-3.3.0-3 repository immár a CI-igazolt c96db83 commitot mutatja. Mindkét GHCR image letölthető. Csak a teszt APP-ot frissítsd normál Supervisor felületről, előtte ellenőrzött teszt APP backup (DB+kulcs+options) és integráció backup. Első indulás legacy. Az integráció frissítése a tesztág saját telepítőjével: `curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.3.0-3/install_integration.sh -o /tmp/install_nabu.sh`, majd `sh /tmp/install_nabu.sh alpha-3.3.0-3 --test`, siker esetén `ha core restart`. Az integráció egy példányban települ a Core-ra, ezért ez a stabil integráció kódját is lecseréli: csak kontrollált tesztben, visszaállítási mentéssel. Legacy smoke után recall_search_mode: shadow és teszt APP restart. Tényleges HA teszt még nincs igazolva; aktív hibrid válaszadás nem engedélyezett.
