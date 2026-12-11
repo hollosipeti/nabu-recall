@@ -30,7 +30,7 @@ _UNCERTAIN = re.compile(
 _COMMAND = re.compile(r"^(?:kérlek,?\s+)?(?:emlékeztesd|emlékeztess|szólj)\s*", re.I)
 _ARRIVAL = re.compile(r"\b(?:érj\w*|érkez\w*|megérkez\w*|odaér\w*)\b", re.I)
 _CALENDAR = re.compile(r"\b(?:naptár\w*|esemény\w*)\b", re.I)
-_CHANNEL = re.compile(r"\b(?:telefon\w*|hangasszisztens\w*|hangosan|bemond\w*|válasz\w*|nyugtáz\w*|kérdezz\w*)\b", re.I)
+_CHANNEL = re.compile(r"\b(?:telefon\w*|mobil\w*|hangasszisztens\w*|hangosan|hangban|hanggal|bemond\w*|válasz\w*|nyugtáz\w*|kérdezz\w*|üzenetben|értesítés\w*|sms\w*|konyhában|emeleten)\b", re.I)
 
 
 def resolve_relative_time(text, received_at=None, *, travel=False, clarification=False):
@@ -61,11 +61,15 @@ def resolve_relative_time(text, received_at=None, *, travel=False, clarification
         if re.search(r"\b(?:óra|perc|másodperc|nap|\d+)\b", prefix[command.end():]):
             return None
         if travel:
+            # "Remind in five minutes to arrive by noon" is not a five
+            # minute arrival deadline. Do not bind a notification time.
+            if re.match(r"^\s*[,;:]?\s*hogy\b", suffix):
+                return None
             if _CALENDAR.search(text) or not _ARRIVAL.search(suffix):
                 return None
             if re.search(r"\b(?:indulj\w*|indulás\w*)\b", suffix):
                 return None
-        elif re.search(r"\bhogy\b", prefix) or re.search(r"\b(?:kor|időpontban)\b|\d{1,2}:\d{2}", suffix):
+        elif re.search(r"\bhogy\b|[:;]", prefix) or re.search(r"\b(?:kor|időpontban)\b|\d{1,2}:\d{2}", suffix):
             return None
     if match["quarter"]:
         seconds = {"negyedóra": 900, "félóra": 1800, "másfélóra": 5400,

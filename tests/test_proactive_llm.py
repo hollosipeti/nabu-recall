@@ -468,6 +468,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
             return SimpleNamespace(conversation_id="chat")
 
         env = dict(MUTATION_ACK=routing.MUTATION_ACK, travel_request=routing.travel_request,
+                   resolve_relative_time=importlib.import_module(NAME + ".proactive_relative_time").resolve_relative_time,
                    reminder_turn=self.module.reminder_turn, reminder_tool_scope=routing.reminder_fast_ack,
                    suppress_nested_text=nullcontext, describe=confirmation.describe,
                    conversation=SimpleNamespace(async_converse=upstream), session_key=drafts.session_key,

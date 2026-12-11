@@ -44,6 +44,8 @@ class RelativeTimeTests(unittest.TestCase):
             ("Emlékeztesd Apát nem öt perc múlva!",False),
             ('Emlékeztesd Apát „öt perc múlva” szöveggel!',False),
             ("Emlékeztesd Apát öt perc múlva indulásra!",True),
+            ("Emlékeztesd Apát öt perc múlva, hogy délre érjen a Nyugati pályaudvarra!",True),
+            ("Emlékeztesd Apát: öt perc múlva indulás!",False),
             ("Emlékeztesd Apát öt perc múlva, hogy a naptári eseményre érjen!",True),
             ("Emlékeztesd Apát nulla perc múlva!",False),
             ("Emlékeztesd Apát 0 perc múlva!",False),
@@ -66,3 +68,13 @@ class RelativeTimeTests(unittest.TestCase):
         result=resolve("Emlékeztesd Apát öt perc múlva, hogy ez egy teszt, hangosan!",self.now)
         self.assertEqual(result["field"],"at")
         self.assertNotIn("recipient_text",result)
+
+    def test_draft_retains_original_deadline(self):
+        Drafts=importlib.import_module(package.__name__+".proactive_draft").Drafts
+        cache=Drafts()
+        key=("chat","user",None,None)
+        relative=resolve("Emlékeztesd Apát öt perc múlva, hogy ez egy teszt!",self.now)
+        self.assertTrue(cache.put(key,"create","Kit emlékeztessek?","Teszt",relative_time=relative))
+        saved=cache.take(key)
+        self.assertEqual(saved["relative_time"]["value"],(self.now+timedelta(minutes=5)).isoformat())
+        self.assertIsNotNone(saved["relative_time"])
