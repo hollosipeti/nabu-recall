@@ -98,3 +98,5 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 ## 4.0.6 — relatív idő és Waze-kommunikáció jelölt
 
 A R16 intermittáló time-clarify reprodukciójára célzott regressziós eset; UTC időszámítás DST átlépéskor, magyar szavak és számok, többértelmű határesetek, modellidő felülbírálásának megakadályozása, arrival_at és at elkülönítése, draft megőrzése, kommunikációs címke- és dátumteszt. Éles R17 és páros válaszidő/token mérés nyitott. Nem módosítjuk a kézbesítési policy-t vagy az APP tárolást.
+
+4.0.6 kiadási CI 48765067757, commit d0535c3050f30b61a3a921c1f90e57cbaf89ac66: 725/725 Python, JS, HAOS Docker és ADDON_IMPORT_OK PASS. Az első jelölt CI-ben egy AST tesztbefoglalóból hiányzó import miatt egy hiba volt; javítva, teljes CI újrafuttatva. Main közzétéve. R17 élő próba, természetes nyelvi határesetek és páros válaszidőmérés nyitott.
