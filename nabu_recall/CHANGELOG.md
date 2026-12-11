@@ -1,3 +1,8 @@
+## 4.1.0-alpha.1 — Kísérleti APP shadow integráció (fejlesztési ág, nem kiadás)
+
+- Alapértelmezett legacy; opcionális shadow üzemmód, kizárólag helyi összehasonlítás, változatlan legacy válasz és AI-hívások. Korlátos megfigyelési sor, háttérmodell betöltése és indexelő életciklus, privacy-safe NR_SHADOW mérés.
+- Modellcsomag csak külön QA Debian image-ben; az eredeti Alpine APP image legacy fallback marad, shadow modell hiányában nem áll le. A hibrid válaszadás NEM engedélyezett. Supervisor telepítés, A/B minőség és kiadás még nyitott.
+
 ## 4.0.7 — Rövid, figyelmeztetés-központú utazási kommunikáció és APP build
 
 - Nem tartható érkezésnél a figyelmeztetés a javaslat és a kézbesítés elején hangzik el. A kért idő, legkorábbi érkezés, tényleges Waze-menetidő, konkrét cél és explicit indulási hely megmarad. Közeli útnál van becslés; későbbi útnál nem állítunk nem ellenőrzött menetidőt vagy garantált érkezést.

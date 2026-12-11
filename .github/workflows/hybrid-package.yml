@@ -6,6 +6,9 @@ on:
     paths:
       - 'qa/Dockerfile.fp32'
       - 'qa/hybrid_package_smoke.py'
+      - 'nabu_recall/hybrid_runtime.py'
+      - 'nabu_recall/server.py'
+      - 'nabu_recall/run.sh'
       - '.github/workflows/hybrid-package.yml'
 permissions:
   contents: read

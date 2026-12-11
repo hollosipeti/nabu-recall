@@ -10,16 +10,16 @@ class MainlineReleaseTests(unittest.TestCase):
         config=(ROOT/"nabu_recall"/"config.yaml").read_text(encoding="utf-8")
         self.assertIn("slug: nabu_recall\n",config)
         version=json.loads((ROOT/"custom_components/nabu_recall/manifest.json").read_text())["version"]
-        self.assertEqual(version, "4.0.7")
+        self.assertEqual(version, "4.1.0-alpha.1")
         self.assertIn(f'version: "{version}"',config)
-        self.assertIn("stage: stable",config)
+        self.assertIn("stage: experimental",config)
         self.assertNotIn("slug: nabu_recall_beta",config)
 
     def test_same_database_and_integration(self):
         script=(ROOT/"nabu_recall"/"run.sh").read_text(encoding="utf-8")
         self.assertIn("DB_PATH=/data/recall.sqlite3",script)
         manifest=(ROOT/"custom_components"/"nabu_recall"/"manifest.json").read_text(encoding="utf-8")
-        self.assertEqual(json.loads(manifest)["version"], "4.0.7")
+        self.assertEqual(json.loads(manifest)["version"], "4.1.0-alpha.1")
         self.assertIn('"domain":"nabu_recall"',manifest)
 
     def test_server_version(self):

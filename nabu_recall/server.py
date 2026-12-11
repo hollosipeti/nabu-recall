@@ -22,6 +22,7 @@ from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
 from journal_evidence import relevant_confirmed_changes
+from hybrid_runtime import ShadowRuntime
 
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
@@ -31,6 +32,7 @@ ai = AI(key, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")) if key else None
 token = os.getenv("BRIDGE_TOKEN", "")
 lock = asyncio.Lock()
 _learning_task = None
+_shadow_runtime = None
 
 def measure(stage):
     """Fixed labels and monotonic durations; no payload or identifiers."""
@@ -72,7 +74,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.0.7'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0-alpha.1'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -81,7 +83,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.0.7"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0-alpha.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -323,6 +325,8 @@ async def recall(request):
             selection = await ai.recall(query, turns, memories, active_history=active_history)
         else:
             selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+        if _shadow_runtime is not None and (turns or memories):
+            _shadow_runtime.observe(query, turns, memories, selection)
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
@@ -386,14 +390,21 @@ async def proactive_snapshot(request):
 
 
 async def startup(app):
+    global _shadow_runtime
     # The read-only dashboard is on a separate ingress-only HTTP port.
     app["dash_runner"] = web.AppRunner(create_dashboard(store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock, config_channels))
     await app["dash_runner"].setup()
     app["dash_site"] = web.TCPSite(app["dash_runner"], host="0.0.0.0", port=8766)
     await app["dash_site"].start()
     app["worker"] = asyncio.create_task(cleanup_task(app))
+    _shadow_runtime = ShadowRuntime(store, mode=os.getenv("RECALL_SEARCH_MODE", "legacy"))
+    _shadow_runtime.start()
 
 async def cleanup(app):
+    global _shadow_runtime
+    if _shadow_runtime is not None:
+        await _shadow_runtime.close()
+        _shadow_runtime = None
     app["worker"].cancel()
     try:
         await app["worker"]
