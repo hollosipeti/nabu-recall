@@ -182,3 +182,7 @@ Tulajdonosi trace: szóköz nélkül egybeírt felszólítás és címzett melle
 ## 4.0.5 — R10 tulajdonosi élő teszt
 
 Otthoni címzett, húsz percen belüli érkezés, jóváhagyott Waze-feladat. R10.1 címzett PASS; R10.2 reális otthoni Waze-menetidő PASS; R10.3 irreális határidő felismerése PASS; R10.4 jóváhagyás és mentés PASS; R10.5 telefon PASS; R10.6 elsődleges hang PASS; R10.7 nincs dupla kézbesítés PASS; R10.8 APP előzmény PASS. 8/8 PASS. R09 távolléti kézbesítés, explicit fix origin és helyadat-határesetek külön próbák.
+
+## 4.0.5 — R11 explicit indulási hely
+
+R11 javaslati szakasz sikeres a bemásolt válasz alapján: explicit fix origin, Waze 119 perc, irreális határidő és külön jóváhagyás. Tényleges origin service trace nem igazolt; célhelynév stilisztikai ismétlése nyitott. Mentés/kézbesítés nem cél, elutasítás visszajelzése még nincs.

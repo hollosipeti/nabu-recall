@@ -82,3 +82,5 @@ A 4.0.4 R09 routing- és dinamikus origin-hibájára regressziós esetek készü
 4.0.5 R09 javaslati szakasz: tulajdonosi sikeres visszajelzés, helyes routing, dinamikus kiindulópont közlése, 157 perc Waze-becslés és irreális határidő figyelmeztetés, külön jóváhagyás. Nem történt jóváhagyás; mentés és kézbesítés nem tesztelt. Tényleges Waze-hívás origin és naptári readback külön igazolandó. Nem teljes R09 PASS.
 
 4.0.5 R10 tulajdonosi élő teszt: 8/8 PASS, otthoni dinamikus origin, Waze-előbecslés, irreális határidő, mentés, telefon és elsődleges hang, duplikációmentesség, előzmény. Nem teljes regresszió; R09 távolléti kézbesítés, fix origin és GPS-határesetek nyitottak.
+
+4.0.5 — R11 javaslati szakasz sikeres a bemásolt válasz alapján: explicit fix origin, Waze 119 perc, irreális határidő és külön jóváhagyás. Tényleges origin service trace nem igazolt; célhelynév stilisztikai ismétlése nyitott. Mentés/kézbesítés nem cél, elutasítás visszajelzése még nincs.
