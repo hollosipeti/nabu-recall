@@ -84,9 +84,9 @@ S-01–S-09 elsődleges lezárási lista; S-10–S-11 meglévő minőségi felad
 - Q-04: dokumentált javasolt szemantikai célok: egyértelmű kérdés/aktuális tény ≥99%; automatikus tanulás/történet/vegyes kérés ≥98%; kétértelmű értelmezés vagy helyes pontosítás ≥95%. Ezek célok, nem mért eredmények. Nulla kritikus hiba és igazolt regresszió, minden determinisztikus teszt PASS.
 - Q-05: memória/tárhely és AI-használat mérhető diagnosztikája. Korábbi javaslat: darabszám/trend, DB méret és szabad hely, API-hívás/token/költség, pending/processed; a meglévő UI tényleges lefedettségét külön ellenőrizni. Nem használunk félrevezető fix kapacitásszázalékot per-request limit alapján.
 
-## 6. Hermes Agent: mit vettünk át, mit nem?
+## 6. Fejlett intelligencia és architekturális fejlesztések
 
-Az eredeti cél nem egy második agent telepítése, hanem bizonyított minták átvétele.
+A Nabu Recall saját architektúrájának továbbfejlesztése: célzott eszközfelderítés, megbízható párbeszédkezelés és eseményvezérelt kontextusértelmezés, a meglévő Home Assistant infrastruktúrára építve.
 
 | ID | Irány | Állapot |
 |---|---|---|
@@ -98,7 +98,7 @@ Az eredeti cél nem egy második agent telepítése, hanem bizonyított minták 
 | H-06 | Esemény–memória–naptár–aktuális kontextus összekapcsolása | Elfogadott proaktív irány, általános döntési réteg még nyitott; konkrét esetek egyeztetendők |
 | H-07 | Helyi/FTS5 keresési minták, memória prompt-injection védelem | Korábban tanulmányozásra javasolt; nem elfogadott új fejlesztési kötelezettség. Meglévő védelem/keresés auditja csak mért indokkal |
 
-A konkrét inspirációt a docs/proactive-design.md Alpha.24 szakasza rögzíti: Hermes Home Assistant tools, clarify gateway, Hermes HA Conversation integráció. A natív HA megoldás marad, nincs Hermes runtime vagy párhuzamos adatbázis. Eljárásmemória, automatikusan tanult személyprofilok/rutinok és jelenetek nem relevánsak a különböző napirendű háztartás számára. Böngészőautomatizálás, többügynökös architektúra, automatikus scriptgenerálás, külön cron, általános eseménytovábbítás, folyamatos AI-polling, harmadik szemantikus memória és felügyelet nélküli AI-eszközvezérlés **NEM CÉL**.
+A műszaki előzmények és külső források az [Alpha.24 fejlesztési feljegyzésben](docs/proactive-design.md#alpha24--bounded-native-entity-discovery-and-fresh-reminder-requests) találhatók. A natív HA megoldás marad, nincs további agent-futtatókörnyezet vagy párhuzamos adatbázis. A ténylegesen felhasznált külső kód szerzői és licencjelöléseit meg kell őrizni. Eljárásmemória, automatikusan tanult személyprofilok/rutinok és jelenetek nem relevánsak a különböző napirendű háztartás számára. Böngészőautomatizálás, többügynökös architektúra, automatikus scriptgenerálás, külön cron, általános eseménytovábbítás, folyamatos AI-polling, harmadik szemantikus memória és felügyelet nélküli AI-eszközvezérlés **NEM CÉL**.
 
 ## 7. Következő nagy fejlesztési szakasz – egyeztetendő
 
@@ -125,7 +125,7 @@ A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési mun
 
 - [GitHub README](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
 - [Fejlesztői szabályok és történeti átadások – AGENTS.md](https://github.com/hollosipeti/nabu-recall/blob/main/AGENTS.md)
-- [Proactive Intelligence történeti terv, Hermes Alpha.24](https://github.com/hollosipeti/nabu-recall/blob/main/docs/proactive-design.md)
+- [Proactive Intelligence történeti terv és műszaki források](https://github.com/hollosipeti/nabu-recall/blob/main/docs/proactive-design.md)
 - [Minőségi kapu](https://github.com/hollosipeti/nabu-recall/blob/main/docs/QUALITY_GATE_HU.md)
 - [Élő tesztprotokoll](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LIVE_TEST_HU.md)
 - [Kiadási és visszaállítási útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/docs/RELEASE_4_HU.md)
