@@ -56,3 +56,5 @@ Az éles R01 10/10 PASS, R02 6/8 PASS, 2 PARTIAL. A 4.0.1-alpha.1 CI 48356120117
 ## 4.0.3
 
 R03 éles 4.0.2: 5/6 PASS, a nyelvi megjelenítés PARTIAL. Kétcsatornás kézbesítés igazolt az adott próbában. 4.0.3 célzott kommunikációs regresszió részletes igazolása nyitott. R04 tulajdonosi élő teszt 6/6 PASS: aktív lista, Agenda, kézbesítés, lezárt lista, Agenda frissítés, megőrzési beállítás. A tényleges 14 napos törlés, további Agenda-határesetek és teljes élő regresszió nincs igazolva.
+
+R05 tulajdonosi élő teszt: 7/7 PASS, teljes normál hangos halasztási és nyugtázási ciklus. R04+R05 13/13 PASS változatlan 4.0.3 futási kód mellett. Timeout, ismeretlen válasz, halasztási korlátok, restart és teljes regresszió külön ellenőrizendők.

@@ -147,3 +147,7 @@ Otthoni jelenlét mellett: „Emlékeztesd Apát, hogy húsz perc múlva érjen 
 ## 4.0.3 — R04 tulajdonosi élő teszt
 
 Háromperces telefonos emlékeztető, az APP és Lovelace Agenda ellenőrzése előtt/utána. R04.1 aktív feladat PASS; R04.2 Agenda időrend PASS; R04.3 kézbesítés PASS; R04.4 lezárt előzmény PASS; R04.5 eltűnés az aktív Agenda nézetből PASS; R04.6 14 napos megőrzési beállítás PASS. Összesen 6/6 PASS. A tényleges időalapú törlés, 0 napos beállítás és a bővebb Agenda-határesetek nem részei ennek a próbának. Következő: S-04 hangos halasztás és nyugtázás.
+
+## 4.0.3 — R05 tulajdonosi élő teszt
+
+Egyperces hangos emlékeztető, válaszvárás, „Szólj újra két perc múlva!”, majd „Rendben!”. R05.1 létrehozás PASS; R05.2 hangos kérdés PASS; R05.3 halasztás PASS; R05.4 eredeti feladat új időponttal, másolat nélkül PASS; R05.5 ismételt hangjelzés PASS; R05.6 nyugtázva PASS; R05.7 nincs további ismétlés PASS. Összesen 7/7 PASS. A hibás/hiányzó válasz és a halasztási korlátok nem részei ennek a próbának. Következő: S-05 újraindítás utáni megőrzés.
