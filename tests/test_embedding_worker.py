@@ -135,3 +135,24 @@ class EmbeddingWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.launch(encode)
         await asyncio.sleep(.05)
         self.assertEqual(self.cache.complete_vectors(),{})
+
+    async def test_idle_repairs_corrupted_vector(self):
+        self.add("Érvényes tény")
+        for snap in self.cache.pending():
+            self.assertTrue(self.cache.put(snap,[1,2,3]))
+        with self.store.db:
+            self.store.db.execute("UPDATE experimental_embedding_cache_v1 SET vector=?", (b"bad",))
+        self.launch(lambda batch: [[1,2,3] for _ in batch])
+        await self.wait_until(lambda: self.cache.complete_vectors() is not None)
+
+    async def test_shared_arbiter_backfill(self):
+        from encoder_arbiter import EncoderArbiter
+        self.add("Új emlék")
+        arbiter = EncoderArbiter(lambda batch: [[1,2,3] for _ in batch])
+        def unused(batch):
+            self.fail("Shared arbiter must own inference")
+        self.launch(unused,arbiter=arbiter)
+        await self.wait_until(lambda: self.cache.complete_vectors() is not None)
+        self.worker.stop()
+        await self.task
+        await arbiter.close()

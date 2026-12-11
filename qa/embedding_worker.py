@@ -21,7 +21,7 @@ class EmbeddingWorker:
     runtime must arbitrate foreground inference with this same encoder.
     """
 
-    def __init__(self, cache, encode, *, batch_size=8, pause=0.1,
+    def __init__(self, cache, encode, *, arbiter=None, batch_size=8, pause=0.1,
                  idle_interval=2.0, error_interval=10.0):
         if type(batch_size) is not int or not 1 <= batch_size <= 32:
             raise ValueError("Invalid worker batch size")
@@ -30,6 +30,7 @@ class EmbeddingWorker:
             raise ValueError("Invalid worker intervals")
         self.cache = cache
         self.encode = encode
+        self.arbiter = arbiter
         self.batch_size = batch_size
         self.pause = pause
         self.idle_interval = idle_interval
@@ -37,6 +38,7 @@ class EmbeddingWorker:
         self._stop = asyncio.Event()
         self._running = False
         self._inference = None
+        self._audit_cursor = None
 
     def stop(self):
         """Graceful stop: no further DB writes after the current inference."""
@@ -59,8 +61,11 @@ class EmbeddingWorker:
         snapshots = self.cache.pending(limit=self.batch_size)
         if not snapshots:
             return BatchResult(0, 0, 0)
-        self._inference = asyncio.create_task(
-            asyncio.to_thread(self._infer, snapshots))
+        if self.arbiter is None:
+            work = asyncio.to_thread(self._infer, snapshots)
+        else:
+            work = self.arbiter.infer(["passage: " + s.text for s in snapshots])
+        self._inference = asyncio.create_task(work)
         try:
             vectors = await asyncio.shield(self._inference)
         except asyncio.CancelledError:
@@ -102,7 +107,12 @@ class EmbeddingWorker:
             while not self._stop.is_set():
                 try:
                     batch = await self._batch()
-                    delay = self.pause if batch.requested else self.idle_interval
+                    if not batch.requested:
+                        self._audit_cursor, removed = self.cache.repair_page(
+                            after=self._audit_cursor, limit=self.batch_size)
+                        delay = self.pause if removed or self._audit_cursor else self.idle_interval
+                    else:
+                        delay = self.pause
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:

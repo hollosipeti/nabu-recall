@@ -119,3 +119,20 @@ class EmbeddingCacheTests(unittest.TestCase):
         self.assertEqual(len(self.cache.pending(limit=1,now=self.now)),1)
         self.fill()
         self.assertIsNone(self.cache.complete_vectors(now=self.now,max_sources=1))
+
+    def test_repair_only_derived_rows_and_keyset(self):
+        self.add_memory("Első")
+        self.add_memory("Második")
+        self.fill()
+        before = self.store.memory_list()
+        with self.store.db:
+            self.store.db.execute(f"UPDATE {TABLE} SET vector=?", (b"bad",))
+        cursor, removed = self.cache.repair_page(limit=1,now=self.now)
+        self.assertEqual(removed,1)
+        self.assertIsNotNone(cursor)
+        cursor, removed = self.cache.repair_page(after=cursor,limit=1,now=self.now)
+        self.assertEqual(removed,1)
+        self.assertEqual(self.store.memory_list(),before)
+        self.assertIsNone(self.cache.complete_vectors(now=self.now))
+        self.fill()
+        self.assertIsNotNone(self.cache.complete_vectors(now=self.now))

@@ -165,6 +165,49 @@ class EmbeddingCache:
                  snapshot.digest, payload))
         return True
 
+    def _decode(self, blob):
+        if not isinstance(blob, bytes) or len(blob) != self.dimension*4:
+            return None
+        vector = struct.unpack("<" + "f"*self.dimension, blob)
+        if not all(math.isfinite(v) for v in vector):
+            return None
+        if not math.isclose(math.fsum(v*v for v in vector), 1.0,
+                            rel_tol=1e-5, abs_tol=1e-5):
+            return None
+        return vector
+
+    def repair_page(self, after=None, limit=32, now=None):
+        """Bounded keyset audit; delete only derived invalid entries.
+
+        Returns (next cursor, removed count). No source data is modified.
+        An exhausted page resets to None; worker may start next audit later.
+        """
+        if type(limit) is not int or not 1 <= limit <= 128:
+            raise ValueError("Invalid audit page size")
+        if after is not None and (not isinstance(after, tuple) or len(after)!=2
+                or after[0] not in ("memory","turn") or type(after[1]) is not int):
+            raise ValueError("Invalid audit cursor")
+        self._idle()
+        cutoff = self._cutoff(now)
+        cursor = after or ("", 0)
+        removed = 0
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            rows = list(self.db.execute(
+                f"SELECT * FROM {TABLE} WHERE kind>? OR (kind=? AND source_id>?) "
+                "ORDER BY kind,source_id LIMIT ?", (cursor[0],cursor[0],cursor[1],limit)))
+            for row in rows:
+                source = self._sources(row["kind"],cutoff,row["source_id"]).fetchone()
+                if (source is None or row["model_key"] != self.model_key
+                        or row["dimension"] != self.dimension
+                        or _snapshot(row["kind"],source).digest != row["digest"]
+                        or self._decode(row["vector"]) is None):
+                    removed += self.db.execute(
+                        f"DELETE FROM {TABLE} WHERE kind=? AND source_id=?",
+                        (row["kind"],row["source_id"])).rowcount
+        next_cursor = (rows[-1]["kind"],rows[-1]["source_id"]) if len(rows)==limit else None
+        return next_cursor, removed
+
     def complete_vectors(self, now=None, max_sources=10000):
         """Consistent full coverage or None. Never use a partial/stale index.
 
@@ -189,14 +232,8 @@ class EmbeddingCache:
                         (kind, snap.id, self.model_key, self.dimension)).fetchone()
                     if cached is None or cached["digest"] != snap.digest:
                         return None
-                    blob = cached["vector"]
-                    if not isinstance(blob, bytes) or len(blob) != self.dimension*4:
-                        return None
-                    vector = struct.unpack("<" + "f"*self.dimension, blob)
-                    if not all(math.isfinite(v) for v in vector):
-                        return None
-                    if not math.isclose(math.fsum(v*v for v in vector), 1.0,
-                                        rel_tol=1e-5, abs_tol=1e-5):
+                    vector = self._decode(cached["vector"])
+                    if vector is None:
                         return None
                     result[(kind,snap.id)] = vector
         return result
