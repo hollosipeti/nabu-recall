@@ -35,7 +35,7 @@ Jelölés: **KÉSZ** = implementált, nem jelent minden élő esetre garanciát;
 | PRO-06 | Explicit naptári eseményhez kapcsolt utazás; eseményváltozásnál újraellenőrzés, eltérésnél needs_review | TESZTELENDŐ élőben; nem automatikus összes naptár pásztázása |
 | PRO-07 | Telefon + elsődleges otthoni hang együtt; explicit telefon-only felülbírál; sikertelen/uncertain hívás nem automatikusan ismételt | R03 kombinált próba PASS; további edge case-ek nyitottak |
 | PRO-08 | APP konfiguráció és feladatkezelés, aktív/lezárt/összes lista, kézbesítési napló, 14 nap alapértelmezett history retention | KÉSZ; retention 0/7/14/30/45/90 nap, 0 kikapcsolt törlés; aktív feladat nem törlődik; 500 rekord limit |
-| PRO-09 | Admin-only, read-only reszponzív Lovelace Agenda: naptár + emlékeztetők, szűrés, külön mai/jövőbeli elemek | Mobil/tablet korábbi tulajdonosi PASS; R04 regresszió nyitott |
+| PRO-09 | Admin-only, read-only reszponzív Lovelace Agenda: naptár + emlékeztetők, szűrés, külön mai/jövőbeli elemek | Mobil/tablet korábbi tulajdonosi PASS; 4.0.3 R04 alapfolyamat 6/6 PASS; összetett nézetek és határesetek külön ellenőrizendők |
 | PRO-10 | 4.0.3 rövid jóváhagyás, magyar helyfeloldási instrukció, eredeti helynév a kézbesítésben, technikai metaadatok megőrzése | CI PASS; tulajdonosi pozitív visszajelzés, teljes szöveg/trace külön nincs rögzítve |
 
 A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul; ez helyi utakra tervezett policy, nem hosszú utak garanciája. A szolgáltatás elfogadása (submitted) nem emberi átvétel; acknowledged tényleges válasz vagy adminisztrátori nyugtázás. Megszakított hívás bizonytalan, nem játszandó újra. Nincs exactly-once külső szolgáltatási garancia.
@@ -52,7 +52,7 @@ A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul
 | R02 célzott újrateszt (4.0.1) | 5/5 PASS; listázás, természetes szöveg, nyugtázás; korábbi intermittáló ask_question hiba gyökéroka nem bizonyított |
 | R03 (4.0.2) | 5/6 PASS, 1 PARTIAL (angol helynév); telefon, hang, napló és duplikációmentesség igazolt az adott próbán |
 | 4.0.3 | 689/689 Python; JS, HAOS Docker és szerverimport PASS; CI 48585050446; main funkcionális alapcommit 8bea95b0646cb771f52028e1380dd75ddf5f00d5 |
-| R04 | Nyitott |
+| R04 (4.0.3) | 6/6 PASS: aktív feladat, Agenda időrend, kézbesítés, lezárt előzmény, Agenda frissítés, 14 napos megőrzési beállítás. Tényleges automatikus törlés nem igazolt |
 
 Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs közvetlen hozzáférés a futó HA-hoz. Az automatizált tesztek nem egyenértékűek a teljes élő szemantikai, hardveres vagy hosszú távú igazolással.
 
@@ -61,8 +61,8 @@ Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs
 | ID | Feladat | Elfogadási feltétel |
 |---|---|---|
 | S-01 | 4.0.3 szövegteszt | Egy magyar célhely, rövid jóváhagyás, helyes idő és tartalék, telefon/hang szöveg. Idegen/ambivalens helynévnél pontosítás; forrás és koordináta megmarad. Pozitív visszajelzés már van; részletes bizonyíték még nincs |
-| S-02 | R04 Lovelace | Naptár és feladat időrend, ma/jövő, szűrők, azonos időpontú független elemek külön, explicit egyedi kapcsolat csoportosítható; mobil/tablet, frissítés és hibajelzés |
-| S-03 | R04 history retention | 14 nap alap; 0 kikapcsol; aktív rekordok megmaradnak; csak megfelelően lezárt régi rekord törlődik; hibás dátum ne okozzon törlést. Szintetikus öregített fixture vagy időbeli megfigyelés, nem éles óra/DB kézi módosítás |
+| S-02 | R04 Lovelace | R04 alapfolyamat PASS (aktív feladat időrendje és eltűnése lezárás után). Ma/jövő, szűrők, egyidejű független és explicit kapcsolt elemek, hibajelzés külön ellenőrizendők |
+| S-03 | R04 history retention | 14 napos beállítás R04 PASS; tényleges törlés és 0 napos beállítás élő igazolása nyitott. Aktív rekordok megmaradnak; csak megfelelően lezárt régi rekord törlődik; hibás dátum ne okozzon törlést. Szintetikus öregített fixture vagy időbeli megfigyelés, nem éles óra/DB kézi módosítás |
 | S-04 | Hangos halasztás és válaszok | 1–2 perces próba: azonos task ID, új időpont, egyszeri jelzés; timeout/ismeretlen válasz nem nyugtázás, natív timer sértetlen; korábbi intermittáló hibát naplózni, ha újra előfordul |
 | S-05 | Újraindítás/kiesés/rollback | Függő feladat és emlék megmarad; félbeszakadt kézbesítés nem ismétlődik; lejárt feladat nem játszódik vissza; normál Assist upstream fail-open ahol elérhető; DB+kulcs mentés valódi helyreállítási ellenőrzése |
 | S-06 | Naptárhoz kötött Waze és dinamikus változás | Egyedi timed event, időpont/hely ellenőrzése, tényleges Waze terv, módosított vagy törölt esemény needs_review; naptár nem módosul |
@@ -117,7 +117,7 @@ Nyitott tervezési döntések: engedélyezett eseményforrások, kontextus/AI bu
 
 ## 8. Fejlesztés folytatása és nyilvántartás
 
-**Következő konkrét feladat: S-01 visszaigazolása és S-02/S-03 R04**, utána rövid S-04–S-09 tesztek. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
+**Következő konkrét feladat: S-04 (hangos halasztás), majd S-05–S-09.** R04 6/6 PASS, az S-02/S-03 további határesetei és tényleges retention törlés, valamint az S-01 részletes szövegigazolás nyitott. Új nagy funkció előtt lezárási döntés. Q- és S-10 feladatok megőrzendők; nem kerülnek törlésre azért, mert másik verziószakasz indul. F-01–F-06 csak egyeztetés és célzott tervezés után indul.
 
 A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési munkaterület ennek ember számára olvasható tükre. A beszélgetések megőrzendők, de nem egyetlen hosszú chatre vagy automatikus emlékezetre támaszkodunk. Új beszélgetés elején ROADMAP.md + AGENTS.md + érintett forrás + aktuális main ellenőrzése. Befejezett feladatnál dátum, verzió, commit, teszt és bizonyíték; részleges eset PARTIAL, nem PASS. A roadmap aktualizálása a fejlesztési ciklus része, nem automatikus háttérfolyamat. Dokumentációs konszolidáció önmagában nem új futási kiadás; 4.0.3 verzió marad.
 

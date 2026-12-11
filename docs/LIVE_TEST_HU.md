@@ -143,3 +143,7 @@ Minden kritikus eset PASS, nulla ismert téves írás/törlés/kézbesítés és
 ## 4.0.3 — R03 szövegpróba
 
 Otthoni jelenlét mellett: „Emlékeztesd Apát, hogy húsz perc múlva érjen a budapesti Nyugati pályaudvarra!” A jóváhagyás egy tényleges feloldott, lehetőség szerint magyar helynevet tartalmazzon, az alapértelmezett otthoni zónanév és a belső üzenetsablon nélkül. Időpont, tartalékok, mód és külön jóváhagyás megmarad. A telefon és hang az eredeti célnevet mondja egyszer, az APP-ban a technikai adatok megmaradnak. Másik indulási hely és egyedi üzenet ne vesszen el. Ha a tervezett indulás elmúlt, ne állítsa, hogy az érkezési határidő biztosan tartható.
+
+## 4.0.3 — R04 tulajdonosi élő teszt
+
+Háromperces telefonos emlékeztető, az APP és Lovelace Agenda ellenőrzése előtt/utána. R04.1 aktív feladat PASS; R04.2 Agenda időrend PASS; R04.3 kézbesítés PASS; R04.4 lezárt előzmény PASS; R04.5 eltűnés az aktív Agenda nézetből PASS; R04.6 14 napos megőrzési beállítás PASS. Összesen 6/6 PASS. A tényleges időalapú törlés, 0 napos beállítás és a bővebb Agenda-határesetek nem részei ennek a próbának. Következő: S-04 hangos halasztás és nyugtázás.
