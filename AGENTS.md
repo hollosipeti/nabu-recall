@@ -91,3 +91,5 @@ R16 első próba intermittáló hibája: idő ismert, upstream clarify missing=t
 ## 4.0.7 — Utazási kommunikáció és Dockerfile
 
 A tulajdonos 4.0.6-os bemondását túl hosszúnak találta. Nem tartható érkezés figyelmeztetése elöl; alapértelmezett tartalékok, GPS és kézbesítési részletek nem ismétlődnek. Explicit fix origin, időpontok, eltérő csatorna/tartalék, naptári esemény és egyedi tartalom megmarad. Nincs új AI-hívás, jóváhagyás változatlan. Supervisor 4.0.6 sikeres APP frissítése build.yaml deprecation warninggal. Dockerfile hivatalos multi-arch HA base:3.22 (3.21 támogatás megszűnt), mindkét deklarált architektúra CI; mentőág stable-4.0.6-before-4.0.7. R17 és éles Supervisor ellenőrzés nyitott.
+
+4.0.7 kiadási CI 48772254925, 730/730 Python, JS és mindkét natív APP Docker build/import/architektúra PASS; main kiadási commit 250f3b649d06b8c4439a592ba42177bb86d3885c. Első CI egy elavult szöveges tesztelvárás miatt hibázott; igazítva, újrafuttatva. 4.0.6 mentőág megmaradt. Élő R17 és Supervisor ellenőrzés, páros latency mérés nyitott.

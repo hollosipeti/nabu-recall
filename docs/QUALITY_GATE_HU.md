@@ -104,3 +104,5 @@ A R16 intermittáló time-clarify reprodukciójára célzott regressziós eset; 
 ## 4.0.7 jelölt
 
 Tartalmi regressziók: warning-first, alapértelmezett technikai részletek kihagyása, explicit eltérések és tényleges route-adatok megőrzése, közeli és távoli út, másnapi érkezés, külön jóváhagyás. Dockerfile multi-arch base:3.22, build.yaml nincs; CI natív amd64/aarch64 build, szerverimport és architektúra ellenőrzés. Élő R17, Supervisor update és páros latency mérés nyitott. Forrás: https://github.com/home-assistant/docker-base (támogatott Alpine verziók, többarchitektúrás image-ek).
+
+4.0.7 kiadási CI 48772254925, commit 250f3b649d06b8c4439a592ba42177bb86d3885c: 730/730 Python, Lovelace JS PASS; amd64 job 149939109075 és aarch64 job 149939108763: natív build, ADDON_IMPORT_OK és architektúra-ellenőrzés PASS. Első CI 48772014637 egy szöveges teszt régi legkorábban elvárásán bukott; az új legkorábbi érkezés szöveghez igazítva, warning-first állítás hozzáadva, teljes újrafuttatás sikeres. Main közzétéve; éles Supervisor upgrade, R17, meglévő éles DB megnyitása és páros latency mérés nyitott.
