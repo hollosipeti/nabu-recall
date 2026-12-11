@@ -141,3 +141,7 @@ CASES += [
     ("deleted","Melyik töltő helyét kértem korábban elfelejteni?",[],[1007]),
     ("history","Pénteken hol beszéltük meg a találkozást?",[],[1008]),
 ]
+
+from hybrid_search_extended import DOCUMENTS as THIRD_DOCUMENTS, CASES as THIRD_CASES, NEGATIVE_QUERIES
+DOCUMENTS += tuple(THIRD_DOCUMENTS)
+CASES += THIRD_CASES

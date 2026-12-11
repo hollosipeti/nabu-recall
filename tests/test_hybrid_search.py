@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"qa"))
 from hybrid_search import Document, HybridIndex, features, unit
-from hybrid_fixture import DOCUMENTS, CASES
+from hybrid_fixture import DOCUMENTS, CASES, NEGATIVE_QUERIES
 from hybrid_search_runner import coverage, complete, stats
 from hybrid_search_onnx import compare_reports
 
@@ -67,7 +67,11 @@ class HybridSearchTests(unittest.TestCase):
     def test_fixture_reference_integrity(self):
         keys={(d.kind,d.id) for d in DOCUMENTS}
         self.assertEqual(len(keys),len(DOCUMENTS))
-        self.assertGreaterEqual(len(CASES),60)
+        self.assertEqual(len(CASES),300)
+        self.assertEqual(len(DOCUMENTS),368)
+        self.assertEqual(len({d.text for d in DOCUMENTS if d.kind=="memory"}),
+                         sum(d.kind=="memory" for d in DOCUMENTS))
+        self.assertTrue(set(NEGATIVE_QUERIES).isdisjoint(query for _,query,_,_ in CASES))
         self.assertEqual(len({query for _,query,_,_ in CASES}),len(CASES))
         for _,_,m,t in CASES:
             self.assertTrue(m or t)
@@ -93,6 +97,9 @@ class HybridSearchTests(unittest.TestCase):
         self.assertEqual(result["int8_improvements"], [2])
         with self.assertRaises(ValueError):
             compare_reports(report(True, False), dict(report(True, False), cases=3))
+        with self.assertRaises(ValueError):
+            compare_reports(dict(report(True, False), fixture_sha256="a"),
+                            dict(report(True, False), fixture_sha256="b"))
 
 if __name__=="__main__":
     unittest.main()

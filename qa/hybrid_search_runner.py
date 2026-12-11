@@ -7,6 +7,7 @@ only on the synthetic corpus and requires --compare-legacy explicitly.
 import argparse
 import asyncio
 import json
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ import tempfile
 from time import perf_counter
 
 from hybrid_search import HybridIndex
-from hybrid_fixture import DOCUMENTS, CASES
+from hybrid_fixture import DOCUMENTS, CASES, NEGATIVE_QUERIES
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -106,6 +107,8 @@ def run(args,encode):
             for method in ("lexical","semantic","hybrid"):
                 rank={kind:result[kind][method] for kind in ("memory","turn")}
                 row[method]={"complete":complete(rank,mem,turns),
+                             "complete_at_5":complete({k:v[:5] for k,v in rank.items()},mem,turns),
+                             "complete_at_10":complete({k:v[:10] for k,v in rank.items()},mem,turns),
                              "memory_coverage":coverage(rank["memory"],mem),
                              "turn_coverage":coverage(rank["turn"],turns)}
             row["diagnostics"]={kind:{"score":result[kind]["best_semantic_score"],
@@ -115,6 +118,23 @@ def run(args,encode):
             "model_path":Path(args.model_path).name,"documents":len(DOCUMENTS),"cases":len(CASES),
             "limit_per_kind":args.limit,"index_build_ms":build_ms,
             "query_latency":stats([r["milliseconds"] for r in rows]),"rows":rows}
+    # No-evidence probes cannot pass the positive evidence inclusion metric.
+    # Record scores separately for future calibration; not a confidence gate.
+    report["negative_probes"] = []
+    for n, query in enumerate(NEGATIVE_QUERIES, 1):
+        result = index.rank(query, limit=args.limit)
+        report["negative_probes"].append({"case": n, "diagnostics": {
+            kind: {"score": result[kind]["best_semantic_score"],
+                   "margin": result[kind]["semantic_margin"]}
+            for kind in ("memory", "turn")}})
+    report["fixture_sha256"] = hashlib.sha256(json.dumps(
+        {"documents": [(d.kind,d.id,d.text) for d in DOCUMENTS],
+         "cases": CASES, "negative": NEGATIVE_QUERIES},
+        ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+    report["complete_evidence_at_k"] = {
+        str(k): {method: sum(row[method]["complete_at_"+str(k)] for row in rows)
+                 for method in ("lexical","semantic","hybrid")}
+        for k in (5,10) if k <= args.limit}
     if args.compare_legacy:
         report["legacy_usage"]=asyncio.run(compare_legacy(rows,args.repeats,args.limit,args.memory_model))
         report["legacy_query_latency"]=stats([r["legacy"]["milliseconds"] for r in rows])

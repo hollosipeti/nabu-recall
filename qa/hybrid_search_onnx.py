@@ -92,8 +92,8 @@ def compare_reports(baseline, quantized):
             raise ValueError("Duplicate benchmark row")
         return result
 
-    for key in ("documents", "cases", "limit_per_kind"):
-        if baseline[key] != quantized[key]:
+    for key in ("documents", "cases", "limit_per_kind", "fixture_sha256"):
+        if baseline.get(key) != quantized.get(key):
             raise ValueError("Different benchmark scopes")
     a, b = keyed(baseline), keyed(quantized)
     if a.keys() != b.keys() or not a:
