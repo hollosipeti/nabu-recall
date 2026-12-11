@@ -28,7 +28,11 @@ def format_message(task, profile, tz):
             opening = "ideje indulni!" if plan.get("departure_overdue") or plan.get("preparation") == 0 else "ideje készülődni!"
             message = (f'{profile["name"]}, {opening} Úti cél: {destination}. '
                        f'A Waze szerint {plan["travel_minutes"]} perc az út. ')
-            if plan.get("departure_overdue"):
+            if plan.get("arrival_unreachable"):
+                earliest = datetime.fromisoformat(plan["earliest_arrival_at"]).astimezone(tz)
+                message += (f"A kért {arrival:%H:%M}-es érkezés a jelenlegi becslés szerint nem tartható. "
+                            f"Azonnali indulással legkorábban {earliest:%H:%M}-re érhetsz oda.")
+            elif plan.get("departure_overdue"):
                 message += f"A tervezett indulási idő már elmúlt. A kért érkezés {arrival:%H:%M}."
             else:
                 message += f"Indulás: {departure.hour} óra {departure.minute:02d} perc. Érkezési határidő: {arrival:%H:%M}."

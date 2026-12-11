@@ -43,6 +43,12 @@ def require_series_delete_confirmation(hass, calendar_id, item):
 
 def ensure_calendar_write_allowed(operation=None):
     """Keep one logical operation per turn; allow only pre-write corrections."""
+    # Independent guard: never turn a reminder into a calendar event,
+    # even if routing was disabled or upstream misinterpreted the utterance.
+    if operation == "create":
+        from .proactive_intent import reminder_operation
+        if reminder_operation(calendar_user_text.get()) == "create":
+            raise ValueError("Ez emlékeztető kérés, nem naptáresemény létrehozása.")
     turn = calendar_turn.get()
     if turn is None:
         return

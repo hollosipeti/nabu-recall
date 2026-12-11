@@ -129,7 +129,10 @@ async def quote(hass, origin, destination, arrival_at, arrival_buffer=15,
             blocking=True, return_response=True, context=context)
     plan = departure_plan(arrival_at, fastest_minutes(result), arrival_buffer, preparation)
     now = datetime.now(timezone.utc)
+    earliest = now + timedelta(minutes=plan["travel_minutes"])
     return {**plan, "estimated_at": now.isoformat(),
+            "earliest_arrival_at": earliest.isoformat(),
+            "arrival_unreachable": earliest > arrival,
             "departure_overdue": parse_arrival(plan["departure_at"]) <= now,
             "reminder_due": parse_arrival(plan["reminder_at"]) <= now,
             "source": "waze_current_traffic", "delivery_enabled": False}

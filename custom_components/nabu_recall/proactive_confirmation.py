@@ -18,14 +18,19 @@ def is_confirmation(text):
         "jóváhagyom", "igen, jóváhagyom", "igen jóváhagyom"}
 
 
-def validate_fixed_trip(hass, entry, trigger):
+def validate_fixed_trip(hass, entry, trigger, recipient=None):
     if not entry.options.get("proactive_waze_enabled") or not hass.services.has_service("waze_travel_time", "get_travel_times"):
         raise ValueError("A Waze nem elérhető vagy nincs engedélyezve.")
     if parse_arrival(trigger["arrival_at"]) <= datetime.now(timezone.utc):
         raise ValueError("Jövőbeli érkezés szükséges.")
     for key in ("origin", "destination"):
         value = trigger[key]
-        # Waze resolves entity IDs; voice may only select fixed addresses or HA zones.
+        # Dynamic origin is limited to the exact authorized recipient.
+        if key == "origin" and value.startswith("person."):
+            if value != recipient or value not in recipient_ids(entry.options) or hass.states.get(value) is None:
+                raise ValueError("Csak a kiválasztott címzett helyzete használható.")
+            continue
+        # Other route entities must be fixed existing zones.
         if re.fullmatch(r"[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+", value):
             if not value.startswith("zone.") or hass.states.get(value) is None:
                 raise ValueError("Hangutasítással csak rögzített cím vagy létező zóna választható.")
@@ -46,7 +51,7 @@ def prepare(hass, entry, recipient, message, trigger, channel=None):
         raise ValueError("Érvénytelen emlékeztető.")
     trigger = normalize_trigger(trigger)
     if trigger["type"] == "travel":
-        validate_fixed_trip(hass, entry, trigger)
+        validate_fixed_trip(hass, entry, trigger, recipient)
     if trigger["type"] == "time" and datetime.fromisoformat(trigger["at"]) <= datetime.now(timezone.utc):
         raise ValueError("Jövőbeli időpont szükséges.")
     if trigger["type"] == "state" and hass.states.get(trigger["entity_id"]) is None:
@@ -158,10 +163,20 @@ def describe(hass, proposal, options=None, request_text=""):
         origin = _travel_place(hass, trigger, "origin")
         buffer, prep = effective_buffers(trigger, common_buffers(options or {}))
         intro = f"{recipient} indulási emlékeztetője. Cél: {dest}. "
-        if trigger["origin"] != "zone.home":
+        if trigger["origin"].startswith("person."):
+            intro += "Indulás a címzett aktuális helyzetéből. "
+        elif trigger["origin"] != "zone.home":
             intro += f"Indulási hely: {origin}. "
         intro += (f"Érkezés: {at:%Y.%m.%d.}, {at.hour} óra {at.minute:02d} perc. "
                   f"A Waze alapján szólok, {prep} perc készülődési és {buffer} perc érkezési tartalékkal. ")
+        preview = proposal.get("travel_preview")
+        if preview:
+            intro += f"A jelenlegi Waze-becslés {preview['travel_minutes']} perc. "
+            if preview.get("arrival_unreachable"):
+                earliest = parse_arrival(preview["earliest_arrival_at"]).astimezone(ZoneInfo(hass.config.time_zone))
+                intro += f"A kért érkezés a jelenlegi becslés szerint nem tartható; legkorábban, azonnali indulással {earliest:%H:%M}-re érhet oda. "
+            elif preview.get("departure_overdue") or preview.get("reminder_due"):
+                intro += "A tervezett készülődési vagy indulási idő már elérkezett. "
         if trigger.get("calendar"):
             intro += _sentence(f'Naptári esemény: {trigger["calendar"]["title"]}') + " "
         if message == "Indulási emlékeztető.":
@@ -189,6 +204,9 @@ async def commit(hass, entry, registry, proposal):
             raise ValueError("A naptári esemény megváltozott.")
         if revision(entry.options) != proposal["revision"]:
             raise ValueError("A beállítások megváltoztak.")
+        if proposal.get("travel_preview") and current["trigger"]["origin"].startswith("person."):
+            from .proactive_travel_task import recipient_position
+            recipient_position(hass, current["recipient"])
         current = prepare(hass, entry, proposal["recipient"], proposal["message"], proposal["trigger"], proposal["channel"])
     return await registry.create(current["message"], current["trigger"],
                                  recipient=current["recipient"], deliver_enabled=True,

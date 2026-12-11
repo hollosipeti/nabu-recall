@@ -86,6 +86,8 @@ def reminder_operation(text):
     if not isinstance(text, str) or native_timer_request(text):
         return None
     text = " ".join(text.casefold().strip().split())
+    # A missing separator after an imperative must not route to a calendar write.
+    text = re.sub(r"^((?:kérlek,? )?emlékeztesd)(?=\w)", r"\1 ", text)
     if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|mikor|holnap|ma|holnapután))\b", text):
         return "create"
     if _LIST_QUERY.fullmatch(text):
