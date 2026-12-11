@@ -224,3 +224,8 @@ Eredeti kérés ismétlése: Emlékeztesd Apát öt perc múlva, hogy ez egy kon
 
 8/9 tervezett pontból 8 PASS, 0 FAIL, R17.6 másfél óra nem tesztelt. APP frissítés és build.yaml warning megszűnése, emlékek/feladatok megmaradása, öt perc/negyedóra/fél óra, warning-first rövid utazási javaslat, explicit origin, másnapi út: tulajdonosi PASS. Kézbesítési szöveg és teljesítmény külön nyitott.
 R17.1 APP update és warning megszűnése PASS; R17.2 emlékek/feladatok PASS; R17.3 öt perc PASS; R17.4 negyedóra PASS; R17.5 fél óra PASS; R17.6 másfél óra NEM TESZTELT; R17.7 warning-first rövid javaslat PASS; R17.8 explicit origin PASS; R17.9 másnapi út PASS. Nincs teljes 9/9 vagy kézbesítési PASS állítás. Futási kód változatlan.
+
+## 4.0.7 — R18 tényleges kézbesítési kommunikáció
+
+6/6 tulajdonosi PASS: tömör jóváhagyási javaslat, telefonos értesítés, konyhai hangasszisztens, nem tartható határidő figyelmeztetése a kézbesítés elején, természetes rövid szöveg, helyes előzmény és nincs duplikáció. R17.6 jóváhagyott másfél órás feladat kézbesítése függőben; R09 távolléti kézbesítés és páros teljesítménymérés nyitott.
+R17.6 állapotpontosítás: a tulajdonos közlése szerint jóváhagyott, még esedékességre/kézbesítésre vár. R17 és R18 együtt 14 PASS, 0 FAIL, 1 függőben. Nem teljes regresszió, nincs futási kódváltozás.
