@@ -8,7 +8,7 @@ from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"qa"))
 from hybrid_search import Document, HybridIndex, features, unit
 from hybrid_fixture import DOCUMENTS, CASES, NEGATIVE_QUERIES
-from hybrid_search_runner import coverage, complete, stats
+from hybrid_search_runner import coverage, complete, stats, candidate_diagnostics
 from hybrid_search_onnx import compare_reports
 
 
@@ -84,6 +84,13 @@ class HybridSearchTests(unittest.TestCase):
         self.assertEqual(coverage([1],[1,3]),.5)
         self.assertIsNone(coverage([1],[]))
         self.assertEqual(stats([1,2,3])["p95_ms"],3)
+
+    def test_wide_diagnostics_keep_partial_compound_failure(self):
+        result = candidate_diagnostics({"memory":[1,4], "turn":[5]}, [1,2], [5,6])
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["missing_memory"], [2])
+        self.assertEqual(result["missing_turn"], [6])
+        self.assertEqual(result["candidate_count"], 3)
 
     def test_onnx_comparison_detects_regression_even_with_equal_total(self):
         def report(first, second):

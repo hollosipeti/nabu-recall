@@ -101,7 +101,22 @@ def compare_reports(baseline, quantized):
     for k in a:
         if a[k]["category"] != b[k]["category"]:
             raise ValueError("Different benchmark categories")
+    wide = {}
+    for limit in ("40","80"):
+        available_a = all(limit in row.get("wide", {}) for row in a.values())
+        available_b = all(limit in row.get("wide", {}) for row in b.values())
+        if available_a != available_b:
+            raise ValueError("Different wide benchmark scopes")
+        if available_a:
+            wide[limit] = {
+                "regressions": sorted({k[0] for k in a if a[k]["wide"][limit]["complete"]
+                                       and not b[k]["wide"][limit]["complete"]}),
+                "improvements": sorted({k[0] for k in a if not a[k]["wide"][limit]["complete"]
+                                        and b[k]["wide"][limit]["complete"]}),
+                "baseline": baseline["wide_hybrid"][limit],
+                "candidate": quantized["wide_hybrid"][limit]}
     return {
+        "wide_comparison": wide,
         "paired_samples": len(a),
         "int8_regressions": sorted({k[0] for k in a
                                   if a[k]["hybrid"]["complete"] and

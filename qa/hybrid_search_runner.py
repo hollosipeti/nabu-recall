@@ -92,6 +92,14 @@ async def compare_legacy(rows, repeats, limit, model):
             store.db.close()
 
 
+def candidate_diagnostics(rank, mem, turns):
+    """Report exact missing fixture IDs, including partial compound requests."""
+    return {"complete": complete(rank, mem, turns),
+            "missing_memory": sorted(set(mem) - set(rank["memory"])),
+            "missing_turn": sorted(set(turns) - set(rank["turn"])),
+            "candidate_count": sum(len(ids) for ids in rank.values())}
+
+
 def run(args,encode):
     started=perf_counter()
     index=HybridIndex(DOCUMENTS,encode)
@@ -113,6 +121,18 @@ def run(args,encode):
                              "turn_coverage":coverage(rank["turn"],turns)}
             row["diagnostics"]={kind:{"score":result[kind]["best_semantic_score"],
                                       "margin":result[kind]["semantic_margin"]} for kind in ("memory","turn")}
+            # Keep the original measured K and its timing untouched. Wider
+            # rankings are separate experiments, not changes to the quality gate.
+            row["hybrid"].update(candidate_diagnostics(
+                {kind: result[kind]["hybrid"] for kind in ("memory","turn")},mem,turns))
+            row["wide"] = {}
+            for k in (40,80):
+                wide_start = perf_counter()
+                wide = index.rank(query, limit=k)
+                info = candidate_diagnostics(
+                    {kind: wide[kind]["hybrid"] for kind in ("memory","turn")},mem,turns)
+                info["milliseconds"] = (perf_counter()-wide_start)*1000
+                row["wide"][str(k)] = info
             rows.append(row)
     report={"scope":"synthetic candidate retrieval only; not final answer correctness",
             "model_path":Path(args.model_path).name,"documents":len(DOCUMENTS),"cases":len(CASES),
@@ -135,6 +155,14 @@ def run(args,encode):
         str(k): {method: sum(row[method]["complete_at_"+str(k)] for row in rows)
                  for method in ("lexical","semantic","hybrid")}
         for k in (5,10) if k <= args.limit}
+    report["wide_hybrid"] = {
+        str(k): {"complete": sum(row["wide"][str(k)]["complete"] for row in rows),
+                 "missing_cases": sorted({row["case"] for row in rows if not row["wide"][str(k)]["complete"]}),
+                 "latency": stats([row["wide"][str(k)]["milliseconds"] for row in rows]),
+                 "mean_candidate_count": round(statistics.mean(
+                     row["wide"][str(k)]["candidate_count"] for row in rows),2)}
+        for k in (40,80)}
+    report["missing_cases"] = sorted({row["case"] for row in rows if not row["hybrid"]["complete"]})
     if args.compare_legacy:
         report["legacy_usage"]=asyncio.run(compare_legacy(rows,args.repeats,args.limit,args.memory_model))
         report["legacy_query_latency"]=stats([r["legacy"]["milliseconds"] for r in rows])
@@ -163,7 +191,7 @@ def main():
         parser.error("Invalid limit or repeats")
     if not args.execute:
         print(json.dumps({"mode":"dry-run","cases":len(CASES),"documents":len(DOCUMENTS),
-                          "planned_query_embeddings":1+len(CASES)*args.repeats,
+                          "planned_query_embeddings":1+3*len(CASES)*args.repeats+len(NEGATIVE_QUERIES),
                           "planned_legacy_calls":len(CASES)*args.repeats if args.compare_legacy else 0}))
         return 0
     if not args.model_path or not Path(args.model_path).is_dir():
