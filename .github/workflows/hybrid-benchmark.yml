@@ -1,0 +1,59 @@
+name: Hybrid retrieval benchmark (dev only)
+on:
+  push:
+    branches:
+      - dev-4.1.0-hybrid-search
+    paths:
+      - 'qa/hybrid_search*.py'
+      - 'qa/hybrid_fixture.py'
+      - '.github/workflows/hybrid-benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-e5:
+    if: github.ref == 'refs/heads/dev-4.1.0-hybrid-search'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated CPU dependencies
+        run: |
+          python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install sentence-transformers==5.1.2
+          python -m pip freeze > hybrid-dependencies.txt
+      - name: Download pinned public model, weights in safetensors only
+        run: |
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("intfloat/multilingual-e5-small",
+                            revision="fd1525a9fd15316a2d503bf26ab031a61d056e98",
+                            local_dir="e5-model",
+                            allow_patterns=["*.json","model.safetensors","sentencepiece.bpe.model","1_Pooling/config.json"])
+          PY
+      - name: Offline synthetic benchmark
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: python qa/hybrid_search_runner.py --execute --model-path e5-model --repeats 3 --output hybrid-results.json
+      - name: Show case failures
+        run: |
+          python - <<'PY'
+          import json
+          r=json.load(open("hybrid-results.json"))
+          print("HYBRID_RESULT", json.dumps({k:v for k,v in r.items() if k!="rows"},ensure_ascii=False))
+          print("HYBRID_MISSING", json.dumps([x["case"] for x in r["rows"] if not x["hybrid"]["complete"]]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-synthetic-e5
+          path: |
+            hybrid-results.json
+            hybrid-dependencies.txt
+          retention-days: 7

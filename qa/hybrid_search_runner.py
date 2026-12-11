@@ -1,7 +1,7 @@
 """Opt-in local E5 retrieval experiment; fixed synthetic fixtures only.
 
 No HA, production DB, external embedding service or automatic model download.
-The optional legacy comparison uses the current APP OpenAI search/selector
+The optional legacy comparison uses the current APP OpenAI search and Store
 only on the synthetic corpus and requires --compare-legacy explicitly.
 """
 import argparse
@@ -16,7 +16,7 @@ import tempfile
 from time import perf_counter
 
 from hybrid_search import HybridIndex
-from hybrid_fixture import DOCUMENTS, CASES, FACTS, DISTRACTORS, TURNS
+from hybrid_fixture import DOCUMENTS, CASES
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -149,7 +149,11 @@ def main():
         parser.error("--execute requires a pre-downloaded local model directory")
     if args.compare_legacy and not os.environ.get("OPENAI_API_KEY"):
         parser.error("--compare-legacy requires OPENAI_API_KEY")
-    report=run(args,local_encoder(Path(args.model_path)))
+    started=perf_counter()
+    encode=local_encoder(Path(args.model_path))
+    model_load_ms=(perf_counter()-started)*1000
+    report=run(args,encode)
+    report["model_load_ms"]=model_load_ms
     Path(args.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({k:v for k,v in report.items() if k!="rows"},ensure_ascii=False,indent=2))
     return 0
