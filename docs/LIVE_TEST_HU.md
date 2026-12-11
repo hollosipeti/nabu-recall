@@ -206,3 +206,8 @@ R08/R10/R13/R14/R15 összesen 31/31 tételes PASS két futási verzión. Az ered
 
 Blokkolt a javaslati szakaszban: egyértelmű „öt perc múlva” kérésre az upstream operation=clarify, missing=time hívást adott, a ReminderTool ezt ellenőrzés nélkül elfogadta. Helyi idő szerepel a tool promptban; GetDateTime nem része az izolált eszközkörnek. Nem történt mentés; stale konfiguráció jóváhagyása nem tesztelt.
 A tool prompt aktuális helyi időt tartalmaz. A kérés 10:24:14 UTC, a várt idő +5 perc (11:29:14 CET). A trace nem igazolja a modell tévedésének belső okát. Javasolt célzott determinisztikus relatív időfeloldás és a már ismert időpont megőrzése pontosítások között; nem általános nyelvi parser. Futási kód még változatlan.
+
+## 4.0.5 — R16 sikeres újrateszt
+
+6/6 tulajdonosi PASS: javaslat, konfigurációmentés, stale jóváhagyás elutasítása, nincs új feladat vagy kézbesítés, eredeti konfiguráció visszaállítható. A korábbi intermittáló relatív időfeloldási hiba továbbra is nyitott.
+R16.1–R16.6 mind PASS. A korábbi visszakérdezési hibát megőrizzük külön javítási tételként. Az S-09 egyéb konfigurációs és jogosultsági határesetei nyitottak.
