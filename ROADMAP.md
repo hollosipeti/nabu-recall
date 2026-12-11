@@ -1,6 +1,6 @@
 # Nabu Recall – központi fejlesztési ütemterv
 
-**Állapotfelvétel: 2026. december 10. | 4.0.4 kiadási jelölt (APP + HA integration); előző igazolt élő stabil verzió 4.0.3.**
+**Állapotfelvétel: 2026. december 11. | Stabil kiadás: 4.0.4 (APP + HA integration); előző igazolt élő stabil verzió 4.0.3.**
 Ez a dokumentum a jelenlegi fejlesztési célok, döntések, tesztbizonyítékok és nyitott feladatok központi nyilvántartása. Nem új funkciólista vagy kiadási ígéret. A korábbi műszaki tervek történeti források; eltérés esetén az újabb igazolt kód és teszteredmény az irányadó.
 
 ## 1. Küldetés és kötelező alapelvek
@@ -55,6 +55,8 @@ A Waze automatizált ellenőrzése az érkezés előtti hatórás ablakban indul
 | R04 (4.0.3) | 6/6 PASS: aktív feladat, Agenda időrend, kézbesítés, lezárt előzmény, Agenda frissítés, 14 napos megőrzési beállítás. Tényleges automatikus törlés nem igazolt |
 | R05 (4.0.3) | 7/7 PASS: létrehozás, hangos kérdés, halasztás, azonos feladat, ismételt jelzés, nyugtázás, további ismétlés nélkül |
 | R06 (4.0.3) | 8/8 PASS: Core restart előtt létrehozott feladat megmarad, időpont változatlan, Agenda helyreáll, időben egyszer kézbesít, előzmény és tartós emlék elérhető |
+| R07 (4.0.3) | Blokkolt: naptár létrehozó helyszínmező hiánya és kapcsolt naptárfeloldás. Élő újrateszt szükséges |
+| 4.0.4 | 703/703 Python; JS, HAOS Docker és szerverimport PASS; CI 48750767931; kiadási kód fbc4939c8ac60b93c3cf2e7f76678b28ecb7604a |
 
 Az éles tesztek forrása a tulajdonosi visszajelzés és megadott napló; nincs közvetlen hozzáférés a futó HA-hoz. Az automatizált tesztek nem egyenértékűek a teljes élő szemantikai, hardveres vagy hosszú távú igazolással.
 

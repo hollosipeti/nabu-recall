@@ -73,3 +73,5 @@ R03 éles 4.0.2: 5 PASS, 1 PARTIAL, a feloldott angol helynév megismétlése mi
 ## 4.0.4 — R07 helyszín és naptárfeloldás
 
 A 4.0.3 R04–R06 élő 21/21 PASS. R07: a létrehozó tool helyszín mezője hiányzott, a kapcsolt utazás konkrét naptárazonosítót követelt és a hiányzó helyszín nem jutott célzott pontosításig. Helyszín továbbítása és ellenőrzése, célzott read-only naptári keresés, változatlan engedélykör és jóváhagyás. Éles R07 újrateszt és szemantikai/latency regresszió nyitott. Ne jelöld PASS-nak. Az éles 4.0.3 mentőága: stable-4.0.3-before-4.0.4.
+
+4.0.4 kiadási CI 48750767931, 703/703 Python, JS, Docker/import PASS; main kiadási commit fbc4939c8ac60b93c3cf2e7f76678b28ecb7604a. Következő: R07 újrateszt az éles rendszeren; ne feltételezd a helyszín vagy az automatikus naptárválasztás élő sikerét előzetesen.
