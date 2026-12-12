@@ -9,6 +9,9 @@ on:
       - 'qa/UPSTREAM_LICENSE.txt'
       - 'qa/hybrid_package_smoke.py'
       - 'nabu_recall/hybrid_runtime.py'
+      - 'qa/hybrid_retrieval.py'
+      - 'nabu_recall/journal_evidence.py'
+      - 'nabu_recall/config.yaml'
       - 'nabu_recall/server.py'
       - 'nabu_recall/run.sh'
       - '.github/workflows/hybrid-package.yml'
@@ -95,6 +98,9 @@ jobs:
       - name: Verify real APP shadow startup and background indexing
         run: |
           docker run --rm --network none --tmpfs /data:rw,mode=0700 -e SMOKE_MODE=shadow --entrypoint /venv/bin/python recall-fp32-qa:local /qa/hybrid_package_smoke.py
+      - name: Verify real APP hybrid startup and background indexing
+        run: |
+          docker run --rm --network none --tmpfs /data:rw,mode=0700 -e SMOKE_MODE=hybrid --entrypoint /venv/bin/python recall-fp32-qa:local /qa/hybrid_package_smoke.py
       - name: Verify native model quality K40 and K80
         run: |
           mkdir -p "$RUNNER_TEMP/package-report"
@@ -111,7 +117,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/distribution"
           VERSION="$(sed -n 's/^version: "\(.*\)"$/\1/p' nabu_recall/config.yaml)"
-          test "$VERSION" = "4.1.0-alpha.1"
+          test "$VERSION" = "4.1.0-alpha.2"
           IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-${{ matrix.arch }}:$VERSION"
           docker tag recall-fp32-qa:local "$IMAGE"
           docker save "$IMAGE" | gzip -1 > "$RUNNER_TEMP/distribution/image.tar.gz"
@@ -160,10 +166,10 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = "${{ matrix.machine }}"
           (cd distribution && sha256sum -c SHA256SUMS)
-          python qa/fp32_distribution_verify.py check --directory distribution --arch "$ARCH" --version 4.1.0-alpha.1 --commit "$GITHUB_SHA"
+          python qa/fp32_distribution_verify.py check --directory distribution --arch "$ARCH" --version 4.1.0-alpha.2 --commit "$GITHUB_SHA"
           docker version
           docker load -i distribution/image.tar.gz
-          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:4.1.0-alpha.1"
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:4.1.0-alpha.2"
           ACTUAL="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
           EXPECTED="$(python -c 'import json; print(json.load(open("distribution/image-inspect.json"))["Id"])')"
           echo "IMAGE_ID expected=$EXPECTED actual=$ACTUAL"

@@ -26,7 +26,7 @@ def check_bridge(mode="legacy"):
         "openai_api_key":"","bridge_token":"synthetic-smoke",
         "dashboard_password":"synthetic-only","recall_search_mode":mode
     }), encoding="utf-8")
-    if mode=="shadow":
+    if mode in ("shadow","hybrid"):
         seeded=Store(data/"recall.sqlite3")
         try:
             seeded.apply([{"action":"add","fact":"A csomagolási tesztláda a kamrában van."}])
@@ -57,8 +57,8 @@ def check_bridge(mode="legacy"):
             assert json.load(response)=={"context":"","ai_ready":False}
         assert (data/"recall.sqlite3").read_bytes()[:16] != b"SQLite format 3\x00"
         assert (data/"recall.key").is_file()
-        assert result["version"]=="4.1.0-alpha.1"
-        if mode=="shadow":
+        assert result["version"]=="4.1.0-alpha.2"
+        if mode in ("shadow","hybrid"):
             reader=Store(data/"recall.sqlite3")
             try:
                 deadline=time.monotonic()+30

@@ -32,7 +32,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(poll(),5)
 
     def test_default_and_invalid_mode_never_load(self):
-        for mode in ("legacy","hybrid","invalid"):
+        for mode in ("legacy","invalid"):
             runtime=ShadowRuntime(self.store,mode=mode,loader=lambda p:self.fail("loaded"))
             runtime.start()
             self.assertEqual(runtime.status,"disabled")

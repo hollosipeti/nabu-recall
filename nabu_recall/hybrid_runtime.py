@@ -1,4 +1,4 @@
-"""Opt-in APP shadow lifecycle; legacy response is always authoritative.
+"""Opt-in APP shadow and guarded active hybrid lifecycle.
 
 The model dependencies are optional in the legacy image. Import only after
 explicit enablement. No payload logging, new AI calls or external downloads.
@@ -21,7 +21,7 @@ def load_encoder(path):
 class ShadowRuntime:
     def __init__(self,store,*,mode="legacy",model_path="/opt/e5",loader=load_encoder):
         self.store=store
-        self.mode=mode if mode in ("legacy","shadow") else "legacy"
+        self.mode=mode if mode in ("legacy","shadow","hybrid") else "legacy"
         self.model_path=Path(model_path)
         self.loader=loader
         self.status="disabled"
@@ -36,14 +36,14 @@ class ShadowRuntime:
         self._closing=False
 
     def start(self):
-        if self.mode!="shadow" or self._task is not None or self._closing:
+        if self.mode not in ("shadow","hybrid") or self._task is not None or self._closing:
             return
         self.status="loading"
         self._task=asyncio.create_task(self._run())
 
     def observe(self,query,turns,memories,selection):
         """Synchronous bounded submission, never await or change APP response."""
-        if self.status!="ready" or self._closing:
+        if self.mode!="shadow" or self.status!="ready" or self._closing:
             return
         try:
             mids={m["id"] for m in memories}&{x for x in selection.get("memory_ids",[]) if type(x) is int}
@@ -52,9 +52,34 @@ class ShadowRuntime:
             self.counts["queued"]+=1
         except asyncio.QueueFull:
             self.counts["queue_full"]+=1
+            LOG.info("NR_SHADOW skipped=queue_full")
         except Exception as exc:
             self.counts["submission_error"]+=1
             LOG.warning("NR_SHADOW submission_error=%s",type(exc).__name__)
+
+    async def active_candidates(self,query):
+        """No paid fallback here: the original APP handler owns it."""
+        if self.mode!="hybrid":
+            return None
+        if self.status!="ready" or self._closing:
+            LOG.info("NR_HYBRID path=legacy reason=not_ready")
+            return None
+        start=perf_counter()
+        try:
+            result=await self._retrieval.retrieve(query,eligible=True)
+            LOG.info("NR_HYBRID candidate_path=%s reason=%s candidate_ms=%.3f",
+                     result.path,result.reason or "none",(perf_counter()-start)*1000)
+            return result if result.path=="hybrid" else None
+        except Exception as exc:
+            LOG.warning("NR_HYBRID path=legacy reason=%s",type(exc).__name__)
+            return None
+
+    def is_current(self,result):
+        try:
+            return (self.status=="ready" and not self._closing
+                    and self._retrieval.is_current(result))
+        except Exception:
+            return False
 
     async def _run(self):
         try:
@@ -75,19 +100,21 @@ class ShadowRuntime:
             self._worker=EmbeddingWorker(self._cache,encode,arbiter=self._arbiter)
             self._worker_task=asyncio.create_task(self._worker.run())
             self.status="ready"
-            LOG.info("NR_SHADOW status=ready mode=shadow")
+            LOG.info("NR_SHADOW status=ready mode=%s",self.mode)
             while not self._closing:
                 item=await self._queue.get()
                 try:
                     query,mids,tids,revision=item
                     if revision!=self._cache.revision():
                         self.counts["source_changed"]+=1
+                        LOG.info("NR_SHADOW skipped=source_changed")
                         continue
                     start=perf_counter()
                     result=await self._retrieval.retrieve(query,eligible=True)
                     duration=(perf_counter()-start)*1000
                     if revision!=self._cache.revision():
                         self.counts["source_changed"]+=1
+                        LOG.info("NR_SHADOW skipped=source_changed")
                         continue
                     selected=len(mids)+len(tids)
                     missing=len(mids-{m["id"] for m in result.memories})+len(tids-{t["id"] for t in result.turns})

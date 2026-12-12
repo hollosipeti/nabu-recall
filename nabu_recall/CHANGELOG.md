@@ -1,3 +1,9 @@
+## 4.1.0-alpha.2 — Óvatos aktív hibrid keresés (dev jelölt, nem telepíthető)
+
+- Opt-in hybrid mód, legacy alapértelmezés, shadow változatlan. Az eredeti AI selector marad. Teljes érvényes index + helyi lexikai találatok és minden megerősített naplóváltozás a jelöltekben; a jelenlegi védett útvonalak és történeti esetek legacy módon futnak.
+- Forrásrevízió/retention ellenőrzése selector után, bizonytalan/üres választásnál legacy fallback; ilyen esetben plusz selector hívás lehetséges. Nincs új felhőfüggőség. Nem állítunk garantált gyorsulást vagy teljes válaszminőséget.
+- Shadow kihagyott minták számlálása és naplózása; új NR_HYBRID diagnosztika. Natív offline startup smoke mindhárom módra. A 4.1.0-alpha.1 tesztcsatorna és a 4.0.7 main változatlan a teljes CI, registry és élő ellenőrzésig.
+
 ## 4.1.0-alpha.1 — Kísérleti APP shadow integráció (fejlesztési ág, nem kiadás)
 
 - Alapértelmezett legacy; opcionális shadow üzemmód, kizárólag helyi összehasonlítás, változatlan legacy válasz és AI-hívások. Korlátos megfigyelési sor, háttérmodell betöltése és indexelő életciklus, privacy-safe NR_SHADOW mérés.

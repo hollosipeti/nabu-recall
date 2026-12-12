@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import logging
 import time
 from hybrid_search import Document, HybridIndex
+from journal_evidence import confirmed_change
 
 LOG = logging.getLogger(__name__)
 
@@ -18,6 +19,8 @@ class Candidates:
     turns: list
     path: str
     reason: str = ""
+    validation: tuple = ()
+    confirmed_changes: tuple = ()
 
 
 class Retrieval:
@@ -47,8 +50,9 @@ class Retrieval:
                                               for key,value in snapshot.items()})
 
     def _valid(self, prepared):
-        revision, expiry, _, _ = prepared
+        revision, expiry, _, _, valid_from, _ = prepared
         return (revision == self.cache.revision()
+                and time.time() >= valid_from
                 and (expiry is None or time.time() < expiry))
 
     async def _prepare(self):
@@ -57,12 +61,15 @@ class Retrieval:
                 return self._prepared
             self._prepared = None
             revision = self.cache.revision()
+            valid_from = time.time()
             snapshot = self.cache.complete_snapshot(max_sources=self.max_sources)
             if not snapshot or revision != self.cache.revision():
                 return None
             expiry = self.cache.expiration(snapshot)
             index = await asyncio.to_thread(self._build,snapshot)
-            prepared = (revision,expiry,snapshot,index)
+            changes = tuple(row.copy() for key,(_,row,_) in snapshot.items()
+                            if key[0]=="turn" and confirmed_change(row))
+            prepared = (revision,expiry,snapshot,index,valid_from,changes)
             if not self._valid(prepared):
                 return None
             self._prepared = prepared
@@ -72,7 +79,7 @@ class Retrieval:
         prepared = await self._prepare()
         if prepared is None:
             return None,"index_unavailable"
-        _,_,snapshot,index = prepared
+        revision,expiry,snapshot,index,valid_from,changes = prepared
         vectors = await self.arbiter.infer(["query: "+query],foreground=True,
                                           wait_timeout=self.timeout)
         if len(vectors)!=1:
@@ -88,7 +95,17 @@ class Retrieval:
         recent = sorted((key[1] for key in snapshot if key[0]=="turn"),reverse=True)[:12]
         turn_ids = list(dict.fromkeys(recent+rank["turn"]["hybrid"]))
         turns = [snapshot[("turn",i)][1].copy() for i in turn_ids]
-        return Candidates(memories,turns,"hybrid"),""
+        return Candidates(memories,turns,"hybrid",validation=(revision,expiry,valid_from),
+                          confirmed_changes=changes),""
+
+    def is_current(self,result):
+        """Check candidate generation after an awaited selector, not just ranking."""
+        if result.path!="hybrid" or len(result.validation)!=3:
+            return False
+        revision,expiry,valid_from=result.validation
+        now=time.time()
+        return (revision==self.cache.revision() and now>=valid_from
+                and (expiry is None or now<expiry))
 
     async def retrieve(self, query, *, eligible):
         """One hybrid attempt, then exactly one legacy call if needed.

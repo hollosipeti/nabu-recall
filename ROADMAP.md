@@ -157,3 +157,8 @@ A GitHub ROADMAP.md a központi verziózott állapot; a ChatGPT fejlesztési mun
 - [4.0.3 sikeres CI](https://github.com/hollosipeti/nabu-recall/actions/runs/48585050446)
 
 A konszolidáció a korábbi beszélgetések elérhető kivonatai, 2026. december 8-i 4.0 műszaki terv, tulajdonosi éles eredmények, AGENTS, kiadási és QA dokumentáció alapján készült. Nem állít teljes, szó szerinti auditot minden régi beszélgetésre. A jövőbeli konkrét feature-ök és verziószámok nincsenek hallgatólagosan jóváhagyva.
+
+
+### 2026-12-12 — első otthoni alpha.1 Shadow mérés, alpha.2 dev jelölt
+
+A tulajdonos R21: 8/10 válasz szerinti PASS; hiányzó kávéemlék és nem létező naptáresemény helyes negatív válasz. Lakók/jelenlét és tesztdoboz megfogalmazásfüggő recall nyitott. Teszt APP f4e5f567_nabu_recall 4.1.0-alpha.1 started, main 4.0.7 stopped; korábbi APP log tévesen stabil példányból, új feltöltés helyes. Shadow ready, 10 logolt összehasonlítás, 9 pozitív, 28/28 legacy selector által kiválasztott elem megtalálható a hibrid jelöltlistában, 0 logolt fallback, 1 üres selection; 120.169–144.651 ms, medián 136.239 ms; azonos 10 keresés search_terms medián 1657.384 ms. A skip-ek alpha.1-ben nem látszottak, nem teljes minőségigazolás. Nyers privát log/adat nem kerül repóba. Alpha.2 fejlesztési jelölt: opt-in hybrid, meglévő AI selector és render, local lexical union, teljes confirmed change set, policy fallback, stale selector revízió/retention guard, bizonytalan esetek legacy, esetenként plusz selector hívás; shadow skipped log. Új HTTP determinisztikus tesztek; CI és native packaging nyitott. A lakók/jelenlét hibát nem állítjuk javítottnak. Nagy korpusz coverage, aktív végponti A/B, token és p95, HA regresszió nyitott. Alpha.1 tesztcsatorna és main változatlan.

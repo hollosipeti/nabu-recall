@@ -129,11 +129,11 @@ exit 1
         self.assertTrue(lock.is_dir())
 
     def test_41_alpha_requires_explicit_test_on_existing_channel(self):
-        self.fixture("alpha-3.3.0-3","4.1.0-alpha.1")
+        self.fixture("alpha-3.3.0-3","4.1.0-alpha.2")
         self.assertNotEqual(self.run_install("alpha-3.3.0-3").returncode,0)
         self.unchanged()
 
     def test_41_development_branch_requires_explicit_test(self):
-        self.fixture("dev-4.1.0-hybrid-search","4.1.0-alpha.1")
+        self.fixture("dev-4.1.0-hybrid-search","4.1.0-alpha.2")
         self.assertNotEqual(self.run_install("dev-4.1.0-hybrid-search").returncode,0)
         self.unchanged()

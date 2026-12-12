@@ -18,8 +18,8 @@ from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
-from structured_context import enrich_selected_facts
-from current_facts import authoritative_preferences, current_ownership_question
+from structured_context import enrich_selected_facts, IDENTIFIER
+from current_facts import authoritative_preferences, current_ownership_question, current_preference_subject
 from current_facts import HISTORY
 from journal_evidence import relevant_confirmed_changes
 from hybrid_runtime import ShadowRuntime
@@ -74,7 +74,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0-alpha.1'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0-alpha.2'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -83,7 +83,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0-alpha.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0-alpha.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -254,6 +254,64 @@ async def process_pending():
                 LOG.warning("AI memory extraction failed; pending retained: %s", type(exc).__name__)
                 break
 
+async def _try_active_hybrid(query, local_terms, active_history, time_range, ownership):
+    """One local attempt; never interpret an incomplete shortlist as absence.
+
+    The legacy handler remains the fallback for protected/uncertain cases.
+    Its final formatting, current-fact rules and selector prompt are unchanged.
+    """
+    runtime = _shadow_runtime
+    if runtime is None or runtime.mode != "hybrid":
+        return None
+    if (time_range is not None or ownership or HISTORY.search(query)
+            or current_preference_subject(query) is not None
+            or simple_preference_query(query) or IDENTIFIER.search(query)):
+        LOG.info("NR_HYBRID path=legacy reason=protected_policy")
+        return None
+    result = await runtime.active_candidates(query)
+    if result is None:
+        return None
+    # Keep every existing local lexical match; if the union exceeds the old
+    # selector caps, use the old path instead of silently truncating evidence.
+    memories = list({row["id"]: row for row in
+                     result.memories + store.memory_search(local_terms, limit=160)}.values())
+    changes = result.confirmed_changes
+    turns = list({row["id"]: row for row in
+                  result.turns + store.candidates(local_terms) + list(changes)}.values())
+    if len(memories)>160 or len(turns)>57:
+        LOG.info("NR_HYBRID path=legacy reason=candidate_cap")
+        return None
+    # The legacy generated terms are needed for existing explicit change
+    # evidence. Do not remove that safeguard to obtain a speedup.
+    if changes and relevant_confirmed_changes(changes,local_terms):
+        LOG.info("NR_HYBRID path=legacy reason=confirmed_change")
+        return None
+    if not (memories or turns) or not runtime.is_current(result):
+        LOG.info("NR_HYBRID path=legacy reason=source_changed_or_empty")
+        return None
+    if active_history:
+        selection = await ai.recall(query, turns, memories, active_history=active_history)
+    else:
+        selection = await ai.recall(query, turns, memories)
+    # Selection is asynchronous: sources can be edited/deleted meanwhile.
+    if not runtime.is_current(result):
+        LOG.info("NR_HYBRID path=legacy reason=selector_source_changed")
+        return None
+    if not isinstance(selection,dict):
+        LOG.info("NR_HYBRID path=legacy reason=invalid_selection")
+        return None
+    mids = {x for x in selection.get("memory_ids",[]) if type(x) is int} & {r["id"] for r in memories}
+    tids = {x for x in selection.get("turn_ids",[]) if type(x) is int} & {r["id"] for r in turns}
+    # All confirmed changes are visible to the selector independently of K.
+    # Until actual A/B quality is verified, any historical selection in a
+    # corpus containing management evidence must use the original path.
+    if not (mids or tids) or (changes and (tids or not mids)):
+        LOG.info("NR_HYBRID path=legacy reason=uncertain_selection")
+        return None
+    LOG.info("NR_HYBRID path=hybrid selected_memories=%d selected_turns=%d",len(mids),len(tids))
+    return memories,turns,selection
+
+
 @measure("recall_total")
 async def recall(request):
     data = await request.json()
@@ -287,46 +345,51 @@ async def recall(request):
             if local_current and len(local_current) == 1:
                 state["last_recall"] = "Egyértelmű helyi tartós emlék; AI-keresés kihagyva."
                 return web.json_response({"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"]})
-        terms = await ai.search_terms(query)
-        # Search ALL durable facts before passing a bounded relevance shortlist.
-        # Do not accidentally treat the newest 200 as the whole memory.
-        memories = store.memory_search(terms[:6] + store.memory_query_terms(query)[:6], limit=160)
         time_range = journal_window(query)
         ownership = time_range is None and current_ownership_question(query)
-        turns = [] if ownership else store.candidates(terms)
-        if time_range is not None:
-            turns = [turn for turn in turns if in_window(turn, time_range)]
-            # A timeless durable fact does not establish what was discussed
-            # during yesterday; do not attach it as dated evidence.
-            memories = []
-        # Current named-person preference questions are answered only from
-        # confirmed durable memories. Historical turns remain stored and
-        # retrievable when explicitly asking what was said earlier.
-        current = authoritative_preferences(query, memories)
-        if current is not None:
-            lines = ["CURRENT CONFIRMED DURABLE FACTS ONLY. Historical "
-                     "conversation text is not evidence of current preferences. "
-                     "Do not use older conversation messages to override these facts."]
-            if current:
-                lines.extend("Fact: " + row["fact"] for row in current[:8])
-            else:
-                lines.append("NO CURRENT FACT STORED FOR REQUESTED PERSON AND "
-                             "PREFERENCE. Do not infer it from previous conversation.")
-            LOG.info("Current preference lookup: matched=%d; journal excluded from "
-                     "retrieval context", len(current))
-            return web.json_response({"context": "\n".join(lines)})
-        # Diagnostic IDs only: never log memory facts or personal identifiers.
-        LOG.info("Recall candidates: durable_ids=%s, journal_ids=%s",
-                 [m["id"] for m in memories], [t["id"] for t in turns])
-        if not turns and not memories and time_range is None and not ownership:
-            state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
-            return web.json_response({"context": ""})
-        if active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
-            selection = await ai.recall(query, turns, memories, active_history=active_history)
+        hybrid = await _try_active_hybrid(query,local_terms,active_history,time_range,ownership)
+        if hybrid is not None:
+            memories,turns,selection = hybrid
+            terms = []
         else:
-            selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
-        if _shadow_runtime is not None and (turns or memories):
-            _shadow_runtime.observe(query, turns, memories, selection)
+            terms = await ai.search_terms(query)
+            # Search ALL durable facts before passing a bounded relevance shortlist.
+            # Do not accidentally treat the newest 200 as the whole memory.
+            memories = store.memory_search(terms[:6] + store.memory_query_terms(query)[:6], limit=160)
+            turns = [] if ownership else store.candidates(terms)
+            if time_range is not None:
+                turns = [turn for turn in turns if in_window(turn, time_range)]
+                # A timeless durable fact does not establish what was discussed
+                # during yesterday; do not attach it as dated evidence.
+                memories = []
+            # Current named-person preference questions are answered only from
+            # confirmed durable memories. Historical turns remain stored and
+            # retrievable when explicitly asking what was said earlier.
+            current = authoritative_preferences(query, memories)
+            if current is not None:
+                lines = ["CURRENT CONFIRMED DURABLE FACTS ONLY. Historical "
+                         "conversation text is not evidence of current preferences. "
+                         "Do not use older conversation messages to override these facts."]
+                if current:
+                    lines.extend("Fact: " + row["fact"] for row in current[:8])
+                else:
+                    lines.append("NO CURRENT FACT STORED FOR REQUESTED PERSON AND "
+                                 "PREFERENCE. Do not infer it from previous conversation.")
+                LOG.info("Current preference lookup: matched=%d; journal excluded from "
+                         "retrieval context", len(current))
+                return web.json_response({"context": "\n".join(lines)})
+            # Diagnostic IDs only: never log memory facts or personal identifiers.
+            LOG.info("Recall candidates: durable_ids=%s, journal_ids=%s",
+                     [m["id"] for m in memories], [t["id"] for t in turns])
+            if not turns and not memories and time_range is None and not ownership:
+                state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
+                return web.json_response({"context": ""})
+            if active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
+                selection = await ai.recall(query, turns, memories, active_history=active_history)
+            else:
+                selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+            if _shadow_runtime is not None and (turns or memories):
+                _shadow_runtime.observe(query, turns, memories, selection)
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []

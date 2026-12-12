@@ -9,6 +9,13 @@ _CONFIRMATIONS = {
 }
 
 
+def confirmed_change(row):
+    """Use exactly the existing successful management acknowledgement."""
+    expected = _CONFIRMATIONS.get(operation_kind(row.get("user_text", "")))
+    assistant = row.get("assistant_text", "")
+    return bool(expected and (assistant == expected or assistant.startswith(expected + " ")))
+
+
 def relevant_confirmed_changes(turns, terms):
     """Bounded lexical evidence, not a semantic deletion classifier.
 
@@ -24,9 +31,7 @@ def relevant_confirmed_changes(turns, terms):
     matches = []
     for row in turns:
         user = row.get("user_text", "")
-        assistant = row.get("assistant_text", "")
-        expected = _CONFIRMATIONS.get(operation_kind(user))
-        if expected and (assistant == expected or assistant.startswith(expected + " ")):
+        if confirmed_change(row):
             if any(term in fold(user) for term in needles):
                 matches.append(row)
     return sorted(matches, key=lambda row: (row["created"], row["id"]), reverse=True)[:6]
