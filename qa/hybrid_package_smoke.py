@@ -57,7 +57,7 @@ def check_bridge(mode="legacy"):
             assert json.load(response)=={"context":"","ai_ready":False}
         assert (data/"recall.sqlite3").read_bytes()[:16] != b"SQLite format 3\x00"
         assert (data/"recall.key").is_file()
-        assert result["version"]=="4.1.0-alpha.2"
+        assert result["version"]=="4.1.0-alpha.3"
         if mode in ("shadow","hybrid"):
             reader=Store(data/"recall.sqlite3")
             try:

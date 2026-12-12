@@ -1,3 +1,8 @@
+## 4.1.0-alpha.3 — Agenda dátumcsoportok vizuális javítása (dev jelölt)
+
+- A napokat elválasztó vonal a dátumfejléc fölé kerül, a dátum és első eseménye között nincs vonal. Azonos napi események között megmarad a vékony elválasztás. Első nap és kétoszlopos első fejléc fölött nincs felesleges vonal; kapcsolt emlékeztető stílusa változatlan.
+- Kizárólag frontend CSS és konzisztens kiadási verzióemelés; a hibrid kereső, naptár, proaktív működés és adatkezelés változatlan. Új CSS-szerződés teszt, tényleges mobil/tablet megjelenés tulajdonosi ellenőrzése nyitott. Alpha.2 tesztcsatorna megőrzése.
+
 ## 4.1.0-alpha.2 — Óvatos aktív hibrid keresés (dev jelölt, nem telepíthető)
 
 - Opt-in hybrid mód, legacy alapértelmezés, shadow változatlan. Az eredeti AI selector marad. Teljes érvényes index + helyi lexikai találatok és minden megerősített naplóváltozás a jelöltekben; a jelenlegi védett útvonalak és történeti esetek legacy módon futnak.

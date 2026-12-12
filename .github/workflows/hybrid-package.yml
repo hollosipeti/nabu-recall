@@ -117,7 +117,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/distribution"
           VERSION="$(sed -n 's/^version: "\(.*\)"$/\1/p' nabu_recall/config.yaml)"
-          test "$VERSION" = "4.1.0-alpha.2"
+          test "$VERSION" = "4.1.0-alpha.3"
           IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-${{ matrix.arch }}:$VERSION"
           docker tag recall-fp32-qa:local "$IMAGE"
           docker save "$IMAGE" | gzip -1 > "$RUNNER_TEMP/distribution/image.tar.gz"
@@ -166,10 +166,10 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = "${{ matrix.machine }}"
           (cd distribution && sha256sum -c SHA256SUMS)
-          python qa/fp32_distribution_verify.py check --directory distribution --arch "$ARCH" --version 4.1.0-alpha.2 --commit "$GITHUB_SHA"
+          python qa/fp32_distribution_verify.py check --directory distribution --arch "$ARCH" --version 4.1.0-alpha.3 --commit "$GITHUB_SHA"
           docker version
           docker load -i distribution/image.tar.gz
-          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:4.1.0-alpha.2"
+          IMAGE="ghcr.io/hollosipeti/nabu-recall-dev-$ARCH:4.1.0-alpha.3"
           ACTUAL="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
           EXPECTED="$(python -c 'import json; print(json.load(open("distribution/image-inspect.json"))["Id"])')"
           echo "IMAGE_ID expected=$EXPECTED actual=$ACTUAL"

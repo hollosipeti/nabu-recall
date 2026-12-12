@@ -32,7 +32,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ARCH: ${{ matrix.arch }}
-      VERSION: 4.1.0-alpha.2
+      VERSION: 4.1.0-alpha.3
     steps:
       - uses: actions/checkout@v4
       - name: Read explicit versioned publication request
