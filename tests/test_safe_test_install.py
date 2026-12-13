@@ -57,7 +57,7 @@ exit 1
         self.assertEqual((self.storage / "core.config_entries").read_text(), "synthetic untouched configuration")
 
     def test_final_main_install_preserves_configuration(self):
-        self.fixture("main", "4.0.7")
+        self.fixture("main", "4.0.8")
         result = self.run_install("main")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.dest / "new.py").read_text(), "new")
@@ -136,4 +136,20 @@ exit 1
     def test_41_development_branch_requires_explicit_test(self):
         self.fixture("dev-4.1.0-hybrid-search","4.1.0-alpha.4")
         self.assertNotEqual(self.run_install("dev-4.1.0-hybrid-search").returncode,0)
+        self.unchanged()
+
+    def test_408_candidate_requires_explicit_test(self):
+        self.fixture("release-4.0.8","4.0.8")
+        self.assertNotEqual(self.run_install("release-4.0.8").returncode,0)
+        self.unchanged()
+
+    def test_future_4x_alpha_requires_opt_in(self):
+        self.fixture("alpha-3.3.0-3","4.2.3-alpha.1")
+        self.assertNotEqual(self.run_install("alpha-3.3.0-3").returncode,0)
+        self.unchanged()
+
+
+    def test_diagnostics_development_branch_requires_explicit_test(self):
+        self.fixture("dev-4.1.0-diagnostics","4.1.0-alpha.5")
+        self.assertNotEqual(self.run_install("dev-4.1.0-diagnostics").returncode,0)
         self.unchanged()

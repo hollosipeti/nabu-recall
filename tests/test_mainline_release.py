@@ -10,7 +10,7 @@ class MainlineReleaseTests(unittest.TestCase):
         config=(ROOT/"nabu_recall"/"config.yaml").read_text(encoding="utf-8")
         self.assertIn("slug: nabu_recall\n",config)
         version=json.loads((ROOT/"custom_components/nabu_recall/manifest.json").read_text())["version"]
-        self.assertEqual(version, "4.1.0-alpha.4")
+        self.assertEqual(version, "4.1.0-alpha.5")
         self.assertIn(f'version: "{version}"',config)
         self.assertIn("stage: experimental",config)
         self.assertNotIn("slug: nabu_recall_beta",config)
@@ -19,7 +19,7 @@ class MainlineReleaseTests(unittest.TestCase):
         script=(ROOT/"nabu_recall"/"run.sh").read_text(encoding="utf-8")
         self.assertIn("DB_PATH=/data/recall.sqlite3",script)
         manifest=(ROOT/"custom_components"/"nabu_recall"/"manifest.json").read_text(encoding="utf-8")
-        self.assertEqual(json.loads(manifest)["version"], "4.1.0-alpha.4")
+        self.assertEqual(json.loads(manifest)["version"], "4.1.0-alpha.5")
         self.assertIn('"domain":"nabu_recall"',manifest)
 
     def test_server_version(self):
@@ -57,13 +57,3 @@ class MainlineReleaseTests(unittest.TestCase):
         workflow=(ROOT/".github/workflows/tests.yml").read_text()
         for platform in ("linux/amd64","linux/arm64"):
             self.assertIn(platform,workflow)
-
-    def test_supervisor_uses_verified_architecture_image(self):
-        config=(ROOT/"nabu_recall/config.yaml").read_text()
-        self.assertIn("image: ghcr.io/hollosipeti/nabu-recall-dev-{arch}\n",config)
-        self.assertIn("recall_search_mode: legacy",config)
-        workflow=(ROOT/".github/workflows/tests.yml").read_text()
-        self.assertIn("SUPERVISOR_IMAGE_ID_OK",workflow)
-        self.assertIn("SMOKE_MODE=shadow",workflow)
-        self.assertIn("SMOKE_MODE=hybrid",workflow)
-        self.assertIn("recall_search_mode: list(legacy|shadow|hybrid)",config)

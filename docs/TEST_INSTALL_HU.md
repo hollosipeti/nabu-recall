@@ -53,23 +53,7 @@ ha core restart
 
 A frissítés és a rollback tényleges sikerét csak a HA rendszeren lehet igazolni. Nincs garantált párhuzamos 3.4/4.0 integráció ugyanazon Core alatt.
 
-### 4.1.0-alpha.1 fejlesztési jelölt (még nem telepíthető a Supervisorból)
 
-Az állandó tesztcsatorna URL-je és slugja nem változik. A 4.1.0-alpha.1 jelenleg kizárólag dev-4.1.0-hybrid-search ágon, CI image artifact előkészítéssel; ne telepítsd az integrációt éles HA-ra. A `recall_search_mode` alapértéke legacy, shadow csak összehasonlít; aktív hibrid még nincs. Az image publikálás, anonymous pull ellenőrzés, tesztcsatorna történetmegőrző integrációja és CI gate után következhet a valódi HA frissítés. Mentés: a teszt APP adatbázisa és kulcsa együtt, plusz HA integráció beállításainak megőrzése. A main 4.0.7 változatlan.
+## 4.1.0-alpha.5 — Performance & Diagnostics (Hybrid nélkül)
 
-A GHCR közzététel csak azonos commitú sikeres natív és unit CI után, kézi publish workflow-val lehetséges. A modelllicenc ellenőrzése és mindkét anonim pull PASS kötelező. Az állandó tesztágon semmilyen frissítés nem történt.
-
-A közzététel indítása az explicit qa/FP32_PUBLISH_REQUEST.json dev commiton keresztül történik (nem létezik még). A rögzített upstream modelllicenc és a projekt licencszövege a konténerben marad, az ellenőrzés natív architektúrán történik.
-
-A natív terjesztési kapu PASS (48878364675), az explicit 4.1.0-alpha.1 publish request elkészült. A registry és a Supervisor frissítés még nincs igazolva.
-
-### 4.1.0-alpha.1 tesztcsatorna frissítés igazolva
-
-A meglévő alpha-3.3.0-3 repository immár a CI-igazolt c96db83 commitot mutatja. Mindkét GHCR image letölthető. Csak a teszt APP-ot frissítsd normál Supervisor felületről, előtte ellenőrzött teszt APP backup (DB+kulcs+options) és integráció backup. Első indulás legacy. Az integráció frissítése a tesztág saját telepítőjével: `curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.3.0-3/install_integration.sh -o /tmp/install_nabu.sh`, majd `sh /tmp/install_nabu.sh alpha-3.3.0-3 --test`, siker esetén `ha core restart`. Az integráció egy példányban települ a Core-ra, ezért ez a stabil integráció kódját is lecseréli: csak kontrollált tesztben, visszaállítási mentéssel. Legacy smoke után recall_search_mode: shadow és teszt APP restart. Tényleges HA teszt még nincs igazolva; aktív hibrid válaszadás nem engedélyezett.
-
-2026-12-13: alpha.3 GHCR 49001750014 PASS mindkét natív push és anonim pull; staging d79ca55531d8e987434c6705e0e6c6fd6e287018 CI 49108115653 minden job PASS, 803/803 Python, JS dátumelválasztó, mindkét Alpine és mindkét pontos Supervisor registry image három offline üzemmód (legacy/shadow/hybrid) startup/indexing PASS. Fast-forward alpha-3.3.0-3 ellenőrzött (előző 9a5e4cf, ahead 3, behind 0), aktuális tesztcsatorna d79ca55, tree e6aa08a24197262bd7f6b61be47a855a7a2d80d6. Stabil main 0392026 változatlan. Teszt APP frissíthető a meglévő f4e5f567_nabu_recall csatornán; integráció külön telepítendő --test, Core restart, frontend reload, mentés. Legacy kezdés, utána R23 páros aktív hibrid vizsgálat. Tényleges HA telepítés, mobil/tablet megjelenés, élő AI minőség és sebesség még nem igazolt. Nagy korpusz coverage ismert nyitott hiba; nem stabil kiadás. Következő: tulajdonosi R23, nem újabb előzetes fejlesztési kör.
-
-
-### 4.1.0-alpha.4 — staging jelölt
-
-A R23 hibajavító jelölt unit CI 49116249125 (810/810), natív FP32 csomag és exact reload CI 49116249118 PASS. Staging az előző állandó tesztcsatorna és a dev ág történetét megőrzi, a pontos tesztelt image ID-ket ellenőrzi. Az állandó alpha-3.3.0-3 csatorna csak GHCR anonymous pull és staging CI PASS után frissülhet. Legacy kezdés, utána Hybrid páros mérés, változatlan tesztadatok; R23 protokoll: HYBRID_LIVE_TEST_HU.md. APP és integráció külön frissítendő, teszt DB+kulcs+options mentése szükséges. A korábbi téves A8 válasz történeti naplóban maradhat; az élő szemantikai javulás nem igazolt. Éles main 4.0.7 változatlan.
+Az új jelölt a stabil 4.0.8 kódjára épül, az előző 4.1.0-alpha.4 nem kerül bele. A tesztcsatorna publikálása csak sikeres jelölt- és staging CI után. Az előző teszt image GHCR-ből származott; az alpha.5 a normál HAOS Dockerfile helyi buildjét használja, FP32/ONNX és recall_search_mode opció nélkül. Az automatikus frissítést tiltsd le, előtte a teszt APP DB+kulcs+options mentése szükséges. A meglévő teszt APP-ot frissítsd; a konfigurációban az eltávolított recall_search_mode mező nem használható, ha a Supervisor emiatt hibát jelez, mentés után az elavult mezőt távolítsd el. A korábbi tesztadatbázis esetleges kísérleti cache tábláit és triggereit az alpha.5 nem törli; ne módosítsd kézzel a DB-t. A 4.0.8-alapú teljesítmény összevetését azonos korpuszon, modellbeállításon, cache állapoton kell végezni. A stabil APP marad 4.0.8; a közös HA integráció cseréje ideiglenesen érinti a Core-t. Az APP Teljesítmény menüpontja process-local, újraindításkor nullázódik, APP időket mutat, nem teljes Assist/STT/TTS időt. A kiadási jelölt CI 49124822615: 745/745 PASS; a Supervisor átállás és élő mérés még nincs igazolva.

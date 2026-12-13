@@ -1,6 +1,5 @@
 name: Nabu Recall
-version: "4.1.0-alpha.4"
-image: ghcr.io/hollosipeti/nabu-recall-dev-{arch}
+version: "4.1.0-alpha.5"
 slug: nabu_recall
 description: AI memory, calendar and proactive reminders for Home Assistant
 arch:
@@ -22,10 +21,8 @@ options:
   openai_model: "gpt-4.1-mini"
   bridge_token: ""
   dashboard_password: ""
-  recall_search_mode: legacy
 schema:
   openai_api_key: password
   openai_model: str
   bridge_token: password
   dashboard_password: password
-  recall_search_mode: list(legacy|shadow|hybrid)

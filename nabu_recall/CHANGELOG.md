@@ -1,24 +1,18 @@
-## 4.1.0-alpha.4 — R23 bizonyíték-alapú kiválasztás (dev jelölt)
+## 4.1.0-alpha.5 — Performance & Diagnostics (új fejlesztési irány)
 
-- Egyetlen meglévő selector hívásban válaszolhatóság és forrás-ID-k; érvényes, teljes tartós bizonyíték mellett a felesleges naplóbejegyzés nem vált ki visszaesést.
-- Hiányos helyi találat, releváns vagy bizonytalan módosítás, hibás metadata és védett útvonal: Legacy védelem marad. Legacy után az explicit ismeretlen aktuális tényhez nem továbbítjuk a pusztán kapcsolódó találatokat. Történeti kérések és natív HA vezérlés változatlan.
-- Nincs új kötelező API-hívás, adatbázismigráció vagy modellcsere. Szemantikai pontosság, visszaesési arány és token/latency élő újramérése kötelező; a jelölt nem telepíthető a teljes CI/terjesztési kapu előtt.
+- A stabil 4.0.8 alapjáról, Hybrid motor, új modell vagy keresési változtatás nélkül.
+- Teljesítmény menüpont a meglévő jelszóval védett APP Ingress felületen: átlag, medián, p95, maximum, műveleti darabszám, kivételek, meglévő tokenstatisztika és recall útvonalak.
+- Műveletenként az utolsó 512 időminta, fix 12 műveleti címke és 7 útvonal. Összes darabszám indítás óta. Újraindításkor nullázódik. Nincs per-turn adat, szöveg, azonosító, tartós mentés, adatbázismigráció, új API-hívás, függőség, polling vagy háttérfeladat. Rendezés csak a diagnosztikai oldal megnyitásakor.
+- APP-idők; nem a HA upstream, STT/TTS vagy teljes Assist idő. Átfedő időket nem összegezünk. Üres kontextus nem bizonyít felesleges keresést. Kezelt visszaesések külön számlálva.
+- Kiadási kapu: azonos feltételű élő regresszió és teljesítmény-összehasonlítás, RAM/CPU és diagnosztika használhatósága. Nincs állított gyorsulás.
 
-## 4.1.0-alpha.3 — Agenda dátumcsoportok vizuális javítása (dev jelölt)
+## 4.0.8 — Megbízhatóság és Agenda felület
 
-- A napokat elválasztó vonal a dátumfejléc fölé kerül, a dátum és első eseménye között nincs vonal. Azonos napi események között megmarad a vékony elválasztás. Első nap és kétoszlopos első fejléc fölött nincs felesleges vonal; kapcsolt emlékeztető stílusa változatlan.
-- Kizárólag frontend CSS és konzisztens kiadási verzióemelés; a hibrid kereső, naptár, proaktív működés és adatkezelés változatlan. Új CSS-szerződés teszt, tényleges mobil/tablet megjelenés tulajdonosi ellenőrzése nyitott. Alpha.2 tesztcsatorna megőrzése.
-
-## 4.1.0-alpha.2 — Óvatos aktív hibrid keresés (dev jelölt, nem telepíthető)
-
-- Opt-in hybrid mód, legacy alapértelmezés, shadow változatlan. Az eredeti AI selector marad. Teljes érvényes index + helyi lexikai találatok és minden megerősített naplóváltozás a jelöltekben; a jelenlegi védett útvonalak és történeti esetek legacy módon futnak.
-- Forrásrevízió/retention ellenőrzése selector után, bizonytalan/üres választásnál legacy fallback; ilyen esetben plusz selector hívás lehetséges. Nincs új felhőfüggőség. Nem állítunk garantált gyorsulást vagy teljes válaszminőséget.
-- Shadow kihagyott minták számlálása és naplózása; új NR_HYBRID diagnosztika. Natív offline startup smoke mindhárom módra. A 4.1.0-alpha.1 tesztcsatorna és a 4.0.7 main változatlan a teljes CI, registry és élő ellenőrzésig.
-
-## 4.1.0-alpha.1 — Kísérleti APP shadow integráció (fejlesztési ág, nem kiadás)
-
-- Alapértelmezett legacy; opcionális shadow üzemmód, kizárólag helyi összehasonlítás, változatlan legacy válasz és AI-hívások. Korlátos megfigyelési sor, háttérmodell betöltése és indexelő életciklus, privacy-safe NR_SHADOW mérés.
-- Modellcsomag csak külön QA Debian image-ben; az eredeti Alpine APP image legacy fallback marad, shadow modell hiányában nem áll le. A hibrid válaszadás NEM engedélyezett. Supervisor telepítés, A/B minőség és kiadás még nyitott.
+- A 4.0.7 keresési architektúrája, adatbázisa, csomagja és normál pozitív találati útvonala megmarad. Egy opcionális unknown_current_fact jelzés az eddigi selector hívásban; csak explicit igaz, üres ID-listák és nem védett aktuális kérés mellett adunk hiányzó bizonyíték kontextust. Ellentmondó vagy hiányzó mező esetén a meglévő útvonal marad. A megerősített módosítások, aktuális preferenciák, tulajdonlás, azonosítók és történeti visszakeresés védelme megmarad.
+- A kapcsolódó, de más tulajdonság és a korábbi asszisztens-találgatás nem bizonyíték. Nincs új kötelező API-hívás, helyi modell, Hybrid motor vagy adatbázismigráció. A szemantikai jelzés nem független tényellenőrzés; élő regresszió és teljesítmény-mérés kiadási feltétel.
+- Agenda: napcsoport-elválasztó a dátum fölött, az első esemény előtt nincs kettős elválasztó; a napon belüli vonalak változatlanok. CSS contract teszt, vizuális ellenőrzés szükséges.
+- Telepítő: 4.x alpha manifest és a 4.0.8 kiadási jelölt explicit --test védelme. Mentés és rollback: stable-4.0.7-before-4.0.8.
+- Tulajdonosi stabil kiadási jóváhagyás az élő ellenőrzés előtt; CI 738/738 PASS, élő pontosság/latency nyitott. A 4.1.0-alpha.4 tesztcsatorna változatlan.
 
 ## 4.0.7 — Rövid, figyelmeztetés-központú utazási kommunikáció és APP build
 
