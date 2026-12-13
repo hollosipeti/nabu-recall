@@ -59,6 +59,25 @@ input{background:#101722;color:#fff;border:1px solid #536171;padding:12px;
 button{background:#59d9db;color:#10202b;padding:10px 18px;border:0;
  border-radius:8px;font-weight:bold;cursor:pointer}
 form{max-width:380px} form.approvals{max-width:none} .warn{color:#ffb2a8}
+
+.performance .perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.performance .metric{padding:10px;min-width:0}
+.performance .metric strong{font-size:clamp(18px,2.7vw,25px);font-variant-numeric:tabular-nums}
+.performance .metric span{font-size:12px}
+.performance h2{margin:12px 0 8px}.performance h3{margin:14px 0 6px;font-size:15px}
+.performance .perf-note{font-size:12px;color:#b3bdc9;line-height:1.45;margin:8px 0}
+.performance .perf-scroll{overflow-x:auto;border:1px solid #304052;border-radius:8px}
+.performance table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.performance th,.performance td{padding:7px 9px;border-bottom:1px solid #304052;text-align:right;white-space:nowrap}
+.performance th:first-child,.performance td:first-child{text-align:left;white-space:normal}
+.performance thead{background:#1c2837;color:#b3bdc9}
+.performance tr:last-child td{border-bottom:0}
+.performance details{margin:8px 0;border:1px solid #304052;border-radius:8px;padding:8px 10px}
+.performance summary{cursor:pointer;font-weight:600;line-height:1.6}
+.performance .perf-routes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:13px}
+.performance .perf-routes dt,.performance .perf-routes dd{margin:0}
+.performance .perf-routes dd{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.performance .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.performance th,.performance td{padding:6px}.performance table{font-size:12px}}
 """
 
 def _page(body, version, header="Nabu Recall — állapot"):
@@ -90,34 +109,69 @@ def login_page(version, configured=True, failed=False):
 def render_performance(state):
     source = state.get("performance")
     snapshot = source.snapshot() if source is not None else {"stages": {}, "routes": {}}
-    stages = snapshot["stages"]
+    stages, routes = snapshot["stages"], snapshot["routes"]
+    usage = state.get("token_usage", {})
+
     def fmt(value):
         return "—" if value is None else "%.3f" % (value / 1000)
-    body = ("<h2>Teljesítmény – APP</h2>"
-            "<p>Indítás óta gyűjtött darabszámok; időadatok műveletenként az utolsó "
-            f"{SAMPLE_LIMIT} mérésből, másodpercben. Újraindításkor nullázódik. "
-            "Nincs automatikus frissítés, tartós mentés vagy új API-hívás.</p>"
-            "<p>A HA upstream, STT/TTS és teljes Assist válaszidő nem része ennek a nézetnek. "
-            "Az egymásba ágyazott műveleti idők nem adandók össze. "
-            "A hibaszám a mérőből kiszökő kivételeket jelzi; a kezelt recall hibák külön szerepelnek.</p>")
-    for stage, label in STAGES.items():
-        row = stages.get(stage, {})
-        body += ("<article><h3>%s</h3><p>Összes: %d · Hiba: %d · Minta: %d</p>"
-                 "<p>Átlag: %s s · Medián: %s s · p95: %s s · Maximum: %s s</p></article>"
-                 % (escape(label), row.get("count", 0), row.get("errors", 0),
-                    row.get("samples", 0), fmt(row.get("mean")), fmt(row.get("median")),
-                    fmt(row.get("p95")), fmt(row.get("max"))))
-    body += ("<h2>Memóriakeresési útvonalak (indítás óta)</h2>"
-             "<p>Az üres kontextus nem bizonyít felesleges keresést. A kontextus lehet "
-             "negatív vagy történeti is; a számláló nem pontossági mérés.</p><article>")
-    for route, label in ROUTES.items():
-        body += "<p>%s: %d</p>" % (escape(label), snapshot["routes"].get(route, 0))
-    body += "</article><h2>APP tokenfogyasztás (indítás óta)</h2>"
-    body += "<p>Csak a provider által jelentett APP tokenek; HA upstream és sikertelen HTTP-hívások nélkül.</p>"
-    for operation, row in sorted(state.get("token_usage", {}).items()):
-        body += ("<article>%s: %d válasz · %d bemeneti · %d kimeneti token · %d usage nélküli válasz</article>"
-                 % (escape(operation), row["calls"], row["input"], row["output"], row["unreported"]))
-    return body
+
+    def number(value):
+        return f"{value:,}".replace(",", " ")
+
+    def table(headers, rows, label):
+        return ('<div class="perf-scroll" role="region" tabindex="0" aria-label="%s">'
+                '<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>'
+                % (escape(label), "".join('<th scope="col">%s</th>' % escape(h) for h in headers),
+                   "".join("<tr>" + "".join(
+                       ('<th scope="row">%s</th>' if i == 0 else "<td>%s</td>") % escape(str(v))
+                       for i, v in enumerate(row)) + "</tr>" for row in rows)))
+
+    def timing_rows(keys):
+        for key in keys:
+            row = stages.get(key, {})
+            yield (STAGES[key], row.get("count", 0), fmt(row.get("mean")),
+                   fmt(row.get("median")), fmt(row.get("p95")), fmt(row.get("max")),
+                   row.get("samples", 0), row.get("errors", 0))
+
+    def details(title, content):
+        return "<details><summary>%s</summary>%s</details>" % (escape(title), content)
+
+    recall = stages.get("recall_total", {})
+    api_attempts = sum(row.get("count", 0) for key, row in stages.items() if key.startswith("api_"))
+    api_errors = sum(row.get("errors", 0) for key, row in stages.items() if key.startswith("api_"))
+    tokens = sum(row["input"] + row["output"] for row in usage.values())
+    route_count = sum(routes.values())
+    skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
+    skip_label = f"{100 * skipped / route_count:.1f}%" if route_count else "—"
+    body = '<section class="performance"><h2>Teljesítmény – APP</h2><div class="perf-summary">'
+    for value, label in ((fmt(recall.get("mean")) + " s" if recall.get("mean") is not None else "—",
+                          "Recall átlag"),
+                         (number(api_attempts), "APP AI-hívások"),
+                         (number(api_errors), "AI-hibák"),
+                         (number(tokens), "Jelentett tokenek")):
+        body += '<div class="metric"><strong>%s</strong><span>%s</span></div>' % (escape(value), escape(label))
+    body += ('</div><p class="perf-note">Memória-AI kihagyása: <strong>%s</strong> (%d/%d APP recall útvonal). '
+             'Indítás óta; idők az utolsó %d mintából műveletenként. Frissítés: oldal újratöltése.</p>'
+             % (skip_label, skipped, route_count, SAMPLE_LIMIT))
+    headers = ("Művelet", "Db", "Átlag", "Medián", "p95", "Max.", "Minta", "Hiba")
+    primary = ("recall_total", "api_search_terms", "api_recall", "api_learn")
+    body += "<h3>Feldolgozási idők (s)</h3>" + table(headers, timing_rows(primary), "Fő mérési adatok")
+    body += details("További idők és zárolások",
+                    table(headers, timing_rows(key for key in STAGES if key not in primary), "További mérések"))
+    route_body = '<dl class="perf-routes">'
+    for key, label in ROUTES.items():
+        route_body += "<dt>%s</dt><dd>%d</dd>" % (escape(label), routes.get(key, 0))
+    route_body += '</dl><p class="perf-note">Az üres kontextus nem bizonyít felesleges keresést. A kontextus lehet negatív vagy történeti is; ez nem pontossági mérés.</p>'
+    body += details("Memóriakeresési útvonalak", route_body)
+    token_rows = [(operation, row["calls"], number(row["input"]), number(row["output"]), row["unreported"])
+                  for operation, row in sorted(usage.items())]
+    token_body = table(("Művelet", "Válasz", "Bemenet", "Kimenet", "Usage nélkül"), token_rows,
+                       "APP tokenfogyasztás") if token_rows else "<p>Még nincs jelentett API-válasz.</p>"
+    body += details("APP tokenfogyasztás", token_body +
+                    '<p class="perf-note">Provider által jelentett APP tokenek; HA upstream és sikertelen HTTP-hívások nélkül. Az AI-hívásszám a mért API-műveleteket tartalmazza, a sikerteleneket is.</p>')
+    body += details("Mérési tudnivalók",
+                    '<p class="perf-note">Az adatok újraindításkor nullázódnak. Nincs automatikus frissítés, tartós mentés vagy új API-hívás. A HA upstream, STT/TTS és teljes Assist válaszidő nem része ennek a nézetnek. Az átfedő időket nem szabad összeadni. A Hiba oszlop a mérőből kiszökő kivételeket jelzi; a kezelt recall hibák az útvonalaknál láthatók. Nulla minta esetén nincs időadat.</p>')
+    return body + "</section>"
 
 
 def render(store, state, tab="memories"):

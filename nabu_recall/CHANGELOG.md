@@ -1,3 +1,10 @@
+## 4.1.0-alpha.6 — Kompakt teljesítményoldal
+
+- Négy összegző érték, fő műveletek egy táblázatban; a további idők, zárolások, útvonalak, tokenbontás és mérési tudnivalók natív, alapértelmezetten zárt részletekben.
+- Mobilon kétoszlopos összegzés, a táblázatok saját görgethető régióban; sem JavaScript, sem automatikus frissítés. Minden korábbi mérőszám elérhető marad; üres minta nem nulla idő.
+- AI-hívások: mért API-műveletek, hibás kísérletekkel együtt; token: szolgáltató által jelentett APP token. Kihagyási arány csak APP recall útvonalakra. Nem teljes Assist idő, nem bizonyított felesleges keresés.
+- A mérőmechanizmus, AI-promptok, memória- és HA-logika változatlan. R26 9/9 tulajdonosi PASS; a vizuális és erőforrás/latency élő kapu nyitott.
+
 ## 4.1.0-alpha.5 — Performance & Diagnostics (új fejlesztési irány)
 
 - A stabil 4.0.8 alapjáról, Hybrid motor, új modell vagy keresési változtatás nélkül.
