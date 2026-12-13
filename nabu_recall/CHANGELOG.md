@@ -1,3 +1,11 @@
+## 4.0.8 — Megbízhatóság és Agenda felület (kiadási jelölt)
+
+- A 4.0.7 keresési architektúrája, adatbázisa, csomagja és normál pozitív találati útvonala megmarad. Egy opcionális unknown_current_fact jelzés az eddigi selector hívásban; csak explicit igaz, üres ID-listák és nem védett aktuális kérés mellett adunk hiányzó bizonyíték kontextust. Ellentmondó vagy hiányzó mező esetén a meglévő útvonal marad. A megerősített módosítások, aktuális preferenciák, tulajdonlás, azonosítók és történeti visszakeresés védelme megmarad.
+- A kapcsolódó, de más tulajdonság és a korábbi asszisztens-találgatás nem bizonyíték. Nincs új kötelező API-hívás, helyi modell, Hybrid motor vagy adatbázismigráció. A szemantikai jelzés nem független tényellenőrzés; élő regresszió és teljesítmény-mérés kiadási feltétel.
+- Agenda: napcsoport-elválasztó a dátum fölött, az első esemény előtt nincs kettős elválasztó; a napon belüli vonalak változatlanok. CSS contract teszt, vizuális ellenőrzés szükséges.
+- Telepítő: 4.x alpha manifest és a 4.0.8 kiadási jelölt explicit --test védelme. Mentés és rollback: stable-4.0.7-before-4.0.8.
+- Main és a 4.1.0-alpha.4 tesztcsatorna változatlan a jóváhagyásig.
+
 ## 4.0.7 — Rövid, figyelmeztetés-központú utazási kommunikáció és APP build
 
 - Nem tartható érkezésnél a figyelmeztetés a javaslat és a kézbesítés elején hangzik el. A kért idő, legkorábbi érkezés, tényleges Waze-menetidő, konkrét cél és explicit indulási hely megmarad. Közeli útnál van becslés; későbbi útnál nem állítunk nem ellenőrzött menetidőt vagy garantált érkezést.

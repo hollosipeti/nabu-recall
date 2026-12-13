@@ -54,3 +54,13 @@ class SharedSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.ai._session)
         await self.ai.close()
         self.assertIsNone(self.ai._session)
+
+    async def test_recall_unknown_contract_uses_single_existing_call(self):
+        from unittest.mock import AsyncMock
+        response = {"memory_ids":[], "turn_ids":[], "unknown_current_fact":True}
+        with patch.object(self.ai, "json_answer", new=AsyncMock(return_value=response)) as call:
+            result = await self.ai.recall("Milyen színű a próbalámpa?", [], [])
+            self.assertEqual(result,response)
+            call.assert_awaited_once()
+            self.assertIn("unknown_current_fact: true",call.call_args.args[0])
+            self.assertIn("Never set it for mixed, live, historical",call.call_args.args[0])

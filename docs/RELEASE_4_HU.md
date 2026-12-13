@@ -75,3 +75,8 @@ Futási változás a HA-integrációban, APP verzió szinkronizálva. Mentőág 
 ## 4.0.7 — rövid bemondás és APP build
 
 Warning-first javaslat és kézbesítés, alapértelmezett műszaki beállítások elhagyása, explicit eltérések és külön jóváhagyás változatlanok. APP build.yaml törlés, hivatalos multi-arch HA base:3.22. CI mindkét platformon, éles frissítés és R17 nyitott. Mentőág stable-4.0.6-before-4.0.7; jelölt release-4.0.7. DB/slug/függőségi specifikáció változatlan.
+
+
+## 4.0.8 — kiadási jelölt, 2026-12-13
+
+A release-4.0.8 ág a main 4.0.7 alapjára épül, Hybrid kód nélkül. Az integráció jelölt ágáról csak explicit --test kapcsolóval telepíthető, a main kiadása még nem engedélyezett. A teszt APP és az éles APP adatbázisát ne keverd; mindkettőről külön mentés DB+kulcs+options, valamint HA integrációs mentés. A 4.1.0-alpha.4 teszt APP magasabb verziója miatt egyszerű Supervisor update nem alkalmas a 4.0.8 visszafelé telepítésére. A páros tesztet izolált környezetben vagy jóváhagyott biztonságos tesztcsatorna-csomaggal kell elvégezni, a stabil adatok érintése nélkül. A main kiadás előtt azonos korpusz, modell és beállítások, pozitív/negatív memória, történet, törlés/módosítás, vegyes/live, Agenda mobil/tablet, hívásszám, token, medián/p95 és teljes regresszió ellenőrzése. A korábbi alpha.4 CI nem igazolja ezt a jelöltet. Rollback: stable-4.0.7-before-4.0.8 és a teljes mentés.

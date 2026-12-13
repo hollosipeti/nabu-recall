@@ -62,3 +62,13 @@ test("status colors never call a failed closed task successful",()=>{
   assert.equal(reminderColor(base,now),"reminder");
 });
 test("missing dates do not become 1970",()=>assert.equal(part(null,tz),""));
+
+test("day dividers precede date headings, not their first event",()=>{
+  const source=require("node:fs").readFileSync(require.resolve("../custom_components/nabu_recall/frontend/agenda-card.js"),"utf8");
+  assert.match(source,/h3\{[^}]*padding-top:7px;border-top:1px solid var\(--agenda-line\)/);
+  assert.ok(source.includes(".day-section>h3+.item{border-top:0}"));
+  assert.ok(source.includes(".item{border-top:1px solid var(--agenda-line)}"));
+  assert.ok(source.includes(".agenda-grid>section:first-child>h3:first-child,.agenda-grid:empty+.day-section>h3:first-child{border-top:0;padding-top:0}"));
+  assert.ok(source.includes("@container (min-width:620px){.agenda-grid.two>section+section>h3:first-child{border-top:0;padding-top:0}}"));
+  assert.ok(source.includes("border-left:2px solid var(--agenda-reminder);border-top:0"));
+});

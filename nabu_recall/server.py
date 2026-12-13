@@ -18,7 +18,7 @@ from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
-from structured_context import enrich_selected_facts
+from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
 from journal_evidence import relevant_confirmed_changes
@@ -72,7 +72,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.0.7'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.0.8'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -81,7 +81,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.0.7"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.0.8"})
 
 async def log_turn(request):
     data = await request.json()
@@ -323,6 +323,13 @@ async def recall(request):
             selection = await ai.recall(query, turns, memories, active_history=active_history)
         else:
             selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+        # Explicit semantic judgement, not a local absence test.
+        # Contradictory or missing metadata retains the old path.
+        unknown = (selection.get("unknown_current_fact") is True
+                   and selection.get("memory_ids") == []
+                   and selection.get("turn_ids") == []
+                   and time_range is None and not ownership and not HISTORY.search(query)
+                   and not IDENTIFIER.search(query))
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
@@ -351,6 +358,9 @@ async def recall(request):
         # deletion. Keep matching management evidence alongside the selection.
         # Do not suppress unrelated facts or infer deletion from no match.
         changes = relevant_confirmed_changes(turns, terms[:6] + local_terms[:6]) if time_range is None and not ownership and not HISTORY.search(query) else []
+        if unknown:
+            lines.append("NO SUPPORTED CURRENT MEMORY ANSWER. Retrieved evidence does not establish the requested subject and attribute. Do not guess from similar objects or prior assistant answers. Current user assertions and independently verified live results remain valid.")
+            LOG.info("NR_EVIDENCE status=unknown")
         if changes:
             lines.append("CONFIRMED HISTORICAL MEMORY CHANGES: Treat matching earlier values as obsolete. A later explicit user assertion or current durable fact may establish a new value. The change is not evidence that the object itself ceased to exist.")
             lines.extend(f"Memory change ({x['created']}, journal ID {x['id']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}" for x in changes)
