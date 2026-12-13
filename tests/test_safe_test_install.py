@@ -147,3 +147,9 @@ exit 1
         self.fixture("alpha-3.3.0-3","4.2.3-alpha.1")
         self.assertNotEqual(self.run_install("alpha-3.3.0-3").returncode,0)
         self.unchanged()
+
+
+    def test_diagnostics_development_branch_requires_explicit_test(self):
+        self.fixture("dev-4.1.0-diagnostics","4.1.0-alpha.5")
+        self.assertNotEqual(self.run_install("dev-4.1.0-diagnostics").returncode,0)
+        self.unchanged()

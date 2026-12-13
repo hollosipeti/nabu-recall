@@ -34,7 +34,9 @@ class SharedSessionTests(unittest.IsolatedAsyncioTestCase):
         def redirected(session, url, **kwargs):
             timeouts.append(kwargs["timeout"].total)
             return original(session, self.server.make_url("/v1/chat/completions"), **kwargs)
-        with patch.object(aiohttp.ClientSession, "post", redirected):
+        from performance import Performance
+        telemetry = Performance()
+        with patch("ai.PERFORMANCE", telemetry), patch.object(aiohttp.ClientSession, "post", redirected):
             self.assertEqual(await self.ai.json_answer("terms array only", {"q":"test"}, 7), {})
             session = self.ai._session
             with self.assertRaises(OpenAIRequestError) as error:
@@ -42,6 +44,10 @@ class SharedSessionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(error.exception.status,429)
             self.assertEqual(await self.ai.json_answer("turn_ids", {}, 16), {})
             self.assertIs(self.ai._session,session)
+        stages = telemetry.snapshot()["stages"]
+        self.assertEqual(stages["api_search_terms"]["count"],1)
+        self.assertEqual(stages["api_recall"]["errors"],1)
+        self.assertEqual(stages["api_maintenance"]["count"],1)
         self.assertEqual(timeouts,[7,9,16])
         self.assertTrue(all(t is self.transports[0] for t in self.transports))
         self.assertTrue(all(r[1]=="Bearer synthetic-key" and r[2] is None for r in self.requests))

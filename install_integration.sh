@@ -11,7 +11,7 @@ case "$BRANCH" in
   stable-3.4.0-before-4.0.0|stable-4.0.0-before-4.0.1|release-4.0.1|stable-4.0.1-before-4.0.2|release-4.0.2|stable-4.0.2-before-4.0.3|release-4.0.3|stable-4.0.3-before-4.0.4|release-4.0.4|stable-4.0.4-before-4.0.5|release-4.0.5|stable-4.0.5-before-4.0.6|release-4.0.6|stable-4.0.6-before-4.0.7|release-4.0.7|stable-4.0.7-before-4.0.8) ;;
   release-4.0.0|release-4.0.8) [ "$MODE" = "--test" ] || { echo "HIBA: a kiadási ág próbatelepítéséhez --test szükséges; az éles kiadás main-ről telepítendő." >&2; exit 1; } ;;
   alpha-4.0.1) [ "$MODE" = "--test" ] || { echo "HIBA: a 4.0.1 fejlesztési ághoz --test kapcsoló szükséges." >&2; exit 1; } ;;
-  dev-4.1.0-hybrid-search) [ "$MODE" = "--test" ] || { echo "HIBA: fejlesztési ághoz --test szükséges." >&2; exit 1; } ;;
+  dev-4.1.0-hybrid-search|dev-4.1.0-diagnostics) [ "$MODE" = "--test" ] || { echo "HIBA: fejlesztési ághoz --test szükséges." >&2; exit 1; } ;;
   alpha-4.0.0) [ "$MODE" = "--test" ] || { echo "HIBA: a 4.0 fejlesztési ághoz --test kapcsoló szükséges." >&2; exit 1; } ;;
   *) echo "HIBA: nem engedélyezett ág." >&2; exit 1 ;;
 esac

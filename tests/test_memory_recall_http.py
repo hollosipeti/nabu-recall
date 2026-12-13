@@ -332,5 +332,39 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("A próbalámpa kék.", context)
 
 
+    async def test_performance_routes_observe_existing_paths_without_extra_ai(self):
+        from unittest.mock import AsyncMock, patch
+        from performance import Performance
+        metrics = Performance()
+        server.ai.search_terms = AsyncMock(return_value=["Reolink"])
+        server.ai.recall = AsyncMock(return_value={"memory_ids":[], "turn_ids":[]})
+        headers = {"X-Recall-Token":"test-bridge-token"}
+        async def recall(query):
+            response = await self.client.post("/bridge/recall", json={"query":query}, headers=headers)
+            self.assertEqual(response.status,200)
+            return await response.json()
+        with patch.object(server,"PERFORMANCE",metrics):
+            self.assertEqual(await recall("Milyen események lesznek decemberben?"), {"context":""})
+            server.store.apply([{"action":"add","fact":"Teszt Orion kedvenc gyümölcse a barack."}])
+            self.assertIn("barack",(await recall("Mi Teszt Orion kedvenc gyümölcse?"))["context"])
+            self.assertEqual(server.ai.search_terms.await_count,0)
+            self.assertEqual(server.ai.recall.await_count,0)
+            self.assertEqual(await recall("Hol van a Reolink kamera?"), {"context":""})
+            server.store.apply([{"action":"add","fact":"A Reolink kamera a garázs fölött van."}])
+            mid = next(x["id"] for x in server.store.memory_list() if "Reolink" in x["fact"])
+            server.ai.recall.return_value={"memory_ids":[mid],"turn_ids":[]}
+            self.assertIn("Reolink kamera",(await recall("Hol van a Reolink kamera?"))["context"])
+            server.ai.recall.return_value={"memory_ids":[],"turn_ids":[]}
+            self.assertEqual((await recall("Hol van a Reolink kamera?"))["context"],"")
+            server.ai.search_terms.side_effect=RuntimeError("test API failure")
+            self.assertEqual((await recall("Hol van a Reolink kamera?"))["warning"],"AI unavailable")
+        snapshot = metrics.snapshot()
+        for route in ("live_skip","local_preference","no_candidates","selected_context","selected_empty","unavailable"):
+            self.assertEqual(snapshot["routes"][route],1,route)
+        self.assertEqual(snapshot["stages"]["recall_total"]["count"],6)
+        self.assertEqual(server.ai.search_terms.await_count,4)
+        self.assertEqual(server.ai.recall.await_count,2)
+
+
 if __name__ == "__main__":
     unittest.main()

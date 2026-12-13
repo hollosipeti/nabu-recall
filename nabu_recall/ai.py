@@ -3,6 +3,7 @@ import aiohttp
 import json
 import logging
 from time import perf_counter
+from performance import PERFORMANCE
 
 LOG = logging.getLogger(__name__)
 
@@ -48,8 +49,9 @@ class AI:
             status = "ok"
             return result
         finally:
-            LOG.info("NR_PERF stage=api_%s status=%s ms=%.3f", operation, status,
-                     (perf_counter() - start) * 1000)
+            elapsed = (perf_counter() - start) * 1000
+            PERFORMANCE.record("api_" + operation, elapsed, status)
+            LOG.info("NR_PERF stage=api_%s status=%s ms=%.3f", operation, status, elapsed)
 
     async def _json_answer(self, instruction, payload, timeout=25):
         req = {

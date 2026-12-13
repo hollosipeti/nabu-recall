@@ -12,6 +12,7 @@ from proactive_tasks_ui import render_tasks, parse_task_form, page_link, LABELS
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
+from performance import STAGES, ROUTES, SAMPLE_LIMIT
 
 SESSION_AGE = 10 * 60  # Absolute lifetime since successful login, not idle timeout.
 
@@ -86,12 +87,45 @@ def login_page(version, configured=True, failed=False):
                    "<button type='submit'>Belépés</button></form></article>" % message)
     return _page(content, version)
 
+def render_performance(state):
+    source = state.get("performance")
+    snapshot = source.snapshot() if source is not None else {"stages": {}, "routes": {}}
+    stages = snapshot["stages"]
+    def fmt(value):
+        return "—" if value is None else "%.3f" % (value / 1000)
+    body = ("<h2>Teljesítmény – APP</h2>"
+            "<p>Indítás óta gyűjtött darabszámok; időadatok műveletenként az utolsó "
+            f"{SAMPLE_LIMIT} mérésből, másodpercben. Újraindításkor nullázódik. "
+            "Nincs automatikus frissítés, tartós mentés vagy új API-hívás.</p>"
+            "<p>A HA upstream, STT/TTS és teljes Assist válaszidő nem része ennek a nézetnek. "
+            "Az egymásba ágyazott műveleti idők nem adandók össze. "
+            "A hibaszám a mérőből kiszökő kivételeket jelzi; a kezelt recall hibák külön szerepelnek.</p>")
+    for stage, label in STAGES.items():
+        row = stages.get(stage, {})
+        body += ("<article><h3>%s</h3><p>Összes: %d · Hiba: %d · Minta: %d</p>"
+                 "<p>Átlag: %s s · Medián: %s s · p95: %s s · Maximum: %s s</p></article>"
+                 % (escape(label), row.get("count", 0), row.get("errors", 0),
+                    row.get("samples", 0), fmt(row.get("mean")), fmt(row.get("median")),
+                    fmt(row.get("p95")), fmt(row.get("max"))))
+    body += ("<h2>Memóriakeresési útvonalak (indítás óta)</h2>"
+             "<p>Az üres kontextus nem bizonyít felesleges keresést. A kontextus lehet "
+             "negatív vagy történeti is; a számláló nem pontossági mérés.</p><article>")
+    for route, label in ROUTES.items():
+        body += "<p>%s: %d</p>" % (escape(label), snapshot["routes"].get(route, 0))
+    body += "</article><h2>APP tokenfogyasztás (indítás óta)</h2>"
+    body += "<p>Csak a provider által jelentett APP tokenek; HA upstream és sikertelen HTTP-hívások nélkül.</p>"
+    for operation, row in sorted(state.get("token_usage", {}).items()):
+        body += ("<article>%s: %d válasz · %d bemeneti · %d kimeneti token · %d usage nélküli válasz</article>"
+                 % (escape(operation), row["calls"], row["input"], row["output"], row["unreported"]))
+    return body
+
+
 def render(store, state, tab="memories"):
     stats = store.statistics()
     title = "Nabu Recall — állapot"
     nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
            '<a href="./?tab=turns">45 napos napló</a> · '
-           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./maintenance">Memóriakezelés</a> · '
+           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./?tab=performance">Teljesítmény</a> · <a href="./maintenance">Memóriakezelés</a> · '
            '<a href="./proactive">Proactive Intelligence</a> · <a href="./">Állapot</a></nav>'
            '<form action="./logout" method="post">'
            '<button type="submit">Kijelentkezés</button></form>')
@@ -157,6 +191,8 @@ def render(store, state, tab="memories"):
                ", ".join("#%d" % x for x in preview["unlinked"]["sample_ids"]) or "—",
                ", ".join("#%d" % x for x in audit["sample_referenced_ids"]) or "—")
         )
+    elif tab == "performance":
+        body = render_performance(state)
     elif tab == "storage":
         disk = storage_metrics(store)
         body = ("<h2>Memória és tárhely</h2><div class='metrics'>"

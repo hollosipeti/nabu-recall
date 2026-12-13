@@ -1,3 +1,11 @@
+## 4.1.0-alpha.5 — Performance & Diagnostics (új fejlesztési irány)
+
+- A stabil 4.0.8 alapjáról, Hybrid motor, új modell vagy keresési változtatás nélkül.
+- Teljesítmény menüpont a meglévő jelszóval védett APP Ingress felületen: átlag, medián, p95, maximum, műveleti darabszám, kivételek, meglévő tokenstatisztika és recall útvonalak.
+- Műveletenként az utolsó 512 időminta, fix 12 műveleti címke és 7 útvonal. Összes darabszám indítás óta. Újraindításkor nullázódik. Nincs per-turn adat, szöveg, azonosító, tartós mentés, adatbázismigráció, új API-hívás, függőség, polling vagy háttérfeladat. Rendezés csak a diagnosztikai oldal megnyitásakor.
+- APP-idők; nem a HA upstream, STT/TTS vagy teljes Assist idő. Átfedő időket nem összegezünk. Üres kontextus nem bizonyít felesleges keresést. Kezelt visszaesések külön számlálva.
+- Kiadási kapu: azonos feltételű élő regresszió és teljesítmény-összehasonlítás, RAM/CPU és diagnosztika használhatósága. Nincs állított gyorsulás.
+
 ## 4.0.8 — Megbízhatóság és Agenda felület
 
 - A 4.0.7 keresési architektúrája, adatbázisa, csomagja és normál pozitív találati útvonala megmarad. Egy opcionális unknown_current_fact jelzés az eddigi selector hívásban; csak explicit igaz, üres ID-listák és nem védett aktuális kérés mellett adunk hiányzó bizonyíték kontextust. Ellentmondó vagy hiányzó mező esetén a meglévő útvonal marad. A megerősített módosítások, aktuális preferenciák, tulajdonlás, azonosítók és történeti visszakeresés védelme megmarad.

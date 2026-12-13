@@ -82,3 +82,27 @@ class DashboardAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(_valid_session(token,b"different key",101))
         self.assertFalse(_valid_session(token,key, 100 + SESSION_AGE))
 
+
+
+    async def test_performance_tab_uses_same_password_and_never_renders_transcript(self):
+        from performance import Performance
+        self.state["performance"] = Performance()
+        self.state["performance"].record("recall_total", 1234.0, "returned")
+        self.state["performance"].route("live_skip")
+        self.state["token_usage"] = {"recall":{"calls":1,"input":123,"output":45,"unreported":0}}
+        client = await self.client_for("long test password 123")
+        page = await (await client.get("/?tab=performance")).text()
+        self.assertNotIn("Teljesítmény – APP", page)
+        ok = await client.post("/login", data={"password":"long test password 123"}, allow_redirects=False)
+        self.assertEqual(ok.status,303)
+        response = await client.get("/?tab=performance",
+            headers={"Cookie":"recall_ui="+ok.cookies["recall_ui"].value})
+        page = await response.text()
+        self.assertIn("Teljesítmény – APP",page)
+        self.assertIn("Medián: 1.234 s",page)
+        self.assertIn("123 bemeneti",page)
+        self.assertIn("Élő kérés – memória-AI kihagyva: 1",page)
+        self.assertNotIn("private transcript",page)
+        self.assertNotIn("confidential memory",page)
+        self.assertEqual(self.store.statistics()["turns"],1)
+        self.assertEqual(self.store.statistics()["memories"],1)

@@ -9,6 +9,7 @@ from functools import wraps
 from aiohttp import web
 from store import Store
 from ai import AI, OpenAIRequestError, LearningResponseError
+from performance import PERFORMANCE
 from dashboard import create_dashboard
 from proactive_ui import accept_snapshot
 from proactive_config_channel import ConfigChannels
@@ -44,8 +45,9 @@ def measure(stage):
                 status = "returned"
                 return result
             finally:
-                LOG.info("NR_PERF stage=%s status=%s ms=%.3f", stage, status,
-                         (time.perf_counter() - start) * 1000)
+                elapsed = (time.perf_counter() - start) * 1000
+                PERFORMANCE.record(stage, elapsed, status)
+                LOG.info("NR_PERF stage=%s status=%s ms=%.3f", stage, status, elapsed)
         return measured
     return decorate
 
@@ -54,11 +56,15 @@ async def measured_lock(stage):
     start = time.perf_counter()
     async with lock:
         acquired = time.perf_counter()
-        LOG.info("NR_PERF stage=%s_wait status=acquired ms=%.3f", stage, (acquired-start)*1000)
+        elapsed = (acquired-start)*1000
+        PERFORMANCE.record(stage + "_wait", elapsed, "acquired")
+        LOG.info("NR_PERF stage=%s_wait status=acquired ms=%.3f", stage, elapsed)
         try:
             yield
         finally:
-            LOG.info("NR_PERF stage=%s_hold status=released ms=%.3f", stage, (time.perf_counter()-acquired)*1000)
+            elapsed = (time.perf_counter()-acquired)*1000
+            PERFORMANCE.record(stage + "_hold", elapsed, "released")
+            LOG.info("NR_PERF stage=%s_hold status=released ms=%.3f", stage, elapsed)
 
 
 def schedule_learning():
@@ -72,7 +78,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.0.8'}
+state = {'performance': PERFORMANCE, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0-alpha.5'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -81,7 +87,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.0.8"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0-alpha.5"})
 
 async def log_turn(request):
     data = await request.json()
@@ -270,11 +276,13 @@ async def recall(request):
     if not isinstance(query, str) or len(query) > 4000:
         raise web.HTTPBadRequest()
     if ai is None:
+        PERFORMANCE.route("unavailable")
         return web.json_response({"context": "", "ai_ready": False})
     try:
         # Clear standalone agenda requests need live calendar data, not memory.
         # Mixed, historical and ambiguous requests retain the full recall path.
         if live_agenda_only(query) or routine_control_only(query) or live_temperature_only(query):
+            PERFORMANCE.route("live_skip")
             state["last_recall"] = "Egyértelmű élő művelet: memória-AI kihagyva."
             return web.json_response({"context": ""})
         # A local exact named preference can be answered without model-generated
@@ -283,6 +291,7 @@ async def recall(request):
         if journal_window(query) is None and simple_preference_query(query):
             local_current = authoritative_preferences(query, store.memory_search(local_terms, limit=160))
             if local_current and len(local_current) == 1:
+                PERFORMANCE.route("local_preference")
                 state["last_recall"] = "Egyértelmű helyi tartós emlék; AI-keresés kihagyva."
                 return web.json_response({"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"]})
         terms = await ai.search_terms(query)
@@ -302,6 +311,7 @@ async def recall(request):
         # retrievable when explicitly asking what was said earlier.
         current = authoritative_preferences(query, memories)
         if current is not None:
+            PERFORMANCE.route("searched_preference")
             lines = ["CURRENT CONFIRMED DURABLE FACTS ONLY. Historical "
                      "conversation text is not evidence of current preferences. "
                      "Do not use older conversation messages to override these facts."]
@@ -317,6 +327,7 @@ async def recall(request):
         LOG.info("Recall candidates: durable_ids=%s, journal_ids=%s",
                  [m["id"] for m in memories], [t["id"] for t in turns])
         if not turns and not memories and time_range is None and not ownership:
+            PERFORMANCE.route("no_candidates")
             state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
             return web.json_response({"context": ""})
         if active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
@@ -369,12 +380,16 @@ async def recall(request):
         lines += ["Fact: " + x["fact"] for x in selected_memories]
         lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
                   for x in selected_turns]
-        return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 or ownership else "", "obsolete_history_ids": mask})
+        context = "\n".join(lines)[:10000] if len(lines) > 1 or ownership else ""
+        PERFORMANCE.route("selected_context" if context else "selected_empty")
+        return web.json_response({"context": context, "obsolete_history_ids": mask})
     except OpenAIRequestError as exc:
+        PERFORMANCE.route("unavailable")
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"
         LOG.warning("Recall failed: %s", exc)
         return web.json_response({"context": "", "warning": "AI unavailable"})
     except Exception as exc:
+        PERFORMANCE.route("unavailable")
         state["last_recall"] = f"Hiba: {type(exc).__name__}"
         LOG.warning("Recall failed: %s", type(exc).__name__)
         return web.json_response({"context": "", "warning": "AI unavailable"})
