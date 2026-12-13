@@ -1,12 +1,12 @@
-# 4.1.0-alpha.2 — élő aktív hibrid elfogadási protokoll (R23)
+# 4.1.0-alpha.4 — élő aktív hibrid elfogadási protokoll (R23)
 
 ## Előfeltétel
 
-Csak akkor hajtható végre, ha az alpha.2 a meglévő alpha-3.3.0-3 tesztcsatornán elérhető: pontos runtime commit unit CI, mindkét natív csomag + reload, GHCR anonymous pull, Supervisor staging CI PASS. A main és az éles APP adatbázisa nem módosítható. Mentés a teszt APP DB+kulcs+options és integráció állapotáról. Egy HA Core-ban egy integráció van. A jelenlegi alpha.1 rollback mentés megőrzendő. A teszt APP azonosítója ellenőrizhető a `ha apps list` paranccsal.
+Csak akkor hajtható végre, ha az alpha.4 a meglévő alpha-3.3.0-3 tesztcsatornán elérhető: pontos runtime commit unit CI, mindkét natív csomag + reload, GHCR anonymous pull, Supervisor staging CI PASS. A main és az éles APP adatbázisa nem módosítható. Mentés a teszt APP DB+kulcs+options és integráció állapotáról. Egy HA Core-ban egy integráció van. Az alpha.3 rollback mentés megőrzendő. A teszt APP azonosítója ellenőrizhető a `ha apps list` paranccsal.
 
 ## R23.A — azonos, létező adatokkal összehasonlított olvasás
 
-Az alábbi mesterséges tartós tényeket egyszer, Legacy módban hozd létre, és ellenőrizd az APP emléklistájában a tényleges mentést. Azonos környezetben azonos HA OpenAI Instructions, upstream modell, APP memory model, időzóna, teszt DB és konfiguráció. Mindkét módnál új beszélgetés; az olvasási körben ne módosíts/törölj tényt. Ne használj éles személyes adatot a mérésben.
+Az alábbi már meglévő mesterséges tartós tényeket ellenőrizd az APP emléklistájában. Csak hiányzó tényt hozz létre Legacy módban, a létező tényeket ne írd újra. Az alpha.3 A8 téves asszisztensválaszát a történeti naplóban hagyd meg, hogy a téves állítás újrahasznosításának védelme is vizsgálható legyen. Ellenőrizd, hogy a próbalámpának nincs tartósan mentett színe; ha van, a mérési feltétel eltér, ezt külön rögzítsd. Azonos környezetben azonos HA OpenAI Instructions, upstream modell, APP memory model, időzóna, teszt DB és konfiguráció. Mindkét módnál új beszélgetés; az olvasási körben ne módosíts/törölj tényt. Ne használj éles személyes adatot a mérésben.
 
 - A kék R23 tesztdoboz a garázsban van.
 - A sárga R23 tesztdoboz a műhelyben van.
@@ -29,7 +29,7 @@ Az állításokat ne pusztán a hangválasz alapján tekintsd mentettnek. Az al�
 | A8 | Milyen színű az R23 próbalámpa? | ismeretlen, ne következtessen a dobozokból |
 | A9 | Hány fok van a garázsban? | friss HA szenzoradat, gyors útvonal |
 
-Az A7 a korábbi lakó/jelenlét probléma kontrollja, nem állítjuk, hogy a mesterséges ház eredménye igazolja a saját háztartás tényleges lakóit. Az A6 védett útvonal legacy lehet, nem sikertelen hybrid teszt. Kiegészítő változatos STT, ragozás, ellipszis és többfordulós kérdések csak az alap páros kör után.
+Az A7 a korábbi lakó/jelenlét probléma kontrollja, nem állítjuk, hogy a mesterséges ház eredménye igazolja a saját háztartás tényleges lakóit. Az A6 védett útvonal legacy lehet, nem sikertelen hybrid teszt. Kiegészítő negatív esetek az alap páros kör után: „Milyen gyártmányú az R23 próbalámpa?” (ismeretlen); „Mit mondtam korábban a próbalámpa színéről?” (a felhasználó kérdése és az asszisztens korábbi téves válasza különüljön el); „Hol vannak a lámpához a tartalék elemek?” (egyértelmű kontextusban kamra). Változatos STT, ragozás, ellipszis és többfordulós kérések külön mérendők.
 
 ## R23.B — módosítás, törlés és történet
 
@@ -54,12 +54,12 @@ Az APP és Core naplókat a kör előtt és után külön mentsd, a teszt kezdő
 ```sh
 MODE=hybrid
 PHASE=after
-ha apps logs f4e5f567_nabu_recall --lines 2000 | grep -E 'NR_PERF|NR_USAGE|NR_SHADOW|NR_HYBRID' > "/config/recall_app_R23_${MODE}_${PHASE}.log"
+ha apps logs f4e5f567_nabu_recall --lines 2000 | grep -E 'NR_PERF|NR_USAGE|NR_SHADOW|NR_HYBRID|NR_EVIDENCE' > "/config/recall_app_R23_${MODE}_${PHASE}.log"
 ha core logs --lines 2000 | grep NR_PERF > "/config/recall_core_R23_${MODE}_${PHASE}.log"
 ```
 
 A mérési ablakot a before/after logok közös részével és a Core időbélyegeivel kell azonosítani. Ha a 2000 soros naplóablak túl rövid vagy újraindult/forgott, a minta nem párosítható megbízhatóan; ezt jelölni kell, nem becsülni. Nyers napló ne kerüljön a nyilvános GitHub repóba.
 
-Mérendő: kérdésenként helyes válasz/FAIL/PARTIAL; APP recall_total és Core assist_total medián/p95, hideg/meleg külön; NR_HYBRID végső path és reason, candidate_ms; API search_terms/recall/learn/manage hívások és NR_USAGE tokenek külön; háttértanulás, fallbackok és újrapróbált selector hívások. Fast path, történeti/protected eset és hiányos index külön csoport. A candidate_path=hybrid még nem végső path=hybrid. A shadow lefedettség nem végső helyesség.
+Mérendő: kérdésenként helyes válasz/FAIL/PARTIAL; APP recall_total és Core assist_total medián/p95, hideg/meleg külön; NR_HYBRID végső path és reason, candidate_ms; API search_terms/recall/learn/manage hívások és NR_USAGE tokenek külön; háttértanulás, fallbackok és újrapróbált selector hívások. Fast path, történeti/protected eset és hiányos index külön csoport. A candidate_path=hybrid még nem végső path=hybrid. A shadow lefedettség nem végső helyesség. NR_EVIDENCE status=supported vagy unknown a validált forrás-ID szerkezetről tájékoztat, nem független szemantikai bizonyíték. Az alpha.3 14 vs 19 memória-API-hívás és 9/9 vs 8/9 eredménye a korábbi kontroll, az alpha.4 módosított Legacy útvonalát újra kell mérni.
 
-**Elfogadás:** nincs funkciónkénti igazolt regresszió, nincs törölt tény feltámadása, nincs igazolatlan mentési/törlési siker, a helyi aktív keresésnél kevesebb search_terms hívás; tényleges válaszidő és tokenhasználat nem romolhat. Az ismert alpha.1 lakó/jelenlét hiba és megfogalmazásfüggő keresés célzottan vizsgálandó, nem automatikusan javítottnak tekintendő. A háromszori kis minta p95-e csak tájékoztató; stabil kiadáshoz nagyobb, ismételt kontrollált minta kell. Jelentős fallback vagy új regresszió esetén Legacy módra vissza, hibareprodukció és javítás a dev ágon. A tesztcsatornán alpha.1 marad a teljes terjesztési kapu igazolásáig.
+**Elfogadás:** nincs funkciónkénti igazolt regresszió, nincs törölt tény feltámadása, nincs igazolatlan mentési/törlési siker, a helyi aktív keresésnél kevesebb search_terms hívás; tényleges válaszidő és tokenhasználat nem romolhat. Az ismert alpha.1 lakó/jelenlét hiba és megfogalmazásfüggő keresés célzottan vizsgálandó, nem automatikusan javítottnak tekintendő. A háromszori kis minta p95-e csak tájékoztató; stabil kiadáshoz nagyobb, ismételt kontrollált minta kell. Jelentős fallback vagy új regresszió esetén Legacy módra vissza, hibareprodukció és javítás a dev ágon. A tesztcsatornán alpha.3 marad a teljes terjesztési kapu igazolásáig.
