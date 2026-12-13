@@ -1,3 +1,9 @@
+## 4.1.0-alpha.4 — R23 bizonyíték-alapú kiválasztás (dev jelölt)
+
+- Egyetlen meglévő selector hívásban válaszolhatóság és forrás-ID-k; érvényes, teljes tartós bizonyíték mellett a felesleges naplóbejegyzés nem vált ki visszaesést.
+- Hiányos helyi találat, releváns vagy bizonytalan módosítás, hibás metadata és védett útvonal: Legacy védelem marad. Legacy után az explicit ismeretlen aktuális tényhez nem továbbítjuk a pusztán kapcsolódó találatokat. Történeti kérések és natív HA vezérlés változatlan.
+- Nincs új kötelező API-hívás, adatbázismigráció vagy modellcsere. Szemantikai pontosság, visszaesési arány és token/latency élő újramérése kötelező; a jelölt nem telepíthető a teljes CI/terjesztési kapu előtt.
+
 ## 4.1.0-alpha.3 — Agenda dátumcsoportok vizuális javítása (dev jelölt)
 
 - A napokat elválasztó vonal a dátumfejléc fölé kerül, a dátum és első eseménye között nincs vonal. Azonos napi események között megmarad a vékony elválasztás. Első nap és kétoszlopos első fejléc fölött nincs felesleges vonal; kapcsolt emlékeztető stílusa változatlan.

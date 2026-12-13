@@ -21,7 +21,7 @@ from management import operation_kind, validate_batch, previous_context, context
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question, current_preference_subject
 from current_facts import HISTORY
-from journal_evidence import relevant_confirmed_changes
+from journal_evidence import relevant_confirmed_changes, confirmed_change
 from hybrid_runtime import ShadowRuntime
 
 logging.basicConfig(level=logging.INFO)
@@ -74,7 +74,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0-alpha.3'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0-alpha.4'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -83,7 +83,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0-alpha.3"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0-alpha.4"})
 
 async def log_turn(request):
     data = await request.json()
@@ -254,11 +254,61 @@ async def process_pending():
                 LOG.warning("AI memory extraction failed; pending retained: %s", type(exc).__name__)
                 break
 
+def semantic_evidence(selection, memories, turns):
+    """Validate the selector's optional evidence contract, not its semantics.
+
+    IDs must name actual candidates. Related snippets are not necessarily
+    evidence. User assertions, never assistant readbacks, support current
+    journal facts. Missing/invalid metadata never proves absence.
+    """
+    if not isinstance(selection, dict):
+        return None
+    status = selection.get("answerability")
+    if status not in ("supported", "unknown"):
+        return None
+
+    def ids(name, maximum):
+        values = selection.get(name)
+        if (not isinstance(values, list) or len(values) > maximum
+                or any(type(value) is not int for value in values)
+                or len(set(values)) != len(values)):
+            return None
+        return set(values)
+
+    mids = ids("memory_ids", 8)
+    tids = ids("turn_ids", 6)
+    support_m = ids("support_memory_ids", 8)
+    support_t = ids("support_turn_ids", 6)
+    change_ids = ids("change_turn_ids", 6)
+    if any(value is None for value in (mids, tids, support_m, support_t, change_ids)):
+        return None
+    by_turn = {row["id"]: row for row in turns}
+    if (not mids <= {row["id"] for row in memories}
+            or not tids <= by_turn.keys()
+            or not support_m <= mids or not support_t <= tids
+            or not change_ids <= tids or support_t & change_ids):
+        return None
+    if any(not confirmed_change(by_turn[i]) for i in change_ids):
+        return None
+    # Do not silently drop selected management evidence.
+    if any(confirmed_change(by_turn[i]) and i not in change_ids for i in tids):
+        return None
+    for i in support_t:
+        row = by_turn[i]
+        user = row.get("user_text", "")
+        if (not assertion_turn(user) or confirmed_change(row)
+                or operation_kind(user) in ("delete", "blocked", "update")):
+            return None
+    if (status == "supported") != bool(support_m or support_t):
+        return None
+    return status, support_m, support_t, change_ids
+
+
 async def _try_active_hybrid(query, local_terms, active_history, time_range, ownership):
     """One local attempt; never interpret an incomplete shortlist as absence.
 
     The legacy handler remains the fallback for protected/uncertain cases.
-    Its final formatting, current-fact rules and selector prompt are unchanged.
+    Accept complete, validated durable evidence without redundant journal snippets.
     """
     runtime = _shadow_runtime
     if runtime is None or runtime.mode != "hybrid":
@@ -300,14 +350,31 @@ async def _try_active_hybrid(query, local_terms, active_history, time_range, own
     if not isinstance(selection,dict):
         LOG.info("NR_HYBRID path=legacy reason=invalid_selection")
         return None
-    mids = {x for x in selection.get("memory_ids",[]) if type(x) is int} & {r["id"] for r in memories}
-    tids = {x for x in selection.get("turn_ids",[]) if type(x) is int} & {r["id"] for r in turns}
-    # All confirmed changes are visible to the selector independently of K.
-    # Until actual A/B quality is verified, any historical selection in a
-    # corpus containing management evidence must use the original path.
-    if not (mids or tids) or (changes and (tids or not mids)):
+    evidence = semantic_evidence(selection, memories, turns)
+    if evidence is not None:
+        status, mids, tids, related_changes = evidence
+        # A local shortlist cannot establish absence. Relevant changes and
+        # current journal-only evidence in a corpus with changes retain the
+        # original safety path. An incidental journal hit is not support.
+        if status != "supported" or related_changes or (changes and tids):
+            LOG.info("NR_HYBRID path=legacy reason=uncertain_selection")
+            return None
+        selection = {**selection, "memory_ids": sorted(mids), "turn_ids": sorted(tids)}
+    elif "answerability" in selection:
         LOG.info("NR_HYBRID path=legacy reason=uncertain_selection")
         return None
+    else:
+        # Backwards compatibility for older selectors and deterministic tests.
+        # The old conservative guard remains; missing metadata cannot relax it.
+        raw_mids, raw_tids = selection.get("memory_ids"), selection.get("turn_ids")
+        if not isinstance(raw_mids, list) or not isinstance(raw_tids, list):
+            LOG.info("NR_HYBRID path=legacy reason=invalid_selection")
+            return None
+        mids = {x for x in raw_mids if type(x) is int} & {r["id"] for r in memories}
+        tids = {x for x in raw_tids if type(x) is int} & {r["id"] for r in turns}
+        if not (mids or tids) or (changes and (tids or not mids)):
+            LOG.info("NR_HYBRID path=legacy reason=uncertain_selection")
+            return None
     LOG.info("NR_HYBRID path=hybrid selected_memories=%d selected_turns=%d",len(mids),len(tids))
     return memories,turns,selection
 
@@ -390,6 +457,22 @@ async def recall(request):
                 selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
             if _shadow_runtime is not None and (turns or memories):
                 _shadow_runtime.observe(query, turns, memories, selection)
+        # Preserve historical, identifier and special current-fact semantics.
+        # Unknown is only meaningful after the legacy candidate search, never
+        # inferred from a missing local hit or malformed selector output.
+        evidence = (semantic_evidence(selection, memories, turns)
+                    if time_range is None and not ownership and not HISTORY.search(query)
+                    and not IDENTIFIER.search(query)
+                    and current_preference_subject(query) is None
+                    and not simple_preference_query(query) else None)
+        if evidence is not None:
+            answerability, support_m, support_t, semantic_changes = evidence
+            selection = {**selection, "memory_ids": sorted(support_m),
+                         "turn_ids": sorted(support_t | semantic_changes)}
+            LOG.info("NR_EVIDENCE status=%s durable=%d journal=%d changes=%d",
+                     answerability, len(support_m), len(support_t), len(semantic_changes))
+        else:
+            answerability, semantic_changes = None, set()
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
@@ -418,14 +501,23 @@ async def recall(request):
         # deletion. Keep matching management evidence alongside the selection.
         # Do not suppress unrelated facts or infer deletion from no match.
         changes = relevant_confirmed_changes(turns, terms[:6] + local_terms[:6]) if time_range is None and not ownership and not HISTORY.search(query) else []
+        if semantic_changes:
+            changes = list({row["id"]: row for row in
+                            changes + [row for row in turns if row["id"] in semantic_changes]}.values())
+        if answerability == "unknown":
+            lines.append("NO SUPPORTED CURRENT MEMORY ANSWER. The available memory evidence does not establish the requested fact. Say it is unknown; do not infer a value from similar objects or prior assistant answers. Independently verified live tool results may still answer live requests.")
         if changes:
             lines.append("CONFIRMED HISTORICAL MEMORY CHANGES: Treat matching earlier values as obsolete. A later explicit user assertion or current durable fact may establish a new value. The change is not evidence that the object itself ceased to exist.")
             lines.extend(f"Memory change ({x['created']}, journal ID {x['id']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}" for x in changes)
             change_ids = {x["id"] for x in changes}
             selected_turns = [x for x in selected_turns if x["id"] not in change_ids]
         lines += ["Fact: " + x["fact"] for x in selected_memories]
-        lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
-                  for x in selected_turns]
+        if answerability == "supported":
+            lines += [f"Previous user statement ({x['created']}): USER: {x['user_text']}"
+                      for x in selected_turns]
+        else:
+            lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
+                      for x in selected_turns]
         return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 or ownership else "", "obsolete_history_ids": mask})
     except OpenAIRequestError as exc:
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"

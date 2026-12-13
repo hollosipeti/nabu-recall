@@ -182,3 +182,44 @@ class ActiveHTTPTests(unittest.IsolatedAsyncioTestCase):
             "support_turn_ids":[],"change_turn_ids":[]}
         await self.query()
         self.ai.search_terms.assert_awaited_once()
+
+    async def test_invalid_support_id_falls_back_without_accepting_false_absence(self):
+        ident=server.store.memory_list()[0]["id"]
+        self.ai.recall.side_effect=[
+            {"memory_ids":[ident],"turn_ids":[],"answerability":"supported",
+             "support_memory_ids":[999999],"support_turn_ids":[],"change_turn_ids":[]},
+            {"memory_ids":[ident],"turn_ids":[]}]
+        self.assertIn("kamrában",(await self.query())["context"])
+        self.ai.search_terms.assert_awaited_once()
+        self.assertEqual(self.ai.recall.await_count,2)
+
+    async def test_prior_assistant_readback_is_not_current_support(self):
+        self.runtime.mode="legacy"
+        history=server.store.add_turn("Milyen színű a próbalámpa?","Kék.")
+        turns=server.store.recent_turns()
+        self.assertIsNone(server.semantic_evidence(
+            {"memory_ids":[],"turn_ids":[history],"answerability":"supported",
+             "support_memory_ids":[],"support_turn_ids":[history],"change_turn_ids":[]},
+            [],turns))
+
+    async def test_semantically_selected_change_still_forces_fallback(self):
+        change=server.store.add_turn("Töröld a másik tárgy emlékét!","A kért tartós emléket töröltem.")
+        self.fill()
+        ident=server.store.memory_list()[0]["id"]
+        self.ai.recall.side_effect=[
+            {"memory_ids":[ident],"turn_ids":[change],"answerability":"supported",
+             "support_memory_ids":[ident],"support_turn_ids":[],"change_turn_ids":[change]},
+            {"memory_ids":[ident],"turn_ids":[]}]
+        self.assertIn("kamrában",(await self.query())["context"])
+        self.ai.search_terms.assert_awaited_once()
+
+    async def test_unknown_status_does_not_override_explicit_history(self):
+        self.runtime.mode="legacy"
+        history=server.store.add_turn("Milyen színű a próbalámpa?","Kék.")
+        self.ai.search_terms.return_value=["próbalámpa"]
+        self.ai.recall.side_effect=None
+        self.ai.recall.return_value={"memory_ids":[],"turn_ids":[history],
+            "answerability":"unknown","support_memory_ids":[],"support_turn_ids":[],"change_turn_ids":[]}
+        result=await self.query("Mit mondtam korábban a próbalámpáról?")
+        self.assertIn("Previous conversation",result["context"])
+        self.assertNotIn("NO SUPPORTED CURRENT MEMORY ANSWER",result["context"])
