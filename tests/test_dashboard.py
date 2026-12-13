@@ -69,4 +69,4 @@ class DashboardStorageTests(unittest.TestCase):
         self.assertIn("<strong>—</strong>", page)
         self.assertIn("Még nincs jelentett API-válasz.", page)
         self.assertNotIn("0.000", page)
-        self.assertIn("— (0/0 APP recall útvonal)", page)
+        self.assertIn("Memória-AI kihagyása: <strong>—</strong> (0/0 APP recall útvonal)", page)
