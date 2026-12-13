@@ -126,3 +126,59 @@ class ActiveHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("kamrában",result["context"])
         self.ai.search_terms.assert_awaited_once()
         self.ai.recall.assert_awaited_once()
+
+    async def test_supported_durable_fact_does_not_fall_back_for_unneeded_history(self):
+        # The model returned a relevant journal snippet, but explicitly
+        # identified the current durable fact as complete evidence.
+        unrelated=server.store.add_turn("Töröld a másik tárgy emlékét!","A kért tartós emléket töröltem.")
+        history=server.store.add_turn("Hol van a tesztláda?","A kamrában.")
+        self.fill()
+        ident=server.store.memory_list()[0]["id"]
+        self.ai.recall.side_effect=None
+        self.ai.recall.return_value={"memory_ids":[ident],"turn_ids":[history],
+            "answerability":"supported","support_memory_ids":[ident],
+            "support_turn_ids":[],"change_turn_ids":[]}
+        result=await self.query()
+        self.assertIn("kamrában",result["context"])
+        self.assertNotIn("Previous conversation",result["context"])
+        self.ai.search_terms.assert_not_awaited()
+        self.ai.recall.assert_awaited_once()
+        self.assertIn(unrelated,{r["id"] for r in self.ai.recall.call_args.args[1]})
+
+    async def test_unknown_attribute_legacy_does_not_forward_unrelated_color(self):
+        self.runtime.mode="legacy"
+        self.add("A kék tesztdoboz a garázsban van.")
+        self.add("A próbalámpa elemei a kamrában vannak.")
+        history=server.store.add_turn("Milyen színű a próbalámpa?","Kék.")
+        self.ai.search_terms.return_value=["próbalámpa","tesztdoboz"]
+        self.ai.recall.side_effect=None
+        self.ai.recall.return_value={"memory_ids":[m["id"] for m in server.store.memory_list()
+            if "tesztdoboz" in m["fact"] or "próbalámpa" in m["fact"]],
+            "turn_ids":[history],"answerability":"unknown",
+            "support_memory_ids":[],"support_turn_ids":[],"change_turn_ids":[]}
+        result=await self.query("Milyen színű a próbalámpa?")
+        self.assertIn("NO SUPPORTED CURRENT MEMORY ANSWER",result["context"])
+        self.assertNotIn("kék",result["context"].casefold())
+        self.ai.recall.assert_awaited_once()
+
+    async def test_unknown_hybrid_shortlist_still_checks_legacy(self):
+        ident=server.store.memory_list()[0]["id"]
+        self.ai.recall.side_effect=[
+            {"memory_ids":[],"turn_ids":[],"answerability":"unknown",
+             "support_memory_ids":[],"support_turn_ids":[],"change_turn_ids":[]},
+            {"memory_ids":[ident],"turn_ids":[],"answerability":"supported",
+             "support_memory_ids":[ident],"support_turn_ids":[],"change_turn_ids":[]}]
+        self.assertIn("kamrában",(await self.query())["context"])
+        self.ai.search_terms.assert_awaited_once()
+        self.assertEqual(self.ai.recall.await_count,2)
+
+    async def test_supported_contract_cannot_bypass_matching_deletion(self):
+        server.store.add_turn("Töröld a tesztláda emlékét!","A kért tartós emléket töröltem.")
+        self.fill()
+        ident=server.store.memory_list()[0]["id"]
+        self.ai.recall.side_effect=None
+        self.ai.recall.return_value={"memory_ids":[ident],"turn_ids":[],
+            "answerability":"supported","support_memory_ids":[ident],
+            "support_turn_ids":[],"change_turn_ids":[]}
+        await self.query()
+        self.ai.search_terms.assert_awaited_once()
