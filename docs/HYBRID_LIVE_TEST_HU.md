@@ -1,8 +1,8 @@
-# 4.1.0-alpha.2 — élő aktív hibrid elfogadási protokoll (R23)
+# 4.1.0-alpha.3 — élő aktív hibrid elfogadási protokoll (R23)
 
 ## Előfeltétel
 
-Csak akkor hajtható végre, ha az alpha.2 a meglévő alpha-3.3.0-3 tesztcsatornán elérhető: pontos runtime commit unit CI, mindkét natív csomag + reload, GHCR anonymous pull, Supervisor staging CI PASS. A main és az éles APP adatbázisa nem módosítható. Mentés a teszt APP DB+kulcs+options és integráció állapotáról. Egy HA Core-ban egy integráció van. A jelenlegi alpha.1 rollback mentés megőrzendő. A teszt APP azonosítója ellenőrizhető a `ha apps list` paranccsal.
+Csak akkor hajtható végre, ha az alpha.3 a meglévő alpha-3.3.0-3 tesztcsatornán elérhető: pontos runtime commit unit CI, mindkét natív csomag + reload, GHCR anonymous pull, Supervisor staging CI PASS. A main és az éles APP adatbázisa nem módosítható. Mentés a teszt APP DB+kulcs+options és integráció állapotáról. Egy HA Core-ban egy integráció van. A jelenlegi alpha.1 rollback mentés megőrzendő. A teszt APP azonosítója ellenőrizhető a `ha apps list` paranccsal.
 
 ## R23.A — azonos, létező adatokkal összehasonlított olvasás
 
@@ -62,4 +62,8 @@ A mérési ablakot a before/after logok közös részével és a Core időbélye
 
 Mérendő: kérdésenként helyes válasz/FAIL/PARTIAL; APP recall_total és Core assist_total medián/p95, hideg/meleg külön; NR_HYBRID végső path és reason, candidate_ms; API search_terms/recall/learn/manage hívások és NR_USAGE tokenek külön; háttértanulás, fallbackok és újrapróbált selector hívások. Fast path, történeti/protected eset és hiányos index külön csoport. A candidate_path=hybrid még nem végső path=hybrid. A shadow lefedettség nem végső helyesség.
 
-**Elfogadás:** nincs funkciónkénti igazolt regresszió, nincs törölt tény feltámadása, nincs igazolatlan mentési/törlési siker, a helyi aktív keresésnél kevesebb search_terms hívás; tényleges válaszidő és tokenhasználat nem romolhat. Az ismert alpha.1 lakó/jelenlét hiba és megfogalmazásfüggő keresés célzottan vizsgálandó, nem automatikusan javítottnak tekintendő. A háromszori kis minta p95-e csak tájékoztató; stabil kiadáshoz nagyobb, ismételt kontrollált minta kell. Jelentős fallback vagy új regresszió esetén Legacy módra vissza, hibareprodukció és javítás a dev ágon. A tesztcsatornán alpha.1 marad a teljes terjesztési kapu igazolásáig.
+**Elfogadás:** nincs funkciónkénti igazolt regresszió, nincs törölt tény feltámadása, nincs igazolatlan mentési/törlési siker, a helyi aktív keresésnél kevesebb search_terms hívás; tényleges válaszidő és tokenhasználat nem romolhat. Az ismert alpha.1 lakó/jelenlét hiba és megfogalmazásfüggő keresés célzottan vizsgálandó, nem automatikusan javítottnak tekintendő. A háromszori kis minta p95-e csak tájékoztató; stabil kiadáshoz nagyobb, ismételt kontrollált minta kell. Jelentős fallback vagy új regresszió esetén Legacy módra vissza, hibareprodukció és javítás a dev ágon. A tesztcsatornán a korábbi igazolt alpha marad a teljes terjesztési kapu igazolásáig.
+
+## R23.D — Agenda felületi ellenőrzés (alpha.3)
+
+Frissített integráció és Core restart után a mobilos Agenda kártyát töltsd újra. Legalább két eltérő dátumnál ellenőrizd, hogy a vízszintes csoportelválasztó a következő nap dátuma fölött van, nem a dátum és az első esemény között. Azonos napi események között megmarad a vékony vonal, az első nap fölött nincs felesleges vonal; automatikus kétoszlopos tabletelrendezésben az oszlop első fejléce fölött sincs felesleges vonal. A kapcsolt emlékeztető és a részletek kinyitása működjön változatlanul. Ha régi kártya látszik, frontend újratöltés/cache ellenőrzés, ne módosítsd a naptári adatokat a stílushiba miatt. Külön PASS/FAIL mobil és tablet.
