@@ -180,3 +180,8 @@ Alpha.3 tulajdonosi egy-egy páros olvasási kör: Legacy 9/9 PASS, Hybrid 8/9 P
 
 
 Alpha.4 runtime commit 7259e0aea1eee95021ccde078ac3f7a99c2b5b74: [CI 49116249125](https://github.com/hollosipeti/nabu-recall/actions/runs/49116249125) 810/810 Python, JS, mindkét Alpine HAOS build/import PASS. A két reprodukált szerkezeti hiba és további guardok sikeresek mesterséges selectorral. Ez nem igazolja az élő szemantikai javulást. A natív FP32 csomag, registry és staging kapu még nem igazolt. A korábbi lokális lexikális confirmed_change visszaesés és a hiányos/unknown helyi találat védelme megmarad; nem ígérünk 7/7 aktív Hybrid útvonalat vagy garantált gyorsulást.
+
+
+### 2026-12-13 — alpha.4 natív csomag PASS
+
+[CI 49116249118](https://github.com/hollosipeti/nabu-recall/actions/runs/49116249118), runtime 7259e0aea1eee95021ccde078ac3f7a99c2b5b74: mindkét natív glibc FP32 APP, offline legacy/shadow/hybrid boot, indexelés, 368 szintetikus dokumentumon K40 és K80 300/300 bizonyítékjelölt-lefedettség, exact native reload PASS. AMD64 image ID sha256:97c5467f2b450b85655ecc42d142a105501938231854037a9e29d818acdea87d, aarch64 sha256:30badfc42e388e028f20998504c919446c5251f7b08f217f0bfb0489c27f7aed. Ez a jelöltlefedettség nem végső válaszpontosság; nagy korpuszos scale gate továbbra is nyitott. Explicit publication request 76d2c6f062a07bc491e5c04a011f79e1c081ca94, GHCR [49118006633](https://github.com/hollosipeti/nabu-recall/actions/runs/49118006633). A staging ág csak a publikálás/anonymous pull igazolása után aktiválható. Main változatlan.
