@@ -28,3 +28,45 @@ class DashboardStorageTests(unittest.TestCase):
             self.assertNotIn("a <test>",audit)
             self.assertEqual(stats["turns"],store.statistics()["turns"])
             store.db.close()
+
+    def test_performance_compact_preserves_all_metrics(self):
+        from dashboard import render_performance
+        from performance import Performance, STAGES, ROUTES
+        from html.parser import HTMLParser
+        class DetailsParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.details = []
+            def handle_starttag(self, tag, attrs):
+                if tag == "details":
+                    self.details.append(dict(attrs))
+        metrics = Performance()
+        for key in STAGES:
+            metrics.record(key, 1234.0, "error" if key == "api_recall" else "returned")
+        for key in ROUTES:
+            metrics.route(key)
+        before = metrics.snapshot()
+        usage = {"recall": {"calls": 1, "input": 123, "output": 45, "unreported": 0}}
+        page = render_performance({"performance": metrics, "token_usage": usage})
+        parser = DetailsParser()
+        parser.feed(page)
+        self.assertEqual(len(parser.details), 4)
+        self.assertTrue(all("open" not in attrs for attrs in parser.details))
+        for label in STAGES.values():
+            self.assertEqual(page.count(label), 1)
+        for label in ROUTES.values():
+            self.assertIn(label, page)
+        self.assertIn("<strong>168</strong>", page)
+        self.assertIn("28.6%", page)
+        self.assertIn("<td>123</td>", page)
+        self.assertIn("<td>45</td>", page)
+        self.assertIn("<td>1.234</td>", page)
+        self.assertEqual(before, metrics.snapshot())
+
+    def test_performance_empty_data_is_not_zero_latency(self):
+        from dashboard import render_performance
+        page = render_performance({})
+        self.assertIn("<strong>—</strong>", page)
+        self.assertIn("Még nincs jelentett API-válasz.", page)
+        self.assertNotIn("0.000", page)
+        self.assertIn("Memória-AI kihagyása: <strong>—</strong> (0/0 APP recall útvonal)", page)
