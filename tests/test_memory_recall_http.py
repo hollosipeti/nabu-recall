@@ -272,5 +272,65 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(current_ownership_question(query))
 
 
+    async def test_explicit_unknown_current_attribute_preserves_journal_and_call_count(self):
+        from unittest.mock import AsyncMock
+        server.store.apply([
+            {"action":"add", "fact":"A kék műszerdoboz a garázsban van."},
+            {"action":"add", "fact":"A próbalámpa elemei a kamrában vannak."},
+        ])
+        server.store.add_turn("Milyen színű a próbalámpa?", "Kék.")
+        server.ai.search_terms = AsyncMock(return_value=["próbalámpa", "műszerdoboz"])
+        server.ai.recall = AsyncMock(return_value={
+            "memory_ids":[], "turn_ids":[], "unknown_current_fact":True})
+        response = await self.client.post("/bridge/recall",
+            json={"query":"Milyen színű a próbalámpa?"},
+            headers={"X-Recall-Token":"test-bridge-token"})
+        self.assertEqual(response.status, 200)
+        context = (await response.json())["context"]
+        self.assertIn("NO SUPPORTED CURRENT MEMORY ANSWER", context)
+        self.assertNotIn("kék", context.casefold())
+        self.assertEqual(len(server.store.recent_turns()), 1)
+        self.assertEqual(len(server.store.memory_list()), 2)
+        server.ai.search_terms.assert_awaited_once()
+        server.ai.recall.assert_awaited_once()
+
+    async def test_unknown_does_not_override_selected_evidence_or_history(self):
+        from unittest.mock import AsyncMock
+        server.store.apply([{"action":"add", "fact":"A próbalámpa zöld."}])
+        turn = server.store.add_turn("A próbalámpa zöld.", "Értem.")
+        mid = server.store.memory_list()[0]["id"]
+        server.ai.search_terms = AsyncMock(return_value=["próbalámpa"])
+        for query, selection in (
+            ("Milyen színű a próbalámpa?", {"memory_ids":[mid], "turn_ids":[], "unknown_current_fact":True}),
+            ("Mit mondtam korábban a próbalámpáról?", {"memory_ids":[], "turn_ids":[turn], "unknown_current_fact":True}),
+            ("Milyen színű a próbalámpa?", {"memory_ids":[], "turn_ids":[], "unknown_current_fact":"true"}),
+            ("Mit mondtam korábban a próbalámpáról?", {"memory_ids":[], "turn_ids":[], "unknown_current_fact":True}),
+        ):
+            with self.subTest(query=query, selection=selection):
+                server.ai.recall = AsyncMock(return_value=selection)
+                response = await self.client.post("/bridge/recall", json={"query":query},
+                    headers={"X-Recall-Token":"test-bridge-token"})
+                self.assertEqual(response.status, 200)
+                context = (await response.json())["context"]
+                self.assertNotIn("NO SUPPORTED CURRENT MEMORY ANSWER", context)
+                if selection["memory_ids"] or selection["turn_ids"]:
+                    self.assertIn("zöld", context)
+
+    async def test_unknown_preserves_confirmed_deletion_evidence(self):
+        from unittest.mock import AsyncMock
+        server.store.add_turn("A próbalámpa kék.", "Értem.")
+        server.store.add_turn("Töröld a próbalámpa emlékét!", "A kért tartós emléket töröltem.")
+        server.ai.search_terms = AsyncMock(return_value=["próbalámpa"])
+        server.ai.recall = AsyncMock(return_value={
+            "memory_ids":[], "turn_ids":[], "unknown_current_fact":True})
+        response = await self.client.post("/bridge/recall",
+            json={"query":"Milyen színű a próbalámpa?"},
+            headers={"X-Recall-Token":"test-bridge-token"})
+        context = (await response.json())["context"]
+        self.assertIn("NO SUPPORTED CURRENT MEMORY ANSWER", context)
+        self.assertIn("CONFIRMED HISTORICAL MEMORY CHANGES", context)
+        self.assertNotIn("A próbalámpa kék.", context)
+
+
 if __name__ == "__main__":
     unittest.main()
