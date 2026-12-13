@@ -52,3 +52,8 @@ ha core restart
 4. Ha bármelyik éles adat vagy beállítás megváltozott, állj meg, és az ellenőrzött mentésből állítsd vissza a megfelelő komponenst. A teszt proaktív feladatokat hagyd elkülönítve, ne töröld automatikusan.
 
 A frissítés és a rollback tényleges sikerét csak a HA rendszeren lehet igazolni. Nincs garantált párhuzamos 3.4/4.0 integráció ugyanazon Core alatt.
+
+
+## 4.1.0-alpha.5 — Performance & Diagnostics (Hybrid nélkül)
+
+Az új jelölt a stabil 4.0.8 kódjára épül, az előző 4.1.0-alpha.4 nem kerül bele. A tesztcsatorna publikálása csak sikeres jelölt- és staging CI után. Az előző teszt image GHCR-ből származott; az alpha.5 a normál HAOS Dockerfile helyi buildjét használja, FP32/ONNX és recall_search_mode opció nélkül. Az automatikus frissítést tiltsd le, előtte a teszt APP DB+kulcs+options mentése szükséges. A meglévő teszt APP-ot frissítsd; a konfigurációban az eltávolított recall_search_mode mező nem használható, ha a Supervisor emiatt hibát jelez, mentés után az elavult mezőt távolítsd el. A korábbi tesztadatbázis esetleges kísérleti cache tábláit és triggereit az alpha.5 nem törli; ne módosítsd kézzel a DB-t. A 4.0.8-alapú teljesítmény összevetését azonos korpuszon, modellbeállításon, cache állapoton kell végezni. A stabil APP marad 4.0.8; a közös HA integráció cseréje ideiglenesen érinti a Core-t. Az APP Teljesítmény menüpontja process-local, újraindításkor nullázódik, APP időket mutat, nem teljes Assist/STT/TTS időt. A kiadási jelölt CI 49124822615: 745/745 PASS; a Supervisor átállás és élő mérés még nincs igazolva.
