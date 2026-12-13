@@ -14,18 +14,18 @@ import search_effort_probe as probe
 
 BUDGETS = (4, 8, 16, 32)
 SIZES = (180, 1000)
-NOW = 1797177600  # overwritten in run to satisfy the original retention clock
 
 
 def fixture(name, query, terms, memories, journal, required=None, forbidden=()):
+    gold = set(required if required is not None else
+               [f"m:{i}" for i in range(1,len(memories)+1)] +
+               [f"j:{i}" for i in range(1,len(journal)+1)])
     return {
         "id":name, "query":query, "terms":terms,
         "memories":tuple(memories),
         "turns":tuple((x,"Rendben.") for x in journal),
         "active_history":(),
-        "gold":set(required if required is not None else
-                   [f"m:{i}" for i in range(1,len(memories)+1)] +
-                   [f"j:{i}" for i in range(1,len(journal)+1)]),
+        "gold":gold, "groups":tuple((x,) for x in sorted(gold)),
         "forbidden":set(forbidden),
     }
 
