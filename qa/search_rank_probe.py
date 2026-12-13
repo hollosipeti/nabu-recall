@@ -129,6 +129,7 @@ def ranked(rows, terms, text_fn, limit, recent=0, adaptive=False):
     all scores within half the best score, within existing safety limits.
     Score is a lexical heuristic; not semantic confidence.
     """
+    terms=list(dict.fromkeys(probe._search_fold(t) for t in terms if isinstance(t,str) and t))
     texts=[probe._search_fold(text_fn(r)) for r in rows]
     matches=[[i for i,t in enumerate(texts) if term and term in t] for term in terms]
     scores=[0.0]*len(rows)
