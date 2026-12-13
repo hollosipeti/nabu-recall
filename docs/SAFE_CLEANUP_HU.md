@@ -1,8 +1,8 @@
 # Nabu Recall — biztonsági mentés és naplókarbantartás
 
-**Állapot:** a 2.0.x alkalmazáshoz tartozó biztonsági mentési és jóváhagyott karbantartási útmutató, beleértve a 2.0.1-es forgómemória-törlést. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A főverzió előtti állapot a `stable-2026-11-24-before-v2` ágon visszakereshető.
+**Állapot:** a 3.4.0 kiadáshoz aktualizált biztonsági mentési és jóváhagyott karbantartási útmutató. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges.
 
-## 2.0.1 – Forgó memória kézzel kijelölt, VÉGLEGES törlése
+## Forgó memória kézzel kijelölt, VÉGLEGES törlése
 
 A Web UI **Memóriakezelés → Forgó memória – végleges törlés** oldalán külön művelet jelent meg. Ez eltér az alább dokumentált, visszaállítható hiányosnapló-archiválástól: **a kijelölt beszélgetéseket ténylegesen törli a titkosított adatbázisból, nem archiválja, és nem ad hozzá visszavonási lehetőséget**.
 
@@ -10,10 +10,18 @@ Kereshetsz, dátum szerint szűrhetsz, 40 soros oldalakon pipálhatsz, majd telj
 
 Törlés előtt készíts ellenőrzött, konzisztens HA-mentést. A biztonsági mentésekben megmaradhat a korábbi szöveg, ezek életciklusát a Nabu Recall nem kezeli. A törlés SQLite `secure_delete` és WAL-truncate műveletet használ, de **a teljes fájlrendszeres adattörlés garanciáját ez önmagában nem jelenti**. Visszaállítás csak külső, a törlés előtti adatmentésből lehetséges.
 
-## Miért kell külön mentés?
+## Adattárolás és biztonsági mentés
 
-A `/data/recall.sqlite3` SQLCipherrel titkosított adatbázis. A hozzá tartozó
-`/data/recall.key` fájl nélkül a másolat nem olvasható. Az aktív SQLite WAL
+A `/data/recall.sqlite3` SQLCipher AES-256 titkosított adatbázis. A hozzá tartozó
+`/data/recall.key` fájl nélkül a másolat nem olvasható.
+
+Az útvonalak a Nabu Recall APP Docker-konténerén belül értendők: a `/data` az adott APP Supervisor által kezelt, perzisztens adattárolója, nem a HA `/config` könyvtára és nem másik APP `/data` könyvtára. A szokásos File Editor, Studio Code Server és Samba-megosztások nem biztosítanak közvetlen hozzáférést ehhez a privát tárolóhoz. Az éles és a fejlesztői APP külön adatbázist és kulcsot használ. Normál APP-frissítéskor és újraindításkor az adatok megmaradnak; eltávolításkor elveszhetnek.
+
+A fájlokat a felhasználónak nem kell kézzel megkeresnie vagy kimásolnia: a támogatott HA APP-mentést használja. Haladó diagnosztikánál HAOS gazdarendszeren az APP adatai jellemzően a `/mnt/data/supervisor/addons/data/<app-azonosító>/` könyvtárban találhatók; ez belső, telepítésfüggő útvonal, nem támogatott felhasználói hozzáférési felület. A normál Terminal & SSH APP nem azonos a gazdarendszer shelljével. Ne módosítsd közvetlenül ezeket a fájlokat.
+
+A kulcs nem a dashboard jelszava vagy a bridge token. Ha a mentésben az adatbázis és a kulcs együtt hozzáférhető, az SQLCipher önmagában nem védi a mentést. Használj védett HA-mentést és biztonságos tárolási helyet; a mentés az APP egyéb érzékeny beállításait is tartalmazhatja.
+
+ Az aktív SQLite WAL
 (`recall.sqlite3-wal`, `recall.sqlite3-shm`) miatt **élő fájlrendszerből a
 `recall.sqlite3` egyszerű kimásolása nem konzisztens biztonsági mentés**.
 
@@ -28,9 +36,7 @@ ilyen hivatkozásokat, miközben maga az emlék megmarad.
    A felület és a mentési opciók HA-verziótól függően eltérhetnek.
 2. Ellenőrizd, hogy a mentés elkészült és a fájl elérhető. Ha lehet, őrizd
    meg egy második, helyben biztonságosan tárolt példányban is.
-3. Biztosítsd, hogy a mentésben a titkosított `recall.sqlite3` **és**
-   a `recall.key` is benne van; a konzisztenciát a támogatott
-   HA alkalmazásmentés kezelje. Ne hagyatkozz kizárólag a fájlméretre.
+3. Ellenőrizd, hogy a megfelelő Nabu Recall APP és annak adatai szerepelnek a mentésben. A mentésnek a titkosított adatbázist és a hozzá tartozó kulcsot is tartalmaznia kell. A konzisztenciát a támogatott HA alkalmazásmentés biztosítására kell bízni; a sikeres próba-visszaállítás igazolja a használhatóságot. Nem szükséges a kulcsot kézzel exportálni vagy megnyitni. Ne hagyatkozz kizárólag a fájlméretre.
 4. Egy elkülönített Home Assistant tesztkörnyezetben végezz visszaállítási
    próbát. Ellenőrizd a napló és az emlékek darabszámát, néhány
    naplóbejegyzést, a titkosított adatbázis olvashatóságát.
@@ -48,7 +54,7 @@ beszélgetésrészleteket nyilvános GitHub-repóba vagy hibajegybe.
 
 - Előbb állítsd le a hibás folyamatot; ne futtass további naplótisztítást.
 - A Home Assistant támogatott biztonsági mentés-visszaállító felületén
-  állítsd vissza a korábban ellenőrzött Nabu Recall alkalmazásadatokat.
+  válaszd ki a megfelelő Nabu Recall APP-ot és állítsd vissza a korábban ellenőrzött alkalmazásadatokat. Az éles és teszt APP mentéseit ne keverd össze.
 - Az adatbázis **és a hozzá tartozó eredeti kulcs** ugyanabból a
   mentési pillanatképből származzon.
 - Ellenőrizd a memóriák és a napló sorainak darabszámát.
