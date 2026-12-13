@@ -190,3 +190,8 @@ P-01: meglévő APP NR_PERF mérési pontok és NR_USAGE számlálók felhaszná
 ### Alpha.6 — P-02 kompakt diagnosztikai megjelenítés
 
 R26 felhasználói visszajelzés: hosszú oldal. Négy összegző érték, fő időadatok táblázata, négy natív zárt details (további mérések és zárolások, útvonalak, tokenbontás, tudnivalók). A teljes 12 stage, 7 route, input/output/unreported, hibák és mintaszám megmarad. A számlálók értelmezése változatlan; hívások a mért API-műveletek, hibákkal együtt; tokenek jelentettek. Mobilon kétoszlopos összegzés, táblázatonként vízszintes görgetés, nincs JS, polling vagy új API. A performance.py és AI/recall futási logika nem változik; csak UI, verzió és tesztek. A tényleges mobil/desktop megjelenés és élő teljesítménykapu nyitott. Main 4.0.8 érintetlen.
+
+
+### Alpha.7 — P-03 teljes diagnosztikai TXT export
+
+Tulajdonosi észrevétel: a zárt részletekből ne kelljen külön másolni. Az alpha.6 kompakt jelölt 6a2fb253fd319d2240af15e87c24fcb0d0d9f24c, CI 49127889192 747/747 és mindkét HAOS build/import PASS; első futás 49127783525 egy HTML-emphasis tesztelvárás miatt FAIL, runtime változatlan. Az alpha.6 nem került tesztcsatornára; alpha.7 egy kattintásra teljes UTF-8 text/plain attachment, azonos ingress/jelszó/session/no-store védelemmel, nincs új route vagy háttértevékenység. Minden 12 stage, 7 route, API tokenbontás és összegzés, UTC exportidő, verzió, mértékegység; nincs nyers transcript, emlék, ID vagy titok. A kompakt UI és export élő ellenőrzése még nyitott. Main változatlan.

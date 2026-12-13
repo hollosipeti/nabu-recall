@@ -1,3 +1,8 @@
+## 4.1.0-alpha.7 — Egykattintásos teljesítményjelentés
+
+- Az alpha.6 még nem publikált kompakt felületére jelszóval védett, csak olvasó teljes UTF-8 TXT export. Minden mérési kategória, útvonal, tokenbontás, mintaszám és hibaszám, UTC időpont és verzió egy fájlban. Nem szükséges lenyitni a részleteket.
+- Kizárólag numerikus diagnosztikai adatok, nincs beszélgetéstartalom, emlék, személyazonosító vagy hitelesítési adat. Nincs új háttérfeladat, AI-hívás, DB-írás, JavaScript. Export csak felhasználói kattintásra.
+
 ## 4.1.0-alpha.6 — Kompakt teljesítményoldal
 
 - Négy összegző érték, fő műveletek egy táblázatban; a további idők, zárolások, útvonalak, tokenbontás és mérési tudnivalók natív, alapértelmezetten zárt részletekben.

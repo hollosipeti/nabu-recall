@@ -150,6 +150,6 @@ exit 1
 
 
     def test_diagnostics_development_branch_requires_explicit_test(self):
-        self.fixture("dev-4.1.0-diagnostics","4.1.0-alpha.6")
+        self.fixture("dev-4.1.0-diagnostics","4.1.0-alpha.7")
         self.assertNotEqual(self.run_install("dev-4.1.0-diagnostics").returncode,0)
         self.unchanged()

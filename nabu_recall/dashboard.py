@@ -60,6 +60,7 @@ button{background:#59d9db;color:#10202b;padding:10px 18px;border:0;
  border-radius:8px;font-weight:bold;cursor:pointer}
 form{max-width:380px} form.approvals{max-width:none} .warn{color:#ffb2a8}
 
+.performance .perf-export{display:inline-block;padding:8px 12px;border:1px solid #59d9db;border-radius:8px;text-decoration:none;font-weight:600}
 .performance .perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .performance .metric{padding:10px;min-width:0}
 .performance .metric strong{font-size:clamp(18px,2.7vw,25px);font-variant-numeric:tabular-nums}
@@ -106,6 +107,48 @@ def login_page(version, configured=True, failed=False):
                    "<button type='submit'>Belépés</button></form></article>" % message)
     return _page(content, version)
 
+def performance_report(state):
+    """Read-only UTF-8 snapshot; never include transcript, identity or credentials."""
+    source = state.get("performance")
+    snapshot = source.snapshot() if source is not None else {"stages": {}, "routes": {}}
+    stages, routes = snapshot["stages"], snapshot["routes"]
+    usage = state.get("token_usage", {})
+    lines = [
+        "Nabu Recall – teljes APP teljesítményjelentés",
+        "Verzió: " + str(state.get("version", "ismeretlen")),
+        "Export UTC: " + datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        f"Indítás óta; idők ms-ban, műveletenként az utolsó {SAMPLE_LIMIT} mintából.",
+        "Nincs HA upstream, STT/TTS vagy teljes Assist idő; átfedő idők nem összegezhetők.",
+        "Újraindításkor nullázódik. Üres kontextus nem bizonyít felesleges keresést.",
+        "Hiba: a mérőből kiszökő kivétel; kezelt recall hibák az útvonalaknál.",
+        "",
+        "stage\tcount\terrors\tsamples\tmean_ms\tmedian_ms\tp95_ms\tmax_ms",
+    ]
+    def fmt(value):
+        return "—" if value is None else "%.3f" % value
+    for stage in STAGES:
+        row = stages.get(stage, {})
+        lines.append("\t".join([stage, *(str(row.get(k, 0)) for k in ("count", "errors", "samples")),
+                               *(fmt(row.get(k)) for k in ("mean", "median", "p95", "max"))]))
+    total_routes = sum(routes.get(key, 0) for key in ROUTES)
+    skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
+    ratio = f"{100 * skipped / total_routes:.1f}%" if total_routes else "—"
+    lines += ["", f"Memória-AI kihagyása: {ratio} ({skipped}/{total_routes})", "route\tcount"]
+    for key in ROUTES:
+        lines.append(f"{key}\t{routes.get(key, 0)}")
+    lines += ["", "APP tokenek: provider által jelentett, HA upstream és sikertelen HTTP nélkül.",
+              "operation\tresponses\tinput\toutput\tunreported"]
+    operations = [stage[4:] for stage in STAGES if stage.startswith("api_")]
+    for op in operations:
+        row = usage.get(op, {})
+        lines.append("\t".join([op, *(str(row.get(k, 0)) for k in ("calls", "input", "output", "unreported"))]))
+    attempts = sum(stages.get("api_" + op, {}).get("count", 0) for op in operations)
+    errors = sum(stages.get("api_" + op, {}).get("errors", 0) for op in operations)
+    tokens = sum(usage.get(op, {}).get("input", 0) + usage.get(op, {}).get("output", 0) for op in operations)
+    lines += ["", f"APP AI-hívások: {attempts}", f"AI-hibák: {errors}", f"Jelentett tokenek: {tokens}"]
+    return "\n".join(lines) + "\n"
+
+
 def render_performance(state):
     source = state.get("performance")
     snapshot = source.snapshot() if source is not None else {"stages": {}, "routes": {}}
@@ -143,7 +186,9 @@ def render_performance(state):
     route_count = sum(routes.values())
     skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
     skip_label = f"{100 * skipped / route_count:.1f}%" if route_count else "—"
-    body = '<section class="performance"><h2>Teljesítmény – APP</h2><div class="perf-summary">'
+    body = ('<section class="performance"><h2>Teljesítmény – APP</h2>'
+            '<p><a class="perf-export" href="./?tab=performance&amp;format=txt" download="nabu_recall_performance.txt">Teljes jelentés letöltése (.txt)</a></p>'
+            '<div class="perf-summary">')
     for value, label in ((fmt(recall.get("mean")) + " s" if recall.get("mean") is not None else "—",
                           "Recall átlag"),
                          (number(api_attempts), "APP AI-hívások"),
@@ -336,6 +381,10 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
                 text=login_page(state.get("version"), bool(password)),
                 content_type="text/html"))
         tab = request.query.get("tab", "")
+        if tab == "performance" and request.query.get("format") == "txt":
+            return headers(web.Response(
+                text=performance_report(state), content_type="text/plain", charset="utf-8",
+                headers={"Content-Disposition": 'attachment; filename="nabu_recall_performance.txt"'}))
         return headers(web.Response(
             text=render(store, state, tab), content_type="text/html"))
 

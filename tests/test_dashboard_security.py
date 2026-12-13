@@ -106,3 +106,43 @@ class DashboardAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("confidential memory",page)
         self.assertEqual(self.store.statistics()["turns"],1)
         self.assertEqual(self.store.statistics()["memories"],1)
+
+
+    async def test_performance_export_is_protected_complete_and_read_only(self):
+        from performance import Performance, STAGES, ROUTES
+        from dashboard import performance_report
+        metrics = Performance()
+        for stage in STAGES:
+            metrics.record(stage, 1234.5, "error" if stage == "api_recall" else "ok")
+        for route in ROUTES:
+            metrics.route(route)
+        self.state["performance"] = metrics
+        self.state["token_usage"] = {"recall":{"calls":1,"input":123,"output":45,"unreported":0}}
+        before = metrics.snapshot()
+        db_before = self.store.statistics()
+        client = await self.client_for("long test password 123")
+        url = "/?tab=performance&format=txt"
+        blocked = await client.get(url)
+        self.assertNotIn("stage\tcount", await blocked.text())
+        self.assertNotIn("Content-Disposition", blocked.headers)
+        ok = await client.post("/login", data={"password":"long test password 123"}, allow_redirects=False)
+        response = await client.get(url, headers={"Cookie":"recall_ui="+ok.cookies["recall_ui"].value})
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.content_type, "text/plain")
+        self.assertEqual(response.charset, "utf-8")
+        self.assertIn("nabu_recall_performance.txt", response.headers["Content-Disposition"])
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        body = await response.text()
+        for stage in STAGES:
+            self.assertIn(stage+"\t1\t", body)
+        for route in ROUTES:
+            self.assertIn(route+"\t1", body)
+        self.assertIn("recall\t1\t123\t45\t0", body)
+        self.assertIn("Jelentett tokenek: 168", body)
+        self.assertIn("Memória-AI kihagyása: 28.6% (2/7)", body)
+        self.assertNotIn("private transcript", body)
+        self.assertNotIn("confidential memory", body)
+        self.assertNotIn("long test password", body)
+        self.assertEqual(before, metrics.snapshot())
+        self.assertEqual(db_before, self.store.statistics())
+        self.assertIn("—", performance_report({}))
