@@ -47,7 +47,8 @@ class SharedSessionTests(unittest.IsolatedAsyncioTestCase):
         stages = telemetry.snapshot()["stages"]
         self.assertEqual(stages["api_search_terms"]["count"],1)
         self.assertEqual(stages["api_recall"]["errors"],1)
-        self.assertEqual(stages["api_maintenance"]["count"],1)
+        self.assertEqual(stages["api_recall"]["count"],2)
+        self.assertEqual(stages["api_maintenance"]["count"],0)
         self.assertEqual(timeouts,[7,9,16])
         self.assertTrue(all(t is self.transports[0] for t in self.transports))
         self.assertTrue(all(r[1]=="Bearer synthetic-key" and r[2] is None for r in self.requests))
