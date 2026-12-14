@@ -487,7 +487,7 @@ class RecallAgent(ConversationEntity):
             turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
             original = (draft["original"] + "\nQuestion: " + draft["question"]
                         + "\nUser clarification: " + user_input.text) if draft else user_input.text
-            turn["travel_requested"] = travel_request(original)
+            turn["travel_requested"] = operation == "create" and travel_request(original)
             turn["request_text"] = original
             # A resolved relative deadline stays bound to its original request
             # across clarification turns; never shift it to the time of approval.
