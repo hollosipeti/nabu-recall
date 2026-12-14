@@ -77,11 +77,11 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("listed",self.turn)
         self.registry.create.assert_not_awaited()
 
-    async def test_live_ids_never_become_voice_mutation_candidates(self):
+    async def test_live_ids_never_become_voice_update_candidates(self):
         self.registry.list_tasks.return_value = self.reminder_rows()
         self.registry.delete = AsyncMock()
         self.registry.update = AsyncMock()
-        for op in ("delete","update"):
+        for op in ("update",):
             self.turn["operation"] = op
             result = await self.call({"operation":"list"})
             self.assertFalse(result.error)
@@ -94,7 +94,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         from importlib import import_module
         routing = import_module(NAME + ".proactive_intent")
         for text in ("Milyen aktív emlékeztetőim vannak?", "Milyen emlékeztetőim vannak?",
-                     "Mutasd meg az összes emlékeztetőt!", "Sorold fel a lezárt emlékeztetőket!",
+                     "Mutasd meg az összes emlékeztetőt!", "Mutasd meg az összes emlékeztetőmet!", "Sorold fel a lezárt emlékeztetőket!",
                      "Listázd az aktív emlékeztetőimet!", "Van még emlékeztetőm?",
                      "Mik az aktív emlékeztetőink?", "Melyek a függőben lévő emlékeztetők?",
                      "Hány aktív emlékeztetőm van?", "Az emlékeztetők előzményei"):
@@ -391,7 +391,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
                                device_id=None, satellite_id=None, conversation_id="chat", language="hu")
         first = await env["_process_reminder"](agent, user, "upstream", "create", key=key)
         self.assertTrue(first[1])
-        self.assertIn("Kit emlékeztessek?", first[0])
+        self.assertIn("legyen a címzett?", first[0])
         self.assertEqual(chat._nabu_reminder_pending, ("test", key))
         self.registry.create.assert_not_awaited()
         draft = agent._reminder_drafts.take(key)
@@ -932,3 +932,16 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         result = await self.call(dict(self.args, briefing_calendar="calendar.other", briefing_day="tomorrow"))
         self.assertFalse(result.error, result.data)
         self.assertEqual(self.turn["proposal"]["trigger"]["briefing"]["calendar"]["entity_id"], "calendar.other")
+
+    async def test_live_delete_prepares_only(self):
+        self.registry.list_tasks.return_value = self.reminder_rows()
+        self.registry.delete = AsyncMock()
+        self.turn["operation"] = "delete"
+        self.assertFalse((await self.call({"operation": "list"})).error)
+        self.assertIn("live", self.turn["listed"])
+        self.assertNotIn("sent", self.turn["listed"])
+        result = await self.call({"operation": "delete", "task_id": "live"})
+        self.assertFalse(result.error, result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        self.assertEqual(self.turn["proposal"]["operation"], "cancel")
+        self.registry.delete.assert_not_awaited()
