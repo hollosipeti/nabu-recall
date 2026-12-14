@@ -966,3 +966,63 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(proposal["message"], "Aktuális tájékoztatás.")
         self.assertEqual(proposal["trigger"]["briefing"]["sensor_label"], "A garázs hőmérséklete")
         self.assertEqual(proposal["trigger"]["briefing"]["sensor"], "sensor.test")
+
+    async def test_hu_incomplete_create_asks_only_missing_schedule(self):
+        for text in ("Emlékeztesd Apát a bevásárlásra!", "Figyelmeztesd Apát, hogy hívja fel a szerelőt!"):
+            with self.subTest(text=text):
+                self.turn.update(request_text=text)
+                self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+                result=await self.call({"operation":"create","recipient":"Apa","message":"Hívd fel a szerelőt!"})
+                self.assertFalse(result.error, result.data)
+                self.assertEqual(self.turn["missing"],"trigger")
+                self.assertEqual(self.turn["resolved_recipient"],"person.test")
+                self.assertFalse(result.data["saved"])
+                self.assertNotIn("proposal",self.turn)
+                self.turn.clear()
+                self.turn.update(entry_id="test",operation="create",active=True)
+        self.registry.create.assert_not_awaited()
+
+    async def test_hu_missing_message_retains_valid_time_and_recipient(self):
+        self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+        self.turn["request_text"]="Emlékeztesd Apát holnap reggel nyolckor!"
+        result=await self.call({"operation":"create","recipient":"Apa","at":self.args["at"]})
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.turn["missing"],"message")
+        self.assertEqual(self.turn["resolved_recipient"],"person.test")
+        self.assertEqual(self.turn["retained_trigger"],{"type":"time","at":self.args["at"]})
+        self.assertFalse(result.data["saved"])
+        self.assertNotIn("proposal",self.turn)
+        self.registry.create.assert_not_awaited()
+
+    async def test_hu_explicit_clarification_retains_known_recipient(self):
+        self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+        self.turn["request_text"]="Emlékeztesd Apát a bevásárlásra!"
+        result=await self.call({"operation":"clarify","missing":"time","recipient":"Apa"})
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.turn["resolved_recipient"],"person.test")
+        self.assertEqual(self.turn["missing"],"time")
+        self.registry.create.assert_not_awaited()
+
+    async def test_hu_malformed_model_time_never_writes_or_claims_success(self):
+        self.live_briefing_fixture()
+        for value in ("2099-02-30T10:00:00+00:00","2099-01-01T25:00:00+00:00",
+                      "2099-01-01T10:99:00+00:00","2099-01-01T10:00:00","2000-01-01T10:00:00+00:00"):
+            with self.subTest(value=value):
+                self.turn["request_text"]="Emlékeztesd Apát a bevásárlásra!"
+                result=await self.call(dict(self.args,at=value))
+                self.assertTrue(result.error or result.data.get("question"),result.data)
+                self.assertNotIn("proposal",self.turn)
+                self.assertNotIn("verified",self.turn)
+                self.turn.pop("question",None)
+        self.registry.create.assert_not_awaited()
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_hu_wrong_explicit_recipient_cannot_override_resolved_clarification(self):
+        self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+        self.entry.options["proactive_recipients"]["person.other"]=""
+        self.hass.states["person.other"]=SimpleNamespace(attributes={"friendly_name":"Anya"})
+        self.turn.update(request_text="Apát, ne Anyát!",resolved_recipient="person.test")
+        result=await self.call(dict(self.args,recipient="Anya"))
+        self.assertTrue(result.error)
+        self.assertNotIn("proposal",self.turn)
+        self.registry.create.assert_not_awaited()
