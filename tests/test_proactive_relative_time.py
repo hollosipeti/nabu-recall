@@ -78,3 +78,29 @@ class RelativeTimeTests(unittest.TestCase):
         saved=cache.take(key)
         self.assertEqual(saved["relative_time"]["value"],(self.now+timedelta(minutes=5)).isoformat())
         self.assertIsNotNone(saved["relative_time"])
+
+    def test_relative_time_independent_word_order_and_notification_verb(self):
+        for phrase in (
+            "Szólj apának 5 perc múlva, hogy kezdjen el dolgozni.",
+            "Öt perc múlva szólj Apának, hogy kezdjen el dolgozni!",
+            "Figyelmeztesd Apát öt perc múlva, hogy kezdjen dolgozni!",
+            "Tudnál szólni Apának öt perc múlva, hogy kezdje el a munkát?",
+            "Öt perc múlva emlékeztesd Apát, hogy hívja fel a szerelőt!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(resolve(phrase, self.now),
+                                 {"field":"at","value":(self.now+timedelta(minutes=5)).isoformat(),
+                                  "recipient_text":"apának" if "szólj" in phrase.casefold() or "szólni" in phrase.casefold() else "apát"})
+
+    def test_no_partial_number_parsing(self):
+        for phrase in (
+            "Szólj Apának -5 perc múlva, hogy induljon!",
+            "Szólj Apának mínusz öt perc múlva, hogy induljon!",
+            "Szólj Apának 1,5 perc múlva, hogy induljon!",
+            "Szólj Apának 1.5 perc múlva, hogy induljon!",
+            "Emlékeztesd Apát 0 perc múlva!",
+            "Öt perc múlva szólj Apának, hogy húsz perc múlva induljon!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(resolve(phrase, self.now))
+

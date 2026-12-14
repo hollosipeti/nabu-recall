@@ -83,6 +83,32 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
             satellite_id=None, conversation_id="chat", agent_id="conversation.recall",
             language="hu"))
 
+
+    async def test_h11_actual_wrapper_routes_before_normal_scheduler(self):
+        self.cache.clear()
+        self.chat._nabu_reminder_pending = None
+        for phrase in (
+            "Szólj apának 5 perc múlva, hogy kezdjen el dolgozni.",
+            "Öt perc múlva szólj Apának, hogy kezdjen el dolgozni!",
+            "Tudnád emlékeztetni Apát holnap a találkozóra?",
+            "Mondd meg öt perc múlva, mennyi a garázs hőmérséklete!",
+            "Emlékeztetnél?",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(await self.turn(phrase), "isolated")
+                self.assertEqual(self.agent._process_reminder.call_args.args[2], "create")
+                self.assertNotIn("draft", self.agent._process_reminder.call_args.kwargs)
+        self.agenda.assert_not_awaited()
+        self.agent._confirm_reminder.assert_not_awaited()
+
+    async def test_h11_new_request_replaces_draft_without_old_confirmation(self):
+        self.cache.put_confirmation(self.key, {"message":"Korábbi feladat"})
+        self.assertEqual(await self.turn("Öt perc múlva szólj Apának a munkáról!"), "isolated")
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.assertNotIn("draft", self.agent._process_reminder.call_args.kwargs)
+        self.assertIsNone(self.cache.take(self.key))
+        self.agenda.assert_not_awaited()
+
     async def test_unrecognized_name_stays_in_draft(self):
         self.assertEqual(await self.turn("Unknown"), "direct")
         self.agent._process_reminder.assert_not_awaited()
