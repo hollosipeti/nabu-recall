@@ -3,24 +3,14 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-> **4.0.7 — lényegre törő utazási visszaigazolás és korszerű APP build.** Nem tartható határidő esetén a figyelmeztetés kerül előre. Alapértelmezett tartalékok és kézbesítési mód nem hangzanak el feleslegesen; explicit eltérések és a jóváhagyás megmaradnak. Többarchitektúrás HA-alapimage, elavult build.yaml nélkül.
-
-> **4.0.6 — relatív időpontok és tömörebb utazási üzenetek.** Egyértelmű relatív időpontok helyi feloldása a kéréskor, ismert időre nem kérdezünk vissza. Rövidebb magyar Waze-javaslat, ismétlődő városnév nélkül; érkezési határidő, becslés, tartalékok és jóváhagyás megmaradnak.
-
-> **4.0.5 — dinamikus címzettpozíció és Waze-előbecslés.** Új utazási feladatnál a konfigurált címzett ellenőrzött HA-pozíciója az alapértelmezés, explicit fix indulási hely felülbírálással. A közeli utazás előtt egy Waze-becslés jelzi a nem tartható határidőt. Elírt, egybeírt emlékeztetőparancs nem válhat téves naptári írássá.
-
-> **4.0.4 — naptári helyszín és kapcsolt utazás.** Helyszín megadható a naptáresemény létrehozásakor, visszaellenőrzéssel. Naptár megnevezése nélkül létrehozáskor a konfigurált alapértelmezett naptárat használjuk; utazásnál az engedélyezett, Assist számára elérhető naptárakban pontos cím/nap alapján keresünk. Kétértelmű találatnál vagy hiányzó helyszínnél pontosítás; külön jóváhagyás változatlan.
-
-> **4.0.3 — rövidebb utazási kommunikáció.** Jóváhagyáskor egy feloldott célhelynév hangzik el, lehetőség szerint magyarul; kézbesítéskor az eredeti kért helynév szerepel. A Waze, koordináták, jóváhagyási kapu és kézbesítési szabályok változatlanok.
->
-> Új: idő- és állapotvezérelt emlékeztetők, Waze-alapú utazási feladatok, jelenlétfüggő telefonos/hangos kézbesítés, párbeszéd és halasztás, APP feladatkezelő, 14 napos előzmények és reszponzív Lovelace Agenda.
+> **4.1.0 — kettős memória, intelligens naptár, proaktív tájékoztatás és diagnosztika.** A korábbi funkciókon túl a jelzés pillanatában frissen lekért naptárprogramok és szenzorértékek, kombinált kézbesítés, megerősített visszavonás, kompakt teljesítménynézet és TXT-export. A kiadás tesztállapotát a [ROADMAP](ROADMAP.md) dokumentálja.
 
 | Komponens | Aktuális fő kiadás |
 | --- | --- |
-| Nabu Recall HAOS alkalmazás (APP) | **4.0.7** |
-| Nabu Recall HA-integráció | **4.0.7** |
+| Nabu Recall HAOS alkalmazás (APP) | **4.1.0** |
+| Nabu Recall HA-integráció | **4.1.0** |
 
-**Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
+**Magyar nyelvű, AI-alapú kettős memória, intelligens naptárkezelés és eseményvezérelt proaktív asszisztens a Home Assistant Assist rendszeréhez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
 **A példában OpenAI GPT-6 Luna és Google Calendar integrációkat használunk.**
 
@@ -41,6 +31,10 @@ flowchart TD
     B --> C{Kérés típusa}
     C -->|Explicit memóriaművelet| D[Memória mentése, módosítása, törlése]
     C -->|Egyértelmű napirendi kérdés| E[Közvetlen naptárlekérdezés]
+    C -->|Explicit emlékeztető| P[Proaktív feladatkezelés]
+    P --> Q[HA feladattároló és ütemező]
+    Q --> S[Telefon és feltételes hang]
+    P --> R
     C -->|Egyéb kérés| F[Memóriavisszakeresés]
 
     D <--> M[APP: 45 napos napló és tartós memória]
@@ -70,9 +64,9 @@ A Nabu Recall a kérés jellegétől függően választja ki a megfelelő feldol
 Két külön telepítendő része van:
 
 1. **Nabu Recall alkalmazás:** tárolja a beszélgetéseket és a tartós emlékeket, valamint megnyitja a Web UI kezelőfelületet.
-2. **Nabu Recall-integráció:** összekapcsolja a Nabu Recall memóriáját a már működő OpenAI Conversation beszélgetési ügynökkel.
+2. **Nabu Recall-integráció:** összekapcsolja a Nabu Recall memóriáját a már működő OpenAI Conversation beszélgetési ügynökkel. Itt fut a naptári végrehajtómotor és a HA eseményvezérelt feladatütemező is. Az ütemező nem az APP memóriaadatbázisában tárolja a feladatokat.
 
-Az alkalmazás és az integráció frissítése külön történik; a 4.0.7 kiadásban mindkettő verziója 4.0.7.
+Az alkalmazás és az integráció frissítése külön történik; a 4.1.0 kiadásban mindkettő verziója 4.1.0.
 
 ## 2. Amire szükség lesz
 
@@ -153,7 +147,9 @@ Másold be a Nabu Recall alkalmazás **Konfiguráció** lapján, a **3.1. pontba
 
 Válaszd ki az új események alapértelmezett naptárát. Az Assist számára engedélyezett további naptárak automatikusan lekérdezhetők; kifejezetten megnevezett írható naptárba is lehet eseményt létrehozni.
 
-### Ez után a naptárak kezeléséhez engedélyezned kell a naptárak módosítását:
+### E, Naptárak hozzáférése
+
+A Beállítások → Hangasszisztensek → Entitások közzététele (Expose) nézetben engedélyezd a használni kívánt naptárakat az Assist számára. Ellenőrizd az írási képességet is; a Google Calendar-specifikus kibővített módosításokat az integráció beállításaiban külön lehet engedélyezni. A normál alapértelmezett írási naptár és a proaktív naptárak listája két külön beállítás.
 
 ![default](Pics/enablecal1.png)
 ![default](Pics/enablecal2.png)
@@ -177,23 +173,74 @@ Válaszd ki az új események alapértelmezett naptárát. Az Assist számára e
 - Próbálj ki egy megszokott lámpavezérlési parancsot is.
 - Beszélj átgondoltan, érthetően.
 
-### 3.5 Proactive Intelligence (opcionális)
+### 3.5 Proactive Intelligence – részletes integrációs beállítás
 
-Az integráció konfigurációjában engedélyezd a proaktív működést; alapból kikapcsolt. Rendelj a címzettekhez ellenőrzött Person és Notify entitásokat, válaszd ki a hangasszisztenseket (elsődleges eszköz), a naptárakat és az időablakot. Először száraz próba; a tényleges kézbesítés csak külön engedélyezés után. Utazási emlékeztetőkhöz Waze Travel Time szükséges; a telefon mellé az otthoni elsődleges bemondás külön kapcsolható. Alapértelmezett hangablak 08:00–22:00; 10 perc készülődés, 15 perc érkezési tartalék, konfigurálható. A hangos párbeszédhez kompatibilis műhold szükséges. A hangos nyugtázás nem hitelesíti a személyt.
+A proaktív rendszer opcionális. A memória és a normál Assist-vezérlés nélküle is működik. A Home Assistantban nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** lehetőséget. A telepítéskor megadott upstream, URL és token a kapcsolat adatai; az alábbiak a külön beállítási (Options) oldalon találhatók.
 
-Az APP Proactive Intelligence felületén az aktív és lezárt feladatok külön nézetben kezelhetők; az előzmények alapból 14 napig maradnak meg a lezárástól. A tényleges szolgáltatáshívás eredménye nem igazolja az emberi átvételt. A tárolási korlát 500 feladat. A tároló HA-oldali, nem a titkosított memóriaadatbázis; ne helyezz bele érzékeny adatot. A csak olvasható [Lovelace Agenda](docs/LOVELACE_HU.md) adminisztrátori hozzáférést igényel.
+#### Naptárak, személyek és hangasszisztensek
+
+| Mező a magyar felületen | Mit állíts be? |
+| --- | --- |
+| Alapértelmezett naptár | Az a naptár, ahová külön megnevezés nélkül új esemény kerül. A dinamikus tájékoztatás is ezt használja, ha nincs megnevezve másik naptár. |
+| Kísérleti Google Naptár-módosítás engedélyezése | Opcionális kibővített Google-műveletek (átütemezés, sorozatok); csak megfelelő hozzáféréssel. |
+| Proaktív naptárak (utazás és aktuális tájékoztatás) | Válaszd ki az engedélyezett naptárakat. A tájékoztatáshoz és naptárhoz kötött utazáshoz az Assist számára is közzé kell tenni őket. Az alapértelmezett naptárat is add hozzá, ha azt használnád. |
+| Emlékeztetők címzettjei | Válassz meglévő HA `person.*` entitásokat. Mindegyikhez a saját telefonja tartozzon; a helyzetjelzéshez állíts be megfelelő eszközkövetést. |
+| Telefonos célpontok módosítása | Új címzettnél vagy ennek bejelölésekor a következő oldalon válaszd ki az adott személy tényleges `notify.*` entitását. Ne másik családtag telefonját válaszd. Üres célponttal a telefonos kézbesítés nem használható. |
+| Hangasszisztensek | Válaszd ki a kompatibilis `assist_satellite.*` entitásokat, például a konyhai és emeleti eszközt. |
+| Elsődleges hangasszisztens | A kiválasztott eszközök egyikét jelöld meg, például a konyhait. A kombinált kézbesítés csak ezen próbál bemondani, nem vált át automatikusan másik eszközre. |
+
+#### Kapcsolók és időzítés
+
+| Mező | Jelentés / ajánlott kezdeti beállítás |
+| --- | --- |
+| Proaktív feladatnyilvántartás engedélyezése | Kapcsold be az emlékeztetőkhöz. Kikapcsolt kézbesítés mellett először száraz próbát végezhetsz. |
+| Proaktív értesítések engedélyezése | Külön kapcsoló a tényleges kézbesítéshez. Csak a címzettek és célpontok ellenőrzése után kapcsold be. |
+| Kezdeményezett beszélgetés engedélyezése | Ha külön kérsz hangos visszajelzést, a kompatibilis műhold kérdést tehet fel, nyugtázást és halasztást kezelhet. |
+| Waze menetidő-lekérdezés engedélyezése | Az utazási feladatokhoz szükséges. A HA Waze Travel Time integráció legyen elérhető. |
+| Utazási emlékeztető: telefon és otthon elsődleges hangasszisztens | Kapcsold be, ha a Waze-emlékeztetőket is kombináltan kéred; kikapcsolva az alapmód telefonos. |
+| Kifejezetten kért egyszerű bemondás minden kijelölt hangasszisztensen | Csak a külön hangos bemondás útvonalát érinti; a kombinált alapmód továbbra is az elsődleges végpontot használja. Általában hagyd kikapcsolva. |
+| Automatikus bemondás kezdete / vége | HH:MM; alapértelmezés 08:00–22:00. Ezen kívül nincs automatikus Recall-bemondás; a telefonos értesítés megmarad. A natív Assist és HA automatizációk, például a külön tűzjelzés, nem tartoznak e szabály alá. |
+| Készülődési idő / érkezési tartalék | 0–120 perc, gyári alapérték 10 / 15 perc. Az egyedi utazási kérésben ettől eltérő érték adható meg. |
+| Emlékeztetők előzményeinek megőrzése | Alapból 14 nap a lezárástól; 7/14/30/45/90 vagy 0 (nincs automatikus törlés). Az aktív feladatok nem járnak le e karbantartás miatt. |
+| APP beállításszerkesztés engedélyezése | Opcionális; a Web UI proaktív beállításai közvetlenül a HA integráció beállításait módosíthatják. Nem kötelező a működéshez. |
+
+Mentsd a beállításokat, és új címzettnél fejezd be a külön telefonos célpontválasztó lépéseket. Ellenőrizd, hogy a tényleges Assist pipeline továbbra is a Nabu Recall – memória ügynököt használja. A megosztott hang nem igazolja, ki beszél hozzá; a címzettet egyértelműen add meg, vagy válaszolj a pontosításra. Egyetlen elérhető címzett esetén az „Igen” megerősítés elfogadható, nem kell megismételni a nevét.
+
+#### Kézbesítési szabályok és első próba
+
+Új normál idő- és állapotvezérelt emlékeztetők és dinamikus tájékoztatások alapértelmezése: **telefon + otthoni elsődleges hangasszisztens**, ha a címzett otthon van, a hangablak megengedi, és az elsődleges eszköz szabad és képes bemondani. Távol lévő címzettnél, csendes időszakban, foglalt vagy nem elérhető elsődleges végpontnál csak telefon. Kifejezett telefonos kérés felülírja az alapmódot. A régebbi, már mentett feladatok csatornája nem változik automatikusan.
+
+A külön „hangasszisztensen” és „várj választ” kérések saját módot jelentenek. A válaszra váró feladat a natív HA párbeszédet használja, ha kompatibilis. A Waze alapmódját a külön utazási kapcsoló szabályozza. A rendszer az aktuális, ellenőrizhető HA címzettpozícióból számol, hacsak nem adsz meg fix indulási helyet. A cél érkezési idejét add meg, a készülődést és indulást a rendszer számítja.
+
+| Példa | Működés |
+| --- | --- |
+| „Emlékeztess két perc múlva, hogy ellenőrizzem a lámpát!” | Címzett pontosítása, ha kell, majd külön mentési jóváhagyás. |
+| „Emlékeztesd [személyt] arra, hogy ellenőrizze a garázst, amikor felkapcsolják a garázs lámpáját!” | Állapotvezérelt, egyszeri emlékeztető. |
+| „Emlékeztess két perc múlva arra, hogy hány fok van a garázsban!” | A jóváhagyott, Assist számára közzétett numerikus szenzor friss értéke a jelzéskor. |
+| „Emlékeztess két perc múlva arra, hogy milyen programok vannak ma a naptáramban!” | Engedélyezett alapértelmezett naptár friss tartalma a jelzéskor; hiányzó alapértelmezésnél pontosítás. |
+| „Emlékeztess, mikor kell elindulnom, hogy holnap délelőtt tízre a pályaudvarra érjek!” | Waze-menetidő, készülődési és érkezési tartalék, külön mentési jóváhagyás. |
+| „Milyen aktív indulási emlékeztetőim vannak?” | Aktív utazási feladatok a Recall nyilvántartásából, nem a naptárból. |
+| „Mutasd meg az összes emlékeztetőmet!” | Aktív és lezárt feladatok. |
+| „Töröld a holnap délutáni [konkrét] emlékeztetőt!” | Egy függő élő feladat azonosítása, külön jóváhagyott visszavonása; az előzmény megmarad. |
+
+A dinamikus tájékoztatás egyszerre egy engedélyezett naptárat és/vagy egy numerikus szenzort kezel. A kiválasztott forrást a jóváhagyáskor ellenőrizd; a dátumhoz képest relatív ma/holnap a kézbesítés napjára vonatkozik. A friss adatlekérés nem tárol előre kiolvasott szenzorértéket, nem kér új AI-választ a jelzéskor. Legfeljebb hat program címe és időpontja kerül a jelzésbe, további programoknál darabszám. Nincs interaktív vagy utazási briefing. A megnevezést az integráció ellenőrzött forráshoz köti, a technikai azonosító az adminfelületen megmarad.
+
+#### APP, előzmények, Lovelace
+
+A Web UI **Proactive Intelligence** menüjében ellenőrizd a HA pillanatképét, a beállításokat és a feladatok aktív/lezárt/összes nézetét. A kézbesítési részletek mutatják a tényleges szolgáltatáshívásokat és az átadott szöveget. A sikeres szolgáltatáshívás nem igazolja a címzett általi átvételt; a nyugtázás külön állapot. A feladatok korlátja 500 rekord. A feladattároló HA-oldali, nem a titkosított memóriaadatbázis; ne helyezz bele érzékeny szöveget. A feladatok config entry-nként elkülönülnek.
+
+Az adminisztrátori, csak olvasható [Lovelace Agenda](docs/LOVELACE_HU.md) egy naptár- és emlékeztetőnézet. A natív HA automatizációk, riasztások és időzítők ettől függetlenek.
 
 ## 4. Frissítés
 
-A 4.0.0 → 4.0.1 javítás a meglévő éles APP és integráció helyben frissítésével telepíthető, mentés után. A proaktív tároló, az éles emlékek és a config entry változatlan. Nem szükséges teszt APP-ra váltani. Az előző 4.0.0 kód mentőága: `stable-4.0.0-before-4.0.1`; [visszaállítás és célzott próba](docs/RELEASE_4_HU.md).
+A 4.1.0 az eredeti stabil APP és integráció helyben frissíthető kiadása. Nem kell új alkalmazás, integrációs bejegyzés vagy memóriaadatbázis.
 
-Az APP és a HA-integráció egymástól függetlenül frissíthető. Nem kell mindkettőt újratelepíteni, ha csak az egyik változott.
+1. Készíts ellenőrzött HA- és APP-mentést. Az éles SQLCipher-adatbázis és kulcs együtt szükséges. Ha tesztcsatornát használtál, tiltsd le a tesztkézbesítést, várd meg a folyamatban lévő kézbesítések végét, állítsd le a teszt APP-ot és tiltsd le a teszt entry-t (ne töröld). Az éles entry és APP kapcsolatát őrizd meg.
+2. A meglévő stabil `main` repository APP-ját frissítsd 4.1.0-ra. Ne a teszt APP-ot próbáld élessé alakítani.
+3. Futtasd a 3.2. pont main integrációs telepítőjét, majd siker esetén `ha core restart`.
+4. Ellenőrizd mindkét 4.1.0 verziót, az éles memória visszakeresését, naptárat, eszközvezérlést, időzítőt és a proaktív beállításokat. A teszt APP emlékei és feladatai nem kerülnek automatikusan át.
 
-1. Ha az **APP** kapott új verziót, frissítsd a meglévő alkalmazást az alkalmazásboltból.
-2. Ha a **HA-integráció** kapott új, a GitHub `main` ágán ténylegesen elérhető verziót, futtasd újra a 3.2. pont telepítőparancsát, majd indítsd újra a HA Core-t.
-3. Ellenőrizd a két verziószámot, a memóriaadatokat, az eszközvezérlést és (ha be van állítva) a naptárt.
-
-A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni. 3.4.0 → 4.0.0 előtt készíts ellenőrzött teljes HA- és APP-mentést; az eredeti stabil APP-ot és config entry-t használd. A teszt APP memóriája és proaktív feladatai külön maradnak; nincs automatikus átvitel. Lásd a [kiadási és visszaállítási útmutatót](docs/RELEASE_4_HU.md). 
+Visszaállítás: `stable-4.0.8-before-4.1.0` mentőág és a frissítés előtti APP/HA-mentés. Régebbi integráció előtt vond vissza az új dinamikus vagy kombinált függő feladatokat, mert a régebbi kód nem ismeri új mezőiket. Lásd a [4.1.0 kiadási útmutatót](docs/RELEASE_41_HU.md).
 
 ## 5. Adatok, memória és titkosítás
 
@@ -217,6 +264,10 @@ A felületen megtekintheted a tartós emlékeket, a 45 napos naplót és a rends
 - A támogatott karbantartási módosításokat a rendelkezésre álló visszavonási időn belül visszaállíthatod.
 
 Az AI-javaslat nem garantáltan helyes. Jóváhagyás előtt különösen a neveket, tulajdonviszonyokat és időpontokat ellenőrizd.
+
+### Teljesítmény és diagnosztika
+
+A **Teljesítmény** menüpont az APP indítása óta mért műveleteket, hibákat, átlagot, mediánt, p95/max időt, a recall útvonalakat és az API-hívások/tokenhasználatot mutatja. Időműveletenként az utolsó 512 mérésből számol; az adatok APP-újraindításkor nullázódnak. A teljes TXT-export a lenyitható részleteket is tartalmazza; nem tartalmaz nyers beszélgetést vagy memóriát. Nem automatikus frissítés, és nem a teljes Assist/STT/TTS válaszidő. A diagnosztika önmagában nem gyorsítás.
 
 ## 7. OpenAI-használat és költségek
 
@@ -349,8 +400,11 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 | Az eszközvezérlés nem működik | Az integrációnál a megfelelő, korábban működő OpenAI Conversation ügynök van-e kiválasztva? |
 | Naptári esemény nem jön létre | Van-e kiválasztott naptár, engedélyezett-e az Assist LLM API, és megadtad-e a szükséges dátumot (időzített eseménynél kezdési időt is)? A naptár támogatja-e az eseménylétrehozást? |
 | A Google Naptár eseménye nem helyezhető át | Ellenőrizd a Google-bővítés kapcsolóját, a naptár írhatóságát, a HA-integráció verzióját és a pipeline-naplót. |
-| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 4.0.7 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
+| A kibővített naptárfunkciók nem működnek | Ellenőrizd, hogy a HA-integráció 4.1.0 és a megfelelő Nabu Recall beszélgetőügynök aktív. Az APP önálló frissítése nem helyettesíti az integráció telepítését. |
 | Részleges naptári művelet | Ellenőrizd a tényleges naptárállapotot; ne ismételd meg automatikusan az írást. |
+| Emlékeztető nem érkezik meg | Ellenőrizd a proaktív és kézbesítési kapcsolót, az adott személy saját Notify entitását, az előzményeket és a külön jóváhagyást. |
+| Telefon érkezik, de nincs hang | Ellenőrizd a címzett HA-jelenlétét, az időablakot, a kézbesítési módot és az elsődleges műhold állapotát. Távol/éjjel ez helyes működés. |
+| Dinamikus tájékoztatás nem olvasható | A naptár szerepeljen a proaktív naptárak között és az Assist számára közzétéve; a numerikus szenzor is legyen exponálva. |
 | Másik helyiség szenzorértékét kapod | Ellenőrizd a HA területneveket, aliasokat és az OpenAI Instructions eszközazonosítási szabályait. |
 
 
@@ -367,7 +421,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 - **Szemantikai kontextusvizsgálat:** a már meglévő AI-visszakeresési hívás legfeljebb 12 rövid korábbi szöveges üzenetet is vizsgálhat; a modell maszkolási javaslatait az integráció ellenőrzi. Nem szükséges külön AI-hívás; a tokenigény változhat.
 - **Tanulási és visszakeresési javítások:** pontosabb forrásazonosítás, aktuális tulajdonlási kérdések védelme, ténylegesen megerősített közvetlen válaszok rögzítése a HA-beszélgetésben.
 - **Naptár:** relatív dátumparaméterek javítása, naptár/memória útvonalak pontosítása; a 3.2.0 naptári funkciói megmaradtak.
-- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. A jelenlegi kiadásban mindkét komponens 4.0.7.
+- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. A jelenlegi kiadásban mindkét komponens 4.1.0.
 - **Ellenőrzés:** a kiadás alapjául szolgáló alpha.4 CI-je 414/414 PASS, Docker-build és import PASS; a tulajdonos két élő HA tesztkörében 29/29 PASS. Észlelt gyorsulás, de azonos feltételű páros késleltetés- és tokenmérés még nincs. Az eredmény nem általános 100%-os AI-pontossági garancia.
 
 ## Bővitett 3.2.0 naptári képességek
@@ -383,7 +437,7 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 - [Aktuális fejlesztési ütemterv, döntések és nyitott tesztek](ROADMAP.md)
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó publikált tesztverzió: 4.0.0-alpha.32). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó publikált tesztverzió: 4.1.0-alpha.10). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
