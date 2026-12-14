@@ -69,20 +69,21 @@ _LIST_QUERY = re.compile(
 )
 
 
-def _one_edit_apart(a, b):
-    """Bounded spelling correction for the read-only reminder noun."""
-    if a == b:
-        return True
-    if abs(len(a) - len(b)) > 1:
+def _near_list_noun(a, b):
+    """Bounded Damerau edit distance; two edits only on long read-only nouns."""
+    limit = 2 if min(len(a), len(b)) >= 12 else 1
+    if abs(len(a) - len(b)) > limit:
         return False
-    if len(a) == len(b):
-        different = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
-        return len(different) == 1 or (len(different) == 2 and
-            different[1] == different[0] + 1 and
-            a[different[0]] == b[different[1]] and a[different[1]] == b[different[0]])
-    if len(a) > len(b):
-        a, b = b, a
-    return any(b[:i] + b[i+1:] == a for i in range(len(b)))
+    rows = [list(range(len(b) + 1))]
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            cost = min(rows[-1][j] + 1, row[-1] + 1, rows[-1][j-1] + (x != y))
+            if i > 1 and j > 1 and x == b[j-2] and a[i-2] == y:
+                cost = min(cost, rows[-2][j-2] + 1)
+            row.append(cost)
+        rows.append(row)
+    return rows[-1][-1] <= limit
 
 
 def _fold_accents(value):
@@ -91,7 +92,7 @@ def _fold_accents(value):
 
 
 def _normalize_list_noun(text):
-    """Allow a single ASR/typing edit, only inside an otherwise complete list request."""
+    """Allow bounded ASR/typing edits only inside an otherwise complete list request."""
     forms = ["emlékeztető" + suffix for suffix in ("", "im", "ink", "k", "imet", "inket", "ket", "met", "m", "t")]
     def fix(match):
         word = match.group()
@@ -99,7 +100,7 @@ def _normalize_list_noun(text):
             return word
         if word in forms:
             return word
-        candidates = [form for form in forms if _one_edit_apart(_fold_accents(word), _fold_accents(form))]
+        candidates = [form for form in forms if _near_list_noun(_fold_accents(word), _fold_accents(form))]
         if len(candidates) == 1:
             return candidates[0]
         # Inflection does not change read scope; accept a shared unambiguous noun.
@@ -134,7 +135,7 @@ def reminder_operation(text):
     text = re.sub(r"^((?:kérlek,? )?emlékeztesd)(?=\w)", r"\1 ", text)
     if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|mikor|holnap|ma|holnapután))\b", text):
         return "create"
-    if _LIST_QUERY.fullmatch(text) or _LIST_QUERY.fullmatch(_normalize_list_noun(text)):
+    if _LIST_QUERY.fullmatch(text) or (len(text) <= 160 and _LIST_QUERY.fullmatch(_normalize_list_noun(text))):
         return "list"
     if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", text) and re.search(r"\bemlékeztető\w*\b", text):
         return "delete" if re.match(r"^(?:kérlek,? )?töröl", text) else "update"
