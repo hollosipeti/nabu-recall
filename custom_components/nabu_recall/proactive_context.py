@@ -5,7 +5,7 @@ calendar title is data, never an instruction. Shared speech is opt-in.
 """
 import asyncio
 from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import re
 
 from .proactive_people import display_name
@@ -16,7 +16,7 @@ DEFAULT_MESSAGE = "Aktuális tájékoztatás."
 
 
 def normalize_briefing(value):
-    if not isinstance(value, dict) or not value or not set(value) <= {"calendar", "sensor"}:
+    if not isinstance(value, dict) or not value or not set(value) <= {"calendar", "sensor", "sensor_label"}:
         raise ValueError("Érvénytelen aktuális tájékoztatás.")
     result = {}
     if "calendar" in value:
@@ -39,6 +39,11 @@ def normalize_briefing(value):
         if not isinstance(sensor, str) or not re.fullmatch(r"sensor\.[a-z0-9_]+", sensor):
             raise ValueError("Csak egy kiválasztott sensor entitás olvasható ki.")
         result["sensor"] = sensor
+    if "sensor_label" in value:
+        label = value["sensor_label"]
+        if "sensor" not in result or not isinstance(label, str) or not 0 < len(label.strip()) <= 80 or not re.fullmatch(r"[\wáéíóöőúüűÁÉÍÓÖŐÚÜŰ -]+", label, re.UNICODE) or any(ch.isdigit() for ch in label):
+            raise ValueError("Érvénytelen szenzormegnevezés.")
+        result["sensor_label"] = " ".join(label.split())
     return result
 
 
@@ -150,8 +155,10 @@ async def calendar_briefing(hass, calendar, now):
         return f"{heading}: a friss programlista nem elérhető."
 
 
-def sensor_briefing(hass, eid):
-    name = _label(display_name(hass, eid), 80)
+def sensor_briefing(hass, eid, label=None):
+    name = _label(label or display_name(hass, eid), 80)
+    if name == eid:
+        name = "A kiválasztott szenzor"
     state = hass.states.get(eid)
     try:
         raw = state.state
@@ -179,5 +186,5 @@ async def render_briefing(hass, entry, briefing, now):
     if "sensor" in briefing:
         if not sources_authorized(hass, entry, briefing):
             raise ValueError("Briefing authorization changed")
-        parts.append(sensor_briefing(hass, briefing["sensor"]))
+        parts.append(sensor_briefing(hass, briefing["sensor"], briefing.get("sensor_label")))
     return " ".join(parts)
