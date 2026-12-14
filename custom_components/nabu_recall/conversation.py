@@ -489,13 +489,17 @@ class RecallAgent(ConversationEntity):
                         + "\nUser clarification: " + user_input.text) if draft else user_input.text
             turn["travel_requested"] = operation == "create" and travel_request(original)
             turn["request_text"] = original
+            # Check only the current schedule request or the answer to its
+            # clarification, not a previously rejected date in the history.
+            turn["schedule_text"] = (user_input.text if not draft or draft.get("missing")
+                                     in ("time", "arrival_at", "trigger") else "")
             # A resolved relative deadline stays bound to its original request
             # across clarification turns; never shift it to the time of approval.
             relative = draft.get("relative_time") if draft else None
             if operation == "create" and not relative:
                 if not draft:
                     relative = resolve_relative_time(user_input.text, travel=turn["travel_requested"])
-                elif draft.get("missing") in ("time", "arrival_at"):
+                elif draft.get("missing") in ("time", "arrival_at", "trigger"):
                     relative = resolve_relative_time(user_input.text, travel=turn["travel_requested"], clarification=True)
             if relative:
                 turn["relative_time"] = relative

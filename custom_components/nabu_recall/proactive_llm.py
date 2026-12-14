@@ -12,6 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .proactive import DOMAIN, RUNTIME_KEY
 from .proactive_intent import reminder_turn, reminder_list_scope, reminder_list_travel
+from .proactive_relative_time import impossible_schedule
 from .proactive_store import normalize_trigger, task_revision, is_history
 from .agenda_data import agenda_row
 from .proactive_people import recipient_ids, display_name, recipient_names, resolve_recipient
@@ -273,6 +274,24 @@ class ReminderTool(Tool):
                 raise ValueError("A feladatnyilvántartás nem elérhető.")
             if turn.get("proposal"):
                 raise ValueError("A jóváhagyásra váró javaslat nem módosítható ebben a körben.")
+            if (turn["operation"] == "create" and op in ("create", "clarify", "calendar_lookup")
+                    and not turn.get("question") and not turn.get("attempted")):
+                missing_time = turn.get("answered_missing") in ("time", "arrival_at", "trigger")
+                reason = impossible_schedule(turn.get("schedule_text", turn.get("request_text", "")),
+                                             clarification=missing_time)
+                if reason:
+                    # Even a formally valid model-supplied timestamp cannot
+                    # silently replace the user's impossible date or time.
+                    recipient = resolved
+                    if "recipient" in values:
+                        candidate = resolve_recipient(values["recipient"], recipient_names(hass, self.entry.options))
+                        if resolved is not None and candidate != resolved:
+                            raise ValueError("A címzett nem egyezik az igazolt pontosítással.")
+                        recipient = candidate
+                    travel = turn.get("travel_requested")
+                    return _clarify(turn, "arrival_at" if travel else "time",
+                                    reason + (" Mikorra kell megérkezni?" if travel else " Mikor emlékeztesselek?"),
+                                    recipient=recipient)
             if op == "calendar_lookup":
                 if (turn["operation"] != "create" or not turn.get("travel_requested") or turn.get("attempted")
                         or turn.get("question") or not self.entry.options.get("proactive_waze_enabled")):

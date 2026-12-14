@@ -1,5 +1,6 @@
 """Resolve clear Hungarian relative reminder times once, at request receipt."""
 import re
+import calendar
 from datetime import datetime, timedelta, timezone
 from .proactive_intent import reminder_command, _CONTENT_START
 
@@ -115,3 +116,59 @@ def resolve_relative_time(text, received_at=None, *, travel=False, clarification
         if name and len(name) <= 80 and re.match(r"^,\s*hogy\s+\S", suffix):
             result["recipient_text"] = name
     return result
+
+
+# Reject only explicitly impossible schedule values. This is a validation
+# guard, not a second natural-language date resolver. In particular a date
+# mentioned in the reminder's message is not its schedule.
+_MONTHS = {name: index for index, name in enumerate((
+    "január", "február", "március", "április", "május", "június",
+    "július", "augusztus", "szeptember", "október", "november", "december"), 1)}
+_MONTH_DAY = re.compile(
+    r"(?<!\w)(?:(?P<year>\d{4})\.?\s+)?(?P<month>" + "|".join(_MONTHS) + r")\s+"
+    r"(?:(?P<day>\d{1,2})(?:\s*-\s*(?:án|én|ja|je)|\.)?|"
+    r"(?P<ordinal>huszonkilencedikén|harmincadikán|harmincegyedikén))(?=\W|$)"
+)
+_ORDINAL_DAYS = {"huszonkilencedikén": 29, "harmincadikán": 30, "harmincegyedikén": 31}
+_CLOCK = re.compile(r"(?<![\w:])(?P<hour>\d{1,2}):(?P<minute>\d{2})(?![\d:])")
+_NONPOSITIVE = re.compile(
+    r"(?<!\w)(?:(?:mínusz|negatív)\s+(?:\d+|[a-záéíóöőúüű]+)|"
+    r"[-−]\s*\d+|0+|nulla|zéró)\s+(?:perc|óra|másodperc|nap|hét)\s+múlva\b"
+)
+
+
+def impossible_schedule(text, *, clarification=False):
+    """Return a short Hungarian reason for a plainly impossible schedule.
+
+    Only look in the scheduling clause, or a scoped answer to a time/trigger
+    question. Do not invent a date when language is ambiguous.
+    """
+    if not isinstance(text, str) or not text or len(text) > 1600:
+        return None
+    normalized = " ".join(text.casefold().split())
+    # Quotes are message content. Do not validate dates inside them.
+    normalized = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", normalized)
+    command = reminder_command(normalized)
+    if command:
+        tail = normalized[command.end():]
+        boundary = _CONTENT_START.search(tail)
+        scheduling = (command.group("when") or "") + " " + (
+            tail[:boundary.start()] if boundary else tail)
+    elif clarification:
+        scheduling = normalized
+    else:
+        return None
+    for match in _MONTH_DAY.finditer(scheduling):
+        month = _MONTHS[match["month"]]
+        day = int(match["day"]) if match["day"] else _ORDINAL_DAYS[match["ordinal"]]
+        # With no explicit year, February 29 is potentially valid.
+        year = int(match["year"]) if match["year"] else 2000
+        if not 1 <= year <= 9999 or not 1 <= day <= calendar.monthrange(year, month)[1]:
+            return "A megadott dátum nem létezik."
+    for match in _CLOCK.finditer(scheduling):
+        hour, minute = int(match["hour"]), int(match["minute"])
+        if hour > 24 or minute > 59 or (hour == 24 and minute != 0):
+            return "A megadott időpont érvénytelen."
+    if _NONPOSITIVE.search(scheduling):
+        return "Jövőbeli, pozitív időtartam szükséges."
+    return None
