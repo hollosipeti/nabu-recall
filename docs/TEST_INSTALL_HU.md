@@ -1,6 +1,6 @@
-# Nabu Recall 4.0 – biztonságos teszttelepítés
+# Nabu Recall – biztonságos teszttelepítés
 
-**Tesztcsatorna, nem éles kiadás.** A 4.0 fejlesztése az alpha-4.0.0 ágon történt; a main éles verzióját mindig külön ellenőrizd. Az utolsó jelölt alpha.32; a végleges csomag kiadási ellenőrzése: [RELEASE_4_HU.md](RELEASE_4_HU.md). Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
+**Tesztcsatorna, nem éles kiadás.** A 4.1.0 fejlesztési szakasz utolsó publikált tesztje 4.1.0-alpha.10; a main éles verzióját mindig külön ellenőrizd. A 4.1.0 kiadási csomag és visszaállítás: [RELEASE_41_HU.md](RELEASE_41_HU.md). A lentebbi verzióspecifikus szakaszok történeti információk. Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
 
 ## 1. Mit jelent az elkülönítés?
 
@@ -21,7 +21,7 @@ A HA-integráció domainje közös (nabu_recall). **Egy HA Core csak egy forrás
 1. A tesztcsatornán megjelenő verziót ellenőrizd. Az APP és az integráció verziójának egyeznie kell. A jelölt CI sikeressége önmagában nem éles HA-teszt.
 2. A stabil APP-ot állítsd le; csak a teszt APP fusson. A stabil Recall helyett átmenetileg a natív OpenAI agent használható, amíg a teszt pipeline elkészül. Ne irányítsd a stabil Recall bejegyzést a teszt APP-ra.
 3. Kizárólag a meglévő teszt APP-ot frissítsd az alkalmazások felületén. Ne adj hozzá új repository URL-t, ne telepítsd az alpha-4.0.0 ágat külön APP-ként. Ellenőrizd a teszt APP Hostname-jét és verzióját.
-4. A tesztcsatorna jóváhagyott 4.0 kiadása után a HA Terminalban:
+4. A tesztcsatorna jóváhagyott verziójának publikálása után a HA Terminalban:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.3.0-3/install_integration.sh -o /tmp/install_nabu_test.sh
