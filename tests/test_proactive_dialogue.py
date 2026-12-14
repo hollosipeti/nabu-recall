@@ -221,3 +221,13 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await self.turn(phrase), 'isolated')
                 self.assertEqual(self.agent._process_reminder.call_args.args[2], 'create')
         self.agenda.assert_not_awaited()
+
+    async def test_single_recipient_yes(self):
+        self.env["recipient_names"] = lambda *args: {"person.one": ["Apa"]}
+        self.assertEqual(await self.turn("igen"), "isolated")
+        self.assertEqual(self.agent._process_reminder.call_args.kwargs["resolved_recipient"], "person.one")
+        self.agent._confirm_reminder.assert_not_awaited()
+
+    async def test_multiple_recipients_yes_does_not_guess(self):
+        self.assertEqual(await self.turn("igen"), "direct")
+        self.agent._process_reminder.assert_not_awaited()
