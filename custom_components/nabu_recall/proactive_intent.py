@@ -130,16 +130,18 @@ def reminder_list_scope(text):
 # Routing only: recognize a speech act and its scheduling clause separately.
 # These patterns do not validate or compute a deadline. An invalid or ambiguous
 # date must still reach the existing reminder validation/clarification path.
-_POLITE = r"(?:(?:kérlek|légy szíves|légyszi),?\s+)?"
-_RELATIVE_CUE = r"(?:(?:[\w-]+(?:\s+(?:vagy|illetve)\s+[\w-]+)?\s+(?:perc|óra|másodperc|nap|hét))|(?:negyedóra|félóra|másfélóra|háromnegyedóra))\s+(?:múlva|elteltével|után)"
-_DAY_CUE = r"(?:ma|holnap|holnapután|(?:jövő|következő)\s+(?:héten|hétfőn|kedden|szerdán|csütörtökön|pénteken|szombaton|vasárnap)|hétfőn|kedden|szerdán|csütörtökön|pénteken|szombaton|vasárnap)"
+_POLITE = r"(?:(?:kérlek|légy szíves|légyszi|tudnál|tudnád|szeretném,?\s+ha|megtennéd,?\s+hogy),?\s+)?"
+_DURATION_PART = r"(?:[\w-]+(?:\s+(?:vagy|illetve)\s+[\w-]+)?\s+(?:perc|óra|másodperc|nap|hét)|negyedóra|félóra|másfélóra|háromnegyedóra)"
+_RELATIVE_CUE = rf"(?:(?:kb\.?|körülbelül|nagyjából)\s+)?{_DURATION_PART}(?:\s+{_DURATION_PART})?\s+(?:múlva|elteltével|után)"
+_DAY_CUE = r"(?:(?:még\s+)?ma|holnap|holnapután|(?:jövő|következő)\s+(?:héten|hétfőn|kedden|szerdán|csütörtökön|pénteken|szombaton|vasárnap)|hétfőn|kedden|szerdán|csütörtökön|pénteken|szombaton|vasárnap)"
 _DAYPART = r"(?:hajnalban|reggel|délelőtt|délben|délután|este|éjjel|éjfélkor)"
-_CLOCK_CUE = r"(?:\d{1,2}:\d{2}(?:-?kor)?|\d{1,2}(?:-?kor)|[a-záéíóöőúüű]+kor)"
+_HOUR_WORD = r"(?:egy|kettő|két|három|négy|öt|hat|hét|nyolc|kilenc|tíz|tizenegy|tizenkettő|tizenhárom|tizennégy|tizenöt|tizenhat|tizenhét|tizennyolc|tizenkilenc|húsz|huszonegy|huszonkettő|huszonhárom|huszonnégy)"
+_CLOCK_CUE = rf"(?:(?:(?:fél|negyed|háromnegyed)\s+)?{_HOUR_WORD}kor|\d{{1,2}}:\d{{2}}(?:-?kor)?|\d{{1,2}}-?kor)"
 _DATE_CUE = r"(?:(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)\s+[\w-]+(?:\.)?)"
 _ABSOLUTE_CUE = rf"(?:(?:{_DAY_CUE}|{_DATE_CUE})(?:\s+{_DAYPART})?(?:\s+{_CLOCK_CUE})?|{_DAYPART}(?:\s+{_CLOCK_CUE})?|{_CLOCK_CUE})"
-_TEMPORAL_CUE = rf"(?:{_RELATIVE_CUE}|{_ABSOLUTE_CUE})"
-_EXPLICIT_REMINDER = r"(?:emlékeztesd|emlékeztess|emlékeztetnél|emlékeztetnéd|figyelmeztesd|figyelmeztess|figyelmeztetnél|figyelmeztetnéd)"
-_NOTIFICATION = r"(?:szólj|szólnál|jelezd|jelezz|jeleznéd|jeleznél|értesítsd|értesíts|értesítenéd|értesítenél|tájékoztass|tájékoztasd|mondd meg|mondd el)"
+_TEMPORAL_CUE = rf"(?:{_RELATIVE_CUE}|{_ABSOLUTE_CUE}|majd|később|valamikor)"
+_EXPLICIT_REMINDER = r"(?:emlékeztesd|emlékeztess|emlékeztetnél|emlékeztetnéd|emlékeztetni|emlékeztetsz|figyelmeztesd|figyelmeztess|figyelmeztetnél|figyelmeztetnéd|figyelmeztetni)"
+_NOTIFICATION = r"(?:szólj|szólnál|szólni|szólsz|jelezd|jelezz|jeleznéd|jeleznél|jelezni|értesítsd|értesíts|értesítenéd|értesítenél|értesíteni|tájékoztass|tájékoztasd|mondd meg|mondd el)"
 _REMINDER_HEAD = re.compile(
     rf"^{_POLITE}(?:(?P<when>{_TEMPORAL_CUE})[ ,]+{_POLITE})?"
     rf"(?:(?P<explicit>{_EXPLICIT_REMINDER})|(?P<notify>{_NOTIFICATION}))\b"
@@ -148,7 +150,7 @@ _REMINDER_HEAD = re.compile(
 _CONTENT_START = re.compile(r"\b(?:hogy|hány|mennyi|milyen|melyik|mit|mi|ki)\b")
 _TRIGGER_CUE = re.compile(r"\b(?:ha|amikor|amint|mihelyt|mikor)\b")
 _TIME_CUE = re.compile(rf"(?<!\w){_TEMPORAL_CUE}(?!\w)")
-_TIMER_EXPIRY = re.compile(r"\b(?:lejár\w*|letelik|letelt|véget ér|befejeződik)\b")
+_TIMER_EXPIRY = re.compile(r"\b(?:lejár\w*|jár le|letelik|telik le|letelt|véget ér|befejeződik)\b")
 
 
 def reminder_command(text):
@@ -166,6 +168,12 @@ def _reminder_creation(text):
     # Do not let an immediate information request become a future briefing
     # merely because its queried subject is in the future.
     boundary = _CONTENT_START.search(tail)
+    # The interrogative clause of an information request may itself contain a
+    # date, e.g. 'Mondd meg, mikor indul a vonat holnap'.
+    if (command.group("notify") or "").startswith("mondd "):
+        when_question = re.search(r"\bmikor\b", tail)
+        if when_question and (boundary is None or when_question.start() < boundary.start()):
+            boundary = when_question
     scheduling = tail[:boundary.start()] if boundary else tail
     # Keep HA's native timer expiry request, but a timer mentioned as the
     # content of an ordinary reminder does not own its scheduling path.
