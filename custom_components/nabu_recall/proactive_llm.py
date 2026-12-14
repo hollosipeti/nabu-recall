@@ -16,6 +16,7 @@ from .proactive_store import normalize_trigger, task_revision, is_history
 from .agenda_data import agenda_row
 from .proactive_people import recipient_ids, display_name, recipient_names, resolve_recipient
 from .proactive_confirmation import prepare, CHANNELS, validate_fixed_trip
+from .proactive_config import revision
 from .proactive_travel_task import build_travel_trigger, preview_travel, RecipientLocationError
 from .proactive_calendar import CalendarLookupError, find_calendar_snapshot
 from .proactive_context import normalize_briefing, validate_sources, DEFAULT_MESSAGE
@@ -224,7 +225,7 @@ class ReminderTool(Tool):
         probatio.Optional("briefing_day"): str,
         probatio.Optional("briefing_sensor"): str,
         probatio.Optional("recipient"): str,
-        probatio.Optional("channel"): probatio.In(list(CHANNELS)),
+        probatio.Optional("channel"): probatio.In([channel for channel in CHANNELS if channel != "both"]),
         probatio.Optional("at"): str,
         probatio.Optional("arrival_at"): str,
         probatio.Optional("origin"): str,
@@ -334,8 +335,13 @@ class ReminderTool(Tool):
                     turn["verified"] = True
                     return ToolResult(data={"tasks": rows, "total": len(rows), "scope": scope,
                                             "identity_verified": False, "read_only": True})
-                # Existing voice mutation path remains dry-run-only.
-                tasks = [task for task in tasks if not task.get("deliver_enabled")]
+                # Live cancellation is separately confirmed; live editing stays restricted.
+                tasks = [task for task in tasks if not task.get("deliver_enabled")
+                         or (turn["operation"] == "delete" and task["status"] == "pending")]
+                if turn["operation"] == "delete":
+                    turn["live_cancel_candidates"] = {
+                        task["id"]: task for task in tasks if task.get("deliver_enabled")
+                    }
                 turn["listed"] = {task["id"]: task_revision(task) for task in tasks}
                 return ToolResult(data={"tasks": tasks, "delivery_enabled": False})
             if op != turn["operation"] or turn.get("attempted"):
@@ -519,7 +525,6 @@ class ReminderTool(Tool):
                             return ToolResult(data={"error": turn["failure_message"]}, error=True)
                         if not turn.get("active") or not self.entry.options.get("proactive_enabled"):
                             raise ValueError("A feladatkérés már nem aktív.")
-                        from .proactive_config import revision
                         if revision(self.entry.options) != proposal["revision"]:
                             raise ValueError("A beállítások megváltoztak.")
                         proposal["travel_preview"] = plan
@@ -531,6 +536,16 @@ class ReminderTool(Tool):
                 turn["attempted"] = True
                 await registry.update(task_id, message, trigger, expected_revision=turn["listed"][task_id])
             else:
+                live = turn.get("live_cancel_candidates", {}).get(task_id)
+                if live is not None:
+                    turn["proposal"] = {
+                        "operation": "cancel", "task_id": task_id,
+                        "task_revision": turn["listed"][task_id],
+                        "revision": revision(self.entry.options),
+                        "recipient": live["recipient"], "message": live["message"],
+                        "trigger": live["trigger"],
+                    }
+                    return ToolResult(data={"saved": False, "confirmation_required": True})
                 turn["attempted"] = True
                 await registry.delete(task_id, expected_revision=turn["listed"][task_id])
             turn["verified"] = True
@@ -559,9 +574,9 @@ def reminder_tools(hass, entry):
         "For create with missing data call operation clarify only for genuinely missing fields. A relative deadline resolved by the integration is authoritative; use its at/arrival_at value. Never ask for a known time. Never save until complete. Ask for the explicitly named recipient for creation. Never infer the speaker. "
         f"Allowed recipients (IDs, display names and explicitly configured HA aliases): {list(recipient_names(hass, entry.options).items())}; household means everyone. "
         f"Configured default calendar: {entry.options.get('calendar_entity', getattr(entry, 'data', {}).get('calendar_entity'))}. Allowed proactive calendars (IDs and display names): {[(key, display_name(hass, key)) for key in entry.options.get('proactive_calendars', []) if hass.states.get(key) is not None]}. Fixed zones: {[(state.entity_id, display_name(hass, state.entity_id)) for state in hass.states.async_all('zone')][:100]}. "
-        "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Omit channel unless the user explicitly requests a mode; the integration chooses the configured default (phone normally; travel can default to phone plus primary voice). Explicit phone-only requests use channel=phone. For travel without a custom message, use exactly Indulási emlékeztető. as message; the delivery adapter generates the destination, Waze duration, departure and arrival deadline. Preserve explicit custom message content. A requested one-way spoken announcement uses channel=voice; an explicit request to wait for an answer, ask for acknowledgement or allow a spoken response uses channel=conversation. Interpret the meaning, including Hungarian inflections and paraphrases, not a keyword. For example, 'várj választ a hangasszisztensen', 'kérdezz vissza', 'kérj nyugtázást' describe interactive conversation, not just voice. Explicit interaction takes precedence over a generic mention of voice. A plain announcement stays voice; do not infer conversation or silently downgrade it if disabled. Keep delivery instructions out of the reminder message. Never put sensitive data into a reminder. "
+        "With live delivery enabled, create only prepares a proposal; a separate user confirmation is required. If disabled, creation stores a dry-run task. Never claim delivery or storage before confirmation. Omit channel unless the user explicitly requests a mode; the integration chooses the configured default (phone plus primary voice when recipient is home for ordinary reminders; travel follows its configured setting). Explicit phone-only requests use channel=phone. For travel without a custom message, use exactly Indulási emlékeztető. as message; the delivery adapter generates the destination, Waze duration, departure and arrival deadline. Preserve explicit custom message content. A requested one-way spoken announcement uses channel=voice; an explicit request to wait for an answer, ask for acknowledgement or allow a spoken response uses channel=conversation. Interpret the meaning, including Hungarian inflections and paraphrases, not a keyword. For example, 'várj választ a hangasszisztensen', 'kérdezz vissza', 'kérj nyugtázást' describe interactive conversation, not just voice. Explicit interaction takes precedence over a generic mention of voice. A plain announcement stays voice; do not infer conversation or silently downgrade it if disabled. Keep delivery instructions out of the reminder message. Never put sensitive data into a reminder. "
         "For operation list use the returned scope and actual task records only. Active is the default; explicitly requested history or all tasks is separate. Distinguish real delivery from dry-run, and submitted from acknowledged. If empty, say so. The speaker is not authenticated: do not claim a personal list; report configured recipient names. Never claim delivery or completion from a pending or unknown status. "
         "For message, extract the actual reminder content in natural spoken Hungarian, addressed directly to the recipient, not the creation command, recipient name, schedule, or delivery instructions. The adapter adds the recipient name and optional acknowledgement instructions. Example: 'Emlékeztesd Apát a tesztre' -> 'Ne feledkezz meg a tesztről!'; 'emlékeztesd, hogy ellenőrizze a garázst' -> 'Ellenőrizd a garázst!'. Preserve explicit quoted/custom message content and meaning; do not rewrite stored tasks. "
-        "Report a change only after confirmed tool success. "
+        "For delete, list tasks first and select exactly one unambiguous matching task. A pending live task requires a separate cancellation confirmation; if the request matches multiple tasks, do not choose one. Never cancel multiple tasks or infer the speaker. Report a change only after confirmed tool success. "
         f"Current local date/time: {dt_util.now().isoformat()}."
     ))

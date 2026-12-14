@@ -216,7 +216,7 @@ class TaskRegistry:
             await self._save(tasks)
             return {"id": task_id, "status": tasks[task_id]["status"] if task_id in tasks else "deleted"}
 
-    async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False):
+    async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False, phone_and_primary=False):
         self._require_enabled()
         if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
             raise ValueError("Invalid reminder message")
@@ -226,10 +226,12 @@ class TaskRegistry:
             raise ValueError("Az aktuális tájékoztatás egyirányú jelzés.")
         if trigger["type"] == "travel" and (recipient is None or recipient == "household"):
             raise ValueError("Travel task requires an individual recipient")
-        if any(type(v) is not bool for v in (allow_shared_voice, deliver_enabled, start_conversation)):
+        if any(type(v) is not bool for v in (allow_shared_voice, deliver_enabled, start_conversation, phone_and_primary)):
             raise ValueError("Invalid delivery permissions")
         if deliver_enabled and recipient in (None, "household"):
             raise ValueError("Delivery requires an individual recipient")
+        if phone_and_primary and not (deliver_enabled and allow_shared_voice and not start_conversation):
+            raise ValueError("Invalid combined delivery permissions")
         if start_conversation and not (deliver_enabled and allow_shared_voice):
             raise ValueError("Conversation requires explicit delivery and voice permission")
         async with self._lock:
@@ -245,6 +247,8 @@ class TaskRegistry:
                     "recipient": recipient, "allow_shared_voice": allow_shared_voice,
                     "deliver_enabled": deliver_enabled, "start_conversation": start_conversation,
                     "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
+            if phone_and_primary:
+                task["phone_and_primary"] = True
             tasks[task_id] = task
             await self._save(tasks)
             return task_id

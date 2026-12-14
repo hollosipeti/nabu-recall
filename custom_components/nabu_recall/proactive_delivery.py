@@ -208,7 +208,7 @@ async def deliver(hass, entry, task, registry=None):
         now = datetime.now(tz)
     person = hass.states.get(recipient)
     conversation = task.get("start_conversation") is True
-    if (task.get("trigger", {}).get("type") == "travel"
+    if ((task.get("trigger", {}).get("type") == "travel" or task.get("phone_and_primary") is True)
             and task.get("allow_shared_voice") is True and not conversation):
         return await deliver_travel_both(hass, entry, task, recipient, message, tz, expected_config)
     ask = conversation and registry is not None and hass.services.has_service("assist_satellite", "ask_question")

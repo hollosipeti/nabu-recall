@@ -201,7 +201,7 @@ def calendar_action(text):
     if CALENDAR_DESTINATION.search(text):
         return True
     # Explicit event objects belong to the calendar, even without the word 'naptár'.
-    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat)\b", text, re.I):
+    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait)\b", text, re.I):
         if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
             return True
     return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
@@ -309,10 +309,12 @@ class RecallAgent(ConversationEntity):
                     if draft["question"] == "Kit emlékeztessek?":
                         names = recipient_names(self.hass, self.entry.options)
                         recipient = resolve_recipient(user_input.text, names)
+                        if recipient is None and len(names) == 1 and is_confirmation(user_input.text):
+                            recipient = next(iter(names))
                         if recipient is None:
                             self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"))
                             choices = ", ".join(aliases[0] for aliases in names.values())
-                            question = "Kit emlékeztessek? Választható címzettek: " + choices + "." if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
+                            question = (f"{choices} legyen a címzett?" if len(names) == 1 else "Kit emlékeztessek? Választható címzettek: " + choices + ".") if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
         # Handle explicit memory commands synchronously. Ordinary speech still
@@ -547,8 +549,11 @@ class RecallAgent(ConversationEntity):
                     if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time")):
                         spoken = turn["question"]
                         if spoken == "Kit emlékeztessek?":
-                            choices = ", ".join(aliases[0] for aliases in recipient_names(self.hass, self.entry.options).values())
-                            if choices:
+                            names = recipient_names(self.hass, self.entry.options)
+                            choices = ", ".join(aliases[0] for aliases in names.values())
+                            if len(names) == 1:
+                                spoken = f"{choices} legyen a címzett?"
+                            elif choices:
                                 spoken += " Választható címzettek: " + choices + "."
                         continue_conversation = True
                     else:
@@ -576,9 +581,9 @@ class RecallAgent(ConversationEntity):
             if registry is None:
                 raise RuntimeError("Registry unavailable")
             await commit(self.hass, self.entry, registry, proposal)
-            spoken = "Az emlékeztetőt elmentettem."
+            spoken = "Az emlékeztetőt visszavontam." if proposal.get("operation") == "cancel" else "Az emlékeztetőt elmentettem."
         except Exception:
-            spoken = "Az emlékeztető mentése nem igazolt. Ellenőrizd a feladatlistát."
+            spoken = "Az emlékeztető visszavonása nem igazolt. Ellenőrizd a feladatlistát." if proposal.get("operation") == "cancel" else "Az emlékeztető mentése nem igazolt. Ellenőrizd a feladatlistát."
             _LOGGER.warning("Nabu Recall reminder confirmation not verified")
         response.async_set_speech(spoken)
         record_direct_reply(self.entity_id, spoken)
