@@ -56,7 +56,7 @@ def travel_request(text):
 
 # Explicit reminder-list requests only. Keep calendar, timer, memory and
 # combined device-control commands on their established routes.
-_LIST_NOUN = r"emlékeztető(?:im|ink|k|imet|inket|ket|m|t)?"
+_LIST_NOUN = r"emlékeztető(?:im|ink|k|imet|inket|ket|met|m|t)?"
 _LIST_QUALIFIER = r"(?:aktív|függőben lévő|várakozó|esedékes|jövőbeli|lezárt|korábbi|lejárt|teljesített|nyugtázott|összes|minden)"
 _LIST_OBJECT = rf"(?:az? )?(?:{_LIST_QUALIFIER} )?{_LIST_NOUN}"
 _LIST_QUERY = re.compile(
