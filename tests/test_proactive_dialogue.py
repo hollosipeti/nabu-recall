@@ -17,6 +17,11 @@ def load(name):
     return mod
 
 drafts = load("proactive_draft")
+# Test the production affirmation function, not a simplified test substitute.
+confirmation_source = ast.parse((ROOT / "proactive_confirmation.py").read_text())
+confirmation_node = next(n for n in confirmation_source.body if isinstance(n, ast.FunctionDef) and n.name == "is_confirmation")
+confirmation_env = {"normalize_reply": getattr(drafts, "normalize_reply", lambda s: s), "re": __import__("re")}
+exec(compile(ast.Module(body=[confirmation_node], type_ignores=[]), "<actual affirmation>", "exec"), confirmation_env)
 people = load("proactive_people")
 routing = load("proactive_intent")
 
@@ -67,7 +72,7 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.env = dict(Bridge=Mock(), async_get_clientsession=Mock(),
                         calendar_turn=ContextVar("calendar_turn", default={"conversation_id":"chat"}),
                         session_key=drafts.session_key, is_cancel=drafts.is_cancel,
-                        is_confirmation=lambda s:s.casefold() == "igen",
+                        is_confirmation=confirmation_env["is_confirmation"],
                         reminder_operation=routing.reminder_operation,
                         native_timer_request=routing.native_timer_request,
                         travel_request=routing.travel_request, calendar_action=lambda s:False,
@@ -257,3 +262,47 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
     async def test_multiple_recipients_yes_does_not_guess(self):
         self.assertEqual(await self.turn("igen"), "direct")
         self.agent._process_reminder.assert_not_awaited()
+
+    async def test_hu_unambiguous_affirmations_confirm_once(self):
+        for phrase in ("Igen, köszönöm!", "Rendben, mentsd el!", "Jó, legyen így!",
+                       "Igen, úgy jó.", "Mehet!", "Rendben.", "Jóváhagyom, köszönöm."):
+            with self.subTest(phrase=phrase):
+                self.agent._confirm_reminder.reset_mock()
+                self.chat._nabu_reminder_pending=("entry",self.key)
+                self.cache.put_confirmation(self.key, {"message":"A jóváhagyott feladat"})
+                self.assertEqual(await self.turn(phrase), "confirmed")
+                self.agent._confirm_reminder.assert_awaited_once()
+                self.assertIsNone(self.cache.take(self.key))
+                self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.agenda.assert_not_awaited()
+
+    async def test_hu_cancellation_closes_both_pending_states(self):
+        for phrase in ("Mégsem, hagyjuk!", "Ne mentsd el!", "Nem, köszönöm.",
+                       "Inkább ne!", "Most mégsem kérem.", "Nem kérem.", "Hagyjuk az egészet!",
+                       "Vond vissza a kérést!", "Felejtsd el ezt a kérést!"):
+            for confirm in (False, True):
+                with self.subTest(phrase=phrase,confirm=confirm):
+                    self.chat._nabu_reminder_pending=("entry",self.key)
+                    if confirm:
+                        self.cache.put_confirmation(self.key, {"message":"Nem mentendő"})
+                    else:
+                        self.cache.put(self.key,"create","Mikor emlékeztesselek?","Emlékeztess a levélre.")
+                    self.assertEqual(await self.turn(phrase),"direct")
+                    self.assertIsNone(self.cache.take(self.key))
+                    self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.agent._process_reminder.assert_not_awaited()
+        self.agenda.assert_not_awaited()
+
+    async def test_hu_changed_intention_cannot_leave_old_proposal_approvable(self):
+        for phrase in ("Igen, de inkább holnap!", "Ne Apának, hanem Anyának!",
+                       "Inkább telefonon!", "Nem, legyen később!", "A lámpáról van szó, nem a sütőről.",
+                       "Igen, és kapcsold fel a lámpát!", "Mégsem, inkább mást kérek!"):
+            with self.subTest(phrase=phrase):
+                self.chat._nabu_reminder_pending=("entry",self.key)
+                self.cache.put_confirmation(self.key, {"message":"Régi javaslat"})
+                self.assertEqual(await self.turn(phrase),"direct")
+                self.assertIsNone(self.cache.take(self.key))
+                self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.agenda.assert_not_awaited()
