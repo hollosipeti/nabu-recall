@@ -1,3 +1,9 @@
+## 4.1.0-alpha.9 — Dinamikus naptári emlékeztetők javítása
+
+- Az explicit emlékeztető-létrehozás elsőbbséget kap a naptári feldolgozással szemben.
+- Dinamikus naptári tájékoztatásnál a megnevezett engedélyezett naptár, ennek hiányában a konfigurált alapértelmezett; hiányzó alapértelmezett esetén pontosítás. A nem engedélyezett explicit forrás elutasítása megmarad.
+- Célzott útvonal- és naptárválasztási regressziós tesztek. Élő HA-elfogadás szükséges.
+
 ## 4.1.0-alpha.8 — Contextual Intelligence: aktuális tájékoztatás
 
 - Kifejezett, egyszeri idő- vagy állapotjelzésnél egy kiválasztott, engedélyezett naptár napi programjainak és/vagy egy kiválasztott Assist-exponált numerikus szenzor értékének friss kiolvasása a kézbesítéskor. Ma/holnap a jelzés napjához képest, vagy konkrét ISO dátum.
