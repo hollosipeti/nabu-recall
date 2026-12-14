@@ -20,3 +20,11 @@ class HungarianRoutingTests(unittest.TestCase):
         for case in cases:
             with self.subTest(id=case["id"], text=case["text"]):
                 self.assertEqual(routing.reminder_operation(case["text"]), case["expected"])
+
+    def test_independent_hungarian_boundaries(self):
+        cases = json.loads((ROOT / "qa/hungarian_reminder_holdout.json").read_text(
+            encoding="utf-8"))["cases"]
+        self.assertEqual(len({case["id"] for case in cases}), len(cases))
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"]):
+                self.assertEqual(routing.reminder_operation(case["text"]), case["expected"])
