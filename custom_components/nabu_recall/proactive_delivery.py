@@ -9,7 +9,7 @@ from .proactive_people import recipient_ids, display_name, normalize_satellites
 from .proactive_voice_policy import voice_allowed, DEFAULT_START, DEFAULT_END
 from .proactive_reply import parse_reply, MAX_SNOOZES
 from .proactive_config import revision
-from .proactive_context import normalize_briefing, sources_authorized, render_briefing
+from .proactive_context import normalize_briefing, sources_authorized, render_briefing, DEFAULT_MESSAGE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -200,7 +200,11 @@ async def deliver(hass, entry, task, registry=None):
             if (expected_config != revision(entry.options) or not entry.options.get("proactive_enabled")
                     or not entry.options.get("proactive_delivery_enabled") or not sources_authorized(hass, entry, briefing)):
                 return "delivery_blocked"
-            message += " " + live
+            if task["message"].strip() == DEFAULT_MESSAGE:
+                # The actual report is the message, not a second explanation.
+                message = f\'{profile["name"]}, {live[:1].lower() + live[1:] if live.startswith(("A ", "Az ")) else live}\'
+            else:
+                message += " " + live
         except Exception:
             _LOGGER.warning("Nabu Recall current briefing could not be verified")
             return "delivery_blocked"
