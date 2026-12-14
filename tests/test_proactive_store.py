@@ -327,3 +327,10 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
             await registry.create("Test",dict(TRIGGER,briefing={"sensor":"sensor.test"}),
                                   recipient="person.test",deliver_enabled=True,start_conversation=True)
         self.assertEqual(await registry.list_tasks(),[])
+
+    async def test_admin_page_combined_delivery_flag(self):
+        registry = TaskRegistry(MemoryStorage(), True)
+        await registry.create("Test", TRIGGER, recipient="person.test", deliver_enabled=True,
+                              allow_shared_voice=True, phone_and_primary=True)
+        row, = (await registry.admin_page("active"))["tasks"]
+        self.assertIs(row["phone_and_primary"], True)
