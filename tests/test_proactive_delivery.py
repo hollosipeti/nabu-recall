@@ -279,7 +279,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(call.args[2],{"entity_id":"calendar.test","start_date_time":"2099-01-02T00:00:00+01:00","end_date_time":"2099-01-03T00:00:00+01:00"})
         self.assertEqual(send.args[:2],("notify","send_message"))
         message=send.args[2]["message"]
-        for expected in ("2099.01.02.","egész napos","15:00: Új időpont","18,25 °C"):
+        for expected in ("2099.01.02.","egész napos","15:00: Új időpont","18,3 °C"):
             self.assertIn(expected,message)
         for hidden in ("PRIVATE_DESC","PRIVATE_LOCATION","SPILLOVER","12,5 °C"):
             self.assertNotIn(hidden,message)
@@ -352,3 +352,12 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.hass.services.async_call.await_args_list[0].args[:2], ("notify", "send_message"))
             if count == 2:
                 self.assertEqual(self.hass.services.async_call.await_args_list[1].args[:2], ("assist_satellite", "announce"))
+
+    async def test_briefing_natural_label_and_no_redundant_prefix(self):
+        self.briefing_fixture()
+        self.task["trigger"]["briefing"] = {"sensor": "sensor.test", "sensor_label": "A garázs hőmérséklete"}
+        self.states["sensor.test"].state = "20.436"
+        self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+        message = self.hass.services.async_call.await_args.args[2]["message"]
+        self.assertEqual(message, "Test, a garázs hőmérséklete: 20,4 °C.")
+        self.assertNotIn("Aktuális tájékoztatás", message)
