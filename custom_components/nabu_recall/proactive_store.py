@@ -165,7 +165,7 @@ class TaskRegistry:
             tz = ZoneInfo(time_zone)
             for task in ordered[offset:offset+10]:
                 row = {key: deepcopy(task[key]) for key in ("id", "message", "recipient", "trigger", "status",
-                       "created_at", "deliver_enabled", "allow_shared_voice", "start_conversation",
+                       "created_at", "deliver_enabled", "allow_shared_voice", "start_conversation", "phone_and_primary",
                        "snooze_count", "last_snoozed_at", "acknowledged_at", "delivery_finished_at", "resolved_at", "travel_plan", "delivery_report") if key in task}
                 row["revision"] = task_revision(task)
                 ended = closed_at(task) if is_history(task) else None
