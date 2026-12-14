@@ -10,9 +10,9 @@ from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
 from .proactive_intent import reminder_operation, reminder_turn, reminder_tool_scope, native_timer_request, travel_request, timer_control_request, MUTATION_ACK
-from .proactive_draft import Drafts, session_key, is_cancel
+from .proactive_draft import Drafts, session_key, is_cancel, is_undecided
 from .proactive_relative_time import resolve_relative_time
-from .proactive_confirmation import is_confirmation, describe, commit
+from .proactive_confirmation import is_confirmation, describe, commit, revise_confirmation_time
 from .proactive_people import recipient_names, resolve_recipient
 from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
@@ -293,17 +293,39 @@ class RecallAgent(ConversationEntity):
                     if reminder_chat is not None:
                         reminder_chat._nabu_reminder_pending = None
                     return self._reminder_reply(user_input, "Az emlékeztető kérése lejárt vagy ki lett kapcsolva. Kérlek, add meg újra a teljes kérést.", key[0] if key else user_input.conversation_id)
-                if is_cancel(user_input.text) or user_input.text.casefold().strip(" !?.") == "nem":
+                if is_cancel(user_input.text):
                     if reminder_chat is not None:
                         reminder_chat._nabu_reminder_pending = None
-                    return self._reminder_reply(user_input, "Rendben, nem mentettem az emlékeztetőt.", key[0])
+                    cancelled = draft.get("proposal", {}).get("operation") == "cancel"
+                    spoken = ("Rendben, az emlékeztetőt nem vontam vissza." if cancelled
+                              else "Rendben, nem mentettem az emlékeztetőt.")
+                    return self._reminder_reply(user_input, spoken, key[0])
                 if draft["operation"] == "confirm":
+                    proposal = draft["proposal"]
                     if is_confirmation(user_input.text):
                         if reminder_chat is not None:
                             reminder_chat._nabu_reminder_pending = None
-                        return await self._confirm_reminder(user_input, key, draft["proposal"])
-                    self._reminder_drafts.put_confirmation(key, draft["proposal"])
-                    return self._reminder_reply(user_input, "Az emlékeztető mentéséhez mondd, hogy igen, vagy hogy mégsem.", key[0], True)
+                        return await self._confirm_reminder(user_input, key, proposal)
+                    if is_undecided(user_input.text):
+                        self._reminder_drafts.put_confirmation(key, proposal)
+                        action = "visszavonásához" if proposal.get("operation") == "cancel" else "mentéséhez"
+                        return self._reminder_reply(user_input, f"Az emlékeztető {action} mondd, hogy igen, vagy hogy mégsem.", key[0], True)
+                    try:
+                        revised = revise_confirmation_time(self.hass, self.entry, proposal, user_input.text)
+                        if revised is not None:
+                            spoken = describe(self.hass, revised, self.entry.options)
+                            if self._reminder_drafts.put_confirmation(key, revised):
+                                return self._reminder_reply(user_input, spoken, key[0], True)
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                    # An unrecognized correction or mixed reply invalidates the
+                    # old proposal. Keep the session marker so a subsequent bare
+                    # yes cannot escape to the upstream scheduler.
+                    if reminder_chat is not None:
+                        reminder_chat._nabu_reminder_pending = (self.entry.entry_id, key)
+                    spoken = ("Az emlékeztetőt nem vontam vissza." if proposal.get("operation") == "cancel"
+                              else "A korábbi javaslatot nem mentettem.")
+                    return self._reminder_reply(user_input, spoken + " Kérlek, add meg a módosított kérést.", key[0], True)
                 if draft["operation"] == "create":
                     recipient = draft.get("recipient")
                     if draft["question"] == "Kit emlékeztessek?":
@@ -316,6 +338,11 @@ class RecallAgent(ConversationEntity):
                             choices = ", ".join(aliases[0] for aliases in names.values())
                             question = (f"{choices} legyen a címzett?" if len(names) == 1 else "Kit emlékeztessek? Választható címzettek: " + choices + ".") if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
+                    elif is_confirmation(user_input.text):
+                        # An affirmation does not supply a missing date, trigger,
+                        # message or entity. Preserve the existing question.
+                        self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"))
+                        return self._reminder_reply(user_input, draft["question"], key[0], True)
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.

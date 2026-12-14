@@ -72,7 +72,8 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.env = dict(Bridge=Mock(), async_get_clientsession=Mock(),
                         calendar_turn=ContextVar("calendar_turn", default={"conversation_id":"chat"}),
                         session_key=drafts.session_key, is_cancel=drafts.is_cancel,
-                        is_confirmation=confirmation_env["is_confirmation"],
+                        is_confirmation=confirmation_env["is_confirmation"], is_undecided=drafts.is_undecided,
+                        revise_confirmation_time=Mock(return_value=None), describe=Mock(return_value="Módosított időpont. Mentsem?"),
                         reminder_operation=routing.reminder_operation,
                         native_timer_request=routing.native_timer_request,
                         travel_request=routing.travel_request, calendar_action=lambda s:False,
@@ -303,6 +304,42 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
                 self.cache.put_confirmation(self.key, {"message":"Régi javaslat"})
                 self.assertEqual(await self.turn(phrase),"direct")
                 self.assertIsNone(self.cache.take(self.key))
+                self.assertEqual(self.chat._nabu_reminder_pending,("entry",self.key))
+                # A following yes is not confirmation of the discarded proposal.
+                self.assertEqual(await self.turn("Igen."),"direct")
                 self.assertIsNone(self.chat._nabu_reminder_pending)
         self.agent._confirm_reminder.assert_not_awaited()
         self.agenda.assert_not_awaited()
+
+    async def test_hu_relative_correction_requires_new_confirmation(self):
+        old={"message":"Hívd fel a szerelőt!","recipient":"person.one","trigger":{"type":"time","at":"old"}}
+        new=dict(old,trigger={"type":"time","at":"new"})
+        self.cache.put_confirmation(self.key,old)
+        self.env["revise_confirmation_time"].return_value=new
+        self.assertEqual(await self.turn("Inkább tíz perc múlva!"),"direct")
+        self.env["revise_confirmation_time"].assert_called_once_with(self.agent.hass,self.agent.entry,old,"Inkább tíz perc múlva!")
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.assertEqual(await self.turn("Igen, mentsd el!"),"confirmed")
+        self.agent._confirm_reminder.assert_awaited_once_with(self.agent._confirm_reminder.call_args.args[0],self.key,new)
+        self.assertIsNone(self.cache.take(self.key))
+        self.agenda.assert_not_awaited()
+
+    async def test_hu_yes_is_not_an_answer_to_missing_information(self):
+        for question,missing in (("Mikor emlékeztesselek?","time"),("Mire emlékeztesselek?","message"),
+                                 ("Melyik eszköz állapotváltozásakor szóljak?","entity")):
+            with self.subTest(question=question):
+                self.cache.put(self.key,"create",question,"Eredeti kérés",recipient="person.one",missing=missing)
+                self.assertEqual(await self.turn("Igen."),"direct")
+                retained=self.cache.take(self.key)
+                self.assertEqual(retained["missing"],missing)
+                self.assertEqual(retained["recipient"],"person.one")
+                self.assertEqual(self.agent._reminder_reply.call_args.args[1],question)
+        self.agent._process_reminder.assert_not_awaited()
+        self.agent._confirm_reminder.assert_not_awaited()
+
+    async def test_hu_declining_cancellation_does_not_claim_existing_task_removed(self):
+        self.cache.put_confirmation(self.key,{"operation":"cancel","message":"Meglévő emlékeztető"})
+        self.assertEqual(await self.turn("Nem, köszönöm."),"direct")
+        self.assertIn("nem vontam vissza",self.agent._reminder_reply.call_args.args[1])
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.assertIsNone(self.cache.take(self.key))

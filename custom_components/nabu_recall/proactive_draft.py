@@ -1,6 +1,7 @@
 """Short-lived clarification state; never persisted or shared across sessions."""
 from time import monotonic
 from copy import deepcopy
+import re
 
 TTL = 120
 MAX_DRAFTS = 32
@@ -57,5 +58,28 @@ def session_key(user_input, conversation_id):
     return (conversation_id, user, device, satellite)
 
 
+def normalize_reply(text):
+    """Normalize punctuation in a short standalone reply, not its meaning."""
+    if not isinstance(text, str) or len(text) > 160:
+        return ""
+    return " ".join(re.sub(r"[,;.!?…]+", " ", text.casefold()).split())
+
+
 def is_cancel(text):
-    return text.casefold().strip(" !?.") in {"mégsem", "hagyd", "ne mentsd", "töröld a kérést"}
+    """Explicit cancellation of the pending request, not a stored-task delete."""
+    return normalize_reply(text) in {
+        "nem", "ne", "mégsem", "mégse", "hagyd", "hagyjuk",
+        "ne mentsd", "ne mentsd el", "ne mentsd el az emlékeztetőt",
+        "töröld a kérést", "vond vissza a kérést", "felejtsd el ezt a kérést",
+        "mégsem hagyjuk", "mégse hagyjuk", "nem köszönöm", "nem kérem",
+        "inkább ne", "most mégsem", "most mégsem kérem", "mégsem kérem",
+        "hagyjuk az egészet", "kérlek ne mentsd el", "ne emlékeztess",
+    }
+
+
+def is_undecided(text):
+    """Only clearly noncommittal replies can retain an unchanged proposal."""
+    return normalize_reply(text) in {
+        "talán", "nem tudom", "még nem tudom", "még gondolkodom",
+        "egy pillanat", "várj egy kicsit", "még nem döntöttem",
+    }

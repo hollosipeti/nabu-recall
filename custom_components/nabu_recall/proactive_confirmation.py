@@ -8,15 +8,50 @@ from .proactive_travel import effective_buffers, parse_arrival
 from .proactive_people import common_buffers
 from .proactive_calendar import revalidate_calendar
 from .proactive_context import validate_sources, describe_briefing
+from .proactive_draft import normalize_reply
+from .proactive_relative_time import resolve_relative_time
 import re
 
 CHANNELS = ("phone", "voice", "conversation", "both")
 
 
 def is_confirmation(text):
-    return " ".join(text.casefold().strip(" !?.").split()) in {
-        "igen", "igen, mentsd el", "igen mentsd el", "mentsd el az emlékeztetőt",
-        "jóváhagyom", "igen, jóváhagyom", "igen jóváhagyom"}
+    """An entire, unconditional answer to the current yes/no question."""
+    if not isinstance(text, str) or text.rstrip().endswith("?"):
+        return False
+    return normalize_reply(text) in {
+        "igen", "igen mentsd el", "mentsd el az emlékeztetőt", "mentsd el",
+        "jóváhagyom", "igen jóváhagyom", "jóváhagyom köszönöm",
+        "igen köszönöm", "igen kérlek", "igen úgy jó", "igen legyen így",
+        "rendben", "rendben mentsd el", "rendben köszönöm", "jó legyen így",
+        "jó mentsd el", "legyen így", "úgy jó", "mehet", "igen mehet",
+        "oké", "persze",
+    }
+
+
+def revise_confirmation_time(hass, entry, proposal, text):
+    """Re-prepare a clear elapsed-time correction; never commit the old draft.
+
+    Only an ordinary time-based creation can use this narrow local path.
+    Other changes must be clarified/re-requested rather than guessed.
+    """
+    if proposal.get("operation") == "cancel" or proposal.get("trigger", {}).get("type") != "time":
+        return None
+    if not isinstance(text, str) or len(text) > 160 or text.rstrip().endswith("?"):
+        return None
+    answer = " ".join(text.casefold().strip(" !?.").split())
+    # Do not strip a bare negation: 'nem tíz perc múlva' is not a new deadline.
+    answer = re.sub(r"^(?:igen,?\s+de\s+|nem,\s+)(?=(?:inkább|legyen)\b)", "", answer)
+    answer = re.sub(r"^(?:inkább(?:\s+legyen)?|legyen)\s+", "", answer)
+    answer = re.sub(r"\s+legyen$", "", answer)
+    relative = resolve_relative_time(answer, clarification=True)
+    if not relative:
+        return None
+    if revision(entry.options) != proposal["revision"]:
+        raise ValueError("A beállítások megváltoztak.")
+    trigger = dict(proposal["trigger"], at=relative["value"])
+    return prepare(hass, entry, proposal["recipient"], proposal["message"],
+                   trigger, proposal["channel"])
 
 
 def validate_fixed_trip(hass, entry, trigger, recipient=None):

@@ -163,3 +163,46 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
         await confirmation.commit(self.hass, self.entry, self.registry, proposal)
         self.registry.admin_change.assert_awaited_once_with("task", "rev", "cancel")
         self.registry.create.assert_not_awaited()
+
+    async def test_hu_relative_revision_preserves_recipient_message_channel_and_requires_commit(self):
+        from datetime import datetime, timedelta, timezone
+        original=self.proposal("voice")
+        for phrase in ("Inkább tíz perc múlva!", "Legyen tíz perc múlva!",
+                       "Igen, de inkább tíz perc múlva.", "Nem, legyen tíz perc múlva.",
+                       "Tíz perc múlva legyen."):
+            with self.subTest(phrase=phrase):
+                before=datetime.now(timezone.utc)
+                revised=confirmation.revise_confirmation_time(self.hass,self.entry,original,phrase)
+                after=datetime.now(timezone.utc)
+                self.assertIsNotNone(revised)
+                at=datetime.fromisoformat(revised["trigger"]["at"])
+                self.assertLessEqual(before+timedelta(minutes=10),at)
+                self.assertLessEqual(at,after+timedelta(minutes=10))
+                for field in ("recipient","message","channel","revision"):
+                    self.assertEqual(revised[field],original[field])
+                self.assertNotEqual(revised["trigger"]["at"],original["trigger"]["at"])
+                self.registry.create.assert_not_awaited()
+        await confirmation.commit(self.hass,self.entry,self.registry,revised)
+        self.registry.create.assert_awaited_once()
+        self.assertEqual(self.registry.create.await_args.args[1],revised["trigger"])
+
+    def test_hu_revision_ambiguous_negative_or_other_scope_is_not_guessed(self):
+        original=self.proposal()
+        for phrase in ("Nem tíz perc múlva!", "Nem legyen tíz perc múlva!",
+                       "Öt vagy tíz perc múlva!", "Inkább holnap!", "Tíz perc múlva?",
+                       "Inkább telefonon!", "Igen, de várj!", "Mínusz öt perc múlva!"):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(confirmation.revise_confirmation_time(self.hass,self.entry,original,phrase))
+        self.assertIsNone(confirmation.revise_confirmation_time(self.hass,self.entry,dict(original,operation="cancel"),"Tíz perc múlva."))
+        self.assertIsNone(confirmation.revise_confirmation_time(self.hass,self.entry,dict(original,trigger={"type":"state"}),"Tíz perc múlva."))
+        self.entry.options["proactive_voice_both"]=True
+        with self.assertRaises(ValueError):
+            confirmation.revise_confirmation_time(self.hass,self.entry,original,"Tíz perc múlva.")
+        self.registry.create.assert_not_awaited()
+
+    def test_hu_affirmation_is_not_a_question_or_conditional_consent(self):
+        for phrase in ("Igen?", "Rendben?", "Igen, de ne most!", "Igen, ha Apa otthon van.",
+                       "Igen és töröld!", "Persze, hogy nem.", "Jó lenne, ha elmentenéd holnap.",
+                       "Nem, mentsd el holnap!"):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(confirmation.is_confirmation(phrase))
