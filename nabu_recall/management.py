@@ -21,7 +21,7 @@ def calendar_action(text):
         return False
     if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", text, re.I):
         return False
-    return bool(CALENDAR_DESTINATION.search(text))
+    return bool(CALENDAR_DESTINATION.search(text) or (re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait)\b", text, re.I) and (DELETE.search(text) or EDIT.search(text))))
 
 
 def operation_kind(text):
