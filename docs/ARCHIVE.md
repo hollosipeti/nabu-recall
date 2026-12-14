@@ -137,3 +137,7 @@ A konszolidáció előtti 109 Git-ág neve és pontos végcommitja. A besorolás
 | `staging-4.1.0-alpha.4` | [c056a57afc55](https://github.com/hollosipeti/nabu-recall/commit/c056a57afc556f487f086f6ea08fa507aeb43c6f) | Történeti jelölt; archiválható, függőség ellenőrzendő |
 
 Az archív snapshot és a takarítási dokumentációs jelölt ág a jegyzék készítésekor jött létre; nem korábbi fejlesztési ágak.
+
+## Az aktív dokumentációból kivont képek
+
+A két, már nem hivatkozott régi dokumentációs kép eredeti példánya változatlanul elérhető: [korábbi folyamatábra](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/Pics/folyamatabra2.png), [korábbi OpenAI képernyőkép](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/Pics/openai.png). A jelenlegi README képei és az APP/integráció ikonjai megmaradtak.
