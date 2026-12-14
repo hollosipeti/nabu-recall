@@ -127,13 +127,13 @@ _MONTHS = {name: index for index, name in enumerate((
 _MONTH_DAY = re.compile(
     r"(?<!\w)(?:(?P<year>\d{4})\.?\s+)?(?P<month>" + "|".join(_MONTHS) + r")\s+"
     r"(?:(?P<day>\d{1,2})(?:\s*-\s*(?:án|én|ja|je)|\.)?|"
-    r"(?P<ordinal>huszonkilencedikén|harmincadikán|harmincegyedikén))(?=\W|$)"
+    r"(?P<ordinal>huszonkilencedikén|harmincadikán|harmincegyedikén))(?![\w-])"
 )
 _ORDINAL_DAYS = {"huszonkilencedikén": 29, "harmincadikán": 30, "harmincegyedikén": 31}
-_CLOCK = re.compile(r"(?<![\w:])(?P<hour>\d{1,2}):(?P<minute>\d{2})(?![\d:])")
+_CLOCK = re.compile(r"(?<![\w:])(?P<hour>\d{1,2}):(?P<minute>\d{2})(?:-?kor)?(?![\w:-])")
 _NONPOSITIVE = re.compile(
-    r"(?<!\w)(?:(?:mínusz|negatív)\s+(?:\d+|[a-záéíóöőúüű]+)|"
-    r"[-−]\s*\d+|0+|nulla|zéró)\s+(?:perc|óra|másodperc|nap|hét)\s+múlva\b"
+    r"(?<![\w+−-])(?<!\d[.,])(?:(?:mínusz|negatív)\s+(?:\d+(?:[.,]\d+)?|[a-záéíóöőúüű]+)|"
+    r"[-−]\s*\d+(?:[.,]\d+)?|0+(?:[.,]0+)?|nulla|zéró)\s+(?:perc|óra|másodperc|nap|hét)\s+múlva\b"
 )
 
 
