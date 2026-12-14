@@ -196,7 +196,10 @@ async def process_pending():
             try:
                 # A shopping-list task is an action, not durable user knowledge.
                 # Keep the complete original transcript in the 45-day journal.
-                learnable = [row for row in pending if operation_kind(row["user_text"]) is None and
+                # Normal explicit commands are marked processed by log_turn.
+                # Preserve eligible historical pending saves, but never replay
+                # an explicit correction or deletion via automatic learning.
+                learnable = [row for row in pending if operation_kind(row["user_text"]) in (None, "add") and
                              assertion_turn(row["user_text"]) and
                              not live_agenda_only(row["user_text"]) and
                              not routine_control_only(row["user_text"]) and
@@ -220,7 +223,7 @@ async def process_pending():
                         candidates = list(by_id.values())[:160]
                     operations = await ai.learn(learnable, candidates)
                     # Explicit edits/deletes are synchronous. The learning
-                    # worker never owns deletion or replays explicit commands.
+                    # worker never owns deletion or replays processed commands.
                     # Reject an invalid attribution rather than relabeling it.
                     source_ids = {row["id"] for row in learnable}
                     candidate_ids = {row["id"] for row in candidates}

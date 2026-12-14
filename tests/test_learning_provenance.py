@@ -106,3 +106,34 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["turns"],[{"id":a,"user_text":"A próbadoboz piros."}])
         self.assertEqual([r["fact"] for r in self.store.memory_list()],["A próbadoboz piros."])
         self.assertEqual(self.store.pending(),[])
+
+    async def test_processed_explicit_command_is_not_replayed_and_pending_delete_is_not_authorized(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, Mock
+        self.store.apply([{"action":"add","fact":"A próbakulcs kék."}])
+        mid=self.store.memory_list()[0]["id"]
+        model=SimpleNamespace(learn=AsyncMock(return_value=[{"action":"delete","id":mid}]))
+        async def log(user,assistant):
+            return await server.log_turn(SimpleNamespace(json=AsyncMock(return_value={
+                "user":user,"assistant":assistant,"conversation_id":"synthetic"})))
+        with patch.object(server,"store",self.store),patch.object(server,"ai",model),patch.object(server,"lock",asyncio.Lock()),patch.object(server,"schedule_learning",Mock()):
+            await log("Jegyezd meg, hogy a próbakulcs kék.","Megjegyeztem.")
+            self.assertEqual(self.store.pending(),[])
+            self.store.add_turn("Töröld a próbakulcsról szóló emléket!","Régi feldolgozatlan kérés.")
+            await server.process_pending()
+        model.learn.assert_not_awaited()
+        self.assertEqual([r["fact"] for r in self.store.memory_list()],["A próbakulcs kék."])
+        self.assertEqual(self.store.pending(),[])
+        self.assertEqual(self.store.statistics()["turns"],2)
+
+    async def test_single_assertion_cannot_relabel_explicitly_invalid_source(self):
+        a=self.store.add_turn("A próbadoboz piros.","Értem.")
+        await self.run_worker([
+            {"action":"add","fact":"A próbadoboz piros.","source_turn":a},
+            {"action":"add","fact":"Érvénytelen forrású állítás.","source_turn":99999},
+            {"action":"add","fact":"Ismeretlen forrású állítás.","source_turn":None},
+            {"action":"add","fact":"Logikai értékű forrás.","source_turn":True},
+        ])
+        self.assertEqual([(r["fact"],r["source_turn"]) for r in self.store.memory_list()],
+                         [("A próbadoboz piros.",a)])
+        self.assertEqual(self.store.pending(),[])
