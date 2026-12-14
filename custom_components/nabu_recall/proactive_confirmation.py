@@ -10,7 +10,7 @@ from .proactive_calendar import revalidate_calendar
 from .proactive_context import validate_sources, describe_briefing
 import re
 
-CHANNELS = ("phone", "voice", "conversation")
+CHANNELS = ("phone", "voice", "conversation", "both")
 
 
 def is_confirmation(text):
@@ -59,7 +59,7 @@ def prepare(hass, entry, recipient, message, trigger, channel=None):
         raise ValueError("Az entitás nem elérhető.")
     explicit_channel = channel is not None
     if channel is None:
-        channel = "voice" if trigger["type"] == "travel" and opts.get("proactive_travel_voice") is True else "phone"
+        channel = ("voice" if opts.get("proactive_travel_voice") is True else "phone") if trigger["type"] == "travel" else "both"
     if channel not in CHANNELS:
         raise ValueError("Érvénytelen értesítési mód.")
     if "briefing" in trigger:
@@ -69,9 +69,9 @@ def prepare(hass, entry, recipient, message, trigger, channel=None):
     phone = mapping[recipient]
     phone_ok = bool(phone and hass.states.get(phone) is not None
                     and hass.services.has_service("notify", "send_message"))
-    if (channel == "phone" or (channel == "voice" and trigger["type"] == "travel")) and not phone_ok:
+    if (channel in ("phone", "both") or (channel == "voice" and trigger["type"] == "travel")) and not phone_ok:
         raise ValueError("A címzetthez nincs elérhető telefonos célpont rendelve.")
-    if channel != "phone":
+    if channel not in ("phone", "both"):
         satellites = normalize_satellites(opts.get("proactive_satellites", []))
         if channel == "voice" and trigger["type"] == "travel":
             satellites = satellites[:1]
@@ -247,6 +247,7 @@ def describe(hass, proposal, options=None, request_text=""):
         intro = f"{_state_condition(hass, trigger, request_text)}, {recipient} ezt az emlékeztetőt kapja: "
     mode = {
         "phone": "Telefonos értesítést küldök.",
+        "both": "Telefonon szólok, és ha otthon van a címzett, az elsődleges hangasszisztensen is.",
         "voice": "A jelzés közös hangos bemondás lesz, szükség esetén telefonos értesítés, ha elérhető.",
         "conversation": "A közös hangasszisztensen szólok, és választ is várok. Szükség esetén telefonos értesítést küldök, ha elérhető.",
     }[proposal["channel"]]
@@ -272,4 +273,5 @@ async def commit(hass, entry, registry, proposal):
     return await registry.create(current["message"], current["trigger"],
                                  recipient=current["recipient"], deliver_enabled=True,
                                  allow_shared_voice=current["channel"] != "phone",
-                                 start_conversation=current["channel"] == "conversation")
+                                 start_conversation=current["channel"] == "conversation",
+                                 phone_and_primary=current["channel"] == "both")
