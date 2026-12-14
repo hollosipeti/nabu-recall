@@ -94,7 +94,7 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         from importlib import import_module
         routing = import_module(NAME + ".proactive_intent")
         for text in ("Milyen aktív emlékeztetőim vannak?", "Milyen emlékeztetőim vannak?",
-                     "Mutasd meg az összes emlékeztetőt!", "Mutasd meg az összes emlékeztetőmet!", "Sorold fel a lezárt emlékeztetőket!",
+                     "Mutasd meg az összes emlékeztetőt!", "Mutasd meg az összes emlékeztetőmet!", "Milyen aktív indulási emlékeztetőim vannak?", "Milyen aktív inemlékeztetőim vannak?", "Listázd a lezárt utazási emlékeztetőimet!", "Sorold fel a lezárt emlékeztetőket!",
                      "Listázd az aktív emlékeztetőimet!", "Van még emlékeztetőm?",
                      "Mik az aktív emlékeztetőink?", "Melyek a függőben lévő emlékeztetők?",
                      "Hány aktív emlékeztetőm van?", "Az emlékeztetők előzményei"):
@@ -945,3 +945,24 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.data["confirmation_required"])
         self.assertEqual(self.turn["proposal"]["operation"], "cancel")
         self.registry.delete.assert_not_awaited()
+
+    async def test_travel_list_filters_only_travel(self):
+        rows = self.reminder_rows()
+        rows.append(dict(rows[0], id="trip", trigger={"type": "travel", "destination": "Station", "arrival_at": "2099-01-02T10:00:00+00:00"}))
+        rows.append(dict(rows[-1], id="oldtrip", status="submitted"))
+        self.registry.list_tasks.return_value = rows
+        self.turn.update(operation="list", request_text="Milyen aktív indulási emlékeztetőim vannak?")
+        result = await self.call({"operation": "list"})
+        self.assertFalse(result.error, result.data)
+        self.assertEqual([task["id"] for task in result.data["tasks"]], ["trip"])
+        self.assertEqual(result.data["scope"], "active")
+
+    async def test_briefing_natural_sensor_label_and_canonical_message(self):
+        self.live_briefing_fixture()
+        args = dict(self.args, briefing_sensor="sensor.test", briefing_sensor_label="A garázs hőmérséklete", message="Mondd el a szenzor aktuális értékét.")
+        result = await self.call(args)
+        self.assertFalse(result.error, result.data)
+        proposal = self.turn["proposal"]
+        self.assertEqual(proposal["message"], "Aktuális tájékoztatás.")
+        self.assertEqual(proposal["trigger"]["briefing"]["sensor_label"], "A garázs hőmérséklete")
+        self.assertEqual(proposal["trigger"]["briefing"]["sensor"], "sensor.test")
