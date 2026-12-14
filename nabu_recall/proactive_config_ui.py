@@ -7,7 +7,7 @@ FLAGS = {
     "proactive_delivery_enabled": "Tényleges kézbesítés",
     "proactive_waze_enabled": "Waze Travel Intelligence",
     "proactive_conversation_enabled": "Kezdeményezett párbeszéd",
-    "proactive_voice_both": "Bemondás minden kijelölt hangasszisztensen",
+    "proactive_voice_both": "Kifejezetten kért egyszerű bemondás minden kijelölt hangasszisztensen",
     "proactive_travel_voice": "Új utazási emlékeztetők: telefon és otthon elsődleges hangasszisztens",
 }
 NOT_SELECTED = "__none__"
