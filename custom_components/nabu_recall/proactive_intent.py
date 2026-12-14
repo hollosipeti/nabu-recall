@@ -46,6 +46,17 @@ _ARRIVAL_PROPER_PLACE = re.compile(
 def travel_request(text):
     if not isinstance(text, str):
         return False
+    # An explicit notification time belongs to the reminder, not to an
+    # arrival mentioned inside its message. Keep calculated departure requests.
+    normalized = " ".join(text.casefold().split())
+    command = reminder_command(normalized)
+    if command:
+        body = normalized[command.end():]
+        message = re.search(r"\bhogy\b", body)
+        if message:
+            schedule = body[:message.start()]
+            if not _TRIGGER_CUE.search(schedule) and (command.group("when") or _TIME_CUE.search(schedule)):
+                return False
     if re.search(
         r"\b(?:waze|menetidő\w*|indulás\w*|(?:el)?induljak|(?:el)?indulnom|(?:el)?indulnia|odaér\w*)\b",
         text, re.I):
@@ -157,7 +168,14 @@ def reminder_command(text):
     """Recognize the main request, not words quoted inside another command."""
     if not isinstance(text, str) or len(text) > 1600:
         return None
-    return _REMINDER_HEAD.match(text)
+    command = _REMINDER_HEAD.match(text)
+    if command:
+        verb = command.group("explicit") or command.group("notify")
+        if verb in {"emlékeztetni", "emlékeztetsz", "figyelmeztetni", "szólni", "szólsz", "jelezni", "értesíteni"}:
+            head = text[:command.start("explicit" if command.group("explicit") else "notify")]
+            if not re.search(r"\b(?:tudnál|tudnád|szeretném|megtennéd)\b", head):
+                return None
+    return command
 
 
 def _reminder_creation(text):

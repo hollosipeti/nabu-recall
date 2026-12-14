@@ -1,6 +1,7 @@
 """Resolve clear Hungarian relative reminder times once, at request receipt."""
 import re
 from datetime import datetime, timedelta, timezone
+from .proactive_intent import reminder_command, _CONTENT_START
 
 _SMALL = ("", "egy", "két", "három", "négy", "öt", "hat", "hét", "nyolc", "kilenc")
 _NUMBERS = {word: n for n, word in enumerate(_SMALL) if word}
@@ -18,13 +19,13 @@ for tens, prefix, exact in ((10, "tizen", "tíz"), (20, "huszon", "húsz"),
 
 _AMOUNT = r"(?:\d{1,4}|[a-záéíóöőúüű]+)"
 _DURATION = re.compile(
-    rf"(?<!\w)(?:(?P<quarter>negyedóra|félóra|másfélóra|háromnegyedóra)|"
+    rf"(?<![\w+−-])(?<!\d[.,])(?:(?P<quarter>negyedóra|félóra|másfélóra|háromnegyedóra)|"
     rf"(?P<amount>{_AMOUNT})\s+(?P<unit>perc|óra|másodperc|nap))\s+múlva\b",
     re.I,
 )
 _UNCERTAIN = re.compile(
     r"\b(?:vagy|illetve|esetleg|körülbelül|nagyjából|kb|legalább|legfeljebb|"
-    r"nem|helyett|előtt|után|ha|amikor|amennyiben|holnap|holnapután|"
+    r"nem|mínusz|negatív|helyett|előtt|után|ha|amikor|amennyiben|holnap|holnapután|"
     r"tegnap|majd|minden|naponta|hetente|ismétlődően)\b", re.I
 )
 _COMMAND = re.compile(r"^(?:kérlek,?\s+)?(?:emlékeztesd|emlékeztess|szólj)\s*", re.I)
@@ -49,7 +50,8 @@ def resolve_relative_time(text, received_at=None, *, travel=False, clarification
     if len(matches) != 1 or text.count("múlva") != 1:
         return None
     match = matches[0]
-    command = _COMMAND.match(text)
+    command = reminder_command(text) or _COMMAND.match(text)
+    front = bool(command and command.groupdict().get("when"))
     if clarification:
         if text != match[0]:
             return None
@@ -57,8 +59,16 @@ def resolve_relative_time(text, received_at=None, *, travel=False, clarification
         return None
     else:
         prefix, suffix = text[:match.start()], text[match.end():]
+        if re.search(r"[+−-]\s*$", prefix):
+            return None
+        if front:
+            # Only the entire leading duration, not a component of it.
+            if travel or command.group("when") != match[0] or match.end() > command.end():
+                return None
+        elif match.start() < command.end():
+            return None
         # Do not parse compound durations or digits/units preceding a duration.
-        if re.search(r"\b(?:óra|perc|másodperc|nap|\d+)\b", prefix[command.end():]):
+        elif re.search(r"\b(?:óra|perc|másodperc|nap|\d+)\b", prefix[command.end():]):
             return None
         if travel:
             # "Remind in five minutes to arrive by noon" is not a five
@@ -69,7 +79,8 @@ def resolve_relative_time(text, received_at=None, *, travel=False, clarification
                 return None
             if re.search(r"\b(?:indulj\w*|indulás\w*)\b", suffix):
                 return None
-        elif re.search(r"\bhogy\b|[:;]", prefix) or re.search(r"\b(?:kor|időpontban)\b|\d{1,2}:\d{2}", suffix):
+        elif not front and (_CONTENT_START.search(prefix[command.end():]) or re.search(r"[:;]", prefix)
+                or re.search(r"\b(?:kor|időpontban)\b|\d{1,2}:\d{2}", suffix)):
             return None
     if match["quarter"]:
         seconds = {"negyedóra": 900, "félóra": 1800, "másfélóra": 5400,
@@ -94,7 +105,13 @@ def resolve_relative_time(text, received_at=None, *, travel=False, clarification
     # A narrowly recognized ordinary request can safely recover from a
     # mistaken clarify call if the exact recipient is independently resolved.
     if not travel and not clarification and not _CHANNEL.search(text):
-        name = text[command.end():match.start()].strip(" ,")
+        if front:
+            body = text[command.end():]
+            delimiter = re.search(r",\s*hogy\s+\S", body)
+            name = body[:delimiter.start()].strip(" ,") if delimiter else ""
+            suffix = body[delimiter.start():] if delimiter else ""
+        else:
+            name = text[command.end():match.start()].strip(" ,")
         if name and len(name) <= 80 and re.match(r"^,\s*hogy\s+\S", suffix):
             result["recipient_text"] = name
     return result
