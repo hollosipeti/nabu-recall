@@ -1026,3 +1026,51 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.error)
         self.assertNotIn("proposal",self.turn)
         self.registry.create.assert_not_awaited()
+
+    async def test_hu_impossible_explicit_schedule_cannot_be_silently_substituted(self):
+        self.live_briefing_fixture()
+        self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+        for text in (
+            "Emlékeztesd Apát február 30-án, hogy induljon!",
+            "Február harmincadikán emlékeztesd Apát a számlára!",
+            "Szólj Apának április 31-én a találkozó miatt!",
+            "Szólj Apának 2027. február 29-én, hogy induljon!",
+            "Emlékeztesd Apát holnap 25:00-kor a találkozóra!",
+            "Szólj Apának 8:75-kor, hogy induljon!",
+            "Szólj Apának mínusz öt perc múlva, hogy induljon!",
+            "Szólj Apának -5 perc múlva, hogy induljon!",
+            "Emlékeztesd Apát nulla perc múlva a találkozóra!",
+        ):
+            with self.subTest(text=text):
+                self.turn.update(request_text=text)
+                # A plausible-looking valid ISO date supplied by the model
+                # is NOT evidence that the explicitly invalid user date was fixed.
+                result=await self.call(dict(self.args,recipient="Apa"))
+                self.assertFalse(result.error,result.data)
+                self.assertEqual(self.turn["missing"],"time")
+                self.assertIn("?",result.data["question"])
+                self.assertFalse(result.data["saved"])
+                self.assertNotIn("proposal",self.turn)
+                self.turn.clear()
+                self.turn.update(entry_id="test",operation="create",active=True)
+        self.registry.create.assert_not_awaited()
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_hu_invalid_date_mentioned_in_message_is_not_schedule(self):
+        self.live_briefing_fixture()
+        self.turn["request_text"]="Emlékeztesd Apát holnap, hogy javítsa ki a február 30-án szereplő hibás dátumot!"
+        result=await self.call(dict(self.args,message="Javítsd ki a február 30-i hibás dátumot!"))
+        self.assertFalse(result.error,result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        self.assertNotIn("question",self.turn)
+        self.registry.create.assert_not_awaited()
+
+    async def test_hu_valid_explicit_correction_does_not_repeat_old_invalid_date(self):
+        self.live_briefing_fixture()
+        self.turn.update(request_text="Emlékeztesd Apát február 30-án!\nQuestion: Mikor?\nUser clarification: Március 2-án.",
+                         schedule_text="Március 2-án.",answered_missing="time")
+        result=await self.call(self.args)
+        self.assertFalse(result.error,result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        self.assertNotIn("question",self.turn)
+        self.registry.create.assert_not_awaited()
