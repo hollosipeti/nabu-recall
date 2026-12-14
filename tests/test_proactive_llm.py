@@ -1042,7 +1042,8 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
             "Emlékeztesd Apát nulla perc múlva a találkozóra!",
         ):
             with self.subTest(text=text):
-                self.turn.update(request_text=text)
+                self.turn.clear()
+                self.turn.update(entry_id="test",operation="create",active=True,request_text=text)
                 # A plausible-looking valid ISO date supplied by the model
                 # is NOT evidence that the explicitly invalid user date was fixed.
                 result=await self.call(dict(self.args,recipient="Apa"))
@@ -1051,8 +1052,6 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("?",result.data["question"])
                 self.assertFalse(result.data["saved"])
                 self.assertNotIn("proposal",self.turn)
-                self.turn.clear()
-                self.turn.update(entry_id="test",operation="create",active=True)
         self.registry.create.assert_not_awaited()
         self.hass.services.async_call.assert_not_awaited()
 
@@ -1068,8 +1067,8 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_hu_valid_explicit_correction_does_not_repeat_old_invalid_date(self):
         self.live_briefing_fixture()
         self.turn.update(request_text="Emlékeztesd Apát február 30-án!\nQuestion: Mikor?\nUser clarification: Március 2-án.",
-                         schedule_text="Március 2-án.",answered_missing="time")
-        result=await self.call(self.args)
+                         schedule_text="2099. március 2-án.",answered_missing="time")
+        result=await self.call(dict(self.args,at="2099-03-02T10:00:00+00:00"))
         self.assertFalse(result.error,result.data)
         self.assertTrue(result.data["confirmation_required"])
         self.assertNotIn("question",self.turn)
