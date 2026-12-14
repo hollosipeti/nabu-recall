@@ -2,6 +2,23 @@
 
 **2026. december 14. | Main: 4.1.0 (APP + integráció).** Kiadási CI: [49307441443](https://github.com/hollosipeti/nabu-recall/actions/runs/49307441443), 779/779 Python, Lovelace JavaScript, natív amd64 és arm64 APP build/import PASS. Éles 4.1.0 R32 még nincs igazolva. Az állandó tesztcsatorna alpha-3.3.0-3, utolsó publikált jelölt 4.1.0-alpha.10.
 
+## Aktív fejlesztési szakasz — STABILIZÁLÁS / MAGYAR NYELV
+
+A tulajdonos 2026. december 14-i döntése: **nincs új funkció, amíg a meglévő rendszer stabil, hibamentes és gördülékeny magyar működése nincs megfelelően igazolva.** A távlati F-01–F-06 ötletek felfüggesztve, nem törölve. A prioritás a valódi magyar mondatokkal végzett átfogó regresszió, helyes szándékfelismerés, hiányos és hibás kérések kezelése, többfordulós párbeszéd, a tényleges műveletek ellenőrzése és a meglévő sebesség megőrzése.
+
+### H11 — nyitott, reprodukált útvonalhiba
+
+2026-12-14 16:10 helyi idő, 4.1.0, élő HA Assist trace: „Szólj apának 5 perc múlva, hogy kezdjen el dolgozni.” A Nabu Recall wrapper helyett az upstream `intent__schedule_command` tool 5 perces natív ütemezést hozott létre (success); a tulajdonos szerint a kérés végrehajtódott, de nem lett Recall feladatbejegyzés és nem volt Recall jóváhagyás. A `proactive_intent.py` jelenlegi szólj-útvonala nem ismeri fel ezt a relatív időalakot. Nem STT- vagy konfigurációs hiba. Nem elég egy új kulcsszó vagy egyetlen mondat javítása: a felelősségi határ és a természetes magyar változatok együttes vizsgálata szükséges.
+
+Elvárt: személynek szóló jövőbeli jelzés a Recall registry-be kerül, jóváhagyással, címzett- és kézbesítési policy-val. Natív időzített lámpavezérlés és timer változatlan. Hiányos/hibás kérésnél nincs automatikus natív schedule fallback; pontosítás vagy biztonságos elutasítás. A H11 kódjavítás és a reprodukciós, negatív, többfordulós tesztek még nyitottak.
+
+### Stabilizálási sorrend
+
+1. H11 reprodukció, teljes routing-audit és széles magyar nyelvi korpusz első, természetes mondatokból álló szelete; meglévő útvonalak és negatív példák.
+2. Fokozatosan az összes meglévő terület: memória, naptár, proaktív feladat, Waze, dinamikus briefing, HA/Timer/Spotify együttműködés. Hiányos, hibás, félbehagyott és helyesbítő kérés külön vizsgálandó.
+3. Determinisztikus tesztek és független, valódi modellel futtatott izolált párbeszédek; tool/route/paraméter/állapot és mellékhatás ellenőrzése. Korábbi Q-01 cél: 300–500 természetes magyar eset, nem mesterséges sablonokból felfújt darabszám. A nem futtatott élő próba nem PASS.
+4. Teljes regresszió, páros teljesítményellenőrzés, összevont célzott HA-próba; stabil kiadás és funkcióstop feloldása csak tulajdonosi jóváhagyással.
+
 ## Küldetés és mérhető cél
 
 A meglévő magyar HA Assist kiegészítése gyors, megbízható és természetes nyelvű kettős memóriával, ellenőrzött naptárműveletekkel és opcionális eseményvezérelt proaktivitással. A HA marad a vezérlés gazdája. Az AI értelmez, a Python ellenőriz és végrehajt. Csak mért haszonnal járó fejlesztés; funkcionális regresszió, igazolt lassulás és kritikus hiba nem elfogadott. A szabályok részletesen: [AGENTS.md](AGENTS.md), [minőségi kapu](docs/QUALITY_GATE_HU.md).
@@ -43,7 +60,7 @@ A használati útmutató a [README](README.md), a kiadási bizonyíték és átt
 
 A meglévő `qa/` és `tests/` továbbépítendő. P01 mérése szerint az APP recall aggregált idejének 67,69%-a search_terms, 31,52%-a selector; nem bizonyít teljes HA bottlenecket. P-04–P-07 eredményei a HISTORY-ban. **Hybrid kereső, szótokenizálással bővített shortlist és adaptív pruning nem jóváhagyott runtime.** Új gyorsítás csak előre rögzített, független minőség-, token- és latency-kapuval, nem vak küszöbhangolással.
 
-## Későbbi lehetőségek — egyeztetendő, nem elfogadott kiadási ígéret
+## Későbbi lehetőségek — felfüggesztve a stabilizálás végéig, nem elfogadott kiadási ígéret
 
 | ID | Cél és határ |
 | --- | --- |

@@ -4,6 +4,17 @@
 
 A [ROADMAP.md](ROADMAP.md) a központi aktuális fejlesztési ütemterv és nyitott feladatlista. Új fejlesztési munkamenet elején olvasd el a ROADMAP.md-t és ellenőrizd az aktuális main állapotot. Frissítsd a ROADMAP.md-t igazolt előrelépéskor; a nem ellenőrzött eset ne legyen PASS. A 4.1.0 aktuális kiadási összefoglalója és nyitott kapui: [docs/RELEASE_41_HU.md](docs/RELEASE_41_HU.md). A korábbi átadások, döntések és kudarcok: [HISTORY.md](HISTORY.md), [archívum](docs/ARCHIVE.md).
 
+## Elsődleges fejlesztési mandátum — 2026-12-14
+
+**Funkcióstop. A legfontosabb cél a stabil, hibamentes, gördülékeny magyar nyelvű működés.** A meglévő funkciók megbízhatóságát kell javítani, nem új képességet hozzáadni. Új funkció, autonóm intelligencia vagy új memóriafunkció fejlesztése szünetel, amíg a stabilizálási elfogadási kapuk teljesülését a tulajdonos nem igazolja. A korábbi távlati ötletek megmaradnak a ROADMAP-ban, de nem aktív fejlesztési feladatok.
+
+- Jelentés alapján azonosítsd a kérést, ne konkrét tesztmondatokra szabott kulcsszavak alapján. Természetes magyar, teljesen értelmes mondatokkal, eltérő szórenddel, ragozással, szinonimákkal és többfordulós párbeszédekkel tesztelj. Azonos jelentéshez azonos végrehajtási út tartozzon.
+- Egyértelmű kérés: helyes művelet a megfelelő rendszeren, felesleges visszakérdezés nélkül; hiányos vagy kétértelmű kérés: célzott, rövid magyar pontosítás; hibás vagy ellentmondásos kérés: hiba felismerése, érdemi pontosítás vagy elutasítás. Nincs találgatás, hamis siker, téves mellékhatás.
+- Személynek szóló jövőbeli emlékeztető, jelzés vagy tájékoztatás a Nabu Recall proaktív registry felelőssége; a natív HA schedule_command csak az időzített eszközművelethez marad, a natív timer külön. A Recallra tartozó feladat nem kerülhet át némán a natív ütemezőbe, naptárba vagy memóriába. A meglévő jóváhagyási és kézbesítési policy nem lazítható.
+- Minden javítás előtt reprodukciós eset, utána több független magyar megfogalmazás, közeli negatív példa, többfordulós pontosítás, hibás és hiányos kérés. A teszt ellenőrizze a tényleges tool/route, paraméter, tárolt állapot és mellékhatás eredményét, ne pusztán a válasz szövegét. Ne tesztelj mesterséges, értelmetlen mondatokat a nyelvi változatosság látszatáért.
+- A fejlesztő feladata a lehető legtöbb automatizálható próba futtatása: teljes CI, nyelvi korpusz, valódi modellel izolált ellenőrzés, amennyiben a hozzáférés és költségengedély adott. A tulajdonost ne terheld ismétlődő tesztelésekkel vagy indokolatlan újraindításokkal. Az élő HA-próbákat összevont, célzott elfogadási körre tartogasd.
+- A nulla ismert hiba és igazolt regresszió, az összes determinisztikus teszt sikere és a független nyelvi/élő ellenőrzés a cél. A 100%-os véges teszteredmény nem garantál minden lehetséges jövőbeli magyar megfogalmazást. Sem mock, sem offline CI nem nevezhető valódi AI/HA élő tesztnek.
+
 ## Nem alku tárgya
 1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
 2. Feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Mérd a medián és p95 végponti késleltetést, a háttértanulás áteresztőképességét, az API-hívásszámot és tokenhasználatot. Mérési zajt ismétléssel különíts el. Igazolt romlás esetén javíts vagy vond vissza a módosítást; ne engedj stabil kiadást.
