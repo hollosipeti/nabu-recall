@@ -76,3 +76,9 @@ class TaskUITests(unittest.TestCase):
         page=ui.render_tasks("test",self.page,"token")
         for part in ("friss tájékoztatás","calendar.test","jelzést követő napon","sensor.test","aktuális érték"):
             self.assertIn(part,page)
+
+    def test_combined_delivery_label_on_normal_reminder(self):
+        self.task.update(deliver_enabled=True, allow_shared_voice=True, phone_and_primary=True)
+        self.assertIn("Telefon + otthon elsődleges bemondás", ui.render_tasks("test", self.page, "token"))
+        self.task.pop("phone_and_primary")
+        self.assertIn("Hangos bemondás", ui.render_tasks("test", self.page, "token"))
