@@ -127,14 +127,68 @@ def reminder_list_scope(text):
     return "active"
 
 
+# Routing only: recognize a speech act and its scheduling clause separately.
+# These patterns do not validate or compute a deadline. An invalid or ambiguous
+# date must still reach the existing reminder validation/clarification path.
+_POLITE = r"(?:(?:kérlek|légy szíves|légyszi),?\s+)?"
+_RELATIVE_CUE = r"(?:(?:[\w-]+(?:\s+(?:vagy|illetve)\s+[\w-]+)?\s+(?:perc|óra|másodperc|nap|hét))|(?:negyedóra|félóra|másfélóra|háromnegyedóra))\s+(?:múlva|elteltével|után)"
+_DAY_CUE = r"(?:ma|holnap|holnapután|(?:jövő|következő)\s+(?:héten|hétfőn|kedden|szerdán|csütörtökön|pénteken|szombaton|vasárnap)|hétfőn|kedden|szerdán|csütörtökön|pénteken|szombaton|vasárnap)"
+_DAYPART = r"(?:hajnalban|reggel|délelőtt|délben|délután|este|éjjel|éjfélkor)"
+_CLOCK_CUE = r"(?:\d{1,2}:\d{2}(?:-?kor)?|\d{1,2}(?:-?kor)|[a-záéíóöőúüű]+kor)"
+_DATE_CUE = r"(?:(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)\s+[\w-]+(?:\.)?)"
+_ABSOLUTE_CUE = rf"(?:(?:{_DAY_CUE}|{_DATE_CUE})(?:\s+{_DAYPART})?(?:\s+{_CLOCK_CUE})?|{_DAYPART}(?:\s+{_CLOCK_CUE})?|{_CLOCK_CUE})"
+_TEMPORAL_CUE = rf"(?:{_RELATIVE_CUE}|{_ABSOLUTE_CUE})"
+_EXPLICIT_REMINDER = r"(?:emlékeztesd|emlékeztess|emlékeztetnél|emlékeztetnéd|figyelmeztesd|figyelmeztess|figyelmeztetnél|figyelmeztetnéd)"
+_NOTIFICATION = r"(?:szólj|szólnál|jelezd|jelezz|jeleznéd|jeleznél|értesítsd|értesíts|értesítenéd|értesítenél|tájékoztass|tájékoztasd|mondd meg|mondd el)"
+_REMINDER_HEAD = re.compile(
+    rf"^{_POLITE}(?:(?P<when>{_TEMPORAL_CUE})[ ,]+{_POLITE})?"
+    rf"(?:(?P<explicit>{_EXPLICIT_REMINDER})|(?P<notify>{_NOTIFICATION}))\b"
+)
+# Embedded reported content is not necessarily the notification schedule.
+_CONTENT_START = re.compile(r"\b(?:hogy|hány|mennyi|milyen|melyik|mit|mi|ki)\b")
+_TRIGGER_CUE = re.compile(r"\b(?:ha|amikor|amint|mihelyt|mikor)\b")
+_TIME_CUE = re.compile(rf"(?<!\w){_TEMPORAL_CUE}(?!\w)")
+_TIMER_EXPIRY = re.compile(r"\b(?:lejár\w*|letelik|letelt|véget ér|befejeződik)\b")
+
+
+def reminder_command(text):
+    """Recognize the main request, not words quoted inside another command."""
+    if not isinstance(text, str) or len(text) > 1600:
+        return None
+    return _REMINDER_HEAD.match(text)
+
+
+def _reminder_creation(text):
+    command = reminder_command(text)
+    if command is None:
+        return False
+    tail = text[command.end():]
+    # Do not let an immediate information request become a future briefing
+    # merely because its queried subject is in the future.
+    boundary = _CONTENT_START.search(tail)
+    scheduling = tail[:boundary.start()] if boundary else tail
+    # Keep HA's native timer expiry request, but a timer mentioned as the
+    # content of an ordinary reminder does not own its scheduling path.
+    if not command.group("when") and native_timer_request(scheduling) and _TIMER_EXPIRY.search(scheduling):
+        return False
+    if command.group("explicit") or command.group("when"):
+        return True
+    if _TIME_CUE.search(scheduling):
+        return True
+    # "Mondd meg, mikor van..." normally asks for an immediate answer.
+    return bool(not command.group("notify").startswith("mondd ") and _TRIGGER_CUE.search(scheduling))
+
+
 def reminder_operation(text):
-    if not isinstance(text, str) or native_timer_request(text):
+    if not isinstance(text, str):
         return None
     text = " ".join(text.casefold().strip().split())
     # A missing separator after an imperative must not route to a calendar write.
     text = re.sub(r"^((?:kérlek,? )?emlékeztesd)(?=\w)", r"\1 ", text)
-    if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|mikor|holnap|ma|holnapután))\b", text):
+    if _reminder_creation(text):
         return "create"
+    if native_timer_request(text):
+        return None
     if _LIST_QUERY.fullmatch(text) or (len(text) <= 160 and _LIST_QUERY.fullmatch(_normalize_list_noun(text))):
         return "list"
     if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", text) and re.search(r"\bemlékeztető\w*\b", text):
