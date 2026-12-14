@@ -1073,3 +1073,85 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.data["confirmation_required"])
         self.assertNotIn("question",self.turn)
         self.registry.create.assert_not_awaited()
+
+    async def test_hu_wrapper_correction_and_missing_trigger_keep_recipient_and_require_confirmation(self):
+        import ast
+        from contextlib import nullcontext
+        from contextvars import ContextVar
+        from datetime import datetime, timedelta, timezone
+
+        self.live_briefing_fixture()
+        self.hass.states["person.test"].attributes["friendly_name"]="Apa"
+        drafts=importlib.import_module(NAME+".proactive_draft")
+        routing=importlib.import_module(NAME+".proactive_intent")
+        confirmation=importlib.import_module(NAME+".proactive_confirmation")
+        relative=importlib.import_module(NAME+".proactive_relative_time")
+        key=("chat","user",None,None)
+        chat=SimpleNamespace(conversation_id="chat",content=[])
+        chat_module=ModuleType("homeassistant.components.conversation.chat_log")
+        chat_module.current_chat_log=ContextVar("current_chat_log",default=chat)
+        patcher=patch.dict(sys.modules,{chat_module.__name__:chat_module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        calls=[]
+        async def upstream(*args,**kwargs):
+            calls.append(kwargs["text"])
+            if len(calls)==1:
+                result=await self.call(first_args)
+                self.assertFalse(result.error,result.data)
+                self.assertFalse(result.data["saved"])
+                self.assertEqual(self.module.reminder_turn.get()["missing"],expected_missing)
+            else:
+                result=await self.call({"operation":"create","message":"Hívd fel a szerelőt!",
+                                        "at":"2099-01-01T10:00:00+00:00"})
+                self.assertFalse(result.error,result.data)
+                self.assertTrue(result.data["confirmation_required"])
+            return SimpleNamespace(conversation_id="chat")
+
+        env=dict(MUTATION_ACK=routing.MUTATION_ACK,travel_request=routing.travel_request,
+                 reminder_turn=self.module.reminder_turn,resolve_relative_time=relative.resolve_relative_time,
+                 reminder_tool_scope=lambda chat:nullcontext(),suppress_nested_text=nullcontext,
+                 conversation=SimpleNamespace(async_converse=upstream),session_key=drafts.session_key,
+                 recipient_names=self.module.recipient_names,describe=confirmation.describe,
+                 extract_spoken_answer=lambda result:"",_LOGGER=Mock())
+        tree=ast.parse((ROOT/"conversation.py").read_text())
+        node=next(n for c in tree.body if isinstance(c,ast.ClassDef) and c.name=="RecallAgent"
+                  for n in c.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_process_reminder")
+        exec(compile(ast.Module(body=[node],type_ignores=[]),"<actual reminder wrapper>","exec"),env)
+        for text,expected_missing,first_args in (
+            ("Emlékeztesd Apát, hogy hívja fel a szerelőt!","trigger",
+             {"operation":"create","recipient":"Apa","message":"Hívd fel a szerelőt!"}),
+            ("Emlékeztesd Apát február 30-án, hogy hívja fel a szerelőt!","time",
+             {"operation":"create","recipient":"Apa","message":"Hívd fel a szerelőt!","at":self.args["at"]}),
+        ):
+            with self.subTest(text=text):
+                calls.clear()
+                chat._nabu_reminder_pending=None
+                self.registry.create.reset_mock()
+                agent=SimpleNamespace(entry=self.entry,hass=self.hass,_reminder_drafts=drafts.Drafts(),
+                                      _reminder_reply=lambda user,speech,cid,continuing,recorded=False:(speech,continuing))
+                user=SimpleNamespace(text=text,context=SimpleNamespace(user_id="user"),device_id=None,
+                                     satellite_id=None,conversation_id="chat",language="hu")
+                reply=await env["_process_reminder"](agent,user,"upstream","create",key=key)
+                self.assertTrue(reply[1],reply)
+                draft=agent._reminder_drafts.take(key)
+                self.assertEqual(draft["recipient"],"person.test")
+                self.assertEqual(draft["missing"],expected_missing)
+                self.registry.create.assert_not_awaited()
+                user.text="Öt perc múlva."
+                before=datetime.now(timezone.utc)
+                reply=await env["_process_reminder"](agent,user,"upstream","create",key=key,draft=draft,
+                                                      resolved_recipient=draft["recipient"])
+                after=datetime.now(timezone.utc)
+                self.assertTrue(reply[1],reply)
+                proposed=agent._reminder_drafts.take(key)
+                self.assertEqual(proposed["operation"],"confirm")
+                proposal=proposed["proposal"]
+                self.assertEqual(proposal["recipient"],"person.test")
+                at=datetime.fromisoformat(proposal["trigger"]["at"])
+                self.assertLessEqual(before+timedelta(minutes=5),at)
+                self.assertLessEqual(at,after+timedelta(minutes=5))
+                self.registry.create.assert_not_awaited()
+                await confirmation.commit(self.hass,self.entry,self.registry,proposal)
+                self.registry.create.assert_awaited_once()
+                self.assertEqual(self.registry.create.await_args.kwargs["recipient"],"person.test")
