@@ -277,7 +277,8 @@ class RecallAgent(ConversationEntity):
             # A complete, independently routed reminder request replaces the
             # old draft, never carrying its recipient or confirmation forward.
             operation = reminder_operation(user_input.text) if enabled else None
-            if operation is not None and (not calendar_action(user_input.text) or (operation == "create" and travel_request(user_input.text))):
+            # Explicit reminder creation owns its information sources, including calendars.
+            if operation is not None and (operation == "create" or not calendar_action(user_input.text)):
                 if reminder_chat is not None:
                     reminder_chat._nabu_reminder_pending = None
                 return await self._process_reminder(user_input, upstream, operation, key=key)

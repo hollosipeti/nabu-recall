@@ -905,3 +905,30 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.turn["proposal"]["trigger"],
                          {"type":"state","entity_id":"person.test","to":"home","briefing":{"sensor":"sensor.test"}})
         self.registry.create.assert_not_awaited()
+
+    async def test_live_briefing_omitted_calendar_uses_default(self):
+        self.live_briefing_fixture()
+        result = await self.call(dict(self.args, briefing_day="tomorrow"))
+        self.assertFalse(result.error, result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        self.assertEqual(self.turn["proposal"]["trigger"]["briefing"]["calendar"],
+                         {"entity_id": "calendar.test", "day": "tomorrow"})
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_live_briefing_without_default_asks_calendar(self):
+        self.live_briefing_fixture()
+        self.entry.options["calendar_entity"] = None
+        result = await self.call(dict(self.args, briefing_day="tomorrow"))
+        self.assertFalse(result.error, result.data)
+        self.assertFalse(result.data["saved"])
+        self.assertEqual(self.turn["missing"], "calendar")
+        self.assertNotIn("proposal", self.turn)
+        self.registry.create.assert_not_awaited()
+
+    async def test_live_briefing_explicit_calendar_overrides_default(self):
+        self.live_briefing_fixture()
+        self.entry.options["proactive_calendars"].append("calendar.other")
+        self.hass.states["calendar.other"] = SimpleNamespace(state="off", attributes={"friendly_name": "Másik naptár"})
+        result = await self.call(dict(self.args, briefing_calendar="calendar.other", briefing_day="tomorrow"))
+        self.assertFalse(result.error, result.data)
+        self.assertEqual(self.turn["proposal"]["trigger"]["briefing"]["calendar"]["entity_id"], "calendar.other")
