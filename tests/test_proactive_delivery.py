@@ -340,3 +340,15 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         message=self.hass.services.async_call.await_args.args[2]["message"]
         self.assertIn("0 °C",message)
         self.assertLess(len(message),200)
+
+    async def test_default_combined_home_away_and_quiet(self):
+        self.task.update(allow_shared_voice=True, phone_and_primary=True, trigger={"type": "time"})
+        for state, hour, count in (("home", 12, 2), ("not_home", 12, 1), ("home", 23, 1)):
+            self.states["person.test"].state = state
+            delivery.datetime.now.return_value = datetime(2099, 1, 1, hour, tzinfo=ZoneInfo("Europe/Budapest"))
+            self.hass.services.async_call.reset_mock()
+            self.assertEqual(await delivery.deliver(self.hass, self.entry, self.task), "submitted")
+            self.assertEqual(self.hass.services.async_call.await_count, count)
+            self.assertEqual(self.hass.services.async_call.await_args_list[0].args[:2], ("notify", "send_message"))
+            if count == 2:
+                self.assertEqual(self.hass.services.async_call.await_args_list[1].args[:2], ("assist_satellite", "announce"))
