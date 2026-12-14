@@ -1,3 +1,12 @@
+## 4.1.0-alpha.10 — R30 regressziós javítások
+
+- Pontosabb aktuális memóriaérték és szemantikai felülírás.
+- Naptári eseménysorozat törlésének helyes útvonala.
+- Egyetlen címzett természetes igen/nem megerősítése.
+- Emlékeztetők listázásának javítása.
+- Alapértelmezett telefonos és elsődleges hangos jelzés otthoni jelenlét esetén.
+- Aktív emlékeztető revízióhoz kötött, külön megerősített visszavonása.
+
 ## 4.1.0-alpha.9 — Dinamikus naptári emlékeztetők javítása
 
 - Az explicit emlékeztető-létrehozás elsőbbséget kap a naptári feldolgozással szemben.
