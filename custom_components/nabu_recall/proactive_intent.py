@@ -217,8 +217,14 @@ def reminder_operation(text):
         return None
     if _LIST_QUERY.fullmatch(text) or (len(text) <= 160 and _LIST_QUERY.fullmatch(_normalize_list_noun(text))):
         return "list"
-    if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", text) and re.search(r"\bemlékeztető\w*\b", text):
-        return "delete" if re.match(r"^(?:kérlek,? )?töröl", text) else "update"
+    target = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text)
+    # An emlék *about* a reminder is a memory, not a task cancellation.
+    if re.search(r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből)\b", target):
+        return None
+    if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", target):
+        return None
+    if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", target) and re.search(r"\bemlékeztető(?:t|ket|met|imet|inket|det|jét|jüket)\b", target):
+        return "delete" if re.match(r"^(?:kérlek,? )?töröl", target) else "update"
     return None
 
 

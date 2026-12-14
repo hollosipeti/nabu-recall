@@ -188,24 +188,73 @@ CALENDAR_DESTINATION = re.compile(
     r"naptáradba|naptáradban|naptáresemény\w*|naptárbejegyzés\w*)\b", re.I)
 
 def calendar_action(text):
+    """Recognize the explicit destination/object, not commands inside titles."""
     if not isinstance(text, str):
         return False
-    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
+    # Quoted event titles and reported commands do not change the destination.
+    text = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text)
+    if re.match(r"^\s*(?:(?:kérlek|légy szíves|légyszi|de|akkor|most)\s*[, ]+)*"
+                r"(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold|rögzítsd)\s*(?:el)?[,]?\s+hogy)\b",
+                text, re.I):
         return False
-    # Explicit memory destination or a memory object at the end of the
-    # command is distinct from a calendar event whose title contains "memória".
     if re.search(r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből)\b", text, re.I):
         return False
     if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", text, re.I):
         return False
     if CALENDAR_DESTINATION.search(text):
         return True
-    # Explicit event objects belong to the calendar, even without the word 'naptár'.
-    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait)\b", text, re.I):
-        if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
+    if re.search(r"\b(?:eseményt|eseményeket|eseményét|eseményeit|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait)\b", text, re.I):
+        if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át|hozz\s+létre|vegyél\s+fel|rögzítsd)\b", text, re.I):
             return True
     return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
                 and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|mai|holnap|holnapi|holnapután|holnaputáni|tegnap|tegnapi|következő|sorozat\w*)\b", text, re.I))
+
+
+def memory_command_kind(text):
+    """Classify a direct memory command, not a quoted or embedded imperative.
+
+    Calendar destination is checked separately by the caller. Keep the existing
+    explicit and contextual memory commands; never infer a mutation from a
+    question, a negation or words in the content of another request.
+    """
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return None
+    masked = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text)
+    plain = " ".join(masked.casefold().split())
+    prefix = r"^\s*(?:(?:kérlek|légy szíves|légyszi|de|akkor|most|ezt(?: is)?|azt(?: is)?)\s*[, ]+)*"
+    delete = r"(?:töröld|törölj|felejtsd|felejts|távolítsd|távolíts)"
+    edit = r"(?:javítsd|javítsuk|javíts|javítsam|módosítsd|módosítsuk|módosíts|változtasd|írd\s+át|helyesbítsd|helyesbíts|ki\s+kell\s+javítani)"
+    save = r"(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|tárold\s+el|rögzítsd)"
+    if re.match(prefix + save + r"\b", plain):
+        # The main speech act is a save even if its payload contains "töröld".
+        return "add"
+    if re.match(prefix + r"(?:ne|nem|mit|miért|mikor|hogyan|hogy|emlékszel|tudod|elmondanád)\b", plain):
+        return None
+    explicit_memory = bool(re.search(
+        r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből|emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\b", plain))
+    # A target that is explicitly a native timer, device setting or reminder
+    # does not become memory management simply because the verb is shared.
+    if not explicit_memory and re.search(
+            r"\b(?:időzítő\w*|timer\w*|visszaszámlál\w*|emlékeztető(?:t|ket|met|imet|inket|det|jét|jüket)?|fényerő\w*|hangerő\w*|célhőmérséklet\w*)\b", plain):
+        return None
+    direct_delete = re.match(prefix + delete + r"\b", plain)
+    direct_edit = re.match(prefix + edit + r"\b", plain)
+    # Hungarian allows the explicit object before the imperative as well.
+    if not direct_delete and not direct_edit and explicit_memory:
+        front_object = re.match(r"^(?!(?:azt mondtam|azt kértem|a kérdés|a mondat)\b)[^.!?;]{1,120}?\s+(?P<verb>" + delete + "|" + edit + r")\b", plain)
+        if front_object and not re.search(r"\b(?:hogy|azt mondta|azt kérte|ne|nem)\b", plain[:front_object.start("verb")]):
+            direct_delete = re.fullmatch(delete, front_object["verb"])
+            direct_edit = re.fullmatch(edit, front_object["verb"])
+    if direct_delete or direct_edit:
+        # Keep the existing bulk-protection policy. Never use payload verbs to
+        # choose a different mutation.
+        if re.search(r"\b(?:mindent|mindet|minden|összes(?:et|t)?|valamennyit|teljes(?:en)?|reset|full\s*clean|ürítsd|minden\s+emlék)\b", plain):
+            return "blocked"
+        return "delete" if direct_delete else "update"
+    # A fact followed by a separate explicit save request is still supported.
+    if re.search(r"(?:[.!;]\s+)\s*" + save + r"\s*(?:ezt|azt)?[!. ]*$", plain):
+        return "add"
+    return None
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -346,13 +395,7 @@ class RecallAgent(ConversationEntity):
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
-        memory_command = re.search(
-            r"\b(?:töröld|törölj|felejtsd|felejts|távolítsd|"
-            r"javítsd|javítsuk|javíts|módosítsd|módosítsuk|módosíts|"
-            r"változtasd|írd\s+át|helyesbítsd|ki\s+kell\s+javítani|jegyezd\s+meg|"
-            r"emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|"
-            r"tárold\s+el|rögzítsd)\b",
-            user_input.text, re.IGNORECASE)
+        memory_command = memory_command_kind(user_input.text)
         if memory_command and not calendar_action(user_input.text) and not timer_control_request(user_input.text):
             # Only forward an explicitly separate question; never replay the memory command.
             tail = re.search(r"(?:[,;.]\s*|\s+és\s+)(?:és\s+)?(?:mondd meg,?\s+)?((?:mikor|meddig|hol|mennyi|mi|milyen|hány)\b.+)$", user_input.text, re.I)

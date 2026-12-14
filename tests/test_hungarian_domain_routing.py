@@ -60,3 +60,13 @@ class HungarianDomainTests(unittest.TestCase):
                                  if domain=="memory" else None)
                 if domain=="calendar":
                     self.assertTrue(app_calendar_action(case["text"]))
+
+    def test_ha_and_app_classification_source_stays_in_sync(self):
+        def extract(path,name):
+            tree=ast.parse(path.read_text())
+            return ast.dump(next(n for n in tree.body if isinstance(n,ast.FunctionDef)
+                                 and n.name==name),include_attributes=False)
+        ha=ROOT/"custom_components/nabu_recall/conversation.py"
+        app=ROOT/"nabu_recall/management.py"
+        for name in ("calendar_action","memory_command_kind"):
+            self.assertEqual(extract(ha,name),extract(app,name))
