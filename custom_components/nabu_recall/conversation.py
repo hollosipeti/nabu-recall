@@ -581,9 +581,9 @@ class RecallAgent(ConversationEntity):
             if registry is None:
                 raise RuntimeError("Registry unavailable")
             await commit(self.hass, self.entry, registry, proposal)
-            spoken = "Az emlékeztetőt elmentettem."
+            spoken = "Az emlékeztetőt visszavontam." if proposal.get("operation") == "cancel" else "Az emlékeztetőt elmentettem."
         except Exception:
-            spoken = "Az emlékeztető mentése nem igazolt. Ellenőrizd a feladatlistát."
+            spoken = "Az emlékeztető visszavonása nem igazolt. Ellenőrizd a feladatlistát." if proposal.get("operation") == "cancel" else "Az emlékeztető mentése nem igazolt. Ellenőrizd a feladatlistát."
             _LOGGER.warning("Nabu Recall reminder confirmation not verified")
         response.async_set_speech(spoken)
         record_direct_reply(self.entity_id, spoken)
