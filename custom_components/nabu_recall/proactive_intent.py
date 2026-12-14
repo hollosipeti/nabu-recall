@@ -1,5 +1,6 @@
 """Conservative routing for explicit reminder requests, not general memories."""
 import re
+import unicodedata
 from contextvars import ContextVar
 
 reminder_turn = ContextVar("nabu_recall_reminder_turn", default=None)
@@ -57,15 +58,58 @@ def travel_request(text):
 # Explicit reminder-list requests only. Keep calendar, timer, memory and
 # combined device-control commands on their established routes.
 _LIST_NOUN = r"emlékeztető(?:im|ink|k|imet|inket|ket|met|m|t)?"
-_LIST_QUALIFIER = r"(?:aktív|függőben lévő|várakozó|esedékes|jövőbeli|lezárt|korábbi|lejárt|teljesített|nyugtázott|összes|minden)"
-_LIST_OBJECT = rf"(?:az? )?(?:{_LIST_QUALIFIER} )?{_LIST_NOUN}"
+_LIST_QUALIFIER = r"(?:aktív|függőben lévő|várakozó|esedékes|jövőbeli|lezárt|korábbi|lejárt|teljesített|nyugtázott|összes|minden|indulási|utazási)"
+_LIST_OBJECT = rf"(?:az? )?(?:{_LIST_QUALIFIER} ){{0,2}}{_LIST_NOUN}"
 _LIST_QUERY = re.compile(
     rf"(?:kérlek,? )?(?:(?:milyen|melyik|melyek|mik|hány) {_LIST_OBJECT}(?: vannak| van| maradtak| maradt| vannak még)?"
     rf"|(?:sorold fel|mutasd meg|listázd|listázd ki|mondd el) {_LIST_OBJECT}"
-    rf"|(?:van|vannak) (?:még )?(?:{_LIST_QUALIFIER} )?{_LIST_NOUN}"
+    rf"|(?:van|vannak) (?:még )?(?:{_LIST_QUALIFIER} ){{0,2}}{_LIST_NOUN}"
     rf"|{_LIST_OBJECT} (?:listája|listázása|előzményei|előzményeit))"
     r"[?!. ]*"
 )
+
+
+def _one_edit_apart(a, b):
+    """Bounded spelling correction for the read-only reminder noun."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        different = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+        return len(different) == 1 or (len(different) == 2 and
+            different[1] == different[0] + 1 and
+            a[different[0]] == b[different[1]] and a[different[1]] == b[different[0]])
+    if len(a) > len(b):
+        a, b = b, a
+    return any(b[:i] + b[i+1:] == a for i in range(len(b)))
+
+
+def _fold_accents(value):
+    return "".join(ch for ch in unicodedata.normalize("NFD", value)
+                   if unicodedata.category(ch) != "Mn")
+
+
+def _normalize_list_noun(text):
+    """Allow a single ASR/typing edit, only inside an otherwise complete list request."""
+    forms = ["emlékeztető" + suffix for suffix in ("", "im", "ink", "k", "imet", "inket", "ket", "met", "m", "t")]
+    def fix(match):
+        word = match.group()
+        if len(word) < 10:
+            return word
+        if word in forms:
+            return word
+        candidates = [form for form in forms if _one_edit_apart(_fold_accents(word), _fold_accents(form))]
+        if len(candidates) == 1:
+            return candidates[0]
+        # Inflection does not change read scope; accept a shared unambiguous noun.
+        return "emlékeztető" if candidates else word
+    return re.sub(r"\\b\\w+\\b", fix, text)
+
+
+def reminder_list_travel(text):
+    """An explicit journey qualifier filters the read-only task list."""
+    return bool(re.search(r"\\b(?:indulási|utazási)\\b", (text or "").casefold()))
 
 
 def reminder_list_scope(text):
@@ -90,7 +134,7 @@ def reminder_operation(text):
     text = re.sub(r"^((?:kérlek,? )?emlékeztesd)(?=\w)", r"\1 ", text)
     if re.match(r"^(?:kérlek,? )?(?:emlékeztess|emlékeztesd|szólj(?:[^.!?]{0,80})[ ,]+(?:ha|amikor|mikor|holnap|ma|holnapután))\b", text):
         return "create"
-    if _LIST_QUERY.fullmatch(text):
+    if _LIST_QUERY.fullmatch(text) or _LIST_QUERY.fullmatch(_normalize_list_noun(text)):
         return "list"
     if re.match(r"^(?:kérlek,? )?(?:töröld|törölj|módosítsd|tedd át)\b", text) and re.search(r"\bemlékeztető\w*\b", text):
         return "delete" if re.match(r"^(?:kérlek,? )?töröl", text) else "update"
