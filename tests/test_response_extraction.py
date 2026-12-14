@@ -170,7 +170,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         turn = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_process_turn")
         record = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "record_direct_reply")
         helpers = [node for node in TREE.body if isinstance(node, ast.FunctionDef)
-                   and node.name in ("remember_invalidated_facts", "scoped_memory_history", "history_candidates")]
+                   and node.name in ("remember_invalidated_facts", "scoped_memory_history", "history_candidates", "memory_command_kind")]
         exec(compile(ast.Module(body=[record, *helpers, method, turn], type_ignores=[]),
                      str(SOURCE), "exec"), namespace)
         Agent._process_turn = namespace["_process_turn"]

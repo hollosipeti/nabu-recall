@@ -235,7 +235,7 @@ def memory_command_kind(text):
     # A target that is explicitly a native timer, device setting or reminder
     # does not become memory management simply because the verb is shared.
     if not explicit_memory and re.search(
-            r"\b(?:időzítő\w*|timer\w*|visszaszámlál\w*|emlékeztető(?:t|ket|met|imet|inket|det|jét|jüket)?|fényerő\w*|hangerő\w*|célhőmérséklet\w*)\b", plain):
+            r"\b(?:időzítő\w*|timer\w*|visszaszámlál\w*|emlékeztető(?:t|ket|met|imet|inket|det|jét|jüket)?|fényer(?:ő|ej)\w*|hangerő\w*|célhőmérséklet\w*)\b", plain):
         return None
     direct_delete = re.match(prefix + delete + r"\b", plain)
     direct_edit = re.match(prefix + edit + r"\b", plain)
