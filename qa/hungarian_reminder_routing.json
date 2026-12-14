@@ -1,0 +1,400 @@
+{
+  "description": "Hand-written Hungarian request routing regression corpus; expected=null means not owned by the proactive create/list/mutate path, not permission to execute a side effect. Route-only, not semantic or live HA acceptance.",
+  "cases": [
+    {
+      "id": "HU-R-001",
+      "text": "Szólj apának 5 perc múlva, hogy kezdjen el dolgozni.",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-002",
+      "text": "Szólj Apának öt perc múlva, hogy kezdjen el dolgozni!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-003",
+      "text": "Öt perc múlva szólj Apának, hogy kezdjen el dolgozni!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-004",
+      "text": "Kérlek, szólj Apának tíz perc múlva, hogy induljon el!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-005",
+      "text": "Szólj fél óra múlva, hogy nézzek rá a sütőre!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-006",
+      "text": "Szólj negyedóra múlva Anyának, hogy készen van a vacsora!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-007",
+      "text": "Szólj két óra múlva, hogy hívjam fel a szerelőt!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-008",
+      "text": "Szólj nekem három nap múlva, hogy nézzem meg a leveleimet!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-009",
+      "text": "Jelezd nekem húsz perc múlva, hogy kivegyem a kenyeret!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-010",
+      "text": "Értesítsd Anyát holnap reggel nyolckor, hogy vigye el a csomagot!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-011",
+      "text": "Figyelmeztesd Apát öt perc múlva, hogy induljon!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-012",
+      "text": "Figyelmeztess, hogy be kell vennem a gyógyszeremet!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-013",
+      "text": "Holnap reggel nyolckor emlékeztess a bevásárlásra!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-014",
+      "text": "Délután háromkor emlékeztesd Anyát a találkozóra!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-015",
+      "text": "Két perc múlva emlékeztess arra, hogy kapcsoljam le a sütőt!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-016",
+      "text": "Jövő kedden emlékeztess a számlára!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-017",
+      "text": "Holnap szólj Anyának a csomag miatt!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-018",
+      "text": "Mondd meg öt perc múlva, hány fok van a garázsban!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-019",
+      "text": "Mondd el holnap reggel, milyen programjaim lesznek aznap!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-020",
+      "text": "Szólj, ha felkapcsolják a garázs lámpáját!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-021",
+      "text": "Jelezz, amikor kialszik a műhelyben a lámpa!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-022",
+      "text": "Értesíts, amint bekapcsol a kerti világítás!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-023",
+      "text": "Szólj, mikor kell elindulnom, hogy tízre a Nyugati pályaudvarra érjek!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-024",
+      "text": "Emlékeztesd Apát, hogy induljon!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-025",
+      "text": "Emlékeztess holnap!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-026",
+      "text": "Emlékeztess február harmincadikán!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-027",
+      "text": "Emlékeztesd Annát öt vagy tíz perc múlva, hogy induljon!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-028",
+      "text": "Szólj Apának nulla perc múlva, hogy induljon!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-029",
+      "text": "Szólj Apának, amikor felkapcsolják a lámpát!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-030",
+      "text": "Szólj, amikor elérkezik a találkozó ideje!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-031",
+      "text": "Szólj Apának 5 perc múlva, hogy indítson egy időzítőt!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-032",
+      "text": "Emlékeztess holnap arra, hogy vegyek egy új konyhai időzítőt!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-033",
+      "text": "Öt perc múlva mondd meg a külső hőmérsékletet!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-034",
+      "text": "Holnap délután szólj Enikőnek, hogy ne felejtse otthon a táskáját!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-035",
+      "text": "Fél óra múlva figyelmeztess, hogy le kell vennem a levest a tűzről!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-036",
+      "text": "Szólnál Apának öt perc múlva, hogy kezdje el a munkát?",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-037",
+      "text": "Értesítenéd Anyát holnap reggel a találkozóról?",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-038",
+      "text": "Emlékeztetnél holnap a bevásárlásra?",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-039",
+      "text": "Jeleznéd tíz perc múlva, hogy mennyi a garázs hőmérséklete?",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-040",
+      "text": "Tájékoztass holnap reggel az aznapi programjaimról!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-041",
+      "text": "Szólj Apának pénteken, hogy adja fel a levelet!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-042",
+      "text": "December 18-án emlékeztess, hogy hívjam fel a szervizt!",
+      "expected": "create"
+    },
+    {
+      "id": "HU-R-043",
+      "text": "Öt perc múlva kapcsold le a lámpát!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-044",
+      "text": "Kapcsold fel a garázs lámpáját öt perc múlva!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-045",
+      "text": "Indíts egy ötperces időzítőt!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-046",
+      "text": "Állítsd le az időzítőt!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-047",
+      "text": "Mennyi idő van hátra a konyhai időzítőből?",
+      "expected": null
+    },
+    {
+      "id": "HU-R-048",
+      "text": "Szólj, amikor lejár az időzítő!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-049",
+      "text": "Jelezd, ha lejárt a tízperces időzítő!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-050",
+      "text": "Indíts visszaszámlálást!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-051",
+      "text": "Töröld a timert!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-052",
+      "text": "Holnap reggel nyolckor kapcsold fel a lámpát!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-053",
+      "text": "Mondd meg, hány fok van most a garázsban!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-054",
+      "text": "Mondd el, milyen programjaim vannak holnap!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-055",
+      "text": "Mi van holnap a naptáramban?",
+      "expected": null
+    },
+    {
+      "id": "HU-R-056",
+      "text": "Jegyezd meg, hogy holnap szólnom kell Apának!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-057",
+      "text": "Emlékszel, mikor szóltam Apának?",
+      "expected": null
+    },
+    {
+      "id": "HU-R-058",
+      "text": "Tegnap szólj Apának helyett azt mondtam, hogy induljon.",
+      "expected": null
+    },
+    {
+      "id": "HU-R-059",
+      "text": "Mit jelent az, hogy szólj öt perc múlva?",
+      "expected": null
+    },
+    {
+      "id": "HU-R-060",
+      "text": "Ne szólj Apának öt perc múlva!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-061",
+      "text": "Ne emlékeztess holnap a bevásárlásra!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-062",
+      "text": "Ha hazaérek, kapcsold fel a világítást!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-063",
+      "text": "Írd be a naptárba, hogy holnap szóljak Apának!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-064",
+      "text": "Hozz létre egy emlékeztető nevű naptáreseményt!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-065",
+      "text": "Játssz le öt perc múlva egy kis zenét!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-066",
+      "text": "Kapcsold le a lámpát, és öt perc múlva szólj Apának!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-067",
+      "text": "Szólj Apának, hogy öt perc múlva induljon!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-068",
+      "text": "Mondd meg Apának, hogy holnap lesz a találkozó!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-069",
+      "text": "Holnap hány fok lesz?",
+      "expected": null
+    },
+    {
+      "id": "HU-R-070",
+      "text": "Emlékezz arra, hogy öt perc múlva indulnom kell!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-071",
+      "text": "Jegyezd meg, hogy az időzítőm a konyhában van!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-072",
+      "text": "Szólj a nappaliban, hogy kész a vacsora!",
+      "expected": null
+    },
+    {
+      "id": "HU-R-073",
+      "text": "Milyen aktív indulási emlékeztetőim vannak?",
+      "expected": "list"
+    },
+    {
+      "id": "HU-R-074",
+      "text": "Milyen aktív inemlékeztetőim vannak?",
+      "expected": "list"
+    },
+    {
+      "id": "HU-R-075",
+      "text": "Mutasd meg az összes emlékeztetőmet!",
+      "expected": "list"
+    },
+    {
+      "id": "HU-R-076",
+      "text": "Sorold fel a lezárt emlékeztetőket!",
+      "expected": "list"
+    },
+    {
+      "id": "HU-R-077",
+      "text": "Melyek a függőben lévő emlékeztetők?",
+      "expected": "list"
+    },
+    {
+      "id": "HU-R-078",
+      "text": "Töröld a holnapi Westendbe szóló indulási emlékeztetőmet!",
+      "expected": "delete"
+    },
+    {
+      "id": "HU-R-079",
+      "text": "Tedd át a holnapi emlékeztetőmet délután háromra!",
+      "expected": "update"
+    }
+  ]
+}
