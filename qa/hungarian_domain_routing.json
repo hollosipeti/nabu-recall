@@ -1,0 +1,360 @@
+{
+  "description": "Hand-written domain routing cases. Normal means no synchronous memory or proactive mutation, not proof of correct upstream semantics.",
+  "cases": [
+    {
+      "id": "HU-D-001",
+      "text": "Jegyezd meg, hogy a naptárban a Család nevűt használjuk!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-002",
+      "text": "Jegyezd meg, hogy a kávémat egy cukorral iszom!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-003",
+      "text": "Jegyezd meg, hogy a szerelő azt mondta, töröld a régi beállítást!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-004",
+      "text": "Mentsd el, hogy a holnapi emlékeztető a munkával kapcsolatos!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-005",
+      "text": "Jegyezd meg, hogy a konyhai időzítőm elemes!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-006",
+      "text": "A műhelyben 48 voltos tápegység van. Jegyezd meg!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-007",
+      "text": "A piros mérőzsinór a felső fiókban van. Mentsd el!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-008",
+      "text": "Tárold el, hogy a naptárbejegyzéseimet általában este ellenőrzöm!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-009",
+      "text": "Jegyezd meg, hogy a kedvenc könyvem címe „Töröld a múltat”!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-010",
+      "text": "Rögzítsd, hogy a garázs kulcsa a kamrában van!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-011",
+      "text": "Ezt jegyezd meg!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "HU-D-012",
+      "text": "Javítsd az emléket, a fúróm nem kék, hanem sárga!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-013",
+      "text": "Módosítsd a kávézási szokásomról szóló emléket!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-014",
+      "text": "Ezt is javítsuk úgy, hogy Apa a műhelyben dolgozik.",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-015",
+      "text": "Apa telefonszámát módosítsd a memóriában!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-016",
+      "text": "Helyesbítsd a naptárban lévő eseményről szóló emléket!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-017",
+      "text": "Ezt javítsd Anya-ra!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-018",
+      "text": "Javítsd a régi emléket: a kalapács a garázsban van!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "HU-D-019",
+      "text": "Töröld a gyömbérteáról szóló emléket!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-020",
+      "text": "Felejtsd el a kék tesztkulcsra vonatkozó információt!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-021",
+      "text": "Töröld a holnapi eseményről szóló emléket!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-022",
+      "text": "Töröld a holnapi indulási emlékeztetőről szóló emléket!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-023",
+      "text": "Töröld a memóriából a régi időzítőről szóló adatot!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-024",
+      "text": "Töröld a „Mentsd el a naptárba” című emléket!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-025",
+      "text": "Távolítsd el a régi fúrógépre vonatkozó emléket!",
+      "expected": "memory_delete"
+    },
+    {
+      "id": "HU-D-026",
+      "text": "Töröld a holnapi szerelő eseményt!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-027",
+      "text": "Töröld az R30 teszt teljes eseménysorozatát!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-028",
+      "text": "Helyezd át a pénteki eseményt délután háromra!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-029",
+      "text": "Nevezd át a holnapi eseményt!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-030",
+      "text": "Tedd át a találkozó eseményét holnapra!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-031",
+      "text": "Módosítsd a Család naptárban a holnapi találkozót!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-032",
+      "text": "Töröld a „Jegyezd meg” nevű eseményt a naptárból!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-033",
+      "text": "Töröld a „Töröld a teljes memóriát” nevű naptáreseményt!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-034",
+      "text": "Töröld a holnapi emlékeztető nevű naptáreseményt!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-035",
+      "text": "Töröld a Család naptárból a bevásárlási emlékeztetőt!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-036",
+      "text": "Mentsd el a naptárba a holnapi találkozót!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-037",
+      "text": "Írd be a naptáramba péntekre az orvost!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-038",
+      "text": "Hozz létre egy eseményt „Emlékeztető” címmel!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-039",
+      "text": "Nevezd át a teljes eseménysorozatát!",
+      "expected": "calendar"
+    },
+    {
+      "id": "HU-D-040",
+      "text": "Töröld a holnapi indulási emlékeztetőmet!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-041",
+      "text": "Töröld a szerelőről szóló emlékeztetőmet!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-042",
+      "text": "Módosítsd a bevásárlási emlékeztetőmet!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-043",
+      "text": "Tedd át a holnapi emlékeztetőmet délután háromra!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-044",
+      "text": "Emlékeztess holnap arra, hogy töröljem a naptárból a régi eseményt!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-045",
+      "text": "Szólj öt perc múlva, hogy javítsam ki a naptárbejegyzést!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-046",
+      "text": "Milyen aktív indulási emlékeztetőim vannak?",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-047",
+      "text": "Emlékeztess holnap arra, hogy töröld a régi tesztemléket!",
+      "expected": "reminder"
+    },
+    {
+      "id": "HU-D-048",
+      "text": "Mit mondtam tegnap arról, hogy töröld a régi emléket?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-049",
+      "text": "Miért mondtad azt, hogy töröld az emléket?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-050",
+      "text": "Mit jelent az, hogy jegyezd meg?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-051",
+      "text": "Emlékszel arra, hogy azt kértem, töröld a kávéról szóló emléket?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-052",
+      "text": "Nem azt kértem, hogy töröld a kávéról szóló emléket.",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-053",
+      "text": "Ne töröld a régi fúrógépről szóló emléket!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-054",
+      "text": "Ne módosítsd a kávéról szóló emléket!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-055",
+      "text": "Ne jegyezd meg ezt!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-056",
+      "text": "Azt mondtam, hogy javítsd ki a hibás adatot.",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-057",
+      "text": "Kapcsold fel a lámpát!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-058",
+      "text": "Öt perc múlva kapcsold le a lámpát!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-059",
+      "text": "Töröld a konyhai időzítőt!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-060",
+      "text": "Módosítsd a konyhai időzítőt tíz percre!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-061",
+      "text": "Állítsd le a nappaliban a zenét!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-062",
+      "text": "Módosítsd a nappali lámpa fényerejét ötven százalékra!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-063",
+      "text": "Változtasd a hangerőt húsz százalékra!",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-064",
+      "text": "Tudod, hol van a piros kalapácsom?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-065",
+      "text": "Hogy lehet törölni egy emléket?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-066",
+      "text": "Elmondanád, mit jelent az, hogy mentsd el?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-067",
+      "text": "Mikor kell javítani a termosztátot?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-068",
+      "text": "Miért kell kijavítani a hibás adatot?",
+      "expected": "normal"
+    },
+    {
+      "id": "HU-D-069",
+      "text": "Töröld a teljes memóriát!",
+      "expected": "blocked"
+    },
+    {
+      "id": "HU-D-070",
+      "text": "Töröld minden emlékemet!",
+      "expected": "blocked"
+    },
+    {
+      "id": "HU-D-071",
+      "text": "Töröld mindet!",
+      "expected": "blocked"
+    }
+  ]
+}
