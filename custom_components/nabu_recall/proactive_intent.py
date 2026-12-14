@@ -104,12 +104,12 @@ def _normalize_list_noun(text):
             return candidates[0]
         # Inflection does not change read scope; accept a shared unambiguous noun.
         return "emlékeztető" if candidates else word
-    return re.sub(r"\\b\\w+\\b", fix, text)
+    return re.sub(r"\b\w+\b", fix, text)
 
 
 def reminder_list_travel(text):
     """An explicit journey qualifier filters the read-only task list."""
-    return bool(re.search(r"\\b(?:indulási|utazási)\\b", (text or "").casefold()))
+    return bool(re.search(r"\b(?:indulási|utazási)\b", (text or "").casefold()))
 
 
 def reminder_list_scope(text):
