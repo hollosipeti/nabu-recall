@@ -8,6 +8,15 @@ from ai import AI
 
 
 class LearningSourceTests(unittest.TestCase):
+
+    def test_hungarian_learning_eligibility_corpus(self):
+        import json
+        root=Path(__file__).resolve().parents[1]
+        cases=json.loads((root/"qa/hungarian_learning.json").read_text(encoding="utf-8"))["cases"]
+        self.assertEqual(len({case["text"] for case in cases}),len(cases))
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"]):
+                self.assertEqual(assertion_turn(case["text"]),case["expected"])
     def test_never_promote_question_or_followup_as_fact(self):
         for utterance in (
             "Mi Próba Elemér kedvenc itala?",

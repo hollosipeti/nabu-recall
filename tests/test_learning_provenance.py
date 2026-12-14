@@ -73,3 +73,36 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[mid]["source_turn"], b)
         self.assertEqual(rows[mid]["fact"], "A próbadoboz zöld.")
         self.assertEqual(len(rows), 2)
+
+    async def test_explicit_invalid_source_never_becomes_an_authorized_write(self):
+        a=self.store.add_turn("A próbadoboz piros.","Értem.")
+        b=self.store.add_turn("Ne töröld a tesztkulcs emlékét!","A tesztkulcs a kamrában van.")
+        self.store.apply([{"action":"add","fact":"A tesztkulcs a garázsban van."}])
+        mid=self.store.memory_list()[0]["id"]
+        await self.run_worker([
+            {"action":"add","fact":"A próbadoboz piros.","source_turn":a},
+            {"action":"add","fact":"A tesztkulcs a kamrában van.","source_turn":b},
+            {"action":"update","id":mid,"fact":"A tesztkulcs a padláson van.","source_turn":99999},
+            {"action":"delete","id":mid,"source_turn":a},
+        ])
+        self.assertEqual({r["fact"] for r in self.store.memory_list()},
+                         {"A próbadoboz piros.","A tesztkulcs a garázsban van."})
+        self.assertEqual(self.store.pending(),[])
+        self.assertEqual(self.store.statistics()["turns"],2)
+
+    async def test_learning_model_receives_user_assertions_only(self):
+        from ai import AI
+        from unittest.mock import AsyncMock
+        a=self.store.add_turn("A próbadoboz piros.","A tesztkulcs a padláson van.")
+        self.store.add_turn("Ugye a tesztkulcs a kamrában van","Igen, a kamrában.")
+        self.store.add_turn("Ne jegyezd meg, hogy a mérő kék!","Rendben.")
+        model=AI("synthetic")
+        model.json_answer=AsyncMock(return_value={"operations":[
+            {"action":"add","fact":"A próbadoboz piros.","source_turn":a}]})
+        with patch.object(server,"store",self.store),patch.object(server,"ai",model),patch.object(server,"lock",asyncio.Lock()):
+            await server.process_pending()
+        model.json_answer.assert_awaited_once()
+        payload=model.json_answer.await_args.args[1]
+        self.assertEqual(payload["turns"],[{"id":a,"user_text":"A próbadoboz piros."}])
+        self.assertEqual([r["fact"] for r in self.store.memory_list()],["A próbadoboz piros."])
+        self.assertEqual(self.store.pending(),[])

@@ -1,0 +1,270 @@
+{
+  "description": "Hand-written Hungarian automatic learning eligibility; true means candidate for semantic extraction, not proof of durable fact. False means keep journal only.",
+  "cases": [
+    {
+      "id": "HU-L-001",
+      "text": "A piros mérőzsinór a műhely felső fiókjában van.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-002",
+      "text": "A fúróm nem kék, hanem sárga.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-003",
+      "text": "Nem szeretem a cukros teát.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-004",
+      "text": "A kalapács már nincs a kamrában, áttettem a garázsba.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-005",
+      "text": "Mostantól cukor nélkül iszom a kávét.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-006",
+      "text": "A régi Bosch fúró mellé vettem egy Makita csavarbehajtót.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-007",
+      "text": "A műhelyben 48 voltos tápegységet használok.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-008",
+      "text": "Régebben két cukorral ittam a kávét.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-009",
+      "text": "Anna nem lakik velünk.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-010",
+      "text": "Apának két multimétere van.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-011",
+      "text": "A tesztkulcsot tegnap áttettem a polcra.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-012",
+      "text": "Nem a garázsban van a kulcs, hanem a kamrában.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-013",
+      "text": "A nappaliban esténként a melegfehér fényt szeretem.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-014",
+      "text": "Ennek a doboznak zöld a fedele.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-015",
+      "text": "A szerelő neve Kovács Tamás.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-016",
+      "text": "A könyv címe „A múlt emlékei”.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-017",
+      "text": "A múltkor a régi fúrót elajándékoztam.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-018",
+      "text": "A kerti lámpa kapcsolója az előszobában van.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-019",
+      "text": "Az új termosztátom típusa T100.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-020",
+      "text": "A családban mindenki máskor jár dolgozni.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-021",
+      "text": "Ha este olvasok, mindig a kislámpát használom.",
+      "expected": true
+    },
+    {
+      "id": "HU-L-023",
+      "text": "Ne jegyezd meg, hogy a fúróm piros!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-024",
+      "text": "Ne töröld a kalapácsra vonatkozó emléket!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-025",
+      "text": "Ne változtasd meg a régi adatot!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-026",
+      "text": "Nem kértem, hogy jegyezd meg a tesztkulcs helyét.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-027",
+      "text": "Nem azt mondtam, hogy a fúróm piros.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-028",
+      "text": "Mit jelent az, hogy a kulcs a kamrában van",
+      "expected": false
+    },
+    {
+      "id": "HU-L-029",
+      "text": "Ugye a kalapács a garázsban van",
+      "expected": false
+    },
+    {
+      "id": "HU-L-030",
+      "text": "Vajon hány multiméterem van",
+      "expected": false
+    },
+    {
+      "id": "HU-L-031",
+      "text": "Emlékszel arra, mit mondtam a fúróról",
+      "expected": false
+    },
+    {
+      "id": "HU-L-032",
+      "text": "Talán a padláson van a doboz.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-033",
+      "text": "Lehet, hogy a kulcsot a konyhában hagytam.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-034",
+      "text": "Nem tudom, hol van a mérőműszer.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-035",
+      "text": "Azt hiszem, a piros fúró a garázsban van.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-036",
+      "text": "Tegyük fel, hogy a doboz sárga.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-037",
+      "text": "Ha a fúró piros lenne, könnyebben megtalálnám.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-038",
+      "text": "Azt mondtad, hogy a kulcs a kamrában van.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-039",
+      "text": "Az asszisztens szerint a kedvenc italom a tea.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-040",
+      "text": "„A kulcs a kamrában van.”",
+      "expected": false
+    },
+    {
+      "id": "HU-L-041",
+      "text": "Igen.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-042",
+      "text": "Rendben, köszönöm!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-043",
+      "text": "Talán.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-044",
+      "text": "Nem, köszönöm.",
+      "expected": false
+    },
+    {
+      "id": "HU-L-045",
+      "text": "Mehet!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-046",
+      "text": "Mégsem, hagyjuk!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-047",
+      "text": "Kapcsold fel a garázs lámpáját!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-048",
+      "text": "Emlékeztess holnap a bevásárlásra!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-049",
+      "text": "Szólj Apának öt perc múlva, hogy induljon!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-050",
+      "text": "Indíts egy ötperces időzítőt!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-051",
+      "text": "Írd be a naptárba a holnapi találkozót!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-052",
+      "text": "Játssz le egy kis zenét!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-053",
+      "text": "Töröld a konyhai időzítőt!",
+      "expected": false
+    },
+    {
+      "id": "HU-L-054",
+      "text": "Mondd meg, hány fok van a garázsban!",
+      "expected": false
+    }
+  ]
+}
