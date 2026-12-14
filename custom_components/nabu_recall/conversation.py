@@ -546,7 +546,7 @@ class RecallAgent(ConversationEntity):
                                     and ack.content == spoken)
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
-                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=resolved_recipient, trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time")):
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=turn.get("resolved_recipient", resolved_recipient), trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time")):
                         spoken = turn["question"]
                         if spoken == "Kit emlékeztessek?":
                             names = recipient_names(self.hass, self.entry.options)

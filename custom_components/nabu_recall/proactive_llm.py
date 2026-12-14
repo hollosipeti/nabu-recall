@@ -200,6 +200,17 @@ def _calendar_problem(turn, exc):
     return ToolResult(data={"error": str(exc)}, error=True)
 
 
+def _clarify(turn, missing, question, *, recipient=None, trigger=None):
+    """Keep already validated fields, without preparing or saving a task."""
+    if recipient and recipient != "household":
+        turn["resolved_recipient"] = recipient
+    if trigger is not None and trigger["type"] in ("time", "state"):
+        turn["retained_trigger"] = trigger
+    turn["missing"] = missing
+    turn["question"] = question
+    return ToolResult(data={"question": question, "saved": False})
+
+
 class ReminderTool(Tool):
     name = "nabu_recall__proactive_task"
     title = "Manage one proactive reminder"
@@ -304,7 +315,7 @@ class ReminderTool(Tool):
                     raise ValueError("Már van függő pontosítás; várd meg a választ.")
                 if turn["operation"] != "create" or turn.get("attempted"):
                     raise ValueError("A pontosítás nem engedélyezett.")
-                questions = {"recipient": "Kit emlékeztessek?", "time": "Mikor emlékeztesselek?", "message": "Mire emlékeztesselek?", "trigger": "Milyen esemény bekövetkezésekor szóljak?", "entity": "Melyik eszköz állapotváltozásakor emlékeztesselek?", "destination": "Mi a pontos úti cél?", "origin": "Honnan indulsz?", "calendar": "Melyik naptárban van az esemény?", "event_title": "Mi az esemény pontos neve?", "event_day": "Melyik napon lesz az esemény?"}
+                questions = {"recipient": "Kit emlékeztessek?", "time": "Mikor emlékeztesselek?", "message": "Mire emlékeztesselek?", "trigger": "Mikor vagy milyen esemény bekövetkezésekor szóljak?", "entity": "Melyik eszköz állapotváltozásakor emlékeztesselek?", "destination": "Mi a pontos úti cél?", "origin": "Honnan indulsz?", "calendar": "Melyik naptárban van az esemény?", "event_title": "Mi az esemény pontos neve?", "event_day": "Melyik napon lesz az esemény?"}
                 missing = values.get("missing")
                 if turn.get("travel_requested") and missing == "time":
                     missing = "arrival_at"
@@ -316,9 +327,14 @@ class ReminderTool(Tool):
                 question = questions.get(missing)
                 if not question:
                     raise ValueError("Hiányzó pontosítás.")
-                turn["question"] = question
-                turn["missing"] = missing
-                return ToolResult(data={"question": question, "saved": False})
+                recipient = resolved
+                if "recipient" in values:
+                    candidate = resolve_recipient(values["recipient"], recipient_names(hass, self.entry.options))
+                    if resolved is not None and candidate != resolved:
+                        raise ValueError("A címzett nem egyezik az igazolt pontosítással.")
+                    recipient = candidate
+                return _clarify(turn, missing, question,
+                                recipient=recipient if missing != "recipient" else None)
             if op == "list":
                 if turn["operation"] not in ("list", "update", "delete") or turn.get("attempted"):
                     raise ValueError("A listázás ebben a körben nem engedélyezett.")
@@ -395,8 +411,7 @@ class ReminderTool(Tool):
                         raise ValueError("Az utazási feladatot külön, egyértelmű kérésben hozd létre.")
                     recipient = values.get("recipient")
                     if recipient not in recipient_ids(self.entry.options):
-                        turn["question"] = "Kit emlékeztessek?"
-                        return ToolResult(data={"question": turn["question"], "saved": False})
+                        return _clarify(turn, "recipient", "Kit emlékeztessek?")
                     # An AI-supplied fixed origin without an explicit origin cue is not user intent.
                     # No old home default or other person may leak into the new request.
                     if "origin" in values and values["origin"].startswith(("person.", "device_tracker.")):
@@ -463,6 +478,16 @@ class ReminderTool(Tool):
                         raise ValueError("Először keresd meg a kiváltó entitást a proaktív entitáskeresővel.")
                     trigger = normalize_trigger({"type": "state", "entity_id": entity, "to": values["to"]})
                 else:
+                    if op == "create":
+                        if not any(k in values for k in ("at", "entity_id", "to")):
+                            return _clarify(turn, "trigger", "Mikor vagy milyen esemény bekövetkezésekor szóljak?",
+                                            recipient=values.get("recipient"))
+                        if "at" not in values and "entity_id" in values and "to" not in values:
+                            return _clarify(turn, "trigger", "Milyen állapotváltozáskor szóljak?",
+                                            recipient=values.get("recipient"))
+                        if "at" not in values and "to" in values and "entity_id" not in values:
+                            return _clarify(turn, "entity", "Melyik eszköz állapotváltozásakor emlékeztesselek?",
+                                            recipient=values.get("recipient"))
                     raise ValueError("Egyértelmű időpont vagy entitásállapot szükséges.")
                 if context_fields or (retained and "briefing" in retained):
                     if (llm_context.assistant != "conversation" or trigger["type"] not in ("time", "state")
@@ -515,11 +540,13 @@ class ReminderTool(Tool):
                 raise ValueError("Várd meg a felhasználó pontosítását.")
             if op == "create":
                 recipient = values.get("recipient")
+                if not isinstance(message, str) or not message.strip():
+                    return _clarify(turn, "message", "Mire emlékeztesselek?",
+                                    recipient=recipient, trigger=trigger)
+                if len(message.strip()) > 500:
+                    raise ValueError("Az emlékeztető szövege legfeljebb 500 karakter lehet.")
                 if recipient is None or (recipient == "household" and self.entry.options.get("proactive_delivery_enabled") is True):
-                    if trigger["type"] in ("time", "state"):
-                        turn["retained_trigger"] = trigger
-                    turn["question"] = "Kit emlékeztessek?"
-                    return ToolResult(data={"question": turn["question"], "saved": False})
+                    return _clarify(turn, "recipient", "Kit emlékeztessek?", trigger=trigger)
                 if self.entry.options.get("proactive_delivery_enabled") is True:
                     proposal = prepare(hass, self.entry, recipient, message, trigger, values.get("channel"))
                     if trigger["type"] == "travel" and datetime.fromisoformat(trigger["arrival_at"]) <= datetime.now(timezone.utc) + timedelta(hours=6):
