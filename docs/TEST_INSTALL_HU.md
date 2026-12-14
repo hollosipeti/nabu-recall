@@ -1,6 +1,6 @@
 # Nabu Recall – biztonságos teszttelepítés
 
-**Tesztcsatorna, nem éles kiadás.** A 4.1.0 fejlesztési szakasz utolsó publikált tesztje 4.1.0-alpha.10; a main éles verzióját mindig külön ellenőrizd. A 4.1.0 kiadási csomag és visszaállítás: [RELEASE_41_HU.md](RELEASE_41_HU.md). A lentebbi verzióspecifikus szakaszok történeti információk. Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
+**Tesztcsatorna, nem éles kiadás.** A 4.1.0 fejlesztési szakasz utolsó publikált tesztje 4.1.0-alpha.10; a main éles verzióját mindig külön ellenőrizd. A 4.1.0 kiadási csomag és visszaállítás: [RELEASE_41_HU.md](RELEASE_41_HU.md). Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
 
 ## 1. Mit jelent az elkülönítés?
 
@@ -20,7 +20,7 @@ A HA-integráció domainje közös (nabu_recall). **Egy HA Core csak egy forrás
 
 1. A tesztcsatornán megjelenő verziót ellenőrizd. Az APP és az integráció verziójának egyeznie kell. A jelölt CI sikeressége önmagában nem éles HA-teszt.
 2. A stabil APP-ot állítsd le; csak a teszt APP fusson. A stabil Recall helyett átmenetileg a natív OpenAI agent használható, amíg a teszt pipeline elkészül. Ne irányítsd a stabil Recall bejegyzést a teszt APP-ra.
-3. Kizárólag a meglévő teszt APP-ot frissítsd az alkalmazások felületén. Ne adj hozzá új repository URL-t, ne telepítsd az alpha-4.0.0 ágat külön APP-ként. Ellenőrizd a teszt APP Hostname-jét és verzióját.
+3. Kizárólag a meglévő teszt APP-ot frissítsd az alkalmazások felületén. Ne adj hozzá új repository URL-t, ne telepíts külön APP-ot minden új jelölt ágról. Ellenőrizd a teszt APP Hostname-jét és verzióját.
 4. A tesztcsatorna jóváhagyott verziójának publikálása után a HA Terminalban:
 
 ```sh
@@ -40,25 +40,10 @@ A [LIVE_TEST_HU.md](LIVE_TEST_HU.md) tesztjegyzőkönyve alapján haladj. A stab
 ## 5. Visszaállítás
 
 1. Kapcsold ki a proaktív kézbesítést és a proaktív működést a teszt entry-ben, ellenőrizd, hogy nincs folyamatban lévő kézbesítés; állítsd le a teszt APP-ot és tiltsd le a teszt Recall entry-t.
-2. Ha 3.4.0-ra kell visszatérni, telepítsd vissza a rögzített 3.4.0 kódot a korábbi stabil mentőágról, vagy a frissítés előtt mentett integrációkönyvtárból. A teszt APP visszaállításához a teszt APP saját mentését használd, ne az éles APP-ét.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh
-sh /tmp/install_nabu.sh stable-3.4.0-before-4.0.0
-ha core restart
-```
-
-3. Indítsd el a stabil APP-ot; engedélyezd a régi stabil Recall entry-t, válaszd vissza az eredeti Assist pipeline-t. Ellenőrizd a Hostname/token párt, a 3.4.0 verziókat, a meglévő emlékek visszakeresését, a naptárat és a Timert.
+2. A meglévő stabil APP és integráció azonos, tényleges main verzióját használd. A stabil visszaállítási útmutató: [RELEASE_41_HU.md](RELEASE_41_HU.md). Régebbi verzióra visszatéréskor a nem kompatibilis függő briefing/kombinált feladatokat előbb vond vissza. A teszt APP helyreállításához kizárólag saját mentését használd.
+3. Indítsd el a stabil APP-ot, engedélyezd az eredeti stabil Recall entry-t, telepítsd a megfelelő main vagy rögzített rollback integrációt és indítsd újra a Core-t. Válaszd vissza az eredeti Assist pipeline-t. Ellenőrizd a Hostname/token párt, a verziókat, a meglévő emlékek visszakeresését, a naptárat és a Timert.
 4. Ha bármelyik éles adat vagy beállítás megváltozott, állj meg, és az ellenőrzött mentésből állítsd vissza a megfelelő komponenst. A teszt proaktív feladatokat hagyd elkülönítve, ne töröld automatikusan.
 
 A frissítés és a rollback tényleges sikerét csak a HA rendszeren lehet igazolni. Nincs garantált párhuzamos 3.4/4.0 integráció ugyanazon Core alatt.
 
-
-## 4.1.0-alpha.5 — Performance & Diagnostics (Hybrid nélkül)
-
-Az új jelölt a stabil 4.0.8 kódjára épül, az előző 4.1.0-alpha.4 nem kerül bele. A tesztcsatorna publikálása csak sikeres jelölt- és staging CI után. Az előző teszt image GHCR-ből származott; az alpha.5 a normál HAOS Dockerfile helyi buildjét használja, FP32/ONNX és recall_search_mode opció nélkül. Az automatikus frissítést tiltsd le, előtte a teszt APP DB+kulcs+options mentése szükséges. A meglévő teszt APP-ot frissítsd; a konfigurációban az eltávolított recall_search_mode mező nem használható, ha a Supervisor emiatt hibát jelez, mentés után az elavult mezőt távolítsd el. A korábbi tesztadatbázis esetleges kísérleti cache tábláit és triggereit az alpha.5 nem törli; ne módosítsd kézzel a DB-t. A 4.0.8-alapú teljesítmény összevetését azonos korpuszon, modellbeállításon, cache állapoton kell végezni. A stabil APP marad 4.0.8; a közös HA integráció cseréje ideiglenesen érinti a Core-t. Az APP Teljesítmény menüpontja process-local, újraindításkor nullázódik, APP időket mutat, nem teljes Assist/STT/TTS időt. A kiadási jelölt CI 49124822615: 745/745 PASS; a Supervisor átállás és élő mérés még nincs igazolva.
-
-
-## 4.1.0-alpha.8 — Aktuális tájékoztatás
-
-A meglévő teszt APP és integráció frissítése szükséges; nincs új APP, adatbázis vagy beállítási séma. A proaktív működés és kézbesítés legyen engedélyezve, a kiválasztott naptár legyen a proaktív naptárlistában és exponálva az Assist számára; a szenzor is legyen exponálva. Az első próba csak tesztcímzettre, telefonos csatornán: „Emlékeztesd [címzettet] két perc múlva, és mondd el az akkor aktuális [szenzor] értékét!” vagy „Emlékeztesd [címzettet] két perc múlva a jelzést követő napi programjairól az alapértelmezett naptárból!” Ellenőrizd a forrásokat/napot a javaslatban, csak ezután hagyd jóvá. Naptárváltozás a létrehozás és kézbesítés között jelenjen meg a friss jelzésben. Az APP előzményében a tényleges kiküldött szöveg látható; nincs beszélőhitelesítés, ne használj érzékeny programcímet közös bemondáshoz. Visszaállítás előtt az új briefinges függő feladatokat vond vissza az APP-ban, állítsd le a tesztkézbesítést, és használd a frissítés előtti APP/integráció mentést. Az alpha.7 és régebbi kód nem tudja értelmezni a briefing forrásait. Az éles adatokat nem kell módosítani.
+A régi 4.0/alpha.5/alpha.8 specifikus telepítési feljegyzések: [teljes eredeti dokumentum](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/docs/TEST_INSTALL_HU.md).

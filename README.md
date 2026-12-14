@@ -407,34 +407,11 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 | Dinamikus tájékoztatás nem olvasható | A naptár szerepeljen a proaktív naptárak között és az Assist számára közzétéve; a numerikus szenzor is legyen exponálva. |
 | Másik helyiség szenzorértékét kapod | Ellenőrizd a HA területneveket, aliasokat és az OpenAI Instructions eszközazonosítási szabályait. |
 
-
-
-
-## A 3.4.0 kiadás örökölt funkciói
-
-- Közös HTTP-kapcsolat, kötegenkénti zárolás, hibás tanulási válasz újrapróbálása, Fast Path és visszaigazolt történeti memóriaműveletek figyelembevétele.
-- Alpha.7: 432/432 CI, Docker/import PASS, 7/7 célzott élő teszt. Teljes új regresszió és kontrollált páros mérés még nyitott.
-
-## A 3.3.0 kiadás örökölt funkciói
-
-- **Konzisztensebb aktív beszélgetési memória:** az igazoltan módosított vagy törölt értékek célzott kontextusmaszkolása, a történeti és aktuális tények elkülönítése. Nem törli a teljes HA-beszélgetést vagy a forgó naplót.
-- **Szemantikai kontextusvizsgálat:** a már meglévő AI-visszakeresési hívás legfeljebb 12 rövid korábbi szöveges üzenetet is vizsgálhat; a modell maszkolási javaslatait az integráció ellenőrzi. Nem szükséges külön AI-hívás; a tokenigény változhat.
-- **Tanulási és visszakeresési javítások:** pontosabb forrásazonosítás, aktuális tulajdonlási kérdések védelme, ténylegesen megerősített közvetlen válaszok rögzítése a HA-beszélgetésben.
-- **Naptár:** relatív dátumparaméterek javítása, naptár/memória útvonalak pontosítása; a 3.2.0 naptári funkciói megmaradtak.
-- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. A jelenlegi kiadásban mindkét komponens 4.1.0.
-- **Ellenőrzés:** a kiadás alapjául szolgáló alpha.4 CI-je 414/414 PASS, Docker-build és import PASS; a tulajdonos két élő HA tesztkörében 29/29 PASS. Észlelt gyorsulás, de azonos feltételű páros késleltetés- és tokenmérés még nincs. Az eredmény nem általános 100%-os AI-pontossági garancia.
-
-## Bővitett 3.2.0 naptári képességek
-
-- **Google Calendar bővítés (opcionális):** egyedi események áthelyezése, átnevezése és törlése, ismétlődő események létrehozása, egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő sorozatrész kezelése.
-- **Calendar Engine:** közös végrehajtómotor a naptári olvasáshoz, létrehozáshoz és módosításhoz. Az AI értelmezi a természetes nyelvi kérést; a Python-réteg azonosítja az eseményt, ellenőrzi a paramétereket, jogosultságokat és végrehajtja a műveletet.
-- **Több naptár:** közös lekérdezés és egyértelmű eseménynél automatikus naptárválasztás. Bizonytalan vagy hiányos keresésnél nem történik automatikus módosítás.
-- **Friss naptári adatok:** egyértelmű magyar napirendi kérdéseknél közvetlen, AI nélküli lekérdezés, összetett kéréseknél a meglévő OpenAI ügynök eszközei.
-- **Írási biztonság:** friss azonosítás, naptárankénti zárolás, egy kéréshez egy logikai írási művelet, ETag-alapú Google módosítások, bizonytalan létrehozás és sorozatkettéválasztás után célzott visszaolvasás. Nincs vak automatikus újraírás; részleges tranzakció továbbra is lehetséges, amelyet a rendszer jelez.
+A korábbi kiadásokból örökölt funkciók és a részletes fejlesztési történet a [HISTORY.md](HISTORY.md) és a [változásnapló](nabu_recall/CHANGELOG.md) dokumentumban követhetők. A Fast Path, az aktuális/történeti kontextus elkülönítése és a korábbi ellenőrzött naptárfunkciók megmaradtak.
 
 ## Dokumentáció
 
-- [Aktuális fejlesztési ütemterv, döntések és nyitott tesztek](ROADMAP.md)
+- [Aktuális fejlesztési ütemterv és nyitott célok](ROADMAP.md) · [Fejlesztési történet, tanulságok és elvetett irányok](HISTORY.md)
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
 - **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó publikált tesztverzió: 4.1.0-alpha.10). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
@@ -444,7 +421,4 @@ A natív képességjelzők: 1 = létrehozás, 2 = törlés, 4 = módosítás. A 
 
 Licenc: MIT.
 
-
-### Nabu Recall Agenda
-
-A saját Lovelace-kártya telepítése és beállítása: [LOVELACE_HU.md](docs/LOVELACE_HU.md).
+- [Lovelace Agenda](docs/LOVELACE_HU.md) · [4.1.0 frissítés és rollback](docs/RELEASE_41_HU.md) · [Archív dokumentáció](docs/ARCHIVE.md).

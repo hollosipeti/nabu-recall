@@ -10,46 +10,27 @@
 
 ## 4.1.0-alpha.10 — R30 regressziós javítások
 
-- Pontosabb aktuális memóriaérték és szemantikai felülírás.
-- Naptári eseménysorozat törlésének helyes útvonala.
-- Egyetlen címzett természetes igen/nem megerősítése.
-- Emlékeztetők listázásának javítása.
-- Alapértelmezett telefonos és elsődleges hangos jelzés otthoni jelenlét esetén.
-- Aktív emlékeztető revízióhoz kötött, külön megerősített visszavonása.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.1.0-alpha.9 — Dinamikus naptári emlékeztetők javítása
 
-- Az explicit emlékeztető-létrehozás elsőbbséget kap a naptári feldolgozással szemben.
-- Dinamikus naptári tájékoztatásnál a megnevezett engedélyezett naptár, ennek hiányában a konfigurált alapértelmezett; hiányzó alapértelmezett esetén pontosítás. A nem engedélyezett explicit forrás elutasítása megmarad.
-- Célzott útvonal- és naptárválasztási regressziós tesztek. Élő HA-elfogadás szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.1.0-alpha.8 — Contextual Intelligence: aktuális tájékoztatás
 
-- Kifejezett, egyszeri idő- vagy állapotjelzésnél egy kiválasztott, engedélyezett naptár napi programjainak és/vagy egy kiválasztott Assist-exponált numerikus szenzor értékének friss kiolvasása a kézbesítéskor. Ma/holnap a jelzés napjához képest, vagy konkrét ISO dátum.
-- Meglévő címzett, jóváhagyás, natív esemény, egyszeri kézbesítés, telefonos alapértelmezés, kifejezett közös egyirányú hangos bemondás és csendes időszak szabályai. Nincs interaktív vagy utazási briefing; a normál emlékeztető és timer útvonal változatlan.
-- A naptár jogosultsága és az Assist-exposure mentéskor és kézbesítéskor ellenőrzött; jogosultságváltozás blokkolja a kézbesítést. Legfeljebb 6 cím/időpont, további események száma; nincs leírás vagy helyszín. Sikertelen olvasás nem jelent üres naptárat. Szenzornál numerikus érték és mértékegység, nincs tetszőleges attribútum.
-- APP és Lovelace a forrásokat és a napot is mutatja; a meglévő kézbesítési napló az elküldött szöveget tárolja. A kiválasztott adatok közös hangos közlését külön jóvá kell hagyni.
-- Nincs új háttérfigyelő, AI-hívás a kézbesítéskor, memóriaadatbázis-változás vagy rangsorolási kísérlet. Legfeljebb egy naptárlekérdezés, 5 s timeout, meglévő soros kézbesítési zárolás. Élő HA-beszéd és kézbesítési elfogadás külön szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.1.0-alpha.7 — Egykattintásos teljesítményjelentés
 
-- Az alpha.6 még nem publikált kompakt felületére jelszóval védett, csak olvasó teljes UTF-8 TXT export. Minden mérési kategória, útvonal, tokenbontás, mintaszám és hibaszám, UTC időpont és verzió egy fájlban. Nem szükséges lenyitni a részleteket.
-- Kizárólag numerikus diagnosztikai adatok, nincs beszélgetéstartalom, emlék, személyazonosító vagy hitelesítési adat. Nincs új háttérfeladat, AI-hívás, DB-írás, JavaScript. Export csak felhasználói kattintásra.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.1.0-alpha.6 — Kompakt teljesítményoldal
 
-- Négy összegző érték, fő műveletek egy táblázatban; a további idők, zárolások, útvonalak, tokenbontás és mérési tudnivalók natív, alapértelmezetten zárt részletekben.
-- Mobilon kétoszlopos összegzés, a táblázatok saját görgethető régióban; sem JavaScript, sem automatikus frissítés. Minden korábbi mérőszám elérhető marad; üres minta nem nulla idő.
-- AI-hívások: mért API-műveletek, hibás kísérletekkel együtt; token: szolgáltató által jelentett APP token. Kihagyási arány csak APP recall útvonalakra. Nem teljes Assist idő, nem bizonyított felesleges keresés.
-- A mérőmechanizmus, AI-promptok, memória- és HA-logika változatlan. R26 9/9 tulajdonosi PASS; a vizuális és erőforrás/latency élő kapu nyitott.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.1.0-alpha.5 — Performance & Diagnostics (új fejlesztési irány)
 
-- A stabil 4.0.8 alapjáról, Hybrid motor, új modell vagy keresési változtatás nélkül.
-- Teljesítmény menüpont a meglévő jelszóval védett APP Ingress felületen: átlag, medián, p95, maximum, műveleti darabszám, kivételek, meglévő tokenstatisztika és recall útvonalak.
-- Műveletenként az utolsó 512 időminta, fix 12 műveleti címke és 7 útvonal. Összes darabszám indítás óta. Újraindításkor nullázódik. Nincs per-turn adat, szöveg, azonosító, tartós mentés, adatbázismigráció, új API-hívás, függőség, polling vagy háttérfeladat. Rendezés csak a diagnosztikai oldal megnyitásakor.
-- APP-idők; nem a HA upstream, STT/TTS vagy teljes Assist idő. Átfedő időket nem összegezünk. Üres kontextus nem bizonyít felesleges keresést. Kezelt visszaesések külön számlálva.
-- Kiadási kapu: azonos feltételű élő regresszió és teljesítmény-összehasonlítás, RAM/CPU és diagnosztika használhatósága. Nincs állított gyorsulás.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.8 — Megbízhatóság és Agenda felület
 
@@ -109,10 +90,7 @@
 
 ## 4.0.1-alpha.1 — R02 listázás és hangos nyugtázás diagnosztika
 
-- Explicit természetes magyar emlékeztető-listakérések: aktív, lezárt, lejárt, nyugtázott és összes; naptári/időzítő/vegyes kérések útvonala nem bővül. Az aktív lista valódi és száraz tesztfeladatokat is visszaad, elkülönített státusszal. Csak olvasható, minimális adatok; beszélő nincs hitelesítve. Élő feladat hangos módosítása/törlése továbbra is tiltott.
-- Emlékeztető tartalmára vonatkozó pontosabb szemantikai utasítás: a címzett neve, időzítés, létrehozási parancs és kézbesítési instrukció ne duplikálódjon. Kifejezett egyedi idézett szöveg és korábbi feladat változatlan. Élő AI-próba szükséges.
-- Natív szolgáltatási hiba: szolgáltatásnév, eltelt idő és kivételosztály naplózva, nyers szöveg vagy személyes adat nélkül. Nyugtázás elfogadása/elutasítása elkülöníthető. Időzítés, kézbesítési szabály és újrapróbálkozás változatlan; az R02.8 oka nem bizonyított, a két közvetlen HA-próba PASS.
-- R01 éles 10/10 PASS; R02 6/8 PASS, 2 PARTIAL. Stabil main 4.0.0 változatlan. A javító jelölt új CI-t és célzott élő próbát igényel.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0 — Proactive Intelligence és Lovelace Agenda
 
@@ -123,140 +101,79 @@
 
 ## 4.0.0-alpha.32 — Kompakt mobil/tablet Lovelace Agenda
 
-- Sweet Home 3D és Custom Button Card dashboardhoz illeszkedő kompakt, lekerekített kártya, opcionális fekete fejlécű sötét megjelenéssel és HA-témával. Saját kártyaszélesség alapján 620 px-től mai/következő napok két oszlopban, keskenyen egy oszlop. Koppintással nyitható részletek, státuszjelzés, idők a jobb oldalon, csoportosított emlékeztetők láthatók zárt naptári részletek mellett is.
-- Kezdeti elemszám 5 (1–30), további események gomb, görgethető lista max. 280 px (120–900 vagy 0), konfigurálható elrendezés és megjelenés vizuális szerkesztőben. Automatikus frissítéskor nyitott részletek és görgetés megőrzése. A színek és jelzések nem bizonyítják a kézbesítés átvételét.
-- Nincs új adatforrás vagy AI/Waze-hívás; jogosultsági modell és az értesítési ütemezés változatlan. Alpha.31 CI sikeres; alpha.32 automatikus és tényleges mobil/tablet próba szükséges a főverzió előtt.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.31 — Nabu Recall Agenda Lovelace-kártya
 
-- Saját, csak olvasható Lovelace-kártya, natív HA hitelesített WebSocket lekérdezéssel. Csak admin felhasználó olvashatja az emlékeztetőket; külön config entry kiválasztása szükséges több engedélyezett példánynál. Nincs új adatbázis, nyilvános feladatvégpont, külső JS-függőség vagy AI-hívás.
-- Kiválasztható naptárak, címzettek, időtartomány (1/7/14/30 nap), lezárt emlékeztetők és állapotvezérelt feladatok. Naptár és emlékeztető közös időrendben; csak egyértelmű, explicit naptári hivatkozás és egyező kezdőidő esetén csoportosít. Azonos időpontú független események külön maradnak. A Waze-érkezési határidő és tárolt terv elkülönül, nincs új útvonal-lekérdezés.
-- A JS erőforrás egyszeri felvétele szükséges; vizuális konfigurációs szerkesztő, HA téma, automatikus frissítés és kézi újraolvasás. Hibás vagy nem elérhető forrás láthatóan jelzett, nem jelenik meg üres sikeres listaként.
-- Alpha.30 CI sikeres; alpha.31 CI és élő Lovelace/HA ellenőrzés szükséges. A stabil main kiadást nem előzi meg automatikus éles publikálás.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.30 — Aktív emlékeztetők és automatikus előzménykarbantartás
 
-- Alapérték 14 nap a lezárástól; 7/14/30/45/90 nap vagy automatikus törlés nélkül (0), HA és APP beállításokban. Takarítás a proaktív működés indulásakor, beállításváltozáskor és naponta, az 500-as határ elérésekor létrehozás előtt is. Ugyanazon tárolózár védi a kézbesítést és a takarítást; csak lezárt feladat törölhető, a dátum nélküli vagy hibás dátumú előzmény megmarad. Száraz futás aktiválódott eredménye előzmény, nem élő kézbesítés. A lezárás későbbi nyugtázása újrakezdi a megőrzési időt. A 500-as összkorlát megmarad; friss előzményt vagy aktív feladatot nem törlünk helynyeréshez.
-- Alapértelmezett aktív nézet és külön előzmények, korábbi összes nézet és lapozás megmarad. Lezárási idő és tárolt Waze-menetidő megjelenítése. Új kézbesítéseknél az eredeti HA szolgáltatásnak átadott szöveg, csatorna, entitás, időpont és beküldési eredmény kerül az előzménybe; az átadás nem igazolja az emberi átvételt. A régi üzenetekhez nem találunk ki utólag naplót. A részletes eredmény az aktuális kézbesítés lezárásakor mentődik; megszakított folyamatnál vagy korábbi halasztási körnél nem garantált. Külön tűzjelzési logika és Waze ütemezés változatlan.
-- Alpha.29 fejlesztői CI sikeres; alpha.30 automatikus teszt és élő HA-próba szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.29 — Telefonos és jelenlétfüggő utazási jelzés
 
-- Alpha.28 élő teszt (2026.12.09.): 12:30-as érkezés, 34 perc Waze, 10+10 perc tartalék, 11:46-os indulás, telefonos kézbesítés 11:36:07. A Waze-számítás és ütemezés változatlan.
-- Új, alapból kikapcsolt utazási bemondási kapcsoló a HA és APP beállításaiban. Új, külön mód nélkül kért utazási emlékeztető megerősítésében telefon és elsődleges hangasszisztens szerepel, ha engedélyezve van. A meglévő telefonos feladatok és az explicit csak telefonos kérések privátak maradnak. Utazási egyirányú voice feladatnál telefon is küldendő, és csak az elsődleges eszköz mondhat be, ha a címzett home, a hangablak engedélyezett és az eszköz idle/announce-képes; nincs második eszközre átváltás. A párbeszéd és egyéb feladatok útvonala változatlan.
-- A telefon és a hangos beküldés egymástól elkülönített, bizonytalan műveletet nem ismétlünk. A telefon sikeres beküldését a hanghiba nem vonja vissza. A természetesebb utazási üzenet a strukturált útvonaltervből készül; a korábbi vagy egyedi szöveg megmarad kiegészítésként.
-- Alpha.29 CI és élő teszt szükséges; a tűzjelzési külön automatizmushoz nem nyúl.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.28 — Dinamikus utazási helyfeloldás és pontosítás
 
-- Alpha.27 élő teszt: az interaktív hangos kérdés, nyugtázás és halasztás működik. Utazási kérésnél az AI összekeverte az érkezési és jelzési időpontot, ismételten kérdezett célállomást. Az utazási prompt és eszközséma az érkezési határidőt, alapértelmezett tartalékokat és Waze-számítást elkülöníti; az első pontosítás nem írható felül, a korábbi kérdés és válasz megmarad.
-- Élő natív HA Waze próba: a szöveges célállomás hibát adott, ugyanaz a cél koordinátákkal négy érvényes útvonalat eredményezett (leggyorsabb 33,2667 perc). Új hangutasításos utazási feladatnál létező HA-zóna, explicit koordináta vagy az adott körben befejezett webes helykeresésből származó koordinátajavaslat szükséges. A keresésből származó helyhez eredeti megnevezés, feloldott helynév és forrás URL tartozik, az éles feladat helyét külön jóvá kell hagyni. A HA a keresés befejezését igazolja, nem a találat tartalmát; ez nem független geokódolási igazolás. Nincs új külső geokódoló API.
-- A mentett koordinátákat használja a Waze útvonal-újraszámítás; a cím, esemény eredeti helyszíne és forrás megmarad. Koordináták tartomány- és formátumellenőrzése, hibás vagy kitalált közvetlen koordináta elutasítása. A webes keresés helyazonosításra való, nem menetidőforrás. Korábbi/admin útvonalak adatstruktúrája továbbra is olvasható; nincs automatikus migráció vagy háttérben geokódolás. Az APP feladatlista mutatja a feloldott helyet és koordinátákat.
-- Alpha.27 CI: 646/646, Docker/import sikeres. Alpha.28 élő helyfeloldási, Waze ütemezési és kézbesítési tesztje még szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.27 — Interaktív kézbesítési mód és természetes jóváhagyás
 
-- Alpha.26 élő teszt: az állapotvezérelt hangos kézbesítés sikeres, de a „várj választ” kérést az AI egyszerű voice módnak értelmezte. A proaktív eszközleírás és prompt pontosan elkülöníti a telefonos, egyirányú hangos és választ váró párbeszédes módokat. Az explicit interakció elsőbbséget élvez az általános hangos megfogalmazással szemben; nincs automatikus csendes visszaminősítés, új AI-hívás vagy kulcsszavas kényszerítés. A szemantikai javulás élő tesztet igényel.
-- Az ellenőrzött javaslatból készített természetes magyar visszaigazolás: lámpa fel-/lekapcsolása, kapcsoló be-/kikapcsolása, bináris érzékelő aktív/inaktív állapota. A kérésben szereplő, az adott entitáshoz ténylegesen beállított HA-alias használható; különben a valós név marad. Ismeretlen állapotérték változatlan. Az üzenet, időpont, címzett, utazási paraméterek és kézbesítési mód megmaradnak, nincs hozzáadott dupla mondatzáró jel.
-- A teljes natív eszközstream befejezése után az igazolt, még nem mentett jóváhagyási javaslat determinisztikus szövege lezárhatja a fölösleges AI-iterációt. A külön, munkamenethez kötött felhasználói jóváhagyás, lejárat, konfigurációellenőrzés és egyszeri mentés változatlan. Hibás vagy nem teljes eszközeredménynél nincs gyors lezárás.
-- Alpha.26 CI: 635/635, Docker/import sikeres. Élő sikeres száraz mentés: 5,81 s, mentés utáni visszaigazolás 4 ms. Alpha.27 CI, interaktív módválasztás és tényleges nyugtázás/halasztás élő tesztje külön szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.26 — APP feladatkezelő kapcsoló és gyors visszaigazolás
 
-- Az APP beállításszerkesztés kapcsolója megjelenik a HA opciós űrlapon; a közös kapcsolólista a megjelenítés és mentés forrása. Korábbi űrlapból hiányzó APP-kapcsoló esetén megőrizzük a meglévő állapotot. Új telepítésnél kikapcsolt, explicit engedélyezés szükséges. A többi kapcsoló mentési viselkedése és a kézbesítési védelem változatlan. Az angol Google Calendar kapcsoló fordítása javítva.
-- Alpha.25 élő állapotvezérelt mentés: 25,85 s teljes intent-idő; két helyi eszközhívás összesen kb. 53 ms, mentés utáni upstream feldolgozás kb. 7,86 s. A HA 2026.12.1 natív stream-végpontján, kizárólag igazolt tesztfeladat-létrehozás, -módosítás vagy -törlés után közvetlen, naplózott visszaigazolással lezárható az upstream eszköziteráció. Minden valódi eszközeredmény megmarad. Nincs megszakított írás, hamis eszközeredmény vagy második mentés.
-- Listázás, keresés, hibák, pontosítás, jóváhagyás, illetve a normál memória/naptár/Timer útvonal változatlan; ismeretlen HA stream-felületnél a korábbi működés marad. Nem változik az adatbázis vagy az eseményfigyelés.
-- Alpha.25 teljes CI: 621/621, Docker/import sikeres. Alpha.26 CI és élő páros válaszidőmérés szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.25 — Egységes címzettfeloldás
 
-- Alpha.24 élő tesztben a helyes állapotfeltétel mellett az AI a címzett nevét adta át Person ID helyett. A meglévő pontos név/alias feloldó a feladatkezelő bemenetén is használható, idő-, állapot- és utazásvezérelt létrehozásnál.
-- Hiányzó, nem konfigurált vagy kétértelmű címzettnél érvényes idő/állapotfeltétel esetén folytatható visszakérdezés, nincs mentés. A már igazolt idő/állapotfeltétel a meglévő rövid életű piszkozatban megmarad, mentés előtt ismét ellenőrzendő. Utazási címzett pontosítása a naptár/útvonal lekérdezése előtt történik.
-- A piszkozat nem örökíthető át új önálló kérésbe, és a pontosított címzett vagy igazolt feltétel nem cserélhető le önkényesen. Éles kézbesítéshez továbbra is külön jóváhagyás szükséges.
-- Általános sikertelen, lezárt műveletnél a teljes kérés megismétlését kérjük, nem kötött párbeszéd nélküli pontosítást. Nincs új adatbázis, háttérfolyamat, eszközvezérlési jogosultság vagy API-hívás a normál útvonalon.
-- Alpha.24 CI: 607/607, Docker/import sikeres. Alpha.25 teljes CI és élő teszt külön ellenőrzendő.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.24 — Eseményvezérelt emlékeztetők és párbeszédváltás
 
-- Alpha.23 élő hangteszt: az állapotfeltétel ismételt időpontkérdést váltott ki, majd az önálló listázást a nyitott létrehozási piszkozat elnyelte. Az új, egyértelmű Recall-emlékeztető művelet a régi piszkozatot lezárja, a korábbi címzettet és jóváhagyást nem örökli.
-- Csak létrehozási/módosítási körben elérhető, célzott, kizárólag olvasási entitáskereső a HA natív Assist-katalógusával (alias, terület, domain, pontos ID). Hívásonként legfeljebb 20 találat, körönként 4 keresés. A kiváltó entitást frissen ellenőrizzük; nem kell időpontot megadni állapotváltozáshoz.
-- A proaktív eszközkészletben nincs natív ütemezés, naptármódosítás vagy eszközvezérlés. A bizonytalan vagy más jellegű válaszokat továbbra sem engedjük automatikusan a normál ügynökhöz; „mégsem” lezárja a piszkozatot.
-- A Hermes forrásában ellenőrzött szűrt keresési és párbeszéd-megszakítási elvek alkalmazása, új futtatókörnyezet és új adatbázis nélkül. A normál memória/naptár/Timer útvonal nem változik. Nincs új háttérfigyelés.
-- Alpha.23 CI: 591/591 teszt, Docker/import sikeres. Alpha.24 teljes CI és élő teszt külön ellenőrzendő.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.23 — Proaktív pontosítás elkülönítése
 
-- Élő alpha.22 tesztben a fel nem ismert címzettválasz a natív HA schedule_command útvonalra kerülhetett. A függő pontosítás és jóváhagyás minden válasza a Recall határán belül marad; lejárt, eltérő munkamenetű vagy kikapcsolt kérés nem folytatható a normál ügynökkel.
-- Konfigurált, létező Person megjelenített neve és explicit HA-aliasai használhatók, magyar toldalékokkal. Ismeretlen vagy kétértelmű név esetén választható címzettek, nincs automatikus személyazonosítás. Igazolt címzett megőrzése további pontosításkor.
-- A természetes pontosítás nem igényli a „pontosítás” előtagot. A tényleges párbeszédválasz és a munkamenet megőrzése; külön jóváhagyás továbbra is szükséges élő kézbesítéshez. Függő párbeszédet „mégsem” zárja le; önálló natív Timer és eszközvezérlés változatlan.
-- Alpha.22 jelölt CI: 576/576, Docker/import sikeres. Alpha.23 CI és élő megismétlés szükséges. Nincs éles kiadás, nincs adattárváltozás.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.22 — Elkülönített teszttelepítés
 
-- Kifejezett --test kapcsoló a 4.0 alpha integráció telepítéséhez; előkészített fájlcsere, telepítési zárolás, sikertelen csere esetén visszaállítási kísérlet.
-- A meglévő állandó teszt APP csatorna megőrzése; külön adatbázis, kulcs, token és teszt konfiguráció. Egy HA Core alatt csak egy integrációkód-verzió.
-- Magyar teszttelepítési, rollback és élő regressziós jegyzőkönyv. Az APP súgója jelzi a fejlesztői státuszt.
-- Alpha.21 teljes CI sikeres. Alpha.22 CI és élő teszt külön ellenőrzendő; nincs éles telepítés.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.21 — Stabilizálás II.
 
-- AI-eszközlista újraépítése az izolált emlékeztető körök határán, párhuzamos vagy lejárt eszközhívások kizárása. Tesztfeladat módosítása és törlése pontos revízió alapján.
-- Csak függő utazási feladathoz kapcsolt naptárak változásjelzéseinek figyelése; korai ellenőrzés Waze-lekérdezés nélkül, ismételt naptárellenőrzés kézbesítés előtt.
-- Tíz másodperces APP WebSocket kapcsolatfelépítési időkorlát. Új funkció vagy adattár nincs.
-- Alpha.20 teljes CI: 559 teszt, Docker-build, import sikeres. Alpha.21 végleges CI és élő HA teszt külön ellenőrzendő.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.20 — Stabilizálás I.
 
-- Proaktív feladatok szigorú, atomi fájlmentése, lemezhiba továbbadása. A meglévő tárolási hely és v1 fájlformátum változatlan. Sérült vagy újabb formátumú fájl nem írható felül.
-- A proaktív komponensek inicializálási és leállítási hibáinak elszigetelése a normál beszélgetéstől; sikeres mentés utáni frissítési hiba nem minősül sikertelen mentésnek.
-- Kézbesítési versenyhelyzetek, leállítás, megszakadt kézbesítés és elavult Waze-becslés kezelése. Bizonytalan kézbesítés nem ismétlődik automatikusan.
-- Natív Timer parancsok kizárása a memóriamódosításból és közvetlen memóriavisszakeresésből.
-- Valódi fájlrendszeres, szimulált HA-végrehajtási és regressziós tesztek. Alpha.19 teljes CI sikeres; alpha.20 végleges CI és élő HA-ellenőrzés külön szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.19 — APP feladatkezelő
 
-- Élő, lapozható HA-feladatlista, állapotszűrés, címzett, értesítési mód, időpont és halasztások megjelenítése.
-- Várakozó feladat üzenetének szerkesztése, időzített feladat átütemezése helyi dátum/idő választóval. Óraátállítási kétértelmű időpont nem menthető.
-- Visszavonás, kézi nyugtázás és lezárt feladat végleges törlése megerősítéssel, feladatrevízió-ellenőrzéssel. Folyamatban lévő kézbesítés nem módosítható.
-- A meglévő APP konfigurációs kapcsolatot használja, nincs második adattár. Új feladat létrehozása és utazási útvonal módosítása még nem az APP-ban történik.
-- Alpha.18 teljes CI sikeres (48010078565). Alpha.19 végleges CI és élő HA/Ingress ellenőrzése külön szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.18 — Nyugtázás és halasztás
 
-- Kezdeményezett emlékeztetőknél natív assist_satellite.ask_question válaszkezelés; a válasz a konkrét kézbesítéshez tartozik, nincs új AI-hívás.
-- Tartós nyugtázás és ugyanazon feladat átütemezése 1–120 perccel, legfeljebb háromszor. Az utazási feladatoknál egyelőre csak nyugtázás.
-- Az APP állapotnézete kezeli a nyugtázott feladatokat. A Timer és az általános Assist útvonal változatlan.
-- Alpha.17 teljes CI sikeres (47919392158). Alpha.18 célzott tesztek hozzáadva; végleges CI és élő HA/ESPHome teszt külön ellenőrzendő.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.17 — Hangutasításos utazási feladatok
 
-- Jóváhagyható utazási feladat rögzített címmel vagy HA-zónával, érkezési idővel vagy pontos, engedélyezett naptári eseménnyel. A Waze menetidő az induláshoz közel frissül, nem a modell találja ki.
-- Közös vagy eseményenként megadott időtartalék; mentés előtt naptári és konfigurációs újraellenőrzés.
-- A régi személyprofil-változó javítása a tényleges útvonal-kiértékelésben. Natív Timer parancsok kizárása a proaktív útvonalból.
-- A hangutasításos GPS-indulás, nyugtázás, halasztás és az élő HA/ESPHome ellenőrzés még nincs kész. Alpha.16 teljes CI sikeres; alpha.17 első teljes CI sikeres (47919127521), a végleges commit CI-je külön ellenőrzendő.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.16 — Jóváhagyott hangutasításos emlékeztető
 
-- Időpont- és állapotváltozás-alapú tényleges emlékeztetők létrehozása külön, determinisztikus jóváhagyással, ha a kézbesítés engedélyezett.
-- Rövid életű, egyszer használható, beszélgetéshez kötött javaslat; a mentés előtt újraellenőrzött HA-konfiguráció és célpont. Az igen válaszhoz nincs új AI-hívás.
-- Alapértelmezett telefonos értesítés; hangos bemondás vagy kezdeményezett párbeszéd explicit kérésre és megerősítéssel. A meglévő éles feladatok hangos szerkesztése, utazási hangutasítás, nyugtázás és halasztás még nincs implementálva.
-- Alpha.15 teljes CI: 502 unit teszt, Docker-build és konténerimport sikeres (47916715823). Alpha.16 végső CI és élő HA-tesztek ellenőrzendők.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.15 — Központi APP beállításszerkesztő
 
-- A HA-ban külön engedélyezhető, a HA által kezdeményezett WebSocket-kapcsolat a meglévő hitelesített Recall bridge-en. Csak a proaktív beállítások olvasása és módosítása; nincs általános HA service-hozzáférés.
-- Jelszó- és CSRF-védett szerkesztő, élő HA-entitásválasztás, beállításrevízió-ellenőrzés, explicit mentés. Megváltozott értesítési útvonal csak kikapcsolt kézbesítéssel menthető.
-- Külön HA-konfigurációs adatbázis nem létesül. A HA options flow is ellenőrzi a közben módosult beállításokat.
-- A kikapcsolt proaktív mód nem lép be az emlékeztető útvonalba. A korábbi regressziós tesztkörnyezet és a 4.0 verzióellenőrzések hozzáigazítása.
-- Az első 11 új beállítási teszt eredménye igazolt a GitHub Actions 47915976246 futásában. A teljes végleges alpha.15 CI és élő HA/Ingress teszt eredménye külön ellenőrzendő. Éles telepítésre még nem kész.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 4.0.0-alpha.14 — Proactive Intelligence állapotoldal
 
-- Új, jelszóval védett, csak olvasható APP Web UI menüpont.
-- Hitelesített HA-pillanatkép a beállításokról, az értesítési célpontokról és az összesített feladatállapotokról. Nincs feladatszöveg, GPS-koordináta, jelszó vagy API-kulcs a pillanatképben.
-- Memóriában tárolt, időbélyeggel jelölt nézet; öt perc után elavultsági figyelmeztetés. Az APP újraindítása után HA-frissítés szükséges.
-- Izolált validációs/megjelenítési teszt: 10/10 PASS; a tesztelt fájlok Git blob azonosítói egyeznek. Élő HA–APP, Ingress, Docker és teljes regressziós teszt még szükséges.
-- Kizárólag fejlesztői ág, éles frissítésre nem kész. A meglévő APP slug miatt külön tesztkörnyezet és mentés szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0 — 2026-12-06 (fő kiadás)
 
@@ -267,41 +184,31 @@
 
 ## 3.4.0-alpha.7 — visszakeresési műveleti bizonyíték
 
-- A meglévő naplójelöltekből a keresőkifejezésre illeszkedő, visszaigazolt törlési/módosítási beszélgetések külön kontextusban megmaradnak akkor is, ha a szemantikai kiválasztó kihagyja őket.
-- A meglévő AI-visszakeresési prompt és a repo memóriaszabály a későbbi műveletek elsőbbségét tisztázza. Nincs új API-hívás, adatbázisséma, kérdésfelismerő regex vagy Calendar Engine változás.
-- Korlát: lexikális illesztés és meglévő jelöltlista, nem teljes körű szemantikai törlési garancia; a végső modell értelmezése szükséges. A naplóban nem szereplő vagy eltávolított művelet nem rekonstruálható.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0-alpha.6 — szűk élő HA Fast Path
 
-- Közönséges helyiségnévvel megadott, önálló világításkapcsolás és jelen idejű hőmérsékletkérdés kihagyja az APP memória-AI hívásait. Az eredeti HA kérés és élő eszközvezérlés változatlan.
-- Zárt, általános helyiségnévlista; egyedi nevek, birtokos, vegyes, történeti és ütemezett kérések változatlan szemantikai útvonalon. Nincs új prompt, adatbázis vagy Calendar Engine változás.
-- Élő szemantikai és teljesítményteszt szükséges; a szabály nem igazolja az entitás létezését.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0-alpha.5 — magyar kérdőszavak és időablak
 
-- A milyen/mik kezdetű, írásjel nélküli kérdéseket az automatikus tanulás előszűrője is felismeri. A naplózás megmarad; a kérdés-válasz útvonal nem változik. A milyen kezdetű felkiáltásokat is konzervatívan kihagyja.
-- A journal_window naiv tesztóráját budapesti helyi időként kezeli; explicit UTC és 23/25 órás DST tesztek. A futó rendszer alapértelmezett időablaka nem változik.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0-alpha.4 — egyszerűsített tanulási hibakezelés
 
-- Hibás JSON vagy hiányzó/hibás operations lista esetén a tanulás sikertelennek számít, a függő rekordok megmaradnak a következő próbára. Érvényes üres lista továbbra is sikeres.
-- Nincs új adatbázisoszlop, automatikus rekordelkülönítés vagy további AI-hívás. Tartósan hibás válasz továbbra is feltarthatja a tanulási sort; tényleges előfordulás alapján vizsgálandó.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0-alpha.3 — kötegenkénti zárolás
 
-- A háttértanulás a teljes sor helyett egy legfeljebb 12 rekordos köteg alatt tartja a közös lockot. A kötegen belüli AI-hívások és az atomi írás változatlanok; a várakozó memóriaparancsok és karbantartás két köteg között sorra kerülhetnek.
-- Javítva a literális backslash-n a vegyes memóriaparancs utáni promptban.
-- Nem vezetünk be párhuzamos, elavult snapshotból író tanulást. Egy köteg hálózati ideje továbbra is blokkolhatja a memóriaparancsot.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0-alpha.2 — közös HTTP kapcsolat
 
-- APP: újrahasznált aiohttp ClientSession, kérésenként változatlan total timeout, cookie-k tárolása nélkül. Leállításkor a tanuló feladat megszakítása és session lezárása. A promptok és a memóriadöntések változatlanok.
-- R01 részleges referencia után: élő összehasonlítás szükséges; gyorsulás még nem igazolt.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.4.0-alpha.1 — mérési referencia
 
-- Kizárólag monotón időmérés és számszerű API usage naplózás; változatlan prompt, HTTP session, timeout, lock és adatbázis.
-- NR_PERF és NR_USAGE címkék; nincs kérdésszöveg, azonosító vagy kulcs a mérési sorokban.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.3.0 — 2026-12-05 (fő kiadás, APP és HA-integráció)
 
@@ -314,31 +221,19 @@
 
 ## 3.3.0-alpha.4 — 2026-12-05 (kísérleti jelölt)
 
-- Szemantikai maszkolási javaslatok a meglévő visszakeresési hívásban, maximum 12 rövid aktív üzenet; ellenőrzött indexek és eredeti ChatLog visszaállítása. Történeti válaszok elkülönítésének szűk kísérlete. Élő HA mérés még szükséges.
-- Ellenőrzött régi értékek célzott, ideiglenes maszkolása az aktív HA kontextusban, kizárólag aktuális tényekre szűkített visszakeresésnél. Eredeti napló, eszközhívások és aktuális kérés megőrzése.
-- Szűk kísérlet: parafrázisok, általános helylekérdezések és új beszélgetésben előhívott történeti tények még nem garantáltan kezeltek. Élő szemantikai mérés szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.3.0-alpha.3 — 2026-12-05 (HA tesztjelölt)
 
-- A közvetlen memóriaválasz csak a tényleges visszaigazolást teszi a HA ChatLog-ba; a bridge nyers módosítási rekordja nem kerül automatikusan a HA feliratkozókhoz.
-- A tartós tények visszakeresése, a korábbi napló és az ellenőrzött memóriaműveletek változatlanok. A kontextus szemantikai hatása élő HA tesztet igényel.
-- Magyar nyelvi minőségi kapu és külön természetes párbeszédkorpusz. A korábbi naptárjavítások megmaradnak.
-- Adatbázisséma változatlan; külön teszt APP. Nem stabil kiadás.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.3.0-alpha.2 — 2026-12-05 (fejlesztői kiadás)
 
-- Egyértelmű angol relatív naptárnapok normalizálása.
-- Közvetlen válaszok rögzítése a HA aktív ChatLog objektumában.
-- Ellenőrzött módosítási és törlési hatások átadása az aktív kontextusnak.
-- Adatbázisséma változatlan; szemantikai és teljesítményellenőrzés még szükséges. Nem stabil kiadás.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.3.0-alpha.1 — 2026-12-05 (HA-integráció és APP)
 
-- Naptár és memória útvonalválasztás javítása (MA-05).
-- Tanulási kötegenként ellenőrzött, emlékenkénti forrásazonosító (MA-02).
-- Egyértelmű aktuális tulajdonlási kérdések elkülönítése a naplótól (MA-06).
-- Adatbázisséma, titkosítás és 45 napos napló változatlan.
-- Kísérleti kiadás, éles ellenőrzés szükséges.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.2.0 — 2026-12-02 (hivatalos HA-integráció; APP 3.0.1)
 
@@ -350,50 +245,31 @@
 
 ## 3.2.0-alpha.2 — kísérleti HA-integráció
 
-- Az első eredeti alkalomtól a kiválasztott sorozat közvetlen módosítása; teljes törlésnél a megerősítés megmarad.
-- Sorozatkettéválasztás: szemantikus RRULE-ellenőrzés, bizonytalan POST/PATCH után pontos ID szerinti GET, szükség esetén a véges régi sorozat alkalmainak ellenőrzése.
-- Nincs automatikus ismételt írás vagy bizonytalan visszagörgetés. HTTP-státusz naplózása azonosítók és személyes adatok nélkül.
-- Az APP és a memória változatlan.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.2.0-alpha.1 — kísérleti HA-integráció
 
-- Közös CalendarEngine, változatlan eszköznevek és memória.
-- Egyértelmű esemény esetén automatikus naptárválasztás.
-- Opt-in Google egyedi eseménylétrehozás: egy POST, bizonytalan eredménynél pontos ID szerinti GET.
-- Ismétlődő létrehozás és natív HA műveletek korábbi útvonala megmarad.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.1.0-beta.9 — HA-integráció
 
-- Havi és név szerinti naptárlekérdezések bővített magyar nyelvi felismerése.
-- Naptár/memória útvonal javítása a HA-integrációban; a szerver változatlan.
-- A beta.8 írási védelme változatlan.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.1.0-beta.8 — HA-integráció
 
-- Egy kéréshez egy művelettípus; a hibás paraméterek korrigálhatók, más műveletre váltás nem engedélyezett.
-- Hatókör-eltérés és hiányzó sorozattörlési megerősítés után további írás tiltott ugyanabban a kérésben.
-- Az írási foglalás továbbra is közvetlenül a tényleges módosítás előtt történik.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.1.0-beta.7 — HA-integráció
 
-- Egyértelmű helyi időpontok normalizálása az esemény módosításakor; óraátállítási bizonytalanság elutasítása.
-- Írási foglalás a tényleges szolgáltatás/provider művelet előtt; hibás előkészítés javítható, bizonytalan írás nem ismételhető.
-- Sikeres korrigált írás után a korábbi hiba nem írja felül a választ.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.1.0-beta.6 — HA-integráció
 
-- Telepítő engedélyezett beta ágai és verzióellenőrző tesztek frissítve.
-- A naptári period sémaparaméter opcionális, egyértelmű hiányzó érték normalizálása az eszközben. Két további eszközszintű regressziós teszt.
-- APP és AI-utasítások tulajdonjoga változatlan.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.1.0-beta.5 — HA-integráció, fejlesztési ág
 
-- A hiányzó naptári `period` paraméter egyértelmű dátum, teljes tartomány vagy cím alapján normalizálható.
-- Konkrét nap és önálló név szerinti eseménykeresés közvetlen, friss lekérdezéssel; nevesített kéthónapos keresés támogatása.
-- Dátummal azonosított naptári eseményművelet elkülönítése a memóriaműveletektől, bővített frissesség-ellenőrzés.
-- Öt új offline regressziós teszt; futtatási eredmény még nem igazolt.
-- APP, adatbázis, Google Calendar írási mechanizmus és HA OpenAI Instructions változatlan. A naptári és Nabu-specifikus AI-utasítások továbbra is a repóban vannak.
-- Éles HA-ellenőrzés szükséges. Visszaállítási alap: `beta-3.1.0-4-baseline`.
+A részletes fejlesztési változások, mérési eredmények és korlátok: [eredeti változásnapló](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/nabu_recall/CHANGELOG.md). Az aktuális stabil funkciókat a főkiadás jegyzetei írják le.
 
 ## 3.0.1
 
@@ -453,4 +329,4 @@ A kiadás előtti pontos állapot: `stable-2026-11-24-before-v2`. A Git történ
 
 ## Korábbi kiadások
 
-Az 1.1.9 / 1.0.11 és korábbi verziók részletes dokumentációja a Git korábbi commitjaiban, valamint a [fejlesztési történetben](../HISTORY.md) található. Ez az aktív fájl kizárólag az aktuális főverzió kiadási megjegyzéseit tartalmazza, hogy ne legyenek megtévesztő „jelenlegi” verzióhivatkozások.
+Az 1.1.9 / 1.0.11 és korábbi verziók részletes dokumentációja a Git korábbi commitjaiban, valamint a [fejlesztési történetben](../HISTORY.md) található. A stabil kiadások részletes jegyzetei megmaradnak; az alpha/beta részletek a változatlan, commitra rögzített archívumban érhetők el.
