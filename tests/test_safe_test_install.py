@@ -153,3 +153,8 @@ exit 1
         self.fixture("dev-4.1.0-diagnostics","4.1.0-alpha.7")
         self.assertNotEqual(self.run_install("dev-4.1.0-diagnostics").returncode,0)
         self.unchanged()
+
+    def test_contextual_dev_requires_test_opt_in(self):
+        self.fixture("dev-4.1.0-contextual","4.1.0-alpha.8")
+        self.assertNotEqual(self.run_install("dev-4.1.0-contextual").returncode,0)
+        self.unchanged()

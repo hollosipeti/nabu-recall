@@ -9,6 +9,7 @@ from .proactive_people import recipient_ids, display_name, normalize_satellites
 from .proactive_voice_policy import voice_allowed, DEFAULT_START, DEFAULT_END
 from .proactive_reply import parse_reply, MAX_SNOOZES
 from .proactive_config import revision
+from .proactive_context import normalize_briefing, sources_authorized, render_briefing
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -188,6 +189,23 @@ async def deliver(hass, entry, task, registry=None):
     tz = ZoneInfo(hass.config.time_zone)
     now = datetime.now(tz)
     message = format_message(task, profile, tz)
+    if "briefing" in task.get("trigger", {}):
+        # Only the claimed task may read its explicitly confirmed sources.
+        try:
+            briefing = normalize_briefing(task["trigger"]["briefing"])
+            if (task["trigger"].get("type") not in ("time", "state") or task.get("start_conversation")
+                    or not sources_authorized(hass, entry, briefing)):
+                return "delivery_blocked"
+            live = await render_briefing(hass, entry, briefing, now)
+            if (expected_config != revision(entry.options) or not entry.options.get("proactive_enabled")
+                    or not entry.options.get("proactive_delivery_enabled") or not sources_authorized(hass, entry, briefing)):
+                return "delivery_blocked"
+            message += " " + live
+        except Exception:
+            _LOGGER.warning("Nabu Recall current briefing could not be verified")
+            return "delivery_blocked"
+        # The calendar read may have crossed a policy boundary.
+        now = datetime.now(tz)
     person = hass.states.get(recipient)
     conversation = task.get("start_conversation") is True
     if (task.get("trigger", {}).get("type") == "travel"

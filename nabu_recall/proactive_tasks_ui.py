@@ -21,10 +21,19 @@ def page_link(entry, status, offset=0):
 
 def trigger_text(trigger, local_time=None):
     kind = trigger["type"]
-    if kind == "time":
-        return local_time or trigger["at"]
-    if kind == "state":
-        return trigger["entity_id"] + " → " + trigger["to"]
+    if kind in ("time", "state"):
+        label = (local_time or trigger["at"]) if kind == "time" else trigger["entity_id"] + " → " + trigger["to"]
+        briefing = trigger.get("briefing")
+        if briefing:
+            parts = []
+            if "calendar" in briefing:
+                cal = briefing["calendar"]
+                day = {"today": "a jelzés napján", "tomorrow": "a jelzést követő napon"}.get(cal["day"], cal["day"])
+                parts.append(cal["entity_id"] + " – " + day)
+            if "sensor" in briefing:
+                parts.append(briefing["sensor"] + " – aktuális érték")
+            label += "; friss tájékoztatás: " + "; ".join(parts)
+        return label
     if kind == "travel":
         def place(point):
             label = trigger[point]

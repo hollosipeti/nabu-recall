@@ -1,3 +1,11 @@
+## 4.1.0-alpha.8 — Contextual Intelligence: aktuális tájékoztatás
+
+- Kifejezett, egyszeri idő- vagy állapotjelzésnél egy kiválasztott, engedélyezett naptár napi programjainak és/vagy egy kiválasztott Assist-exponált numerikus szenzor értékének friss kiolvasása a kézbesítéskor. Ma/holnap a jelzés napjához képest, vagy konkrét ISO dátum.
+- Meglévő címzett, jóváhagyás, natív esemény, egyszeri kézbesítés, telefonos alapértelmezés, kifejezett közös egyirányú hangos bemondás és csendes időszak szabályai. Nincs interaktív vagy utazási briefing; a normál emlékeztető és timer útvonal változatlan.
+- A naptár jogosultsága és az Assist-exposure mentéskor és kézbesítéskor ellenőrzött; jogosultságváltozás blokkolja a kézbesítést. Legfeljebb 6 cím/időpont, további események száma; nincs leírás vagy helyszín. Sikertelen olvasás nem jelent üres naptárat. Szenzornál numerikus érték és mértékegység, nincs tetszőleges attribútum.
+- APP és Lovelace a forrásokat és a napot is mutatja; a meglévő kézbesítési napló az elküldött szöveget tárolja. A kiválasztott adatok közös hangos közlését külön jóvá kell hagyni.
+- Nincs új háttérfigyelő, AI-hívás a kézbesítéskor, memóriaadatbázis-változás vagy rangsorolási kísérlet. Legfeljebb egy naptárlekérdezés, 5 s timeout, meglévő soros kézbesítési zárolás. Élő HA-beszéd és kézbesítési elfogadás külön szükséges.
+
 ## 4.1.0-alpha.7 — Egykattintásos teljesítményjelentés
 
 - Az alpha.6 még nem publikált kompakt felületére jelszóval védett, csak olvasó teljes UTF-8 TXT export. Minden mérési kategória, útvonal, tokenbontás, mintaszám és hibaszám, UTC időpont és verzió egy fájlban. Nem szükséges lenyitni a részleteket.

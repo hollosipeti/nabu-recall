@@ -245,3 +245,98 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(spoken.startswith("Apa, a kért érkezés a Waze szerint nem tartható!"))
         for part in ("Nyugati pályaudvar","115 perc","23:55","2099.01.02. 00:15","Vidd a jegyed!"):
             self.assertIn(part,spoken)
+
+
+    def briefing_fixture(self, both=True):
+        self.entry.options["proactive_calendars"] = ["calendar.test"]
+        self.states["calendar.test"] = SimpleNamespace(state="off", attributes={"friendly_name":"Teszt naptár"})
+        self.states["sensor.test"] = SimpleNamespace(state="12.5", attributes={"friendly_name":"Garázs hőmérséklet", "unit_of_measurement":"°C"})
+        self.exposure = ModuleType("homeassistant.components.homeassistant")
+        self.exposure.async_should_expose = Mock(return_value=True)
+        patcher = patch.dict(sys.modules, {self.exposure.__name__:self.exposure})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        briefing = {"calendar":{"entity_id":"calendar.test","day":"tomorrow"}}
+        if both:
+            briefing["sensor"]="sensor.test"
+        self.task["trigger"]={"type":"time","briefing":briefing}
+        self.task["message"]="Aktuális tájékoztatás."
+        return briefing
+
+    async def test_live_briefing_reads_at_delivery_and_reports_exact_message(self):
+        self.briefing_fixture()
+        self.states["sensor.test"].state="18.25"
+        self.hass.services.async_call.side_effect=[
+            {"calendar.test":{"events":[
+                {"start":"2099-01-02T15:00:00+01:00","end":"2099-01-02T16:00:00+01:00",
+                 "summary":"Új időpont", "description":"PRIVATE_DESC","location":"PRIVATE_LOCATION"},
+                {"start":"2099-01-01","end":"2099-01-03","summary":"Egész napos program"},
+                {"start":"2099-01-03","end":"2099-01-04","summary":"SPILLOVER"}
+            ]}}, None]
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"submitted")
+        call, send=self.hass.services.async_call.await_args_list
+        self.assertEqual(call.args[:2],("calendar","get_events"))
+        self.assertEqual(call.args[2],{"entity_id":"calendar.test","start_date_time":"2099-01-02T00:00:00+01:00","end_date_time":"2099-01-03T00:00:00+01:00"})
+        self.assertEqual(send.args[:2],("notify","send_message"))
+        message=send.args[2]["message"]
+        for expected in ("2099.01.02.","egész napos","15:00: Új időpont","18,25 °C"):
+            self.assertIn(expected,message)
+        for hidden in ("PRIVATE_DESC","PRIVATE_LOCATION","SPILLOVER","12,5 °C"):
+            self.assertNotIn(hidden,message)
+        self.assertEqual(self.task["delivery_report"]["message"],message)
+
+    async def test_revoked_source_never_read_or_dispatched(self):
+        self.briefing_fixture()
+        self.exposure.async_should_expose.return_value=False
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"delivery_blocked")
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_revoked_during_calendar_read_blocks_dispatch(self):
+        self.briefing_fixture()
+        async def service(*args,**kwargs):
+            self.exposure.async_should_expose.return_value=False
+            return {"calendar.test":{"events":[]}}
+        self.hass.services.async_call.side_effect=service
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"delivery_blocked")
+        self.hass.services.async_call.assert_awaited_once()
+
+    async def test_configuration_change_during_read_blocks_dispatch(self):
+        self.briefing_fixture(False)
+        async def service(*args,**kwargs):
+            self.entry.options["proactive_delivery_enabled"]=False
+            return {"calendar.test":{"events":[]}}
+        self.hass.services.async_call.side_effect=service
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"delivery_blocked")
+        self.hass.services.async_call.assert_awaited_once()
+
+    async def test_calendar_failure_is_not_empty_and_sensor_unknown_is_not_value(self):
+        self.briefing_fixture()
+        self.states["sensor.test"].state="unavailable"
+        self.hass.services.async_call.side_effect=[TimeoutError(),None]
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"submitted")
+        message=self.hass.services.async_call.await_args_list[-1].args[2]["message"]
+        self.assertIn("friss programlista nem elérhető",message)
+        self.assertIn("aktuális érték nem elérhető",message)
+        self.assertNotIn("nincs bejegyzett program",message)
+        self.assertEqual(self.hass.services.async_call.await_count,2)
+
+    async def test_voice_policy_rechecked_after_live_read(self):
+        self.briefing_fixture(False)
+        self.task["allow_shared_voice"]=True
+        async def service(domain,*args,**kwargs):
+            if domain=="calendar":
+                delivery.datetime.now.return_value=datetime(2099,1,1,23,tzinfo=ZoneInfo("Europe/Budapest"))
+                return {"calendar.test":{"events":[]}}
+        self.hass.services.async_call.side_effect=service
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"submitted")
+        self.assertEqual(self.hass.services.async_call.await_args_list[-1].args[:2],("notify","send_message"))
+
+    async def test_numeric_sensor_only_has_no_calendar_call_and_bounds_decimal(self):
+        self.briefing_fixture()
+        self.task["trigger"]["briefing"]={"sensor":"sensor.test"}
+        self.states["sensor.test"].state="0E-999999999"
+        self.assertEqual(await delivery.deliver(self.hass,self.entry,self.task),"submitted")
+        self.hass.services.async_call.assert_awaited_once()
+        message=self.hass.services.async_call.await_args.args[2]["message"]
+        self.assertIn("0 °C",message)
+        self.assertLess(len(message),200)

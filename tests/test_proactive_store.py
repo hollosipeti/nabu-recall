@@ -303,3 +303,27 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
             await registry.delete(live_id, expected_revision=live["revision"])
         with self.assertRaises(RuntimeError):
             await registry.update(live_id, "Wrong", TRIGGER, expected_revision=live["revision"])
+
+
+    async def test_briefing_storage_and_admin_reschedule_preserve_sources(self):
+        registry=TaskRegistry(MemoryStorage(),True)
+        trigger=dict(TRIGGER,briefing={"calendar":{"entity_id":"calendar.test","day":"tomorrow"},"sensor":"sensor.test"})
+        key=await registry.create("Aktuális tájékoztatás.",trigger,recipient="person.test",deliver_enabled=True)
+        row,=(await registry.admin_page("active"))["tasks"]
+        self.assertEqual(row["trigger"]["briefing"],trigger["briefing"])
+        await registry.admin_change(key,row["revision"],"edit",message="Updated",at="2099-01-01T10:00:00+01:00")
+        current,=await registry.list_tasks()
+        self.assertEqual(current["trigger"]["briefing"],trigger["briefing"])
+        self.assertEqual(current["trigger"]["at"],"2099-01-01T09:00:00+00:00")
+        self.assertEqual(current["message"],"Updated")
+
+    async def test_briefing_validation_and_no_interactive_dispatch(self):
+        registry=TaskRegistry(MemoryStorage(),True)
+        for briefing in ({},{"sensor":"light.test"},{"calendar":{"entity_id":"calendar.test","day":"tomorrow","extra":True}},
+                         {"calendar":{"entity_id":"calendar.test","day":"9999-12-31"}}):
+            with self.assertRaises(ValueError):
+                await registry.create("Test",dict(TRIGGER,briefing=briefing))
+        with self.assertRaises(ValueError):
+            await registry.create("Test",dict(TRIGGER,briefing={"sensor":"sensor.test"}),
+                                  recipient="person.test",deliver_enabled=True,start_conversation=True)
+        self.assertEqual(await registry.list_tasks(),[])

@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from .proactive_store import is_history, closed_at
 from .proactive_people import display_name
+from .proactive_context import describe_briefing
 
 
 def agenda_row(hass, task):
@@ -14,6 +15,8 @@ def agenda_row(hass, task):
         "kind": trigger["type"],
         "at": trigger.get("at") or trigger.get("arrival_at"),
     }
+    if "briefing" in trigger:
+        row["message"] += " – " + describe_briefing(hass, trigger["briefing"])
     if trigger["type"] == "state":
         row["condition"] = f'{display_name(hass, trigger["entity_id"])} → {trigger["to"]}'
     if trigger["type"] == "travel":

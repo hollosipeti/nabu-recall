@@ -828,3 +828,80 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         result=await self.call({"operation":"create","recipient":"person.test","message":"Test","destination":"zone.work"})
         self.assertFalse(result.error,result.data)
         self.assertEqual(self.registry.create.await_args.args[1]["arrival_at"],value)
+
+
+    def live_briefing_fixture(self):
+        self.entry.options.update(proactive_delivery_enabled=True,
+            proactive_recipients={"person.test":"notify.test"},
+            proactive_calendars=["calendar.test"],calendar_entity="calendar.test")
+        self.hass.states.update({
+            "notify.test":object(),
+            "calendar.test":SimpleNamespace(state="off",attributes={"friendly_name":"Teszt naptár"}),
+            "sensor.test":SimpleNamespace(state="12.5",attributes={"friendly_name":"Teszt hőmérséklet","unit_of_measurement":"°C"})})
+        self.hass.config=SimpleNamespace(time_zone="Europe/Budapest")
+        self.hass.services=SimpleNamespace(has_service=Mock(return_value=True),async_call=AsyncMock())
+        self.turn["request_text"]="Emlékeztesd Tesztet öt perc múlva, mondd el a jelzést követő nap programjait és a szenzor aktuális értékét."
+        self.turn["discovered_entities"]={"sensor.test"}
+
+    async def test_live_briefing_proposal_stores_source_not_value(self):
+        self.live_briefing_fixture()
+        args=dict(self.args,briefing_calendar="default",briefing_day="tomorrow",briefing_sensor="sensor.test")
+        del args["message"]
+        result=await self.call(args)
+        self.assertFalse(result.error,result.data)
+        self.assertTrue(result.data["confirmation_required"])
+        proposal=self.turn["proposal"]
+        self.assertEqual(proposal["message"],"Aktuális tájékoztatás.")
+        self.assertEqual(proposal["trigger"]["briefing"],{"calendar":{"entity_id":"calendar.test","day":"tomorrow"},"sensor":"sensor.test"})
+        self.assertNotIn("12.5",str(proposal))
+        self.registry.create.assert_not_awaited()
+        self.hass.services.async_call.assert_not_awaited()
+        confirmation=importlib.import_module(NAME+".proactive_confirmation")
+        spoken=confirmation.describe(self.hass,proposal)
+        self.assertIn("Teszt naptár",spoken)
+        self.assertIn("jelzést követő napon",spoken)
+        self.assertIn("Teszt hőmérséklet",spoken)
+        self.assertIn("Mentsem",spoken)
+        self.assertEqual(await confirmation.commit(self.hass,self.entry,self.registry,proposal),"task")
+        self.registry.create.assert_awaited_once()
+        self.assertEqual(self.registry.create.await_args.args[1],proposal["trigger"])
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_live_briefing_rejects_unconfirmed_sources_and_interactive(self):
+        self.live_briefing_fixture()
+        self.turn["discovered_entities"]=set()
+        for fields in ({"briefing_sensor":"sensor.test"},
+                       {"briefing_calendar":"calendar.other","briefing_day":"today"},
+                       {"briefing_calendar":"default"},
+                       {"briefing_calendar":"default","briefing_day":"today","channel":"conversation"}):
+            result=await self.call(dict(self.args,**fields))
+            self.assertTrue(result.error,result.data)
+        self.registry.create.assert_not_awaited()
+        self.hass.services.async_call.assert_not_awaited()
+        self.assertNotIn("proposal",self.turn)
+
+    async def test_live_briefing_survives_recipient_clarification(self):
+        self.live_briefing_fixture()
+        args=dict(self.args,briefing_calendar="default",briefing_day="today")
+        del args["recipient"]
+        result=await self.call(args)
+        self.assertFalse(result.error,result.data)
+        retained=self.turn["retained_trigger"]
+        self.assertEqual(retained["briefing"]["calendar"]["day"],"today")
+        self.turn.clear()
+        self.turn.update(entry_id="test",operation="create",active=True,retained_trigger=retained)
+        result=await self.call({"operation":"create","recipient":"person.test"})
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.turn["proposal"]["trigger"],retained)
+        self.registry.create.assert_not_awaited()
+
+    async def test_state_briefing_uses_discovered_trigger_and_sensor(self):
+        self.live_briefing_fixture()
+        self.turn["discovered_entities"].add("person.test")
+        args={"operation":"create","recipient":"person.test","entity_id":"person.test","to":"home",
+              "briefing_sensor":"sensor.test"}
+        result=await self.call(args)
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(self.turn["proposal"]["trigger"],
+                         {"type":"state","entity_id":"person.test","to":"home","briefing":{"sensor":"sensor.test"}})
+        self.registry.create.assert_not_awaited()

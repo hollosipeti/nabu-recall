@@ -70,3 +70,9 @@ class TaskUITests(unittest.TestCase):
         self.form.add("task_id", "c" * 32)
         with self.assertRaises(ValueError):
             ui.parse_task_form(self.form)
+
+    def test_current_briefing_source_visible(self):
+        self.task["trigger"]["briefing"]={"calendar":{"entity_id":"calendar.test","day":"tomorrow"},"sensor":"sensor.test"}
+        page=ui.render_tasks("test",self.page,"token")
+        for part in ("friss tájékoztatás","calendar.test","jelzést követő napon","sensor.test","aktuális érték"):
+            self.assertIn(part,page)
