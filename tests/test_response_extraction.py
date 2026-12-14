@@ -284,6 +284,36 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.managed), 1)
         self.assertEqual(self.calls, [])
 
+
+    async def test_hu_embedded_negated_and_other_domain_commands_never_call_manage(self):
+        for phrase in (
+            "Mit mondtam arról, hogy töröld a próbaemléket?",
+            "Nem kértem, hogy módosítsd a kávéról szóló emléket!",
+            "Ne töröld a kalapácsról szóló emléket!",
+            "Ne jegyezd meg ezt!",
+            "Töröld a „Jegyezd meg” nevű eseményt a naptárból!",
+            "Módosítsd a nappali lámpa fényerejét ötven százalékra!",
+            "Töröld a konyhai időzítőt!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.calls.clear()
+                await self.ask(phrase)
+                self.assertEqual(self.managed, [])
+                self.assertEqual([call["text"] for call in self.calls], [phrase])
+
+    async def test_hu_explicit_memory_about_other_domain_reaches_manage_once(self):
+        for phrase in (
+            "Jegyezd meg, hogy a könyv címe „Töröld a múltat”!",
+            "Töröld a holnapi emlékeztetőről szóló emléket!",
+            "Töröld a memóriából a régi időzítőről szóló adatot!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.managed.clear()
+                self.calls.clear()
+                await self.ask(phrase)
+                self.assertEqual(self.managed,[phrase])
+                self.assertEqual(self.calls,[])
+
     async def test_memory_audit_title_reaches_calendar_not_manage(self):
         phrase="Töröld a naptárból a holnapi Memória audit próba eseményt!"
         await self.ask(phrase)

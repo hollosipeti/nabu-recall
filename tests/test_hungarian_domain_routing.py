@@ -70,3 +70,68 @@ class HungarianDomainTests(unittest.TestCase):
         app=ROOT/"nabu_recall/management.py"
         for name in ("calendar_action","memory_command_kind"):
             self.assertEqual(extract(ha,name),extract(app,name))
+
+class HungarianManagementEndpointTests(unittest.IsolatedAsyncioTestCase):
+    def make_endpoint(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, AsyncMock
+        from contextlib import asynccontextmanager
+        import time
+        from management import validate_batch, context_needed, previous_context, identical_existing_fact
+        tree=ast.parse((ROOT/"nabu_recall/server.py").read_text())
+        node=next(n for n in tree.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="manage")
+        node.decorator_list=[]
+        memory={"id":7,"fact":"A próbakulcs a garázsban van."}
+        store=Mock()
+        store.memory_search.return_value=[memory]
+        store.memory_list.return_value=[memory]
+        store.memory_query_terms.return_value=["próbakulcs"]
+        store.recent_turns.return_value=[]
+        store.apply_confirmed_batch.return_value=1
+        ai=SimpleNamespace(manage=AsyncMock())
+        @asynccontextmanager
+        async def measured_lock(name):
+            yield
+        env=dict(operation_kind=operation_kind,validate_batch=validate_batch,
+                 context_needed=context_needed,previous_context=previous_context,
+                 identical_existing_fact=identical_existing_fact,
+                 store=store,ai=ai,measured_lock=measured_lock,time=time,LOG=Mock(),
+                 web=SimpleNamespace(json_response=lambda data:data))
+        exec(compile(ast.Module(body=[node],type_ignores=[]),"<actual APP manage endpoint>","exec"),env)
+        return env["manage"],store,ai
+
+    async def test_hu_other_domain_or_reported_request_rejected_before_model_and_storage(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        manage,store,ai=self.make_endpoint()
+        for text in (
+            "Ne töröld a próbakulcsról szóló emléket!",
+            "Mit jelent az, hogy töröld a próbakulcsról szóló emléket?",
+            "Töröld a próbakulcs ellenőrzésére szóló emlékeztetőmet!",
+            "Töröld a „Jegyezd meg” nevű eseményt a naptárból!",
+            "Töröld a konyhai időzítőt!",
+            "Emlékeztess holnap arra, hogy töröld a régi emléket!",
+        ):
+            with self.subTest(text=text):
+                result=await manage(SimpleNamespace(json=AsyncMock(return_value={"utterance":text})))
+                self.assertEqual(result["status"],"not_command")
+        ai.manage.assert_not_awaited()
+        store.memory_search.assert_not_called()
+        store.apply_confirmed_batch.assert_not_called()
+
+    async def test_hu_save_payload_cannot_authorize_model_delete(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        manage,store,ai=self.make_endpoint()
+        text="Jegyezd meg, hogy a szerelő azt mondta, töröld a próbakulcsról szóló emléket!"
+        ai.manage.return_value=[{"action":"delete","id":7}]
+        result=await manage(SimpleNamespace(json=AsyncMock(return_value={"utterance":text})))
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(ai.manage.await_args.args[1],"add")
+        store.apply_confirmed_batch.assert_not_called()
+        ai.manage.reset_mock()
+        ai.manage.return_value=[{"action":"delete","id":7}]
+        result=await manage(SimpleNamespace(json=AsyncMock(return_value={"utterance":"Töröld a próbakulcsról szóló emléket!"})))
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(result["action"],"delete")
+        store.apply_confirmed_batch.assert_called_once_with([{"action":"delete","id":7}])
