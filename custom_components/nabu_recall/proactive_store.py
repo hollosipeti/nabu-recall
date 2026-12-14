@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 from .proactive_people import normalize_recipient
+from .proactive_context import normalize_briefing
 from .proactive_travel import normalize_travel_trigger
 from .proactive_reply import MAX_SNOOZES, MAX_MINUTES
 from .proactive_retention import DEFAULT_DAYS, validate_days
@@ -75,6 +76,11 @@ def normalize_trigger(trigger):
     if not isinstance(trigger, dict):
         raise ValueError("Invalid trigger")
     kind = trigger.get("type")
+    if "briefing" in trigger:
+        if kind not in ("time", "state"):
+            raise ValueError("Aktuális tájékoztatás csak idő- vagy állapotjelzésnél használható.")
+        base = normalize_trigger({k: v for k, v in trigger.items() if k != "briefing"})
+        return dict(base, briefing=normalize_briefing(trigger["briefing"]))
     if kind == "travel":
         return normalize_travel_trigger(trigger)
     if kind == "time" and set(trigger) == {"type", "at"}:
@@ -190,7 +196,7 @@ class TaskRegistry:
                 if at is not None:
                     if task["trigger"]["type"] != "time":
                         raise ValueError("Only fixed-time reminders can be rescheduled here")
-                    trigger = normalize_trigger({"type": "time", "at": at})
+                    trigger = normalize_trigger(dict(task["trigger"], at=at))
                     if datetime.fromisoformat(trigger["at"]) <= now:
                         raise ValueError("Future time required")
                     updated["trigger"] = trigger
@@ -216,6 +222,8 @@ class TaskRegistry:
             raise ValueError("Invalid reminder message")
         trigger = normalize_trigger(trigger)
         recipient = normalize_recipient(recipient)
+        if "briefing" in trigger and start_conversation:
+            raise ValueError("Az aktuális tájékoztatás egyirányú jelzés.")
         if trigger["type"] == "travel" and (recipient is None or recipient == "household"):
             raise ValueError("Travel task requires an individual recipient")
         if any(type(v) is not bool for v in (allow_shared_voice, deliver_enabled, start_conversation)):
@@ -254,6 +262,8 @@ class TaskRegistry:
                 raise RuntimeError("Task changed; reload")
             if trigger["type"] == "travel" and tasks[task_id].get("recipient") in (None, "household"):
                 raise ValueError("Travel task requires an individual recipient")
+            if "briefing" in tasks[task_id]["trigger"]:
+                raise ValueError("Az aktuális tájékoztatás forrása nem módosítható hanggal; hozd létre újra.")
             tasks[task_id] = dict(tasks[task_id], message=message.strip(), trigger=trigger)
             await self._save(tasks)
 

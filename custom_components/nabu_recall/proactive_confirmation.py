@@ -7,6 +7,7 @@ from .proactive_store import normalize_trigger
 from .proactive_travel import effective_buffers, parse_arrival
 from .proactive_people import common_buffers
 from .proactive_calendar import revalidate_calendar
+from .proactive_context import validate_sources, describe_briefing
 import re
 
 CHANNELS = ("phone", "voice", "conversation")
@@ -61,6 +62,10 @@ def prepare(hass, entry, recipient, message, trigger, channel=None):
         channel = "voice" if trigger["type"] == "travel" and opts.get("proactive_travel_voice") is True else "phone"
     if channel not in CHANNELS:
         raise ValueError("Érvénytelen értesítési mód.")
+    if "briefing" in trigger:
+        if channel == "conversation":
+            raise ValueError("Az aktuális tájékoztatás csak egyirányú bemondás vagy telefonos jelzés lehet.")
+        validate_sources(hass, entry, trigger["briefing"])
     phone = mapping[recipient]
     phone_ok = bool(phone and hass.states.get(phone) is not None
                     and hass.services.has_service("notify", "send_message"))
@@ -245,7 +250,10 @@ def describe(hass, proposal, options=None, request_text=""):
         "voice": "A jelzés közös hangos bemondás lesz, szükség esetén telefonos értesítés, ha elérhető.",
         "conversation": "A közös hangasszisztensen szólok, és választ is várok. Szükség esetén telefonos értesítést küldök, ha elérhető.",
     }[proposal["channel"]]
-    return f"{intro}{message + ' ' if message else ''}{mode} Mentsem az emlékeztetőt?"
+    context = ""
+    if "briefing" in trigger:
+        context = " Frissen, a jelzéskor olvasom ki: " + describe_briefing(hass, trigger["briefing"]) + ". "
+    return f"{intro}{message + ' ' if message else ''}{context}{mode} Mentsem az emlékeztetőt?"
 
 
 async def commit(hass, entry, registry, proposal):
