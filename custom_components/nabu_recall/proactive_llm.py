@@ -468,6 +468,8 @@ class ReminderTool(Tool):
                         try:
                             ids = _calendar_candidates(hass, self.entry, llm_context.assistant, requested)
                         except CalendarLookupError:
+                            if requested != "default":
+                                raise
                             turn["question"] = "Melyik engedélyezett naptárt használjam?"
                             turn["missing"] = "calendar"
                             return ToolResult(data={"question": turn["question"], "saved": False})
