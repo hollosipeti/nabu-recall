@@ -1,4 +1,6 @@
-# Nabu Recall 4.0.0 — kiadási ellenőrzés és frissítés
+# Nabu Recall 4.0.0 — történeti kiadási ellenőrzés és frissítés
+
+> A jelenlegi 4.1.0 frissítési és visszaállítási útmutató: [RELEASE_41_HU.md](RELEASE_41_HU.md). Ez az oldal a 4.0.0 történeti dokumentációja.
 
 A `release-4.0.0` ág a végleges kiadás rögzített csomagja; a stabil telepítési csatorna a `main`. A tulajdonos a mobilos és tabletes Lovelace-működést visszaigazolta, és a főkiadást jóváhagyta a még nyitott mérési korlátok ismeretében. Az alpha.32 futási logikája változatlan; verzió, csomagstátusz, telepítő és dokumentáció aktualizálva.
 
