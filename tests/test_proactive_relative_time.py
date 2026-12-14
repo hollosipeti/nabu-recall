@@ -104,3 +104,30 @@ class RelativeTimeTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIsNone(resolve(phrase, self.now))
 
+    def test_schedule_validation_respects_message_boundaries(self):
+        check = importlib.import_module(package.__name__ + ".proactive_relative_time").impossible_schedule
+        for phrase in (
+            "Emlékeztess holnap a február 30-i hibás bejegyzés javítására!",
+            "Emlékeztesd Apát holnap a 25:00-s hibás időjelölés javítására!",
+            "Szólj Apának egy perc múlva, hogy javítsa ki a február 30-án szereplő dátumot!",
+            'Emlékeztess holnap a „Február 30-án” című szövegre!',
+            "Szólj Apának 1,0 perc múlva a találkozó miatt!",
+            "Emlékeztess február 29-én a születésnapra!",
+            "Emlékeztess 2096. február 29-én a találkozóra!",
+            "Szólj este 24:00-kor a találkozó miatt!",
+            "Mondd meg, mit jelent a február 30-i dátum!",
+            "Szólj Apának öt perc múlva, hogy a 25:00-s felirat hibás!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(check(phrase))
+        for phrase in (
+            "Emlékeztess 2099. február 29-én a találkozóra!",
+            "Emlékeztesd Apát június 31-én a számlára!",
+            "Szólj Apának 24:15-kor, hogy induljon!",
+            "Szólj Apának -1,5 perc múlva, hogy induljon!",
+            "Szólj Apának 0,0 perc múlva, hogy induljon!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIsNotNone(check(phrase))
+        self.assertIsNotNone(check("Február 30-án.", clarification=True))
+        self.assertIsNone(check("2096. február 29-én.", clarification=True))
