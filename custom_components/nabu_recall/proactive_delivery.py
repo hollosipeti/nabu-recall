@@ -202,7 +202,7 @@ async def deliver(hass, entry, task, registry=None):
                 return "delivery_blocked"
             if task["message"].strip() == DEFAULT_MESSAGE:
                 # The actual report is the message, not a second explanation.
-                message = f\'{profile["name"]}, {live[:1].lower() + live[1:] if live.startswith(("A ", "Az ")) else live}\'
+                message = f'{profile["name"]}, {live[:1].lower() + live[1:] if live.startswith(("A ", "Az ")) else live}'
             else:
                 message += " " + live
         except Exception:
