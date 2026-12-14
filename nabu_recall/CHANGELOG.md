@@ -1,3 +1,13 @@
+## 4.1.0 — Dinamikus tájékoztatás, diagnosztika és regressziós javítások
+
+- Az alpha.5–.10 ellenőrzött fejlesztései: APP teljesítménymérés, tömör nézet és TXT export, friss naptári/szenzoros tájékoztatás idő- és állapotvezérelt emlékeztetőben, aktuális memóriaérték, célzott naptár- és emlékeztető-routing javítások.
+- Új normál és tájékoztató feladatoknál telefon + otthon elsődleges hangasszisztens, explicit telefonos kérés és csendes időablak tiszteletben tartásával. Függő élő feladat külön jóváhagyással visszavonható.
+- H08: a feladatkezelő helyes kombinált kézbesítési címkéje.
+- H09: tömör, élő forrásérték, természetes szenzormegnevezés, hőmérséklet egy tizedesre kerekítve; nincs új AI-hívás kézbesítéskor.
+- H10: indulási/utazási emlékeztetők tényleges típus szerinti listázása; korlátozott elírástűrés kizárólag olvasási listakérésben.
+- A Hybrid keresési kísérlet nem része a kiadásnak. Az APP slug, titkosított adatbázis, kulcs és HA config entry változatlan. Újratelepítés és adatimport nem szükséges.
+- R31 15/15, R30.05–.09 tulajdonosi visszajelzések a ROADMAP-ban; H08–H10 új módosításainak élő ellenőrzése és kontrollált teljesítménymérés még szükséges.
+
 ## 4.1.0-alpha.10 — R30 regressziós javítások
 
 - Pontosabb aktuális memóriaérték és szemantikai felülírás.
