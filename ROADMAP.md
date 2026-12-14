@@ -12,6 +12,14 @@ A tulajdonos 2026. december 14-i döntése: **nincs új funkció, amíg a meglé
 
 Elvárt: személynek szóló jövőbeli jelzés a Recall registry-be kerül, jóváhagyással, címzett- és kézbesítési policy-val. Natív időzített lámpavezérlés és timer változatlan. Hiányos/hibás kérésnél nincs automatikus natív schedule fallback; pontosítás vagy biztonságos elutasítás. A H11 kódjavítás és a reprodukciós, negatív, többfordulós tesztek még nyitottak.
 
+### H11 — 2026-12-14 első stabilizálási kör, fejlesztési ág
+
+- Fejlesztési ág: `dev-4.1.1-hu-stability`, 4.1.0 main változatlan. Kiadás és tesztcsatorna-publikálás még nincs.
+- Kézzel szerkesztett 79 magyar útvonalteszt: eredeti állapot 45 PASS / 34 FAIL ([CI #1475](https://github.com/hollosipeti/nabu-recall/actions/runs/49331953537)); első javítás 79/79 PASS ([CI #1476](https://github.com/hollosipeti/nabu-recall/actions/runs/49332231775)). Második 54, előre rögzített, új mondat 37 PASS / 17 FAIL ([CI #1477](https://github.com/hollosipeti/nabu-recall/actions/runs/49332657588)); javítás után 133/133 útvonaleset PASS ([CI #1478](https://github.com/hollosipeti/nabu-recall/actions/runs/49332849792)).
+- A wrapper izolált reminder útvonalát és a relatív időt is célzottan vizsgáltuk, beleértve a timer-, utazási, azonnali információkérési, jelentésbeli és negatív/decimális időhatárokat. Reprodukció: 12 további subtest FAIL ([CI #1479](https://github.com/hollosipeti/nabu-recall/actions/runs/49333236127)). Futási commit `5cf511f6c800755a803c0698eb78740ef9f13e94`, [CI #1480](https://github.com/hollosipeti/nabu-recall/actions/runs/49333340973): 787/787 Python, 133/133 útvonaleset, JS és mindkét HAOS build/import PASS. A két új korpusz: qa/hungarian_reminder_routing.json, qa/hungarian_reminder_holdout.json. Meglévő 779 teszt megmaradt.
+- A helyi, korlátozott magyar nyelvtani útvonal a fő kérés és időfeltétel szerkezetét vizsgálja; nem teljes magyar szemantikai osztályozó. A két korpusz a további fejlesztés során regressziós készlet, nem független végső holdout. Nem új funkció, nincs új AI-hívás. A teljesítménybeli változás még nincs mérve.
+- **H11 nem zárható le élőként.** A hiányos/hibás kérés megfelelő modellezett és tényleges tool-paraméteres kezelése, valódi modell, éles HA/Assist és kézbesítés, valamint az összes többi funkció magyar nyelvi regressziója nyitott. Negatív/törtszám részleges helyi időfeloldása már tiltott, ez nem bizonyít teljes hibás dátumkezelést. Tovább vizsgálandó a természetes, összetett vagy kétértelmű kérés, idézett szöveg és a fix időpont kontra explicit Waze szándék, mielőtt kiadási jelölt készül. A fejlesztési ágon a verzió nem publikált runtime kiadás; a következő telepíthető jelölt külön verzióemelést kap.
+
 ### Stabilizálási sorrend
 
 1. H11 reprodukció, teljes routing-audit és széles magyar nyelvi korpusz első, természetes mondatokból álló szelete; meglévő útvonalak és negatív példák.
