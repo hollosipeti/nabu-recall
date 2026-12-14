@@ -39,7 +39,7 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("2099.01.01. 10:00", confirmation.describe(self.hass, proposal))
         self.assertEqual(await confirmation.commit(self.hass, self.entry, self.registry, proposal), "task")
         self.registry.create.assert_awaited_once_with("Test reminder", proposal["trigger"],
-            recipient="person.test", deliver_enabled=True, allow_shared_voice=False, start_conversation=False)
+            recipient="person.test", deliver_enabled=True, allow_shared_voice=False, start_conversation=False, phone_and_primary=False)
 
     async def test_revision_changed(self):
         proposal = self.proposal()
@@ -147,3 +147,19 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
                           request_text="amikor lekapcsolódik a garázsvilágítás"))
             self.assertIn("Garage light", confirmation.describe(self.hass, proposal,
                           request_text="amikor lekapcsolódik a lámpa"))
+
+    async def test_default_combined_delivery(self):
+        proposal = self.proposal(None)
+        self.assertEqual(proposal["channel"], "both")
+        await confirmation.commit(self.hass, self.entry, self.registry, proposal)
+        self.assertTrue(self.registry.create.call_args.kwargs["phone_and_primary"])
+
+    async def test_live_cancellation_confirmed(self):
+        self.registry.admin_change = AsyncMock(return_value={"status": "cancelled"})
+        proposal = dict(operation="cancel", task_id="task", task_revision="rev",
+                        revision=confirmation.revision(self.entry.options), recipient="person.test",
+                        message="Test", trigger=self.trigger)
+        self.assertIn("Visszavonjam", confirmation.describe(self.hass, proposal))
+        await confirmation.commit(self.hass, self.entry, self.registry, proposal)
+        self.registry.admin_change.assert_awaited_once_with("task", "rev", "cancel")
+        self.registry.create.assert_not_awaited()
