@@ -238,6 +238,10 @@ def describe(hass, proposal, options=None, request_text=""):
     trigger = proposal["trigger"]
     recipient = display_name(hass, proposal["recipient"])
     message = _sentence(proposal["message"])
+    if proposal.get("operation") == "cancel":
+        at = trigger.get("at") or trigger.get("arrival_at")
+        when = (" (" + datetime.fromisoformat(at).astimezone(ZoneInfo(hass.config.time_zone)).strftime("%Y.%m.%d. %H:%M") + ")") if at else ""
+        return f"Visszavonjam {recipient} emlékeztetőjét{when}: {message}"
     if trigger["type"] == "time":
         at = datetime.fromisoformat(trigger["at"]).astimezone(ZoneInfo(hass.config.time_zone))
         intro = f"{at:%Y.%m.%d. %H:%M} időpontban {recipient} ezt az emlékeztetőt kapja: "
@@ -260,6 +264,13 @@ def describe(hass, proposal, options=None, request_text=""):
 async def commit(hass, entry, registry, proposal):
     if revision(entry.options) != proposal["revision"]:
         raise ValueError("A beállítások megváltoztak.")
+    if proposal.get("operation") == "cancel":
+        if not entry.options.get("proactive_enabled"):
+            raise ValueError("A proaktív működés nincs engedélyezve.")
+        result = await registry.admin_change(proposal["task_id"], proposal["task_revision"], "cancel")
+        if result.get("status") != "cancelled":
+            raise ValueError("A visszavonás nem igazolt.")
+        return result
     current = prepare(hass, entry, proposal["recipient"], proposal["message"], proposal["trigger"], proposal["channel"])
     if current["trigger"]["type"] == "travel":
         if not await revalidate_calendar(hass, entry, current["trigger"]):
