@@ -82,7 +82,9 @@ def describe_briefing(hass, briefing):
         cal = briefing["calendar"]
         parts.append(f'{display_name(hass, cal["entity_id"])} naptár programjai {day_description(cal["day"])}')
     if "sensor" in briefing:
-        parts.append(f'{display_name(hass, briefing["sensor"])} aktuális értéke')
+        source = display_name(hass, briefing["sensor"])
+        label = briefing.get("sensor_label")
+        parts.append(f"{label} (forrás: {source})" if label else f"{source} aktuális értéke")
     return "; ".join(parts)
 
 
@@ -121,7 +123,11 @@ async def calendar_briefing(hass, calendar, now):
               if day in ("today", "tomorrow") else date.fromisoformat(day))
     start = datetime.combine(chosen, time.min, now.tzinfo)
     end = datetime.combine(chosen + timedelta(days=1), time.min, now.tzinfo)
-    heading = f'{_label(display_name(hass, eid), 80)} naptár, {chosen:%Y.%m.%d.}'
+    name = _label(display_name(hass, eid), 80)
+    if name == eid:
+        name = "Kiválasztott naptár"
+    day_label = {"today": "Mai programok", "tomorrow": "Holnapi programok"}.get(day, "Programok")
+    heading = f"{day_label} ({name}, {chosen:%Y.%m.%d.})"
     try:
         state = hass.states.get(eid)
         if state is None or state.state in ("unknown", "unavailable") or not hass.services.has_service("calendar", "get_events"):
@@ -174,6 +180,10 @@ def sensor_briefing(hass, eid, label=None):
         unit = state.attributes.get("unit_of_measurement") or ""
         if not isinstance(unit, str) or len(unit) > 32:
             raise ValueError("Invalid sensor unit")
+        if unit in ("°C", "°F", "K") and value:
+            number = format(value.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP), "f")
+            if number == "-0.0":
+                number = "0.0"
         return f'{name}: {number.replace(".", ",")}' + (f' {" ".join(unit.split())}' if unit else "") + "."
     except (AttributeError, InvalidOperation, ValueError, TypeError):
         return f"{name}: az aktuális érték nem elérhető."
