@@ -208,3 +208,16 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.cache.take(self.key))
         self.assertIsNone(self.chat._nabu_reminder_pending)
         self.env["direct_agenda"].assert_awaited_once()
+
+    async def test_calendar_briefing_uses_reminder_route(self):
+        self.cache.clear()
+        self.chat._nabu_reminder_pending = None
+        self.env['calendar_action'] = lambda text: True
+        for phrase in (
+            'Emlékeztess két perc múlva arra, hogy milyen események vannak holnap a naptáramban.',
+            'Emlékeztess két perc múlva a Család naptár holnapi programjaira.',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(await self.turn(phrase), 'isolated')
+                self.assertEqual(self.agent._process_reminder.call_args.args[2], 'create')
+        self.agenda.assert_not_awaited()
