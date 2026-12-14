@@ -2,7 +2,7 @@
 
 ## Aktuális fejlesztési állapot
 
-A [ROADMAP.md](ROADMAP.md) a központi aktuális fejlesztési ütemterv és nyitott feladatlista. Új fejlesztési munkamenet elején olvasd el a ROADMAP.md-t és ellenőrizd az aktuális main állapotot. Az alábbi dátumozott átadások történeti rekordok, nem mind aktuális státuszok. Frissítsd a ROADMAP.md-t igazolt előrelépéskor; a nem ellenőrzött eset ne legyen PASS. A 2026-12-10-i konszolidáció csak dokumentáció, a futási verzió 4.0.3.
+A [ROADMAP.md](ROADMAP.md) a központi aktuális fejlesztési ütemterv és nyitott feladatlista. Új fejlesztési munkamenet elején olvasd el a ROADMAP.md-t és ellenőrizd az aktuális main állapotot. Az alábbi dátumozott átadások történeti rekordok, nem mind aktuális státuszok. Frissítsd a ROADMAP.md-t igazolt előrelépéskor; a nem ellenőrzött eset ne legyen PASS. A 4.1.0 aktuális kiadási összefoglalója és nyitott kapui: [docs/RELEASE_41_HU.md](docs/RELEASE_41_HU.md). A korábbi dátumozott részek történeti átadások.
 
 ## Nem alku tárgya
 1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
