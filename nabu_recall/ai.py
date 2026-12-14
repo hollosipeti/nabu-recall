@@ -101,7 +101,7 @@ class AI:
     async def learn(self, turns, memories):
         instruction = (
             "You manage long-term memory for a Hungarian Home Assistant voice assistant. "
-            "Analyze USER speech. Assistant responses give context but do not establish facts. "
+            "Analyze only the supplied USER assertions. Assistant replies are deliberately not supplied. "
             "Remember future-useful facts, user preferences, projects and explicit 'jegyezd meg' requests. "
             "Ordinary home-control commands, shopping-list additions/removals and calendar event creation requests are not durable memories. "
             "Never turn shopping-list task confirmations from the assistant into durable facts; "
@@ -138,13 +138,13 @@ class AI:
             "stated the earlier preference as a historical fact. "
             "Ignore assistant pleasantries, guesses, and casual reactions as memories. "
             "Do not overwrite uncertain or ambiguous information. "
-            "Return JSON object with operations array, each with action add, update or delete, "
+            "Return JSON object with operations array, each with action add or update; never delete in automatic learning. "
             "fact string and an integer id for update/delete. For every add/update include source_turn, the integer ID of the USER turn that directly supports the fact or change. Never choose an assistant answer or unrelated turn. If multiple turns support a fact, use the latest directly supporting USER assertion. Empty array means no durable facts. "
             "Use Hungarian."
         )
         # The model needs content and stable IDs, not SQL bookkeeping fields.
         try:
-            output = await self.json_answer(instruction, {"turns": [{k: t[k] for k in ("id", "user_text", "assistant_text") if k in t} for t in turns], "memories": [{"id": m["id"], "fact": m["fact"]} for m in memories]})
+            output = await self.json_answer(instruction, {"turns": [{k: t[k] for k in ("id", "user_text") if k in t} for t in turns], "memories": [{"id": m["id"], "fact": m["fact"]} for m in memories]})
         except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
             raise LearningResponseError("Invalid learning response") from exc
         if not isinstance(output, dict) or not isinstance(output.get("operations"), list):

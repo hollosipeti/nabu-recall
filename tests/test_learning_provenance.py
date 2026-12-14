@@ -38,10 +38,10 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
             {"action":"add", "fact":"Ellenőrizetlen forrás.", "source_turn":c},
         ])
         rows = {r["fact"]:r["source_turn"] for r in self.store.memory_list()}
-        self.assertEqual(rows, {"A próbadoboz piros.":a, "A tesztmérő kék.":b, "Ellenőrizetlen forrás.":None})
+        self.assertEqual(rows, {"A próbadoboz piros.":a, "A tesztmérő kék.":b})
         self.assertEqual(self.store.pending(), [])
 
-    async def test_missing_and_invalid_sources_do_not_invent_provenance(self):
+    async def test_missing_and_invalid_sources_do_not_write_unattributed_facts(self):
         self.store.add_turn("A próbadoboz piros.", "Értem.")
         self.store.add_turn("A tesztmérő kék.", "Értem.")
         await self.run_worker([
@@ -49,8 +49,8 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
             {"action":"add", "fact":"A tesztmérő kék.", "source_turn":99999},
             {"action":"add", "fact":"Harmadik tény.", "source_turn":True},
         ])
-        self.assertEqual(len(self.store.memory_list()), 3)
-        self.assertTrue(all(r["source_turn"] is None for r in self.store.memory_list()))
+        self.assertEqual(self.store.memory_list(), [])
+        self.assertEqual(self.store.pending(), [])
 
     async def test_single_learnable_source_ignores_skipped_turn(self):
         a = self.store.add_turn("A próbadoboz piros.", "Értem.")

@@ -14,7 +14,6 @@ from dashboard import create_dashboard
 from proactive_ui import accept_snapshot
 from proactive_config_channel import ConfigChannels
 config_channels = ConfigChannels()
-from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
@@ -197,7 +196,8 @@ async def process_pending():
             try:
                 # A shopping-list task is an action, not durable user knowledge.
                 # Keep the complete original transcript in the 45-day journal.
-                learnable = [row for row in pending if assertion_turn(row["user_text"]) and
+                learnable = [row for row in pending if operation_kind(row["user_text"]) is None and
+                             assertion_turn(row["user_text"]) and
                              not live_agenda_only(row["user_text"]) and
                              not routine_control_only(row["user_text"]) and
                              not is_shopping_list_action(
@@ -219,10 +219,29 @@ async def process_pending():
                         by_id = {r["id"]: r for r in recent_memories + relevant}
                         candidates = list(by_id.values())[:160]
                     operations = await ai.learn(learnable, candidates)
-                    safe = [op for op in filter_memory_operations(
-                        operations, [x["user_text"] for x in learnable])
-                            if op.get("action") not in ("add", "update") or
-                            credible_extracted_fact(op.get("fact"))]
+                    # Explicit edits/deletes are synchronous. The learning
+                    # worker never owns deletion or replays explicit commands.
+                    # Reject an invalid attribution rather than relabeling it.
+                    source_ids = {row["id"] for row in learnable}
+                    candidate_ids = {row["id"] for row in candidates}
+                    safe = []
+                    for op in operations:
+                        if not isinstance(op, dict) or op.get("action") not in ("add", "update"):
+                            continue
+                        fact = op.get("fact")
+                        if not credible_extracted_fact(fact) or len(fact.strip()) > 1500:
+                            continue
+                        if op["action"] == "update" and (
+                                type(op.get("id")) is not int or op["id"] not in candidate_ids):
+                            continue
+                        source = op.get("source_turn")
+                        # Legacy single-assertion response without a source key
+                        # can only refer to that one supplied USER assertion.
+                        if "source_turn" not in op and len(source_ids) == 1:
+                            source = next(iter(source_ids))
+                        if type(source) is not int or source not in source_ids:
+                            continue
+                        safe.append(dict(op, source_turn=source))
                 else:
                     operations = []
                     safe = []
@@ -230,15 +249,7 @@ async def process_pending():
                               and x.get("action") == "delete") - sum(
                               1 for x in safe if x.get("action") == "delete")
                 if blocked:
-                    LOG.warning("Blocked %d unauthorized/bulk memory deletions", blocked)
-                # Only learnable USER turns can be provenance. A missing or
-                # invalid multi-turn attribution is unknown, not the last row.
-                source_ids = {row["id"] for row in learnable}
-                for op in safe:
-                    source = op.get("source_turn")
-                    if type(source) is not int or source not in source_ids:
-                        source = next(iter(source_ids)) if len(source_ids) == 1 else None
-                    op["source_turn"] = source
+                    LOG.warning("Blocked %d deletion proposals from automatic learning", blocked)
                 store.apply_learning_batch(safe, [x["id"] for x in pending])
                 skipped = len(pending) - len(learnable)
                 state["last_learn"] = (

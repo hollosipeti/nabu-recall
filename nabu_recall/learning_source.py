@@ -17,12 +17,41 @@ _ABSENCE = re.compile(
 )
 
 
+
+# Narrow exclusions of plainly non-assertive speech. Do not reject negative
+# factual assertions ("nem szeretem ...", "nem kék, hanem sárga") or habitual
+# conditions ("ha olvasok, mindig ...").
+_NON_ASSERTION = re.compile(
+    r"^\s*(?:(?:kérlek|légy szíves|légyszi)\s*[, ]+)?"
+    r"(?:ne|ugye|vajon|talán|lehet,?\s+hogy|azt\s+hiszem|nem\s+tudom|"
+    r"nem\s+(?:azt\s+)?(?:kértem|mondtam|állítottam)|"
+    r"tegyük\s+fel|tételezzük\s+fel|azt\s+mondtad|"
+    r"(?:az\s+)?asszisztens\s+szerint)\b", re.I
+)
+_ACTION_HEAD = re.compile(
+    r"^\s*(?:(?:kérlek|légy szíves|légyszi)\s*[, ]+)?"
+    r"(?:kapcsold|oltsd|indíts|indítsd|állítsd|állíts|"
+    r"emlékeztess|emlékeztesd|figyelmeztess|figyelmeztesd|"
+    r"szólj|jelezd|jelezz|értesíts|értesítsd|"
+    r"írd\s+be|hozz\s+létre|játssz|játszd|töröld|törölj|"
+    r"mondd\s+(?:meg|el)|sorold\s+fel|mutasd\s+meg)\b", re.I
+)
+_SHORT_REPLY = re.compile(
+    r"^\s*(?:igen|nem|rendben|oké|mehet|persze|köszönöm|mégsem|mégse|"
+    r"hagyjuk|jó|úgy jó|legyen így)(?:[\s,]+(?:köszönöm|hagyjuk|rendben|"
+    r"mentsd el|legyen így|kérlek))?[\s.!?…]*$", re.I
+)
+_QUOTED_ONLY = re.compile(r'\s*(?:"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»)[.!? ]*')
+_HYPOTHETICAL = re.compile(r"^\s*ha\b[^.!?;]{0,300}\b(?:lenne|volna|lehetne)\b", re.I)
+
 def assertion_turn(user_text: str) -> bool:
     """Questions, short challenges and uncertainty aren't new durable facts."""
     if not isinstance(user_text, str) or not user_text.strip():
         return False
     text = user_text.strip()
-    if _QUESTION.search(text):
+    if (_QUESTION.search(text) or _NON_ASSERTION.search(text)
+            or _ACTION_HEAD.search(text) or _SHORT_REPLY.fullmatch(text)
+            or _QUOTED_ONLY.fullmatch(text) or _HYPOTHETICAL.search(text)):
         return False
     if "?" in text and not re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+rá)\b",
                                       text, re.I):
