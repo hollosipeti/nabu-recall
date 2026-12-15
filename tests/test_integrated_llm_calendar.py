@@ -1095,5 +1095,52 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         empty.async_delete_event.assert_not_awaited()
 
 
+
+    async def test_hu_calendar_duration_and_recurrence_corpus(self):
+        import json
+        from unittest.mock import AsyncMock, Mock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        cases=json.loads((ROOT.parents[1]/"qa/hungarian_calendar_duration_recurrence.json").read_text(encoding="utf-8"))["cases"]
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"], args=case["args"]):
+                self.services.calls.clear()
+                if case["kind"]=="edit":
+                    now,event,empty,match=self.setup_auto_edit()
+                    try:
+                        result=await self.auto_edit_call(now,case["args"],case["text"])
+                        self.assertEqual(not result.error,case["expected"],result.data)
+                        self.assertEqual(match.async_update_event.await_count,int(case["expected"]))
+                        empty.async_update_event.assert_not_awaited()
+                        if case["expected"] and case["text"]=="Tedd át a holnapi Próba eseményt délután három órára!":
+                            self.assertEqual(result.data["end"],"2026-12-03T16:00:00+01:00")
+                    finally:
+                        self.states=self.states[:1]
+                        self.hass.exposed.clear()
+                        self.hass.data.clear()
+                        self.states[0].attributes["supported_features"]=1
+                    continue
+                turn=calendar_turn.set({})
+                utterance=calendar_user_text.set(case["text"])
+                try:
+                    if case["kind"]=="recurrence":
+                        entity=SimpleNamespace(async_create_event=AsyncMock(),async_set_context=Mock(),supported_features=3)
+                        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+                        tool=self.library.CreateCalendarTool("calendar.test",True)
+                        with patch.object(self.library,"google_target",return_value=(entity,object(),"google-id")):
+                            result=await tool.async_call(self.hass,SimpleNamespace(tool_args=case["args"]),self.ctx)
+                        self.assertEqual(not result.error,case["expected"],result.data)
+                        self.assertEqual(entity.async_create_event.await_count,int(case["expected"]))
+                        self.assertFalse(self.services.calls)
+                    else:
+                        tool=self.get_tools().tools[1]
+                        result=await tool.async_call(self.hass,SimpleNamespace(tool_args=case["args"]),self.ctx)
+                        self.assertEqual(not result.error,case["expected"],result.data)
+                        self.assertEqual(len([c for c in self.services.calls if c[1]=="create_event"]),int(case["expected"]))
+                finally:
+                    self.hass.data.clear()
+                    calendar_user_text.reset(utterance)
+                    calendar_turn.reset(turn)
+
+
 if __name__ == "__main__":
     unittest.main()
