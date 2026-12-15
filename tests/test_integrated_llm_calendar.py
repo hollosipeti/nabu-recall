@@ -1155,5 +1155,32 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                     calendar_turn.reset(turn)
 
 
+
+    async def test_hu_calendar_original_and_new_constraints_cross_regression(self):
+        import json
+        cases=json.loads((ROOT.parents[1]/"qa/hungarian_calendar_original_new.json").read_text(encoding="utf-8"))["cases"]
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"], args=case["args"]):
+                now,event,empty,match=self.setup_auto_edit()
+                try:
+                    result=await self.auto_edit_call(now,case["args"],case["text"])
+                    self.assertEqual(not result.error,case["expected"],result.data)
+                    self.assertEqual(match.async_delete_event.await_count+match.async_update_event.await_count,int(case["expected"]))
+                    empty.async_delete_event.assert_not_awaited()
+                    empty.async_update_event.assert_not_awaited()
+                    if case["expected"] and case["args"]["action"]=="update":
+                        payload=match.async_update_event.await_args.args[1]
+                        self.assertEqual((payload["dtend"]-payload["dtstart"]).total_seconds()/60,case["expected_minutes"])
+                        if "new_start" in case["args"]:
+                            self.assertEqual(payload["dtstart"].strftime("%H:%M"),case["args"]["new_start"])
+                        if "new_title" in case["args"]:
+                            self.assertEqual(payload["summary"],case["args"]["new_title"])
+                finally:
+                    self.states=self.states[:1]
+                    self.hass.exposed.clear()
+                    self.hass.data.clear()
+                    self.states[0].attributes["supported_features"]=1
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,323 @@
+{
+  "description": "Cross-regression: original event descriptor versus new requested value; exact write payload and zero writes on mismatch.",
+  "cases": [
+    {
+      "id": "HU-X-001",
+      "text": "Tedd át a holnapi 10:00-tól 11:00-ig tartó Próba eseményt délután három órára!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-002",
+      "text": "Tedd át a holnapi 10:00-tól 11:00-ig tartó Próba eseményt délután három órára!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "18:00"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-003",
+      "text": "Tedd át a holnapi 10:00-tól 12:00-ig tartó Próba eseményt délután három órára!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-004",
+      "text": "Tedd át a holnapi 9:00-tól 11:00-ig tartó Próba eseményt délután három órára!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-005",
+      "text": "Tedd át a holnapi 10 órától 11 óráig tartó Próba eseményt délután háromra, és tartson 17:00-ig!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "17:00"
+      },
+      "expected": true,
+      "expected_minutes": 120
+    },
+    {
+      "id": "HU-X-006",
+      "text": "Tedd át a holnapi 10 órától 11 óráig tartó Próba eseményt délután háromra, és tartson 17:00-ig!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "18:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-007",
+      "text": "Tedd át a holnapi egyórás Próba eseményt délután háromra!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "18:00"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-008",
+      "text": "Tedd át a holnapi egy órás Próba eseményt délután háromra, legyen két órás!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "17:00"
+      },
+      "expected": true,
+      "expected_minutes": 120
+    },
+    {
+      "id": "HU-X-009",
+      "text": "Tedd át a holnapi egy órás Próba eseményt délután háromra, legyen két órás!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "16:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-010",
+      "text": "Tedd át a holnapi két órás Próba eseményt délután háromra!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "17:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-011",
+      "text": "Nevezd át a holnapi 10:00-tól 11:00-ig tartó Próba eseményt Tesztre!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_title": "Teszt"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-012",
+      "text": "Nevezd át a holnapi 10:00-tól 11:00-ig tartó Próba eseményt Tesztre!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_title": "Teszt",
+        "new_start": "15:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-013",
+      "text": "Nevezd át a holnapi egy órás Próba eseményt Tesztre!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_title": "Teszt",
+        "new_end": "12:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-014",
+      "text": "A holnapi félórás Próba eseményt tedd át délután háromra!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "15:30"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-015",
+      "text": "Módosítsd a holnapi egy órás Próba eseményt, legyen másfél órás!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_end": "11:30"
+      },
+      "expected": true,
+      "expected_minutes": 90
+    },
+    {
+      "id": "HU-X-016",
+      "text": "Módosítsd a holnapi egy órás Próba eseményt, legyen másfél órás!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_end": "11:00"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-017",
+      "text": "Tedd át a holnapi 10:00-kor kezdődő Próba eseményt délután háromra!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-018",
+      "text": "Tedd át a holnapi Próba eseményt délután háromra, és tartson 17:00-ig!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "17:00"
+      },
+      "expected": true,
+      "expected_minutes": 120
+    },
+    {
+      "id": "HU-X-019",
+      "text": "Tedd át a holnapi Próba eseményt délután háromra!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_start": "15:00",
+        "new_end": "18:00"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-020",
+      "text": "Nevezd át a holnapi Próba eseményt „10:00-tól 11:00-ig tartó” címre!",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_title": "10:00-tól 11:00-ig tartó"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-X-021",
+      "text": "Töröld a holnapi 10:00-tól 11:00-ig tartó Próba eseményt!",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-X-022",
+      "text": "Töröld a holnapi 10:00-tól 12:00-ig tartó Próba eseményt!",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-023",
+      "text": "Töröld a holnapi 9:00-tól 11:00-ig tartó Próba eseményt!",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-X-024",
+      "text": "Töröld a holnapi egy órás Próba eseményt!",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-X-025",
+      "text": "Töröld a holnapi másfél órás Próba eseményt!",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    }
+  ]
+}
