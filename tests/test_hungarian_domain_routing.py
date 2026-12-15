@@ -61,6 +61,15 @@ class HungarianDomainTests(unittest.TestCase):
                 if domain=="calendar":
                     self.assertTrue(app_calendar_action(case["text"]))
 
+    def test_r33_object_first_memory_correction_and_nearby_domains(self):
+        cases=json.loads((ROOT/"qa/hungarian_r33_live.json").read_text(encoding="utf-8"))["cases"]
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"]):
+                expected=case["expected"]
+                domain="memory" if expected.startswith("memory_") else expected
+                self.assertEqual(ha_domain(case["text"]),domain)
+                self.assertEqual(operation_kind(case["text"]),expected.removeprefix("memory_") if domain=="memory" else None)
+
     def test_ha_and_app_classification_source_stays_in_sync(self):
         def extract(path,name):
             tree=ast.parse(path.read_text())
@@ -135,3 +144,15 @@ class HungarianManagementEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"],"confirmed")
         self.assertEqual(result["action"],"delete")
         store.apply_confirmed_batch.assert_called_once_with([{"action":"delete","id":7}])
+
+    async def test_r33_actual_endpoint_update_only(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        manage,store,ai=self.make_endpoint()
+        store.memory_search.return_value=[{"id":7,"fact":"A próbamérőm a garázsban van."}]
+        change={"action":"update","id":7,"fact":"A próbamérőm a kamrában van."}
+        ai.manage.return_value=[change]
+        result=await manage(SimpleNamespace(json=AsyncMock(return_value={"utterance":"A próbamérőm helyét javítsd ki, most a kamrában van!"})))
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(ai.manage.await_args.args[1],"update")
+        store.apply_confirmed_batch.assert_called_once_with([change])

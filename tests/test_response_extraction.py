@@ -439,6 +439,43 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
 
+    async def test_r33_object_first_correction_reaches_bridge_not_upstream(self):
+        phrase="A próbamérőm helyét javítsd ki, most a kamrában van!"
+        self.manage_outcome={"status":"confirmed","message":"A próbamérő helyét kamrára módosítottam."}
+        result=await self.ask(phrase)
+        self.assertEqual(self.managed,[phrase])
+        self.assertEqual(self.calls,[])
+        self.assertEqual(extract_spoken_answer(result),self.manage_outcome["message"])
+
+    async def test_r33_timer_does_not_expose_delayed_command_tool(self):
+        chat=self.active_chat()
+        original=[SimpleNamespace(name=name) for name in
+                  ("intent__schedule_command","intent__HassStartTimer","intent__HassTimerStatus",
+                   "intent__HassCancelTimer","nabu_recall__calendar_query","calendar__get_events")]
+        seen=[]
+        # The existing fake upstream calls provide, then returns. Capture
+        # the scoped list from the API setter when the wrapper filters it.
+        class API:
+            def __init__(self):
+                self._tools=original
+            @property
+            def tools(self):
+                return self._tools
+            @tools.setter
+            def tools(self,value):
+                seen.append([t.name for t in value])
+                self._tools=value
+        async def provide(*args,**kwargs):
+            chat.llm_api=API()
+        chat.async_provide_llm_data=provide
+        await self.ask("Indíts egy ötperces időzítőt!")
+        self.assertTrue(any("intent__HassStartTimer" in names and "intent__schedule_command" not in names for names in seen),seen)
+        self.assertIs(chat.llm_api.tools,original)
+        seen.clear()
+        await self.ask("Öt perc múlva kapcsold le a konyhai lámpát!")
+        self.assertTrue(seen)
+        self.assertTrue(all("intent__schedule_command" in names for names in seen))
+
     async def test_hu_native_and_mixed_route_corpus(self):
         import json
         cases=json.loads((SOURCE.parents[2]/"qa/hungarian_native_mixed.json").read_text(encoding="utf-8"))["cases"]

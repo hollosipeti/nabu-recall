@@ -1,0 +1,80 @@
+{
+  "description": "R33.3 live reproduction and nearby natural positive and negative variants",
+  "cases": [
+    {
+      "id": "R33-M-1",
+      "text": "A próbamérőm helyét javítsd ki, most a kamrában van!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "R33-M-2",
+      "text": "A mérőműszer tárolási helyét helyesbítsd, a garázsban van!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "R33-M-3",
+      "text": "A szerszámosláda helyét írd át a padlásra!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "R33-M-4",
+      "text": "A próbakulcs helyét módosítsd, most a fiókban van!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "R33-M-5",
+      "text": "Kérlek, a hosszabbító helyét javítsd ki: a műhelyben van!",
+      "expected": "memory_update"
+    },
+    {
+      "id": "R33-M-6",
+      "text": "A próbamérőm helyét ne javítsd ki!",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-7",
+      "text": "A szerelő azt mondta, hogy a mérő helyét javítsd ki.",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-8",
+      "text": "Miért kellene a próbamérő helyét javítani?",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-9",
+      "text": "Jegyezd meg, hogy a próbamérőm helyét javítsd ki!",
+      "expected": "memory_add"
+    },
+    {
+      "id": "R33-M-10",
+      "text": "A holnapi találkozó helyét javítsd ki a naptárban!",
+      "expected": "calendar"
+    },
+    {
+      "id": "R33-M-11",
+      "text": "Módosítsd a lámpa színét kékre!",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-12",
+      "text": "A redőny pozícióját állítsd ötven százalékra!",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-13",
+      "text": "A szerszámosláda helyét hol találom?",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-14",
+      "text": "Kapcsold fel a lámpát, aztán a próbamérőm helyét javítsd ki!",
+      "expected": "normal"
+    },
+    {
+      "id": "R33-M-15",
+      "text": "A próbamérőm helyét javítsd ki!",
+      "expected": "memory_update"
+    }
+  ]
+}
