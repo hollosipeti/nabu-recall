@@ -169,7 +169,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
         storage_module=importlib.import_module(package.__name__+".proactive_storage")
         store_module=importlib.import_module(package.__name__+".proactive_store")
         confirmation=importlib.import_module(package.__name__+".proactive_confirmation")
-        delivery=importlib.import_module(package.__name__+".proactive_delivery")
+        delivery_globals=events.deliver.__globals__
         for home, hour, failure, expected, channels in (
                 (True,12,False,"submitted",["notify","assist_satellite"]),
                 (False,12,False,"submitted",["notify"]),
@@ -202,8 +202,8 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(row["recipient"],"person.test")
                 self.assertEqual(row["message"],"Vedd ki a kenyeret a sütőből!")
                 manager=events.EventManager(hass,entry,registry)
-                with patch.object(delivery,"datetime",wraps=datetime) as clock:
-                    clock.now.return_value=datetime(2099,1,1,hour,tzinfo=ZoneInfo("Europe/Budapest"))
+                with patch.dict(delivery_globals, {"datetime": Mock(wraps=datetime)}) as clock:
+                    clock["datetime"].now.return_value=datetime(2099,1,1,hour,tzinfo=ZoneInfo("Europe/Budapest"))
                     await asyncio.gather(manager._resolve(tid,row["trigger"],"triggered"),
                                          manager._resolve(tid,row["trigger"],"triggered"))
                 self.assertEqual([call.args[0] for call in service.await_args_list],channels)
