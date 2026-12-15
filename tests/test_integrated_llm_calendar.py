@@ -1182,5 +1182,31 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                     self.states[0].attributes["supported_features"]=1
 
 
+
+    async def test_hu_original_duration_disambiguates_same_title_across_calendars(self):
+        now,event,empty,match=self.setup_auto_edit()
+        second=SimpleNamespace(**{**vars(event),"uid":"long-event","end":event.end.replace(hour=12)})
+        empty.async_get_events.return_value=[second]
+        result=await self.auto_edit_call(now,
+            {"action":"update","title":"Próba","date":"holnap","new_start":"15:00"},
+            "Tedd át a holnapi egy órás Próba eseményt délután háromra!")
+        self.assertFalse(result.error,result.data)
+        self.assertEqual(result.data["calendar"],"calendar.second")
+        self.assertEqual(result.data["end"],"2026-12-03T16:00:00+01:00")
+        match.async_update_event.assert_awaited_once()
+        empty.async_update_event.assert_not_awaited()
+
+    async def test_hu_original_range_does_not_authorize_ambiguous_delete(self):
+        now,event,empty,match=self.setup_auto_edit()
+        empty.async_get_events.return_value=[SimpleNamespace(**{**vars(event),"uid":"same-time"})]
+        args={"action":"delete","title":"Próba","date":"holnap"}
+        result=await self.auto_edit_call(now,args,
+            "Töröld a holnapi 10:00-tól 11:00-ig tartó Próba eseményt!",
+            retry={**args,"calendar":"calendar.second"})
+        self.assertTrue(result.error,result.data)
+        empty.async_delete_event.assert_not_awaited()
+        match.async_delete_event.assert_not_awaited()
+
+
 if __name__ == "__main__":
     unittest.main()
