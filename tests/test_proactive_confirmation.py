@@ -206,3 +206,82 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
                        "Nem, mentsd el holnap!"):
             with self.subTest(phrase=phrase):
                 self.assertFalse(confirmation.is_confirmation(phrase))
+
+    async def test_hu_confirmed_proposal_revalidated_after_storage_wait(self):
+        import asyncio
+        import copy
+        from importlib import import_module
+        registry_type=import_module(package.__name__+".proactive_store").TaskRegistry
+        for change in ("routing","disabled","recipient_removed"):
+            with self.subTest(change=change):
+                original_options=copy.deepcopy(self.entry.options)
+                original_states=dict(self.hass.states)
+                entered=asyncio.Event()
+                resume=asyncio.Event()
+                class Storage:
+                    data=None
+                    async def async_load(self):
+                        entered.set()
+                        await resume.wait()
+                        return copy.deepcopy(self.data)
+                    async def async_save(self, data):
+                        self.data=copy.deepcopy(data)
+                storage=Storage()
+                registry=registry_type(storage,lambda:self.entry.options.get("proactive_enabled"))
+                proposal=confirmation.prepare(self.hass,self.entry,"person.test",
+                    "Vedd ki a kenyeret a sütőből!",self.trigger)
+                job=asyncio.create_task(confirmation.commit(self.hass,self.entry,registry,proposal))
+                try:
+                    await asyncio.wait_for(entered.wait(),2)
+                    if change=="routing":
+                        self.entry.options["proactive_recipients"]["person.test"]="notify.other"
+                        self.hass.states["notify.other"]=object()
+                    elif change=="disabled":
+                        self.entry.options["proactive_enabled"]=False
+                    else:
+                        self.hass.states.pop("person.test")
+                    resume.set()
+                    with self.assertRaises((ValueError,RuntimeError)):
+                        await asyncio.wait_for(job,2)
+                    self.assertIsNone(storage.data)
+                finally:
+                    resume.set()
+                    await asyncio.gather(job,return_exceptions=True)
+                    self.entry.options=original_options
+                    self.hass.states=original_states
+
+    async def test_hu_cancel_proposal_revalidated_after_storage_wait(self):
+        import asyncio
+        import copy
+        from importlib import import_module
+        store_module=import_module(package.__name__+".proactive_store")
+        class Storage:
+            data=None
+            pause=False
+            async def async_load(self):
+                if self.pause:
+                    entered.set()
+                    await resume.wait()
+                return copy.deepcopy(self.data)
+            async def async_save(self,data):
+                self.data=copy.deepcopy(data)
+        entered=asyncio.Event()
+        resume=asyncio.Event()
+        storage=Storage()
+        registry=store_module.TaskRegistry(storage,True)
+        tid=await confirmation.commit(self.hass,self.entry,registry,self.proposal())
+        task=(await registry.list_tasks())[0]
+        proposal={"operation":"cancel","task_id":tid,"task_revision":store_module.task_revision(task),
+                  "revision":confirmation.revision(self.entry.options)}
+        storage.pause=True
+        job=asyncio.create_task(confirmation.commit(self.hass,self.entry,registry,proposal))
+        try:
+            await asyncio.wait_for(entered.wait(),2)
+            self.entry.options["proactive_enabled"]=False
+            resume.set()
+            with self.assertRaises((ValueError,RuntimeError)):
+                await asyncio.wait_for(job,2)
+            self.assertEqual(storage.data["tasks"][tid]["status"],"pending")
+        finally:
+            resume.set()
+            await asyncio.gather(job,return_exceptions=True)

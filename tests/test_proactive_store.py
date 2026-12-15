@@ -334,3 +334,20 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
                               allow_shared_voice=True, phone_and_primary=True)
         row, = (await registry.admin_page("active"))["tasks"]
         self.assertIs(row["phone_and_primary"], True)
+
+
+    async def test_stale_reportless_finish_cannot_close_a_new_snoozed_dispatch(self):
+        registry=TaskRegistry(MemoryStorage(),True)
+        first=await self._claimed(registry)
+        self.assertTrue(await registry.respond(first["id"],first["delivery_started_at"],"snooze",5))
+        pending=(await registry.list_tasks())[0]
+        self.assertTrue(await registry.mark_triggered(first["id"],pending["trigger"]))
+        second=await registry.claim_delivery(first["id"])
+        self.assertNotEqual(first["delivery_started_at"],second["delivery_started_at"])
+        self.assertFalse(await registry.finish_delivery(first["id"],"delivery_unknown",
+                            expected_delivery=first["delivery_started_at"]))
+        self.assertEqual((await registry.list_tasks())[0]["status"],"delivering")
+        self.assertTrue(await registry.finish_delivery(second["id"],"submitted",
+                            expected_delivery=second["delivery_started_at"]))
+        self.assertEqual((await registry.list_tasks())[0]["status"],"submitted")
+
