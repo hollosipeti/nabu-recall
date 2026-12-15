@@ -35,7 +35,7 @@ with patch.dict(sys.modules, {"homeassistant.core": core, "homeassistant.helpers
 class EventTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc)
-        self.task = {"id": "test", "trigger": {"type": "travel", "arrival_at": (self.now + timedelta(hours=1)).isoformat()},
+        self.task = {"id": "test", "delivery_started_at": self.now.isoformat(), "trigger": {"type": "travel", "arrival_at": (self.now + timedelta(hours=1)).isoformat()},
                      "travel_plan": {"estimated_at": self.now.isoformat()}}
         self.entry = SimpleNamespace(options={"proactive_enabled": True, "proactive_delivery_enabled": True,
                                               "proactive_waze_enabled": True})
@@ -62,7 +62,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(events, "deliver", AsyncMock(return_value="submitted")) as dispatch:
             await self.manager._deliver_once("test", self.rev)
             dispatch.assert_awaited_once()
-        self.registry.finish_delivery.assert_awaited_once_with("test", "submitted")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "submitted", expected_delivery=self.task["delivery_started_at"])
 
     async def test_failure_logs_class_and_never_retries(self):
         self.task["trigger"] = {"type":"time"}
@@ -72,28 +72,28 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
             dispatch.assert_awaited_once()
         self.assertIn("RuntimeError", " ".join(logs.output))
         self.assertNotIn("PRIVATE_MESSAGE", " ".join(logs.output))
-        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_unknown")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_unknown", expected_delivery=self.task["delivery_started_at"])
 
     async def test_stale_estimate_blocked(self):
         self.task["travel_plan"]["estimated_at"] = (self.now - timedelta(minutes=6)).isoformat()
         with patch.object(events, "deliver", AsyncMock()) as dispatch:
             await self.manager._deliver_once("test", self.rev)
             dispatch.assert_not_awaited()
-        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked", expected_delivery=self.task["delivery_started_at"])
 
     async def test_changed_config_blocked(self):
         self.entry.options["proactive_waze_enabled"] = False
         with patch.object(events, "deliver", AsyncMock()) as dispatch:
             await self.manager._deliver_once("test", self.rev)
             dispatch.assert_not_awaited()
-        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked", expected_delivery=self.task["delivery_started_at"])
 
     async def test_past_arrival_blocked(self):
         self.task["trigger"]["arrival_at"] = (self.now - timedelta(seconds=1)).isoformat()
         with patch.object(events, "deliver", AsyncMock()) as dispatch:
             await self.manager._deliver_once("test", self.rev)
             dispatch.assert_not_awaited()
-        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked", expected_delivery=self.task["delivery_started_at"])
 
     async def test_close_cancels_waiting_jobs(self):
         job = asyncio.create_task(asyncio.sleep(100))
@@ -117,7 +117,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(events, "deliver", AsyncMock()) as dispatch:
             await self.manager._deliver_once("test", self.rev)
             dispatch.assert_not_awaited()
-        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked", expected_delivery=self.task["delivery_started_at"])
 
 
     async def test_calendar_changed_before_dispatch(self):
@@ -126,7 +126,7 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
             await self.manager._deliver_once("test", self.rev)
             check.assert_awaited_once()
             dispatch.assert_not_awaited()
-        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked")
+        self.registry.finish_delivery.assert_awaited_once_with("test", "delivery_blocked", expected_delivery=self.task["delivery_started_at"])
 
     async def test_far_calendar_hint_no_waze(self):
         trigger = {"type": "travel", "arrival_at": (self.now + timedelta(days=2)).isoformat(),

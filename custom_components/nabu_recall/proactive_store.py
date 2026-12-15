@@ -177,7 +177,7 @@ class TaskRegistry:
                 page.append(row)
             return {"tasks": page, "total": len(ordered), "offset": offset, "status": status, "limit": 10, "time_zone": time_zone}
 
-    async def admin_change(self, task_id, expected_revision, operation, message=None, at=None):
+    async def admin_change(self, task_id, expected_revision, operation, message=None, at=None, *, precondition=None):
         """Revision check and mutation occur inside the same registry lock."""
         if operation not in ("edit", "cancel", "delete", "acknowledge"):
             raise ValueError("Invalid operation")
@@ -213,10 +213,14 @@ class TaskRegistry:
                 if not is_history(task):
                     raise ValueError("Cancel waiting tasks first; active delivery cannot be deleted")
                 del tasks[task_id]
+            # Voice-confirmed mutations must still be authorized after the
+            # storage await; administrative actions keep their own policy.
+            if precondition is not None:
+                precondition()
             await self._save(tasks)
             return {"id": task_id, "status": tasks[task_id]["status"] if task_id in tasks else "deleted"}
 
-    async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False, phone_and_primary=False):
+    async def create(self, message, trigger, recipient=None, allow_shared_voice=False, deliver_enabled=False, start_conversation=False, phone_and_primary=False, *, precondition=None):
         self._require_enabled()
         if not isinstance(message, str) or not 0 < len(message.strip()) <= 500:
             raise ValueError("Invalid reminder message")
@@ -250,6 +254,9 @@ class TaskRegistry:
             if phone_and_primary:
                 task["phone_and_primary"] = True
             tasks[task_id] = task
+            self._require_enabled()
+            if precondition is not None:
+                precondition()
             await self._save(tasks)
             return task_id
 
@@ -333,7 +340,7 @@ class TaskRegistry:
             task = tasks.get(task_id)
             if task is None:
                 return False
-            if report is not None and (not expected_delivery or task.get("delivery_started_at") != expected_delivery):
+            if not expected_delivery or task.get("delivery_started_at") != expected_delivery:
                 return False
             if task["status"] == "acknowledged" and report is not None:
                 tasks[task_id] = dict(task, delivery_report=deepcopy(report))

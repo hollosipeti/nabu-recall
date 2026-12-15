@@ -297,12 +297,21 @@ def describe(hass, proposal, options=None, request_text=""):
 
 
 async def commit(hass, entry, registry, proposal):
-    if revision(entry.options) != proposal["revision"]:
-        raise ValueError("A beállítások megváltoztak.")
+    def check_revision():
+        if revision(entry.options) != proposal["revision"]:
+            raise ValueError("A beállítások megváltoztak.")
+
+    check_revision()
     if proposal.get("operation") == "cancel":
         if not entry.options.get("proactive_enabled"):
             raise ValueError("A proaktív működés nincs engedélyezve.")
-        result = await registry.admin_change(proposal["task_id"], proposal["task_revision"], "cancel")
+        def check_cancel():
+            check_revision()
+            if not entry.options.get("proactive_enabled"):
+                raise ValueError("A proaktív működés nincs engedélyezve.")
+
+        result = await registry.admin_change(proposal["task_id"], proposal["task_revision"], "cancel",
+                                             precondition=check_cancel)
         if result.get("status") != "cancelled":
             raise ValueError("A visszavonás nem igazolt.")
         return result
@@ -316,8 +325,16 @@ async def commit(hass, entry, registry, proposal):
             from .proactive_travel_task import recipient_position
             recipient_position(hass, current["recipient"])
         current = prepare(hass, entry, proposal["recipient"], proposal["message"], proposal["trigger"], proposal["channel"])
+    def check_create():
+        # No await or external service call inside the registry precondition.
+        # Revalidate the proposal against current settings and entity availability.
+        check_revision()
+        prepare(hass, entry, proposal["recipient"], proposal["message"],
+                proposal["trigger"], proposal["channel"])
+
     return await registry.create(current["message"], current["trigger"],
                                  recipient=current["recipient"], deliver_enabled=True,
                                  allow_shared_voice=current["channel"] != "phone",
                                  start_conversation=current["channel"] == "conversation",
-                                 phone_and_primary=current["channel"] == "both")
+                                 phone_and_primary=current["channel"] == "both",
+                                 precondition=check_create)

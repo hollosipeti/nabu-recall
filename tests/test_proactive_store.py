@@ -144,7 +144,7 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await registry.respond(task["id"], "wrong", "acknowledge"))
         self.assertTrue(await registry.respond(task["id"], task["delivery_started_at"], "acknowledge"))
         self.assertFalse(await registry.respond(task["id"], task["delivery_started_at"], "snooze", 20))
-        self.assertFalse(await registry.finish_delivery(task["id"], "submitted"))
+        self.assertFalse(await registry.finish_delivery(task["id"], "submitted", expected_delivery=task["delivery_started_at"]))
         self.assertEqual((await registry.list_tasks())[0]["status"], "acknowledged")
 
     async def test_snooze_persists_same_id_and_rearms(self):
@@ -153,7 +153,7 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         registry = TaskRegistry(store, True)
         task = await self._claimed(registry)
         self.assertTrue(await registry.respond(task["id"], task["delivery_started_at"], "snooze", 20))
-        self.assertFalse(await registry.finish_delivery(task["id"], "submitted"))
+        self.assertFalse(await registry.finish_delivery(task["id"], "submitted", expected_delivery=task["delivery_started_at"]))
         registry = TaskRegistry(store, True)
         current, = await registry.list_tasks()
         self.assertEqual(current["id"], task["id"])
@@ -234,7 +234,7 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         for operation in ("cancel", "delete", "acknowledge", "edit"):
             with self.assertRaises(ValueError):
                 await registry.admin_change(task["id"], row["revision"], operation, "Test")
-        await registry.finish_delivery(task["id"], "submitted")
+        await registry.finish_delivery(task["id"], "submitted", expected_delivery=task["delivery_started_at"])
         row, = (await registry.admin_page())["tasks"]
         result = await registry.admin_change(task["id"], row["revision"], "acknowledge")
         self.assertEqual(result["status"], "acknowledged")

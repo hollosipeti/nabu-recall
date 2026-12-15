@@ -189,7 +189,7 @@ class EventManager:
             if task.get("delivery_report"):
                 await self.registry.finish_delivery(task_id, status, report=task["delivery_report"], expected_delivery=task.get("delivery_started_at"))
             else:
-                await self.registry.finish_delivery(task_id, status)
+                await self.registry.finish_delivery(task_id, status, expected_delivery=task.get("delivery_started_at"))
 
     def _travel_dispatch_valid(self, task, expected_config):
         """Never dispatch stale estimates after a queued delivery or config change."""

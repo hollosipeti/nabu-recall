@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import ANY, AsyncMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
 package = ModuleType("_recall_confirmation_test")
@@ -39,7 +39,7 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("2099.01.01. 10:00", confirmation.describe(self.hass, proposal))
         self.assertEqual(await confirmation.commit(self.hass, self.entry, self.registry, proposal), "task")
         self.registry.create.assert_awaited_once_with("Test reminder", proposal["trigger"],
-            recipient="person.test", deliver_enabled=True, allow_shared_voice=False, start_conversation=False, phone_and_primary=False)
+            recipient="person.test", deliver_enabled=True, allow_shared_voice=False, start_conversation=False, phone_and_primary=False, precondition=ANY)
 
     async def test_revision_changed(self):
         proposal = self.proposal()
@@ -161,7 +161,7 @@ class ConfirmationTests(unittest.IsolatedAsyncioTestCase):
                         message="Test", trigger=self.trigger)
         self.assertIn("Visszavonjam", confirmation.describe(self.hass, proposal))
         await confirmation.commit(self.hass, self.entry, self.registry, proposal)
-        self.registry.admin_change.assert_awaited_once_with("task", "rev", "cancel")
+        self.registry.admin_change.assert_awaited_once_with("task", "rev", "cancel", precondition=ANY)
         self.registry.create.assert_not_awaited()
 
     async def test_hu_relative_revision_preserves_recipient_message_channel_and_requires_commit(self):
