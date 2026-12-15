@@ -1,3 +1,10 @@
+## 4.1.1-alpha.1 — Magyar nyelvi stabilizálás, első élő tesztjelölt
+
+- A tizennégy stabilizálási kör javításai, új felhasználói funkció nélkül. Emlékeztető, natív HA/timer, memória, naptár, jóváhagyási és tanulási útvonalak; magyar időpontok, időtartamok, ismétlések és többfordulós párbeszéd ellenőrzése; tárolási és kézbesítési versenyhelyzetek javítása.
+- A jelölt alapja: 851/851 Python, 496/496 fejlesztési korpusz, JS és mindkét HAOS architektúra sikeres ([CI #1542](https://github.com/hollosipeti/nabu-recall/actions/runs/49547826141)). A korábbi rögzített helyi összehasonlítás 61/115 → 114/115, nulla mért romlás; nem élő AI-mérés és nem a mostani teljes commitpár mérése.
+- Nem stabil kiadás. A „Mégsem?” ritka határeset nyitott; szemantikai, tényleges HA és teljesítmény-elfogadás szükséges. A meglévő APP slug, adatbázis, kulcs, tárolóformátum és tesztcsatorna változatlan. Nincs új adatbázismigráció.
+- Telepítés kizárólag a meglévő teszt APP-ra, azonos verziójú integrációval, saját tesztadatokkal, mentés után. [Teszttelepítés](../docs/TEST_INSTALL_HU.md). Stabil main 4.1.0 változatlan.
+
 ## 4.1.0 — Dinamikus tájékoztatás, diagnosztika és regressziós javítások
 
 - Az alpha.5–.10 ellenőrzött fejlesztései: APP teljesítménymérés, tömör nézet és TXT export, friss naptári/szenzoros tájékoztatás idő- és állapotvezérelt emlékeztetőben, aktuális memóriaérték, célzott naptár- és emlékeztető-routing javítások.

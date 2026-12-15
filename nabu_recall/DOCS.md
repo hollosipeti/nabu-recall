@@ -1,6 +1,6 @@
-# Nabu Recall 4.1.0 — APP
+# Nabu Recall 4.1.1-alpha.1 — teszt APP
 
-A Home Assistant meglévő OpenAI Conversation asszisztensének kettős memóriával, ellenőrzött naptárkezeléssel és opcionális proaktív feladatokkal bővített rendszere. Az APP és a HA-integráció külön telepített komponensek; mindkettő aktuális verziója 4.1.0.
+A Home Assistant meglévő OpenAI Conversation asszisztensének kettős memóriával, ellenőrzött naptárkezeléssel és opcionális proaktív feladatokkal bővített rendszere. Az APP és a HA-integráció külön telepített komponensek; mindkettő tesztverziója 4.1.1-alpha.1. A stabil main 4.1.0.
 
 ## Beállítás és frissítés
 
@@ -12,13 +12,13 @@ Az APP konfigurációjában OpenAI Platform API-kulcs, modell, legalább 32 kara
 
 Frissítés előtt ellenőrzött HA- és APP-mentés, `/data/recall.sqlite3` és `/data/recall.key` együtt. A meglévő stabil APP frissíthető, nem kell új példány vagy memóriaadatbázis. A külön teszt APP nem azonos az éles APP-pal; ne másold át az adatokat. Egy Core egy integrációkódot tölt be.
 
-A stabil integráció frissítése a HA Terminalból:
+A meglévő teszt APP frissítése után a tesztintegráció telepítése a HA Terminalból (a stabil entry letiltása és mentés után):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/alpha-3.3.0-3/install_integration.sh -o /tmp/install_nabu_test.sh && sh /tmp/install_nabu_test.sh alpha-3.3.0-3 --test
 ```
 
-Sikeres telepítés után `ha core restart`. Az APP önálló frissítése nem helyettesíti az integrációt. Ellenőrizd a két verziót, az eredeti memóriát és a HA-vezérlést.
+Sikeres telepítés után `ha core restart`. Az APP önálló frissítése nem helyettesíti az integrációt. Ellenőrizd a két tesztverziót, a tesztmemóriát és a HA-vezérlést; az éles memóriát ne irányítsd át.
 
 ## Képességek és kezelés
 
@@ -34,4 +34,4 @@ Az OpenAI API külön díjazású; az általános HA Instructions megmarad. Ne t
 - [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
 - [Élő tesztállapot és történet](https://github.com/hollosipeti/nabu-recall/blob/main/HISTORY.md)
 
-4.1.0 kiadási CI 779/779 Python, JS, amd64/aarch64 build/import PASS. A H08–H10 éles ellenőrzése és páros teljesítménymérés nyitott.
+A jelölt alapjának CI-je: 851/851 Python, JS, amd64/aarch64 build/import PASS. A tényleges 4.1.1-alpha.1 kiadási CI és élő elfogadás külön igazolandó.

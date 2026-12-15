@@ -129,6 +129,12 @@ Elvárt: személynek szóló jövőbeli jelzés a Recall registry-be kerül, jó
 - [CI #1542](https://github.com/hollosipeti/nabu-recall/actions/runs/49547826141), runtime/test commit `dcde849cc05ae5d5014c4ae6e34cb681e5e4a599`: **851/851 Python PASS, 496/496 korábbi magyar korpuszbejegyzés PASS, JS és amd64/aarch64 build/import PASS**. A korábbi 114/115 páros holdout nem futott újra, változatlanul a rögzített korábbi commitpárra vonatkozik. Nincs új feladattípus, új AI-hívás, fájlformátum-változás vagy adatbázismigráció.
 - **Korlátok és döntés:** a revízió-ellenőrzés a tárolóolvasás alatti változást fogja meg, nem teszi atomikussá a HA konfiguráció és a külön executorban futó fájlírás együttes változását. A travel naptáras újraellenőrzése továbbra is az aszinkron mentés előtt történik, nem tartjuk zárolva a külső szolgáltatást. A delivery_started_at már meglévő dispatch-azonosító, nincs új séma. Bizonytalan vagy sikertelen claim utáni recovery konzervatív, nem automatikus újrapróbálkozás: lehet elmaradt jelzés, de nincs bizonytalan eredmény ismétlése. A szimulált időzítési callback/resolve nem valódi HA időzítő, a fájlból való újraolvasás nem tényleges Core restart, a szolgáltatási siker nem emberi átvétel. Waze teljes élő életciklus, valódi AI, HA, és páros sebességmérés nyitott. A főág és telepített tesztcsatorna változatlan. Következő: a fennmaradó élő elfogadási kapuk és a meglévő izolált modellteszt futtatási/költségfeltételeinek tisztázása; ne bővítsük aránytalanul a lokális nyelvtani szabályokat.
 
+### 4.1.1-alpha.1 — élő tesztjelölt csomagolása
+
+- 2026-12-15. Tulajdonosi kérés: telepíthető tesztjelölt és összevont élő ellenőrzés. Alap: `84e6376597c8cb09d2419f1c95e55757835839ae`, CI #1542. Az APP/manifest/health verzió, teszt stage, changelog, kiadási tesztek és telepítési dokumentáció konzisztens frissítése. A futási logika nem változik ebben a csomagoló commitban.
+- A régi tesztcsatorna `3f68634d2d6697b3d316fe484bd8d1881082c005` a jelölt őse; fast-forward lehetséges, force push nélkül. Publikálás csak a jelölt teljes CI-je után, main változatlan.
+- Élő teszt és teljesítménymérés nyitott; nem stabil kiadás, nem funkcióstop feloldása. A helyi összehasonlító mérés eredménye változatlanul a korábbi rögzített SHA-kra vonatkozik.
+
 ### Stabilizálási sorrend
 
 1. H11 reprodukció, teljes routing-audit és széles magyar nyelvi korpusz első, természetes mondatokból álló szelete; meglévő útvonalak és negatív példák.

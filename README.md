@@ -1,3 +1,5 @@
+> **TESZTÁG — 4.1.1-alpha.1.** A stabil main 4.1.0 marad. A tizennégy stabilizálási kör élő tesztjelöltje, nem éles kiadás. Telepítés: [tesztútmutató](docs/TEST_INSTALL_HU.md). Az alábbi stabil telepítési útmutató nem a teszt APP-ra vonatkozik.
+
 <h1>
   <img src="Pics/icon.png" width="80" align="center" alt="Ikon">
   Nabu Recall — HAOS alkalmazás és HA integráció
@@ -7,8 +9,8 @@
 
 | Komponens | Aktuális fő kiadás |
 | --- | --- |
-| Nabu Recall HAOS alkalmazás (APP) | **4.1.0** |
-| Nabu Recall HA-integráció | **4.1.0** |
+| Nabu Recall HAOS alkalmazás (APP), teszt | **4.1.1-alpha.1** |
+| Nabu Recall HA-integráció, teszt | **4.1.1-alpha.1** |
 
 **Magyar nyelvű, AI-alapú kettős memória, intelligens naptárkezelés és eseményvezérelt proaktív asszisztens a Home Assistant Assist rendszeréhez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
@@ -414,7 +416,7 @@ A korábbi kiadásokból örökölt funkciók és a részletes fejlesztési tör
 - [Aktuális fejlesztési ütemterv és nyitott célok](ROADMAP.md) · [Fejlesztési történet, tanulságok és elvetett irányok](HISTORY.md)
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (utolsó publikált tesztverzió: 4.1.0-alpha.10). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (tesztjelölt: 4.1.1-alpha.1). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
