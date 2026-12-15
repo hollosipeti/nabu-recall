@@ -302,6 +302,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.calls.clear()
+                self.active_chat()
                 await self.ask(phrase)
                 self.assertEqual(self.managed, [])
                 self.assertEqual([call["text"] for call in self.calls], [phrase])
