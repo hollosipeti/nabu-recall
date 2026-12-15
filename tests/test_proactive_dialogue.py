@@ -418,3 +418,38 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(self.cache.take(self.key))
         self.assertIsNotNone(self.cache.take(other))
         self.agenda.assert_not_awaited()
+
+    async def test_hu_incompatible_reply_then_valid_time_preserves_original_request(self):
+        self.use_production_domain_predicates()
+        for interruption in ("Indíts egy ötperces időzítőt!", "Töröld a régi emléket!",
+                             "Kapcsold fel a garázs lámpáját!", "Mi van a naptárban holnap?"):
+            with self.subTest(interruption=interruption):
+                self.agent._process_reminder.reset_mock()
+                self.chat._nabu_reminder_pending=("entry",self.key)
+                self.cache.put(self.key,"create","Mikor emlékeztesselek?","Emlékeztesd Petit a találkozóra!",
+                               recipient="person.one",missing="time")
+                self.assertEqual(await self.turn(interruption),"direct")
+                self.agent._process_reminder.assert_not_awaited()
+                self.assertEqual(await self.turn("Holnap reggel nyolckor."),"isolated")
+                self.agent._process_reminder.assert_awaited_once()
+                kwargs=self.agent._process_reminder.call_args.kwargs
+                self.assertEqual(kwargs["draft"]["original"],"Emlékeztesd Petit a találkozóra!")
+                self.assertEqual(kwargs["resolved_recipient"],"person.one")
+                self.assertEqual(kwargs["draft"]["missing"],"time")
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.agenda.assert_not_awaited()
+
+    async def test_hu_cancel_pending_schedule_then_native_timer_reaches_normal_route(self):
+        self.use_production_domain_predicates()
+        self.cache.put(self.key,"create","Mikor emlékeztesselek?","Emlékeztesd Petit a találkozóra!",
+                       recipient="person.one",missing="time")
+        self.assertEqual(await self.turn("Indíts egy ötperces időzítőt!"),"direct")
+        self.assertEqual(await self.turn("Mégsem."),"direct")
+        self.assertIsNone(self.cache.take(self.key))
+        self.assertIsNone(self.chat._nabu_reminder_pending)
+        self.env["direct_agenda"]=AsyncMock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            await self.turn("Indíts egy ötperces időzítőt!")
+        self.env["direct_agenda"].assert_awaited_once()
+        self.agent._process_reminder.assert_not_awaited()
+        self.agent._confirm_reminder.assert_not_awaited()
