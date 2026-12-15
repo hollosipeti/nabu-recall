@@ -1,0 +1,105 @@
+{
+  "description": "Pending time or trigger clarification cross-domain controls; existing exclusive reminder policy, retain draft on incompatible reply. No native writes or live model.",
+  "cases": [
+    {
+      "id": "HU-PX-001",
+      "text": "Indíts egy ötperces időzítőt!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-002",
+      "text": "Töröld a konyhai időzítőt!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-003",
+      "text": "Mennyi idő van még az időzítőn?",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-004",
+      "text": "Kapcsold fel a nappali lámpáját!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-005",
+      "text": "Kérlek, oltsd le a garázs lámpáját!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-006",
+      "text": "Állítsd le a nappaliban a zenét!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-007",
+      "text": "Jegyezd meg, hogy a próbakulcs a kamrában van!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-008",
+      "text": "Töröld a próbakulcsról szóló emléket!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-009",
+      "text": "Módosítsd a kávézásomról szóló emléket!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-010",
+      "text": "Mi van holnap a naptárban?",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-011",
+      "text": "Nevezd át a holnapi eseményt Próbára!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-012",
+      "text": "Töröld a holnapi naptári eseményt!",
+      "kind": "interrupt"
+    },
+    {
+      "id": "HU-PX-013",
+      "text": "Holnap reggel nyolckor.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-014",
+      "text": "Öt perc múlva.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-015",
+      "text": "Ma este fél kilenckor.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-016",
+      "text": "Amikor felkapcsolom a garázs lámpáját.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-017",
+      "text": "Ha kinyílik a bejárati ajtó.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-018",
+      "text": "A holnapi naptári találkozó előtt tíz perccel.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-019",
+      "text": "Miután lejárt a konyhai időzítő.",
+      "kind": "answer"
+    },
+    {
+      "id": "HU-PX-020",
+      "text": "A lámpa felkapcsolásakor.",
+      "kind": "answer"
+    }
+  ]
+}

@@ -343,3 +343,76 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("nem vontam vissza",self.agent._reminder_reply.call_args.args[1])
         self.agent._confirm_reminder.assert_not_awaited()
         self.assertIsNone(self.cache.take(self.key))
+
+    def use_production_domain_predicates(self):
+        # The same calendar and memory classifiers as the full wrapper.
+        from test_calendar_routing import get_agent_calendar_action
+        import re
+        tree = ast.parse((ROOT / "conversation.py").read_text())
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "memory_command_kind")
+        ns = {"re": re}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),"<actual memory gate>","exec"),ns)
+        self.env.update(calendar_action=get_agent_calendar_action(),
+                        memory_command_kind=ns["memory_command_kind"],
+                        timer_control_request=routing.timer_control_request,
+                        calendar_read_question=load("calendar_guard").calendar_read_question)
+
+    async def test_hu_pending_schedule_cross_domain_corpus(self):
+        import json
+        self.use_production_domain_predicates()
+        cases=json.loads((ROOT.parents[1]/"qa/hungarian_pending_cross_domain.json").read_text(encoding="utf-8"))["cases"]
+        trigger={"type":"time","at":"2099-01-01T10:00:00+00:00"}
+        for case in cases:
+            for missing,question in (("time","Mikor emlékeztesselek?"),
+                                     ("trigger","Mikor vagy milyen esemény bekövetkezésekor szóljak?")):
+                with self.subTest(id=case["id"], text=case["text"], missing=missing):
+                    self.agent._process_reminder.reset_mock()
+                    self.agent._confirm_reminder.reset_mock()
+                    self.chat._nabu_reminder_pending=("entry",self.key)
+                    self.cache.put(self.key,"create",question,"Emlékeztesd Petit a találkozóra!",
+                                   recipient="person.one",trigger=trigger,missing=missing)
+                    result=await self.turn(case["text"])
+                    if case["kind"]=="interrupt":
+                        self.assertEqual(result,"direct")
+                        self.agent._process_reminder.assert_not_awaited()
+                        self.assertIn(question,self.agent._reminder_reply.call_args.args[1])
+                        self.assertIn("mégsem",self.agent._reminder_reply.call_args.args[1].casefold())
+                        # No unrelated input appended to the original request.
+                        draft=self.cache.take(self.key)
+                        self.assertEqual(draft["original"],"Emlékeztesd Petit a találkozóra!")
+                        self.assertEqual(draft["recipient"],"person.one")
+                        self.assertEqual(draft["trigger"],trigger)
+                        self.assertEqual(draft["missing"],missing)
+                        self.assertEqual(self.chat._nabu_reminder_pending,("entry",self.key))
+                    else:
+                        self.assertEqual(result,"isolated")
+                        self.agent._process_reminder.assert_awaited_once()
+                        self.assertEqual(self.agent._process_reminder.call_args.kwargs["resolved_recipient"],"person.one")
+                    self.agent._confirm_reminder.assert_not_awaited()
+        self.agenda.assert_not_awaited()
+
+    async def test_hu_imperative_message_is_not_confused_with_independent_command(self):
+        self.use_production_domain_predicates()
+        for text in ("Kapcsold le a lámpát!", "Indíts egy időzítőt!", "Töröld a régi emléket!",
+                     "Jegyezd meg a kódot!", "Írd be a találkozót a naptárba!"):
+            with self.subTest(text=text):
+                self.agent._process_reminder.reset_mock()
+                self.chat._nabu_reminder_pending=("entry",self.key)
+                self.cache.put(self.key,"create","Mire emlékeztesselek?","Emlékeztesd Petit holnap!",
+                               recipient="person.one",missing="message")
+                self.assertEqual(await self.turn(text),"isolated")
+                self.agent._process_reminder.assert_awaited_once()
+                self.assertEqual(self.agent._process_reminder.call_args.kwargs["draft"]["missing"],"message")
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.agenda.assert_not_awaited()
+
+    async def test_hu_wrong_session_marker_cannot_consume_other_sessions_own_draft(self):
+        other=("chat","other",None,None)
+        self.cache.put(other,"create","Mikor emlékeztesselek?","Emlékeztess a levélre.",missing="time")
+        self.assertEqual(await self.turn("Holnap reggel.",user="other"),"direct")
+        self.agent._process_reminder.assert_not_awaited()
+        self.agent._confirm_reminder.assert_not_awaited()
+        self.assertIsNotNone(self.cache.take(self.key))
+        self.assertIsNotNone(self.cache.take(other))
+        self.agenda.assert_not_awaited()
