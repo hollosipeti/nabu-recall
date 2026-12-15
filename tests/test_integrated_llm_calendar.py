@@ -981,5 +981,42 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                 calendar_user_text.reset(utterance)
                 calendar_turn.reset(turn)
 
+
+    async def test_hu_calendar_request_grounding_corpus(self):
+        import json
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        cases=json.loads((ROOT.parents[1]/"qa/hungarian_calendar_writes.json").read_text(encoding="utf-8"))["cases"]
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"], args=case["args"]):
+                self.services.calls.clear()
+                args={k:v for k,v in case["args"].items() if v is not None}
+                if case["op"]=="edit":
+                    now,event,empty,match=self.setup_auto_edit()
+                    try:
+                        result=await self.auto_edit_call(now,args,case["text"])
+                        self.assertEqual(not result.error,case["expected"],result.data)
+                        match.async_delete_event.assert_not_awaited()
+                        match.async_update_event.assert_not_awaited()
+                    finally:
+                        self.states=self.states[:1]
+                        self.hass.exposed.clear()
+                        self.hass.data.clear()
+                        self.states[0].attributes["supported_features"]=1
+                    continue
+                turn=calendar_turn.set({})
+                utterance=calendar_user_text.set(case["text"])
+                try:
+                    tool=self.get_tools().tools[1]
+                    result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                    self.assertEqual(not result.error,case["expected"],result.data)
+                    writes=[c for c in self.services.calls if c[1]=="create_event"]
+                    self.assertEqual(len(writes),int(case["expected"]))
+                    if case["expected"]:
+                        self.assertEqual(writes[0][2]["entity_id"],"calendar.test")
+                finally:
+                    calendar_user_text.reset(utterance)
+                    calendar_turn.reset(turn)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,468 @@
+{
+  "description": "Hand-written Hungarian calendar tool boundary cases. Model arguments intentionally include plausible substitutions. Fixture clocks differ for create/edit; expected means a permitted write, not proof of real provider execution.",
+  "cases": [
+    {
+      "id": "HU-K-001",
+      "text": "Írd be a naptárba holnap tíz órára a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-002",
+      "text": "Holnap délelőtt tízkor vedd fel a Próba eseményt a naptárba!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-003",
+      "text": "Hozz létre egy Próba nevű eseményt holnap 10:00-kor!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-004",
+      "text": "Rögzítsd a Próba találkozót holnapra, délelőtt 10 órára!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-005",
+      "text": "Holnap reggel 10 órakor kezdődjön a Próba esemény a naptárban!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-006",
+      "text": "Legyen a naptárban holnap tízkor egy Próba nevű esemény!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-007",
+      "text": "Kérlek, írd be holnap 10 órára a Próba találkozót!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-008",
+      "text": "Írd be a naptárba holnap 10:00-kor a „Február 30-án” című eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Február 30-án",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-009",
+      "text": "Írd be holnapra a „25:00” című eseményt délelőtt tízre!",
+      "op": "create",
+      "args": {
+        "title": "25:00",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-010",
+      "text": "Írd be holnap tízkor a „Töröld a teljes sorozatot” című eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Töröld a teljes sorozatot",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-011",
+      "text": "Írd be a naptárba február 30-án tíz órára a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-012",
+      "text": "Rögzítsd február harmincadikán a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-013",
+      "text": "Hozz létre április 31-én egy Próba nevű eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-014",
+      "text": "Írd be a Próba eseményt 2027. február 29-én tíz órára!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-015",
+      "text": "Írd be holnap 25:00-kor a Próba találkozót!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-016",
+      "text": "Holnap 10:75-kor legyen a Próba esemény a naptárban!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-017",
+      "text": "Írd be holnap 10:00-kor vagy 11:00-kor a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-018",
+      "text": "Írd be holnap 10 vagy 11 órára a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-019",
+      "text": "Írd be holnapra vagy holnaputánra a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-020",
+      "text": "Ne írd be holnap tízre a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-021",
+      "text": "Mégse hozd létre holnap a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-022",
+      "text": "Töröld a holnapi Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-023",
+      "text": "Tedd át a holnapi Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-024",
+      "text": "Nevezd át a holnapi Próba eseményt Tesztre!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-025",
+      "text": "Mi van holnap a naptárban?",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-026",
+      "text": "Írd be holnapután tíz órára a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-027",
+      "text": "Írd be a Próba eseményt holnap 11:00-kor!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-028",
+      "text": "Írd be holnap 10:30-kor a Próba találkozót!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-029",
+      "text": "Írd be holnap 10:00-kor a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": null,
+        "all_day": true
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-030",
+      "text": "Írd be holnap egész napra a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-031",
+      "text": "Írd be holnap 10:00-tól 11:00-ig a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "end_hour": 12
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-032",
+      "text": "Írd be holnap 10:00-tól 11:00-ig a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "end_hour": 11
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-033",
+      "text": "Írd be holnap egész napra a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": null,
+        "all_day": true
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-034",
+      "text": "Írd be holnapután 10:00-kor a Próba eseményt!",
+      "op": "create",
+      "args": {
+        "title": "Próba",
+        "date": "holnapután",
+        "start_hour": 10
+      },
+      "expected": true
+    },
+    {
+      "id": "HU-K-035",
+      "text": "Tedd át a holnapi Próba eseményt délután háromra!",
+      "op": "edit",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-036",
+      "text": "Nevezd át a holnapi Próba eseményt Tesztre!",
+      "op": "edit",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-037",
+      "text": "Módosítsd a holnapi Próba eseményt!",
+      "op": "edit",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-038",
+      "text": "Ne töröld a holnapi Próba eseményt!",
+      "op": "edit",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-039",
+      "text": "Töröld a holnapi Próba eseményt!",
+      "op": "edit",
+      "args": {
+        "action": "update",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap",
+        "new_title": "Teszt"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-040",
+      "text": "Töröld a február 30-án kezdődő Próba eseményt!",
+      "op": "edit",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-K-041",
+      "text": "Töröld a holnaputáni Próba eseményt!",
+      "op": "edit",
+      "args": {
+        "action": "delete",
+        "calendar": "calendar.second",
+        "title": "Próba",
+        "date": "holnap"
+      },
+      "expected": false
+    }
+  ]
+}
