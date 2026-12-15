@@ -11,7 +11,8 @@ from .calendar_logic import event_bounds, event_overlaps, present_event, query_w
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
 from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text,
-    find_event_candidates, select_event_candidate, event_identity, block_calendar_write)
+    find_event_candidates, select_event_candidate, event_identity, block_calendar_write,
+    validate_calendar_dates)
 from .google_calendar import create_google_event
 
 def available_calendars(hass, llm_context, default_id):
@@ -102,6 +103,7 @@ class CalendarEngine:
         date_value = values["date"].casefold().strip()
         date_value = {"mai":"ma", "holnapi":"holnap", "holnaputáni":"holnapután"}.get(date_value, date_value)
         values["date"] = resolve_day(date_value, now).isoformat()
+        validate_calendar_dates(values["action"], now, iso_day(values["date"]))
         if "calendar" in values:
             target = select_calendar(calendars, values["calendar"])
             async with calendar_write_lock(hass, target):
@@ -288,6 +290,7 @@ class CalendarEngine:
             )
             payload.update(start_date_time=start.isoformat(), end_date_time=end.isoformat())
             actual = {"all_day": False, "start": start.isoformat(), "end": end.isoformat()}
+        validate_calendar_dates("create", now, start, end)
         if location is not None:
             actual["location"] = location
         rule = values.get("rrule")

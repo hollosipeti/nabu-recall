@@ -41,6 +41,111 @@ def require_series_delete_confirmation(hass, calendar_id, item):
     raise ValueError(f'A teljes {item["summary"]} sorozat törléséhez két percen belül mondd: Megerősítem, töröld a teljes {item["summary"]} sorozatot a naptárból!')
 
 
+# Validate only explicit calendar language here. The AI still interprets
+# the request; these are independent pre-write contradiction guards.
+_WRITE_HEAD = re.compile(
+    r"^(?:(?:kérlek|légy szíves|légyszi|megerősítem),?\s+)*"
+    r"(?:(?P<delete>töröld|törölj|távolítsd el)|"
+    r"(?P<update>tedd át|helyezd át|nevezd át|módosítsd|javítsd|írd át|változtasd meg)|"
+    r"(?P<create>írd be|hozz létre|vedd fel|vegyél fel|rögzítsd|mentsd el))\b", re.I
+)
+_NEGATED_WRITE = re.compile(
+    r"^(?:(?:kérlek|légy szíves|légyszi),?\s+)*(?:ne|mégse|mégsem)\s+"
+    r"(?:írd be|írd át|hozd létre|hozz létre|vedd fel|rögzítsd|mentsd el|"
+    r"töröld|törölj|távolítsd el|tedd át|helyezd át|nevezd át|módosítsd|javítsd)\b", re.I
+)
+_RELATIVE_DAY = re.compile(
+    r"\b(?P<day>holnapután|holnap|ma)(?:i|ra|re)?\b", re.I
+)
+_CLOCK_VALUE = re.compile(
+    r"(?<![\w:])(?:(?P<period>délután|este|délelőtt|reggel|hajnalban)\s+)?"
+    r"(?P<hour>\d{1,2}):(?P<minute>\d{2})(?:-?(?:kor|ra|re|tól|től|ig))?(?![\w:-])", re.I
+)
+_NUMERIC_ALTERNATIVE = re.compile(
+    r"(?<!\w)\d{1,2}(?::\d{2})?(?:-?(?:kor|ra|re)|\s+órakor|\s+órára)?"
+    r"\s+vagy\s+\d{1,2}(?::\d{2})?(?:-?(?:kor|ra|re)|\s+órakor|\s+órára)\b", re.I
+)
+_DAY_ALTERNATIVE = re.compile(
+    r"\b(?:ma|holnap|holnapután)(?:i|ra|re)?\s+vagy\s+"
+    r"(?:ma|holnap|holnapután)(?:i|ra|re)?\b", re.I
+)
+_ALL_DAY = re.compile(r"\b(?:egész\s+nap(?:ra|os|osan)?|egésznapos)\b", re.I)
+
+
+def _calendar_words():
+    text = calendar_user_text.get()
+    if not isinstance(text, str) or not text.strip():
+        return ""
+    return " ".join(re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text.casefold()).split())
+
+
+def validate_calendar_request(operation):
+    """Reject clear contradictions before any provider write or lookup."""
+    text = _calendar_words()
+    if not text:
+        return
+    from .calendar_guard import calendar_read_question
+    from .proactive_relative_time import impossible_schedule
+    if _NEGATED_WRITE.match(text) or calendar_read_question(text):
+        raise ValueError("A kérés nem engedélyez naptárírást.")
+    command = _WRITE_HEAD.match(text)
+    if command and command.lastgroup != operation:
+        raise ValueError("A naptárművelet eltér a kérésben megadott művelettől.")
+    # Range suffixes belong to time values, not event titles. Quotes above
+    # have already been masked; reuse the reminder impossibility guard.
+    schedule = re.sub(r"(\d{1,2}:\d{2})-?(?:tól|től|ig|ra|re)\b", r"\1", text)
+    reason = impossible_schedule(schedule, clarification=True)
+    if reason:
+        raise ValueError(reason + " Pontosítsd a naptári időpontot.")
+    if _NUMERIC_ALTERNATIVE.search(text) or _DAY_ALTERNATIVE.search(text):
+        raise ValueError("Több lehetséges időpontot adtál meg. Melyiket használjam?")
+
+
+def validate_calendar_dates(operation, now, start, end=None):
+    """Check explicit relative day and colon-clock evidence, without guessing."""
+    text = _calendar_words()
+    if not text:
+        return
+    days = {_RELATIVE_DAY_OFFSET[m["day"].casefold()] for m in _RELATIVE_DAY.finditer(text)}
+    if len(days) == 1 and operation in ("create", "delete"):
+        actual_day = start.astimezone(now.tzinfo).date() if isinstance(start, datetime) else start
+        if actual_day != now.date() + timedelta(days=next(iter(days))):
+            raise ValueError("A naptári dátum eltér a kérésben megadott naptól.")
+    if operation != "create":
+        return
+    clocks = []
+    for match in _CLOCK_VALUE.finditer(text):
+        hour, minute = int(match["hour"]), int(match["minute"])
+        if hour < 12 and match["period"] in ("délután", "este"):
+            hour += 12
+        clocks.append((hour, minute))
+    if _ALL_DAY.search(text) and isinstance(start, datetime):
+        raise ValueError("Egész napos eseményt kértél, nem időzítettet.")
+    if clocks and not isinstance(start, datetime):
+        raise ValueError("Időpontot adtál meg, nem egész napos eseményt.")
+    if not clocks or not isinstance(start, datetime):
+        return
+    # Only clear single start or explicit start/end pair is compared.
+    # An unlabelled second time may have another meaning.
+    if len(clocks) == 1 or (len(clocks) == 2 and re.search(r"\d{1,2}:\d{2}-?(?:tól|től)\b", text)
+                           and re.search(r"\d{1,2}:\d{2}-?ig\b", text)):
+        local = start.astimezone(now.tzinfo)
+        if clocks[0] != (local.hour, local.minute):
+            raise ValueError("A kezdési időpont eltér a kérésben megadott időtől.")
+        if len(clocks) == 2 and isinstance(end, datetime):
+            local_end = end.astimezone(now.tzinfo)
+            requested_end = clocks[1]
+            if requested_end == (24, 0):
+                valid = local_end.date() == local.date() + timedelta(days=1) and (local_end.hour, local_end.minute) == (0, 0)
+            else:
+                valid = requested_end == (local_end.hour, local_end.minute)
+            if not valid:
+                raise ValueError("A befejezési időpont eltér a kérésben megadott időtől.")
+
+
+_RELATIVE_DAY_OFFSET = {"ma": 0, "holnap": 1, "holnapután": 2}
+
+
 def ensure_calendar_write_allowed(operation=None):
     """Keep one logical operation per turn; allow only pre-write corrections."""
     # Independent guard: never turn a reminder into a calendar event,
@@ -50,6 +155,8 @@ def ensure_calendar_write_allowed(operation=None):
         if reminder_operation(calendar_user_text.get()) == "create":
             raise ValueError("Ez emlékeztető kérés, nem naptáresemény létrehozása.")
     turn = calendar_turn.get()
+    if operation is not None:
+        validate_calendar_request(operation)
     if turn is None:
         return
     if turn.get('write_blocked') or turn.get('write_attempted'):
