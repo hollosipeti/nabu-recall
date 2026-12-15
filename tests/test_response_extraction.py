@@ -79,7 +79,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "TAJ száma 123456789.\n"
             "Fact: Apa személyi igazolvány száma: 111222AB.\n"
         )
-        self.fail = False
+        self.bridge_failure = False
         parent = self
 
         class IntentResponse:
@@ -116,7 +116,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 parent.recalled.append(text)
                 parent.history_candidates = active_history or []
                 self.obsolete_history_ids = parent.mask_ids
-                if parent.fail:
+                if parent.bridge_failure:
                     raise ConnectionError("simulated outage")
                 return parent.context
             async def manage(self, utterance, conversation_id):
@@ -254,7 +254,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls, [])
 
     async def test_bridge_error_preserves_original_agent(self):
-        self.fail = True
+        self.bridge_failure = True
         result = await self.ask("Mi apa TAJ száma?")
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(extract_spoken_answer(result),
