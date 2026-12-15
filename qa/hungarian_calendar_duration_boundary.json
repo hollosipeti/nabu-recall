@@ -1,0 +1,212 @@
+{
+  "description": "Independent compound durations and recurring-weekday boundary cases, after first repair",
+  "cases": [
+    {
+      "id": "HU-RDB-001",
+      "text": "Írd be november 26-án tízkor az egy óra harminc perces Próba eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 90
+      },
+      "expected": true,
+      "expected_minutes": 90
+    },
+    {
+      "id": "HU-RDB-002",
+      "text": "Írd be november 26-án tízkor az egy óra harminc perces Próba eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 30
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-003",
+      "text": "Írd be november 26-án tízkor a Próba eseményt, az időtartama legyen egy óra harminc perc!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 90
+      },
+      "expected": true,
+      "expected_minutes": 90
+    },
+    {
+      "id": "HU-RDB-004",
+      "text": "Írd be november 26-án tízkor a Próba eseményt, az időtartama legyen egy óra harminc perc!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-005",
+      "text": "Írd be november 26-án tízkor a másfél órás Próba eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 90
+      },
+      "expected": true,
+      "expected_minutes": 90
+    },
+    {
+      "id": "HU-RDB-006",
+      "text": "Írd be november 26-án tízkor a mínusz félórás Próba eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 30
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-007",
+      "text": "Rögzítsd november 26-án tízkor a 1,5 órás Próba eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 90
+      },
+      "expected": true,
+      "expected_minutes": 90
+    },
+    {
+      "id": "HU-RDB-008",
+      "text": "Rögzítsd november 26-án tízkor a 1,5 órás Próba eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 30
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-009",
+      "text": "Írd be november 26-án tízkor a „Minden csütörtökön” című eseményt!",
+      "kind": "create",
+      "args": {
+        "title": "Minden csütörtökön",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 30
+      },
+      "expected": true,
+      "expected_minutes": 30
+    },
+    {
+      "id": "HU-RDB-010",
+      "text": "November 26-tól kéthetente csütörtökön és pénteken tízkor legyen a Próba esemény!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,FR"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-RDB-011",
+      "text": "November 26-tól kéthetente csütörtökön és pénteken tízkor legyen a Próba esemény!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-012",
+      "text": "November 26-tól kéthetente csütörtökön tízkor legyen a Próba esemény!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,FR"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-013",
+      "text": "November 26-tól minden második héten csütörtökön tízkor legyen a Próba esemény!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-RDB-014",
+      "text": "November 26-tól minden második héten csütörtökön tízkor legyen a Próba esemény!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;BYDAY=TH"
+      },
+      "expected": false
+    },
+    {
+      "id": "HU-RDB-015",
+      "text": "November 26-tól kéthetenként csütörtökön tízkor legyen a Próba esemény!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"
+      },
+      "expected": true,
+      "expected_minutes": 60
+    },
+    {
+      "id": "HU-RDB-016",
+      "text": "Írd be november 26-tól hetente csütörtökön tízkor a Próba eseményt, hat vagy hét alkalommal!",
+      "kind": "recurrence",
+      "args": {
+        "title": "Próba",
+        "date": "2026-11-26",
+        "start_hour": 10,
+        "duration_minutes": 60,
+        "rrule": "FREQ=WEEKLY;BYDAY=TH;COUNT=7"
+      },
+      "expected": false
+    }
+  ]
+}

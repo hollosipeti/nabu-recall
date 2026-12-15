@@ -11,7 +11,8 @@
         "start_hour": 10,
         "duration_minutes": 120
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 120
     },
     {
       "id": "HU-RD-002",
@@ -35,7 +36,8 @@
         "start_hour": 10,
         "duration_minutes": 90
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 90
     },
     {
       "id": "HU-RD-004",
@@ -59,7 +61,8 @@
         "start_hour": 10,
         "duration_minutes": 30
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 30
     },
     {
       "id": "HU-RD-006",
@@ -83,7 +86,8 @@
         "start_hour": 10,
         "duration_minutes": 15
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 15
     },
     {
       "id": "HU-RD-008",
@@ -107,7 +111,8 @@
         "start_hour": 10,
         "duration_minutes": 45
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 45
     },
     {
       "id": "HU-RD-010",
@@ -131,7 +136,8 @@
         "end_hour": 11,
         "end_minute": 30
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 90
     },
     {
       "id": "HU-RD-012",
@@ -155,7 +161,8 @@
         "start_hour": 10,
         "duration_minutes": 30
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 30
     },
     {
       "id": "HU-RD-014",
@@ -203,7 +210,8 @@
         "duration_minutes": 60,
         "rrule": "FREQ=WEEKLY;BYDAY=TH;COUNT=6"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-018",
@@ -268,7 +276,8 @@
         "duration_minutes": 60,
         "rrule": "FREQ=WEEKLY"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-023",
@@ -281,7 +290,8 @@
         "duration_minutes": 60,
         "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-024",
@@ -320,7 +330,8 @@
         "duration_minutes": 60,
         "rrule": "FREQ=DAILY"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-027",
@@ -346,7 +357,8 @@
         "duration_minutes": 60,
         "rrule": "FREQ=MONTHLY"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-029",
@@ -372,7 +384,8 @@
         "duration_minutes": 60,
         "rrule": "FREQ=WEEKLY;BYDAY=TH,FR"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-031",
@@ -411,7 +424,8 @@
         "date": "holnap",
         "new_end": "12:00"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 120
     },
     {
       "id": "HU-RD-034",
@@ -437,7 +451,8 @@
         "date": "holnap",
         "new_end": "10:30"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 30
     },
     {
       "id": "HU-RD-036",
@@ -464,7 +479,8 @@
         "new_start": "15:00",
         "new_end": "16:30"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 90
     },
     {
       "id": "HU-RD-038",
@@ -492,7 +508,8 @@
         "new_start": "15:00",
         "new_end": "17:00"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 120
     },
     {
       "id": "HU-RD-040",
@@ -520,7 +537,8 @@
         "new_start": "15:00",
         "new_end": "18:00"
       },
-      "expected": true
+      "expected": true,
+      "expected_minutes": 60
     },
     {
       "id": "HU-RD-042",

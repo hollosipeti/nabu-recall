@@ -1100,7 +1100,9 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         import json
         from unittest.mock import AsyncMock, Mock
         from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
-        cases=json.loads((ROOT.parents[1]/"qa/hungarian_calendar_duration_recurrence.json").read_text(encoding="utf-8"))["cases"]
+        cases=[]
+        for filename in ("hungarian_calendar_duration_recurrence.json","hungarian_calendar_duration_boundary.json"):
+            cases.extend(json.loads((ROOT.parents[1]/"qa"/filename).read_text(encoding="utf-8"))["cases"])
         for case in cases:
             with self.subTest(id=case["id"], text=case["text"], args=case["args"]):
                 self.services.calls.clear()
@@ -1111,8 +1113,9 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(not result.error,case["expected"],result.data)
                         self.assertEqual(match.async_update_event.await_count,int(case["expected"]))
                         empty.async_update_event.assert_not_awaited()
-                        if case["expected"] and case["text"]=="Tedd át a holnapi Próba eseményt délután három órára!":
-                            self.assertEqual(result.data["end"],"2026-12-03T16:00:00+01:00")
+                        if case["expected"]:
+                            actual=match.async_update_event.await_args.args[1]
+                            self.assertEqual((actual["dtend"]-actual["dtstart"]).total_seconds()/60,case["expected_minutes"])
                     finally:
                         self.states=self.states[:1]
                         self.hass.exposed.clear()
@@ -1130,12 +1133,22 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                             result=await tool.async_call(self.hass,SimpleNamespace(tool_args=case["args"]),self.ctx)
                         self.assertEqual(not result.error,case["expected"],result.data)
                         self.assertEqual(entity.async_create_event.await_count,int(case["expected"]))
+                        if case["expected"]:
+                            actual=entity.async_create_event.await_args.kwargs
+                            self.assertEqual(actual["rrule"],case["args"]["rrule"])
+                            self.assertEqual((actual["dtend"]-actual["dtstart"]).total_seconds()/60,case["expected_minutes"])
                         self.assertFalse(self.services.calls)
                     else:
                         tool=self.get_tools().tools[1]
                         result=await tool.async_call(self.hass,SimpleNamespace(tool_args=case["args"]),self.ctx)
                         self.assertEqual(not result.error,case["expected"],result.data)
-                        self.assertEqual(len([c for c in self.services.calls if c[1]=="create_event"]),int(case["expected"]))
+                        writes=[c for c in self.services.calls if c[1]=="create_event"]
+                        self.assertEqual(len(writes),int(case["expected"]))
+                        if case["expected"]:
+                            actual=writes[0][2]
+                            start=datetime.fromisoformat(actual["start_date_time"])
+                            end=datetime.fromisoformat(actual["end_date_time"])
+                            self.assertEqual((end-start).total_seconds()/60,case["expected_minutes"])
                 finally:
                     self.hass.data.clear()
                     calendar_user_text.reset(utterance)

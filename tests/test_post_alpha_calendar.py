@@ -943,3 +943,41 @@ class Alpha32GoogleCreateTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class HungarianRecurrenceChangeTests(unittest.TestCase):
+    def test_explicit_new_rule_checked_at_actual_series_and_split_anchor(self):
+        start=datetime(2026,12,10,15,tzinfo=TZ)
+        pivot=start+timedelta(days=14)
+        parent={"start":{"dateTime":start.isoformat(),"timeZone":"Europe/Budapest"},
+                "recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=8"]}
+        for following in (False,True):
+            for rule,expected in (("FREQ=WEEKLY;BYDAY=TH;COUNT=6",True),
+                                  ("FREQ=WEEKLY;BYDAY=TH;COUNT=5",False),
+                                  ("FREQ=DAILY;COUNT=6",False)):
+                with self.subTest(following=following,rule=rule):
+                    phrase=("Ettől az alkalomtól" if following else "A teljes sorozatban")+" minden csütörtökön legyen a találkozó, összesen hat alkalommal!"
+                    token=mutation.calendar_user_text.set(phrase)
+                    try:
+                        values={"action":"update","new_rrule":rule}
+                        def prepare():
+                            return google.split_rules(parent,pivot,2,values,pivot)[1] if following else google.series_rule(parent,values,start)
+                        if expected:
+                            self.assertEqual(prepare(),["RRULE:"+rule])
+                        else:
+                            with self.assertRaises(ValueError):
+                                prepare()
+                    finally:
+                        mutation.calendar_user_text.reset(token)
+
+    def test_derived_split_rule_preserves_real_count_despite_title(self):
+        start=datetime(2026,12,10,15,tzinfo=TZ)
+        pivot=start+timedelta(days=14)
+        parent={"start":{"dateTime":start.isoformat(),"timeZone":"Europe/Budapest"},
+                "recurrence":["RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=8"]}
+        token=mutation.calendar_user_text.set("Ettől az alkalomtól nevezd át a sorozatot „Naponta öt alkalommal” címre!")
+        try:
+            before,after=google.split_rules(parent,pivot,2,{"action":"update","new_title":"Naponta öt alkalommal"},pivot)
+            self.assertIn("COUNT=2",before[0])
+            self.assertIn("COUNT=6",after[0])
+        finally:
+            mutation.calendar_user_text.reset(token)
