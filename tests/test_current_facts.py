@@ -78,5 +78,32 @@ class CurrentPreferenceTests(unittest.TestCase):
 
 
 
+    def test_hu_inflected_stored_subject_and_exact_attribute(self):
+        for fact in (
+            "Teszt Orionnak a kedvenc gyümölcse a barack.",
+            "Teszt Orion kedvenc gyümölcse: barack.",
+            "Teszt Orion kedvenc gyümölcse a barack.",
+        ):
+            with self.subTest(fact=fact):
+                row={"id":7,"fact":fact}
+                self.assertEqual(authoritative_preferences(QUERY,[row]),[row])
+        anya={"id":8,"fact":"Anyának a kedvenc itala a tea."}
+        self.assertEqual(authoritative_preferences("Mi Anya kedvenc itala?",[anya]),[anya])
+
+    def test_hu_complex_and_negative_stored_preferences_are_not_authoritative(self):
+        for fact in (
+            "Teszt Orion kedvenc gyümölcse nem az alma.",
+            "Teszt Orion kedvenc gyümölcse a barack. Teszt Nova kedvence a körte.",
+            "Teszt Nova kedvenc gyümölcse az alma; Teszt Orion kedvenc gyümölcse a barack.",
+            "A kedvenc gyümölcse Teszt Orionnak a barack.",
+            "Teszt Orion szerint a kedvenc gyümölcse a barack.",
+        ):
+            with self.subTest(fact=fact):
+                self.assertIsNone(authoritative_preferences(QUERY,[{"id":7,"fact":fact}]))
+        self.assertEqual(authoritative_preferences(QUERY,[
+            {"id":8,"fact":"Teszt Nova kedvenc gyümölcse a Teszt Orion által termesztett körte."}]),[])
+
+
+
 if __name__ == "__main__":
     unittest.main()

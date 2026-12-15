@@ -388,5 +388,21 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server.ai.recall.await_args.args[2][0]["id"],mid)
 
 
+    async def test_hu_ambiguous_current_preference_keeps_semantic_selection(self):
+        from unittest.mock import AsyncMock
+        server.store.apply([
+            {"action":"add","fact":"Teszt Orion kedvenc gyümölcse az alma."},
+            {"action":"add","fact":"Teszt Orion kedvenc gyümölcse a barack."},
+        ])
+        server.ai.search_terms=AsyncMock(return_value=["Teszt Orion","gyümölcse"])
+        server.ai.recall=AsyncMock(return_value={"memory_ids":[],"turn_ids":[]})
+        response=await self.client.post("/bridge/recall",json={"query":"Mi Teszt Orion kedvenc gyümölcse?"},headers={"X-Recall-Token":"test-bridge-token"})
+        self.assertEqual(response.status,200)
+        self.assertNotIn("CURRENT CONFIRMED DURABLE FACTS ONLY",(await response.json())["context"])
+        server.ai.recall.assert_awaited_once()
+        self.assertEqual(len(server.ai.recall.await_args.args[2]),2)
+
+
+
 if __name__ == "__main__":
     unittest.main()
