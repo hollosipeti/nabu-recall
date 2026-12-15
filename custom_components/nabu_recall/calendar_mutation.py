@@ -289,6 +289,66 @@ def validate_requested_recurrence(rule, start, text):
         raise ValueError("Az ismétlődési darabszám eltér a kérésben megadottól.")
 
 
+_EVENT_NOUN = r"(?:esemény|találkozó|megbeszélés|program|alkalom|időpont)\w*"
+_ORIGINAL_RANGE = re.compile(
+    r"(?P<range>(?:\d{1,2}:\d{2}-?(?:tól|től)|" + _NUMBER + r"\s*órától)\s+"
+    r"(?:\d{1,2}:\d{2}-?ig|" + _NUMBER + r"\s*óráig))\s+"
+    r"(?:tartó|tartott)\b")
+_ORIGINAL_DURATION = re.compile(
+    rf"(?P<duration>(?:(?:{_AMOUNT_WORD})\s+óra\s+(?:és\s+)?{_AMOUNT_WORD}\s+perces|"
+    rf"{_AMOUNT_WORD}\s+(?:perces|órás)|(?:negyed|fél|háromnegyed|másfél|egy|két|három|négy)\s*órás))"
+    rf"\s+(?:[\w-]+\s+){{0,3}}{_EVENT_NOUN}\b")
+
+
+def edit_time_constraints(text):
+    """Separate clear original-event descriptors from requested new values.
+
+    Only attributive ranges ('10-től 11-ig tartó') and duration phrases
+    attached to the event noun are recognized here. Do not interpret a
+    duration introduced by 'legyen' as a selector. Keep all other text for
+    the existing destination validator. No inferred changes to event data.
+    """
+    text = _QUOTED_TEXT.sub(" ", (text or "").casefold())
+    original_ranges = []
+    original_durations = []
+    spans = []
+    for match in _ORIGINAL_RANGE.finditer(text):
+        clocks = _clock_mentions(match["range"])
+        if len(clocks) == 2:
+            original_ranges.append(tuple(clocks))
+            spans.append(match.span())
+    for match in _ORIGINAL_DURATION.finditer(text):
+        phrase = match["duration"]
+        # A predicative request such as 'legyen két órás ...' is not a
+        # description of the old event.
+        before = text[max(0, match.start()-48):match.start()]
+        if re.search(r"\b(?:legyen|tartson)\s+(?:egy\s+)?$", before):
+            continue
+        if re.search(r"\b(?:legyen|tartson)\b", match[0][len(phrase):]):
+            continue
+        phrase = re.sub(r"\b(egy|két|három|négy)órás\b", r"\1 órás", phrase)
+        duration = _duration_constraints(phrase)
+        if duration is not None:
+            original_durations.append(duration)
+            spans.append(match.span("duration"))
+    masked = list(text)
+    for start, end in spans:
+        masked[start:end] = " " * (end-start)
+    return "".join(masked), original_ranges, original_durations
+
+
+def event_matches_original_constraints(event, ranges, durations, tz):
+    if not ranges and not durations:
+        return True
+    if not isinstance(event.start, datetime) or not isinstance(event.end, datetime):
+        return False
+    if any(not clock_matches(start, event.start, tz) or
+           not clock_matches(end, event.end, tz) for start, end in ranges):
+        return False
+    actual = event.end.astimezone(timezone.utc) - event.start.astimezone(timezone.utc)
+    return all(actual == timedelta(minutes=int(duration)) for duration in durations)
+
+
 def validate_calendar_request(operation):
     """Reject clear contradictions before any provider write or lookup."""
     text = _calendar_words()
@@ -310,7 +370,11 @@ def validate_calendar_request(operation):
     if _NUMERIC_ALTERNATIVE.search(text) or _DAY_ALTERNATIVE.search(text):
         raise ValueError("Több lehetséges időpontot adtál meg. Melyiket használjam?")
     _clock_mentions(text)
-    _duration_constraints(text)
+    if operation in ("update", "delete"):
+        destination, _, _ = edit_time_constraints(text)
+        _duration_constraints(destination)
+    else:
+        _duration_constraints(text)
 
 
 def validate_calendar_dates(operation, now, start, end=None):
@@ -418,8 +482,8 @@ def clock_matches(clock, start, tz):
 
 def validate_edit_destination(values, new_start, now):
     """Check narrowly explicit edit fields; do not silently add an edit."""
-    text = _calendar_words()
-    if not text:
+    text, _, _ = edit_time_constraints(_calendar_words())
+    if not text.strip():
         return
     move = bool(re.search(r"\b(?:tedd át|helyezd át|ütemezd át|rakd át|hozd előre|halaszd el)\b", text))
     rename = bool(re.search(r"\b(?:nevezd át|neve legyen|címe legyen)\b", text))
@@ -466,7 +530,7 @@ def explicit_original_time(text, start, tz):
 def explicit_duration_change(text):
     if not text:
         return False
-    text = _QUOTED_TEXT.sub(" ", text.casefold())
+    text, _, _ = edit_time_constraints(text)
     if _duration_constraints(text) is not None or any(
             clock[2].endswith("ig") for clock in _clock_mentions(text)):
         return True
@@ -597,6 +661,9 @@ def find_event_candidates(events, values, now):
 def select_event_candidate(matches, values, now):
     day = iso_day(values["date"])
     original_clocks = original_clock_mentions()
+    _, original_ranges, original_durations = edit_time_constraints(_calendar_words())
+    matches = [event for event in matches if event_matches_original_constraints(
+        event, original_ranges, original_durations, now.tzinfo)]
     if len(original_clocks) == 1:
         matches = [event for event in matches if clock_matches(original_clocks[0], event.start, now.tzinfo)]
         if "original_start" in values:
@@ -696,8 +763,9 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         new_end = new_start + (event.end - event.start)
     if isinstance(new_start, datetime) != isinstance(new_end, datetime) or new_end <= new_start:
         raise ValueError("Érvénytelen időtartam")
-    validate_requested_duration(_calendar_words(), new_start, new_end)
-    ending = [clock for clock in _clock_mentions(_calendar_words()) if clock[2].endswith("ig")]
+    destination_text, _, _ = edit_time_constraints(_calendar_words())
+    validate_requested_duration(destination_text, new_start, new_end)
+    ending = [clock for clock in _clock_mentions(destination_text) if clock[2].endswith("ig")]
     if len(ending) == 1:
         if 24 in ending[0][0]:
             valid_end = (isinstance(new_start, datetime) and isinstance(new_end, datetime)
