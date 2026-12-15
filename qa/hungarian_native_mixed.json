@@ -1,0 +1,145 @@
+{
+  "description": "Hand-written native HA and mixed request boundaries; timer-only skips recall, mixed retains it, explicit memory stays synchronous. Actual wrapper with mocked HA and bridge.",
+  "cases": [
+    {
+      "id": "HU-N-001",
+      "text": "Indíts egy ötperces időzítőt!",
+      "kind": "timer"
+    },
+    {
+      "id": "HU-N-002",
+      "text": "Töröld a konyhai időzítőt!",
+      "kind": "timer"
+    },
+    {
+      "id": "HU-N-003",
+      "text": "Mennyi idő van még az időzítőn?",
+      "kind": "timer"
+    },
+    {
+      "id": "HU-N-004",
+      "text": "Szüneteltesd a főzés időzítőjét!",
+      "kind": "timer"
+    },
+    {
+      "id": "HU-N-005",
+      "text": "Folytasd a konyhai időzítőt!",
+      "kind": "timer"
+    },
+    {
+      "id": "HU-N-006",
+      "text": "Állítsd le az időzítőt!",
+      "kind": "timer"
+    },
+    {
+      "id": "HU-N-007",
+      "text": "Indíts ötperces időzítőt, és mondd meg, hol van a próbakulcs!",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-008",
+      "text": "Mennyi van még az időzítőn, és hol van a próbakulcs?",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-009",
+      "text": "Töröld a konyhai időzítőt, aztán mondd meg, hol van a próbakulcs!",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-010",
+      "text": "Állítsd le az időzítőt; hol van a próbakulcs?",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-011",
+      "text": "Mennyi idő van az időzítőn, illetve hol van a próbakulcs?",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-012",
+      "text": "Indíts időzítőt tíz percre. Hol van a próbakulcs?",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-013",
+      "text": "Hol van a próbakulcs, és mennyi idő van még az időzítőn?",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-014",
+      "text": "Mennyi van még az időzítőből, valamint hol van a próbakulcs?",
+      "kind": "mixed"
+    },
+    {
+      "id": "HU-N-015",
+      "text": "Módosítsd a nappali lámpa fényerejét ötven százalékra!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-016",
+      "text": "Változtasd meg a lámpa színhőmérsékletét 3000 kelvinre!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-017",
+      "text": "Módosítsd a termosztát beállított hőmérsékletét huszonkét fokra!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-018",
+      "text": "Változtasd meg a termosztát üzemmódját fűtésre!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-019",
+      "text": "Módosítsd a redőny pozícióját ötven százalékra!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-020",
+      "text": "Változtasd meg a nappali lámpa színét kékre!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-021",
+      "text": "Módosítsd a lejátszó hangerejét húsz százalékra!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-022",
+      "text": "Kapcsold fel a garázs lámpáját öt perc múlva!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-023",
+      "text": "Öt perc múlva kapcsold le a konyhai lámpát!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-024",
+      "text": "Játssz le egy kis zenét!",
+      "kind": "native"
+    },
+    {
+      "id": "HU-N-025",
+      "text": "Javítsd a lámpám színéről szóló emléket!",
+      "kind": "memory"
+    },
+    {
+      "id": "HU-N-026",
+      "text": "Módosítsd a memóriában a termosztát beállított hőmérsékletéről tárolt adatot!",
+      "kind": "memory"
+    },
+    {
+      "id": "HU-N-027",
+      "text": "Töröld a redőny pozíciójáról szóló emléket!",
+      "kind": "memory"
+    },
+    {
+      "id": "HU-N-028",
+      "text": "Módosítsd a lejátszó hangerejéről szóló emléket!",
+      "kind": "memory"
+    }
+  ]
+}

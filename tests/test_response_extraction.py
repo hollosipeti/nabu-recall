@@ -71,6 +71,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
         self.calls = []
         self.managed = []
+        self.recalled = []
         self.logged = []
         self.tasks = []
         self.context = (
@@ -112,6 +113,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             def __init__(self, *args):
                 pass
             async def recall(self, text, active_history=None):
+                parent.recalled.append(text)
                 parent.history_candidates = active_history or []
                 self.obsolete_history_ids = parent.mask_ids
                 if parent.fail:
@@ -435,6 +437,42 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
                     self.assertEqual(self.calls[0]["conversation_id"],"same-conversation")
 
+
+
+    async def test_hu_native_and_mixed_route_corpus(self):
+        import json
+        cases=json.loads((SOURCE.parents[2]/"qa/hungarian_native_mixed.json").read_text(encoding="utf-8"))["cases"]
+        self.context="Fact: A próbakulcs a kamrában van."
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"]):
+                self.calls.clear()
+                self.managed.clear()
+                self.recalled.clear()
+                await self.ask(case["text"])
+                if case["kind"]=="memory":
+                    self.assertEqual(self.managed,[case["text"]])
+                    self.assertFalse(self.calls)
+                    continue
+                self.assertEqual(self.managed,[])
+                self.assertEqual([c["text"] for c in self.calls],[case["text"]])
+                if case["kind"]=="timer":
+                    self.assertEqual(self.recalled,[])
+                elif case["kind"]=="mixed":
+                    self.assertEqual(self.recalled,[case["text"]])
+                    self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
+
+    async def test_hu_exact_fact_shortcut_preserves_unrelated_native_or_memory_request(self):
+        for phrase in (
+            "Mi Apa születési dátuma, illetve hol van a próbakulcs?",
+            "Mi Apa születési dátuma, valamint mennyi a garázs hőmérséklete?",
+            "Mi Apa születési dátuma? Indíts egy ötperces időzítőt!",
+            "Mi Apa születési dátuma, aztán indíts egy időzítőt!",
+            "Mi Apa születési dátuma; oltsd le a nappali lámpáját!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.calls.clear()
+                await self.ask(phrase)
+                self.assertEqual([c["text"] for c in self.calls],[phrase])
 
     async def test_deleted_internal_fact_never_copied_to_public_history(self):
         chat = self.active_chat()
