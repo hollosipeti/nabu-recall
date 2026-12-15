@@ -19,6 +19,11 @@ def timer_control_request(text):
         return False
     if re.search(r"\b(?:emlék\w*|memóriá?\w*|jegyezd\s+meg|emlékezz|mentsd\s+el|tárold\s+el)\b", text, re.I):
         return False
+    # Do not bypass retrieval for a timer request followed by a separate
+    # question or action. A conjunction inside a duration/name is not enough.
+    masked = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text)
+    if re.search(r"[.!?;]\s+\S|\b(?:és|illetve|valamint|aztán|majd)\s+(?:mondd|hol|mi|mit|milyen|mikor|mennyi|hány|kapcsold|oltsd|indíts\w*|állíts\w*|töröld|mutasd|jegyezd)\b", masked, re.I):
+        return False
     return bool(re.match(r"^\s*(?:kérlek,?\s+)?(?:indíts\w*|állíts\w*|töröld|törölj|módosíts\w*|változtasd|folytasd|szüneteltesd|mennyi|hány|mutasd|stop)\b", text, re.I))
 
 

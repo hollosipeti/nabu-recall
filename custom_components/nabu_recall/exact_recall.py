@@ -83,11 +83,11 @@ def extract_precise(query, context):
         return None
     fields = [key for _, key in sorted(field_matches)]
     # Never silently answer only half of a compound question.
-    if re.search(r'\bés\b', query, re.I):
-        for clause in re.split(r'\bés\b', query, flags=re.I):
-            if not any(pattern.search(clause) for pattern in
-                       (TAJ_REQUEST, CARD_REQUEST, BIRTH_REQUEST)):
-                return None
+    clauses = re.split(r'\b(?:és|illetve|valamint|aztán|majd)\b|[,;]|[?!](?=\s+\S)|\.(?=\s+\S)', query.strip().rstrip('?!.'), flags=re.I)
+    for clause in clauses:
+        if clause.strip() and not any(pattern.search(clause) for pattern in
+                                     (TAJ_REQUEST, CARD_REQUEST, BIRTH_REQUEST)):
+            return None
     people = {}
     for line in context.splitlines():
         if not line.startswith('Fact: '):

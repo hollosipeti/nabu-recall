@@ -235,8 +235,14 @@ def memory_command_kind(text):
     # A target that is explicitly a native timer, device setting or reminder
     # does not become memory management simply because the verb is shared.
     if not explicit_memory and re.search(
-            r"\b(?:időzítő\w*|timer\w*|visszaszámlál\w*|emlékeztető(?:t|ket|met|imet|inket|det|jét|jüket)?|fényer(?:ő|ej)\w*|hangerő\w*|célhőmérséklet\w*)\b", plain):
+            r"\b(?:időzítő\w*|timer\w*|visszaszámlál\w*|emlékeztető(?:t|ket|met|imet|inket|det|jét|jüket)?|fényer(?:ő|ej)\w*|hanger(?:ő|ej)\w*|célhőmérséklet\w*|színhőmérséklet\w*)\b", plain):
         return None
+    # A direct adjustment of a device's operating property belongs to
+    # native HA. An explicit memory object always takes precedence.
+    if not explicit_memory and re.match(prefix + r"(?:módosítsd|módosíts|változtasd|állítsd|állíts)\b", plain):
+        if re.search(r"\b(?:lámpa\w*|világítás\w*|termosztát\w*|fűtés\w*|klíma\w*|redőny\w*|roló\w*)\b", plain) and re.search(
+                r"\b(?:színét|színre|hőmérsékletét|üzemmódját|pozícióját|állását|beállított\s+hőmérséklet\w*)\b", plain):
+            return None
     direct_delete = re.match(prefix + delete + r"\b", plain)
     direct_edit = re.match(prefix + edit + r"\b", plain)
     # Hungarian allows the explicit object before the imperative as well.
