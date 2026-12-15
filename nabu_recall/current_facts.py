@@ -13,11 +13,20 @@ HISTORY = re.compile(
     r"\b(?:korábban|régebben|tegnap|múltkor|"
     r"beszéltünk|mondtam|mondtad|emlékszel|régen)\b", re.I
 )
-SUBJECT = re.compile(
-    r"\b(?:mi|mit|milyen|mennyi)\s+"
-    r"(?P<name>[A-ZÁÉÍÓÖŐÚÜŰ][\w-]+(?:\s+[A-ZÁÉÍÓÖŐÚÜŰ][\w-]+)?)\s+"
-    r"(?:kedvenc\w*|szeret\s+(?:inni|enni))", re.I
+# A fast authoritative answer is only safe for a complete standalone
+# question about one named person and one exact attribute.
+_NAME = r"[^\W\d_]+(?:-[^\W\d_]+)*(?:\s+[^\W\d_]+(?:-[^\W\d_]+)*)?"
+_ATTR = r"[^\W\d_]+"
+_WH = r"(?:mi|milyen|mit)"
+_NOW = r"(?:most|jelenleg)"
+_QUERIES = (
+    (re.compile(rf"{_WH}\s+(?:{_NOW}\s+)?(?:a\s+|az\s+)?(?P<name>{_NAME})\s+kedvenc\s+(?P<attr>{_ATTR})(?:\s+{_NOW})?", re.I), False),
+    (re.compile(rf"{_WH}\s+(?P<name>{_NAME})(?:nak|nek)\s+(?:a|az)\s+kedvenc\s+(?P<attr>{_ATTR})(?:\s+{_NOW})?", re.I), True),
+    (re.compile(rf"{_WH}\s+(?:a|az)\s+kedvenc\s+(?P<attr>{_ATTR})\s+(?P<name>{_NAME})(?:nak|nek)(?:\s+{_NOW})?", re.I), True),
+    (re.compile(rf"(?P<name>{_NAME})(?:nak|nek)\s+{_WH}\s+(?:a|az)\s+kedvenc\s+(?P<attr>{_ATTR})(?:\s+{_NOW})?", re.I), True),
 )
+_NON_NAME = re.compile(r"\b(?:és|vagy|volt|lesz|lenne|most|jelenleg|mi|milyen|mit|a|az|szerinted|kedvenc)\b", re.I)
+_UNCERTAIN_FACT = re.compile(r"\b(?:volt|lesz|lenne|volna|talán|valószínűleg|állítólag|nem\s+ismert|nincs\s+megadva|ismeretlen|lehet,?\s+hogy)\b", re.I)
 
 
 def fold(text):
@@ -25,38 +34,61 @@ def fold(text):
                    if not unicodedata.combining(c))
 
 
+def _preference_query(query):
+    if not isinstance(query, str) or HISTORY.search(query):
+        return None
+    text = " ".join(query.strip().rstrip("?!. ").split())
+    for pattern, _ in _QUERIES:
+        match = pattern.fullmatch(text)
+        if match and not _NON_NAME.search(match["name"]):
+            return fold(match["name"]), fold(match["attr"])
+    return None
+
+
 def current_preference_subject(query):
     """Return a precisely named subject, or None to preserve normal retrieval."""
-    if not isinstance(query, str) or HISTORY.search(query) or not PREFERENCE.search(query):
-        return None
-    match = SUBJECT.search(query)
-    return fold(match.group("name")) if match else None
+    parsed = _preference_query(query)
+    return parsed[0] if parsed else None
 
 
 def authoritative_preferences(query, memories):
-    """Return current durable facts for a named person's requested preference.
+    """Only direct matching subject/attribute facts authorize the shortcut.
 
-    None means the query is outside this narrowly scoped safeguard. An empty
-    list means the precise current attribute is not stored; old transcript
-    text must not silently recreate a deleted or corrected preference.
+    Unknown grammar or conflicting records preserve semantic retrieval, rather
+    than selecting a possibly unrelated value or guessing the latest value.
     """
-    name = current_preference_subject(query)
-    if name is None:
+    parsed = _preference_query(query)
+    if parsed is None:
         return None
-    # Distinguish favourite fruit from favourite drink, even for one person.
-    attribute = re.search(r"\bkedvenc\w*\s+(\w+)", query, re.I)
-    attribute = fold(attribute.group(1)) if attribute else None
+    name, attribute = parsed
+    subject = re.escape(name)
+    attr = re.escape(attribute)
+    direct = re.compile(r"^(?:(?:a|az)\s+)?" + subject + r"\s+kedvenc\s+" + attr + r"(?:\s+|:\s*)(\S.*)$")
+    other_direct = re.compile(r"^(?:(?:a|az)\s+)?" + _NAME + r"\s+kedvenc\s+" + _ATTR + r"(?:\s+|:)")
     result = []
+    ambiguous = False
     for item in memories:
         fact = item.get("fact", "")
-        normalized = fold(fact)
-        if not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", normalized):
+        if not isinstance(fact, str):
             continue
-        if not PREFERENCE.search(fact):
-            continue
-        if attribute and not re.search(r"(?<!\w)" + re.escape(attribute) + r"(?!\w)", normalized):
-            continue
-        result.append(item)
+        normalized = fold(fact.strip())
+        match = direct.fullmatch(normalized)
+        if match:
+            # Historical, hypothetical and uncertain values are not current
+            # authoritative evidence. Complex multi-assertion records belong
+            # on the semantic path instead of the current-only shortcut.
+            if HISTORY.search(fact) or _UNCERTAIN_FACT.search(fact):
+                continue
+            if re.search(r"[,;]|\b(?:de|hanem|illetve)\b", match[1]):
+                ambiguous = True
+                continue
+            result.append(item)
+        elif (re.search(r"(?<!\w)" + subject + r"(?!\w)", normalized)
+                and re.search(r"(?<!\w)" + attr + r"(?!\w)", normalized)
+                and PREFERENCE.search(fact) and not other_direct.match(normalized)):
+            ambiguous = True
+    if ambiguous or len(result) > 1:
+        return None
     return result
 
 

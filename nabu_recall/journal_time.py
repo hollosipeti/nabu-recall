@@ -8,12 +8,17 @@ from zoneinfo import ZoneInfo
 import re
 
 TZ = ZoneInfo("Europe/Budapest")
-_YESTERDAY = re.compile(r"\b(?:tegnap|tegnapi)\b", re.I)
+_SPEECH = r"(?:mondtam|mondtad|mondtunk|beszéltünk|beszélgettünk|kérdeztem|kérdezted|írtam|írtad|említettem|említetted)"
+_YESTERDAY = re.compile(
+    rf"^\s*(?:emlékszel,?\s+)?(?:(?:mit|miről|mikről|mi(?:t|ről)?)\s+{_SPEECH}\s+tegnap\b|"
+    rf"tegnap\s+(?:mit|miről|mikről)\s+{_SPEECH}\b|"
+    r"mi\s+volt\s+a\s+tegnapi\s+beszélgetés(?:ünk|ed)?\s+témája\b)", re.I)
+_MIXED = re.compile(r"\b(?:és|illetve|valamint)\s+(?:most|jelenleg|hol|mi|mit|milyen|mikor|hány|mennyi|kapcsold|mondd)\b", re.I)
 
 
 def journal_window(query, now=None):
     """Return yesterday's half-open UTC-epoch range, or None if not scoped."""
-    if not isinstance(query, str) or not _YESTERDAY.search(query):
+    if not isinstance(query, str) or not _YESTERDAY.search(query) or _MIXED.search(query):
         return None
     clock = now or datetime.now(TZ)
     # A naive injected clock denotes Budapest wall time, never host time.
