@@ -1043,5 +1043,57 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                     calendar_turn.reset(turn)
 
 
+
+    async def test_hu_edit_original_and_destination_time_grounding(self):
+        for phrase,args,expected in (
+            ("Tedd át a holnapi Próba eseményt délután három órára!",{"new_start":"15:00"},True),
+            ("Tedd át a holnapi Próba eseményt délután három órára!",{"new_start":"16:00"},False),
+            ("Tedd át a holnapi Próba eseményt holnaputánra!",{"new_start":"2026-12-05T10:00:00+01:00"},False),
+            ("Tedd át a holnapi Próba eseményt holnaputánra!",{"new_start":"2026-12-04T10:00:00+01:00"},True),
+            ("Töröld a holnapi 11 órakor kezdődő Próba eseményt!",{},False),
+            ("Töröld a holnapi délelőtt tíz órakor kezdődő Próba eseményt!",{},True),
+            ("Töröld a holnapi tíz órakor kezdődő Próba eseményt!",{"original_start":"11:00"},False),
+            ("Nevezd át a holnapi Próba eseményt Tesztre!",{"new_title":"Teszt","new_start":"15:00"},False),
+        ):
+            with self.subTest(phrase=phrase,args=args):
+                now,event,empty,match=self.setup_auto_edit()
+                try:
+                    action="delete" if phrase.startswith("Töröld") else "update"
+                    values={"action":action,"title":"Próba","date":"holnap","calendar":"calendar.second",**args}
+                    result=await self.auto_edit_call(now,values,phrase)
+                    self.assertEqual(not result.error,expected,result.data)
+                    self.assertEqual(match.async_delete_event.await_count+match.async_update_event.await_count,int(expected))
+                    empty.async_delete_event.assert_not_awaited()
+                    empty.async_update_event.assert_not_awaited()
+                finally:
+                    self.states=self.states[:1]
+                    self.hass.exposed.clear()
+                    self.hass.data.clear()
+                    self.states[0].attributes["supported_features"]=1
+
+    async def test_hu_spoken_original_time_disambiguates_without_invented_model_time(self):
+        now,event,empty,match=self.setup_auto_edit()
+        later=SimpleNamespace(**{**vars(event),"uid":"event-two","start":event.start.replace(hour=12),"end":event.end.replace(hour=13)})
+        match.async_get_events.return_value=[event,later]
+        result=await self.auto_edit_call(now,{"action":"delete","title":"Próba","date":"holnap","calendar":"calendar.second"},
+            "Töröld a holnapi délelőtt tíz órakor kezdődő Próba eseményt!")
+        self.assertFalse(result.error,result.data)
+        match.async_delete_event.assert_awaited_once_with(event.uid,recurrence_id=None)
+
+    async def test_hu_named_edit_calendar_not_overridden_by_model(self):
+        now,event,empty,match=self.setup_auto_edit()
+        empty.async_get_events.return_value=[SimpleNamespace(**{**vars(event),"uid":"default-copy"})]
+        args={"action":"delete","title":"Próba","date":"holnap"}
+        result=await self.auto_edit_call(now,{**args,"calendar":"calendar.test"},
+            "Töröld a holnapi Próba eseményt a Másik naptárból!")
+        self.assertTrue(result.error,result.data)
+        empty.async_delete_event.assert_not_awaited()
+        match.async_delete_event.assert_not_awaited()
+        result=await self.auto_edit_call(now,args,"Töröld a holnapi Próba eseményt a Másik naptárból!")
+        self.assertFalse(result.error,result.data)
+        match.async_delete_event.assert_awaited_once_with(event.uid,recurrence_id=None)
+        empty.async_delete_event.assert_not_awaited()
+
+
 if __name__ == "__main__":
     unittest.main()
