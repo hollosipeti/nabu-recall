@@ -70,3 +70,6 @@ class CalendarGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(guard.fresh_timer_result([result("intent__schedule_command",False)]))
         self.assertFalse(guard.fresh_timer_result([result("intent__HassStartTimer",True)]))
         self.assertTrue(guard.fresh_timer_result([result("intent__HassStartTimer",False)]))
+        failed=result("intent__HassStartTimer",False)
+        failed.result.data={"response_type":"error"}
+        self.assertFalse(guard.fresh_timer_result([failed]))

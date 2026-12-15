@@ -1,3 +1,11 @@
+## 4.1.1-alpha.2 — R33 élő regresszió, natív időzítő
+
+- Az „A próbamérőm helyét javítsd ki, most a kamrában van!” természetes tárgy-elöl szórend mindkét komponensben közvetlen memóriamódosításként kezelhető.
+- Az önálló, relatív idejű, címzett és üzenet nélküli jelzés („Szólj öt perc múlva”) és a kifejezett egyszerű visszaszámlálás a natív HA Timer útvonalhoz tartozik, nem Recall feladat. A késleltetett eszközvezérlés és a tartalmi/személyhez kötött emlékeztető külön marad.
+- Az önálló Timer útvonal nem végez memória-visszakeresést; a HA Assist turnben csak natív timer intent eszközök érhetők el. Nem használható helyettesítő schedule_command, és korábbi vagy nem igazolt timer-eredményből nem adunk sikeres visszajelzést.
+- Böngészős Assist nem támogatja a hangasszisztens timer indítását; [HA dokumentáció](https://www.home-assistant.io/voice_control/builtin_sentences/). A tényleges ESPHome hangasszisztenses teszt még szükséges. A szabály csak felismert önálló timer-kérésre vonatkozik; vegyes mondatok megtartják a normál HA útvonalat.
+- R33 élő memóriahelyesbítés FAIL; időzítő 6–8 FAIL szöveges felületen, többi felhasználó által PASS-nak jelzett. Main 4.1.0 és adatstruktúra változatlan. Az eredeti tesztcsatorna helyben frissíthető.
+
 ## 4.1.1-alpha.1 — Magyar nyelvi stabilizálás, első élő tesztjelölt
 
 - A tizennégy stabilizálási kör javításai, új felhasználói funkció nélkül. Emlékeztető, natív HA/timer, memória, naptár, jóváhagyási és tanulási útvonalak; magyar időpontok, időtartamok, ismétlések és többfordulós párbeszéd ellenőrzése; tárolási és kézbesítési versenyhelyzetek javítása.

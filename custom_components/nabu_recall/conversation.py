@@ -536,9 +536,18 @@ class RecallAgent(ConversationEntity):
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         if timer_only:
+            if chat is None:
+                # The tool scope cannot be guaranteed outside an Assist
+                # chat. Do not expose the unfiltered scheduling tool.
+                from homeassistant.helpers import intent
+                response = intent.IntentResponse(language=user_input.language)
+                response.async_set_speech("Az időzítő kezeléséhez nem érhető el az Assist munkamenet.")
+                return conversation.ConversationResult(response=response,
+                    conversation_id=user_input.conversation_id or "")
             extra += ("\nStandalone native HA timer request. Use only a native timer intent tool. "
                       "A bare relative request to signal after a duration means start a timer. "
                       "Never substitute a delayed command, reminder, calendar event or guessed time. "
+                      "Do not attach a conversation command to a standalone timer. "
                       "If native timers are unavailable, say so briefly in Hungarian.")
         start = len(chat.content) if chat is not None else 0
         upstream_started = perf_counter()

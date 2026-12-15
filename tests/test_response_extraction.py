@@ -227,6 +227,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                          "Az eredeti asszisztens válasza.")
 
     async def test_timer_delete_not_memory_mutation(self):
+        self.active_chat()
         await self.ask("Töröld az időzítőt!")
         self.assertEqual(self.managed, [])
         self.assertEqual(self.calls[-1]["text"], "Töröld az időzítőt!")
@@ -478,6 +479,33 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(seen)
         self.assertTrue(all("intent__schedule_command" in names for names in seen))
 
+    async def test_r33_timer_without_native_tools_or_fresh_result_never_claims_success(self):
+        chat=self.active_chat()
+        for names, result_name, error, expected in (
+                (["intent__schedule_command"],None,False,"Ezen a felületen"),
+                (["intent__HassTimerStatus"],None,False,"nem igazolt"),
+                (["intent__HassTimerStatus"],"intent__HassTimerStatus",True,"nem igazolt"),
+                (["intent__HassTimerStatus"],"intent__HassTimerStatus",False,"Az eredeti asszisztens válasza.")):
+            with self.subTest(names=names,result_name=result_name,error=error):
+                # An earlier successful timer result cannot verify this turn.
+                chat.content.append(SimpleNamespace(role="tool_result",tool_name="intent__HassTimerStatus",
+                    result=SimpleNamespace(error=False)))
+                async def provide(*args,**kwargs):
+                    chat.llm_api=SimpleNamespace(tools=[SimpleNamespace(name=name) for name in names])
+                    if result_name:
+                        chat.content.append(SimpleNamespace(role="tool_result",tool_name=result_name,
+                            result=SimpleNamespace(error=error)))
+                chat.async_provide_llm_data=provide
+                result=await self.ask("Mennyi idő van még az időzítőn?")
+                self.assertIn(expected,extract_spoken_answer(result))
+        self.assertEqual(self.managed,[])
+        self.assertEqual(self.recalled,[])
+
+    async def test_r33_timer_without_scoped_chat_never_calls_unfiltered_upstream(self):
+        result=await self.ask("Szólj öt perc múlva!")
+        self.assertEqual(self.calls,[])
+        self.assertIn("nem érhető el",extract_spoken_answer(result))
+
     async def test_hu_native_and_mixed_route_corpus(self):
         import json
         cases=json.loads((SOURCE.parents[2]/"qa/hungarian_native_mixed.json").read_text(encoding="utf-8"))["cases"]
@@ -487,6 +515,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 self.calls.clear()
                 self.managed.clear()
                 self.recalled.clear()
+                if case["kind"]=="timer":
+                    self.active_chat()
+                else:
+                    self.chat_context.set(None)
                 await self.ask(case["text"])
                 if case["kind"]=="memory":
                     self.assertEqual(self.managed,[case["text"]])

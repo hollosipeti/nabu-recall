@@ -69,12 +69,20 @@ def fresh_timer_result(contents):
     return any(getattr(item, "role", None) == "tool_result"
                and is_timer_tool(getattr(item, "tool_name", None))
                and not getattr(getattr(item, "result", None), "error", True)
+               and not _intent_response_error(getattr(getattr(item, "result", None), "data", None))
                for item in contents)
+
+
+def _intent_response_error(data):
+    return isinstance(data, dict) and (data.get("response_type") == "error" or bool(data.get("error")))
 
 
 @contextmanager
 def calendar_tool_scope(chat_log, *, timer_only=False):
     """Filter only the current chat's API object, after HA prepares its tools.
+    
+    For a standalone native timer, expose only timer intents; otherwise
+    retain the normal calendar filtering and all other native tools.
 
     HA 2026.11 ChatLog is per conversation. Restore the instance method and
     original tool list, even if the upstream request fails.
