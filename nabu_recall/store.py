@@ -281,7 +281,12 @@ class Store:
         with self.db:
             for op in operations:
                 action = op["action"]
+                previous_fact = None
                 if action == "delete":
+                    row = self.db.execute("SELECT fact FROM memories WHERE id=?", (op["id"],)).fetchone()
+                    if row is None:
+                        raise ValueError("Missing target")
+                    previous_fact = row[0]
                     cursor = self.db.execute("DELETE FROM memories WHERE id=?", (op["id"],))
                 elif action == "update":
                     fact = op["fact"].strip()
@@ -290,6 +295,7 @@ class Store:
                         raise ValueError("Missing target")
                     if row[0] == fact:
                         continue
+                    previous_fact = row[0]
                     cursor = self.db.execute("UPDATE memories SET fact=?,updated=? WHERE id=?",
                                              (fact, int(time.time()), op["id"]))
                 elif action == "add":
@@ -304,6 +310,15 @@ class Store:
                     raise ValueError("Unknown action")
                 if cursor.rowcount != 1:
                     raise ValueError("Write not confirmed")
+                if previous_fact is not None:
+                    # An already queued verbatim standalone assertion of the
+                    # superseded/deleted fact must not replay it after this
+                    # explicit change. Keep the transcript and unrelated or
+                    # compound assertions. Exact text only: no fuzzy deletion
+                    # of pending knowledge. Same transaction as the change.
+                    self.db.execute(
+                        "UPDATE turns SET processed=1 WHERE processed=0 AND trim(user_text)=?",
+                        (previous_fact,))
                 changed += 1
         return changed
 

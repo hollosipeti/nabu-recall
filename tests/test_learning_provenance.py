@@ -197,3 +197,34 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([(r["fact"],r["source_turn"]) for r in self.store.memory_list()],
                          [("A próbamérő a padláson van.",later)])
         self.assertEqual(self.store.pending(),[])
+
+    async def test_exact_pending_suppression_is_atomic_and_does_not_consume_new_assertions(self):
+        fact="A szervizdoboz a pincében van."
+        replacement="A szervizdoboz a garázsban van."
+        self.store.apply([{"action":"add","fact":fact}])
+        mid=self.store.memory_list()[0]["id"]
+        stale=self.store.add_turn(fact,"Értem.")
+        compound=self.store.add_turn(fact+" A fedél kék.","Értem.")
+        self.assertEqual(self.store.apply_confirmed_batch([{"action":"update","id":mid,"fact":fact}]),0)
+        self.assertEqual([r["id"] for r in self.store.pending()],[stale,compound])
+        # Failure of a later write rolls back both the earlier change and
+        # its pending acknowledgement.
+        with self.assertRaises(ValueError):
+            self.store.apply_confirmed_batch([
+                {"action":"update","id":mid,"fact":replacement},
+                {"action":"delete","id":999999},
+            ])
+        self.assertEqual(self.store.memory_list()[0]["fact"],fact)
+        self.assertEqual([r["id"] for r in self.store.pending()],[stale,compound])
+        self.assertEqual(self.store.apply_confirmed_batch([{"action":"delete","id":mid}]),1)
+        self.assertEqual([r["id"] for r in self.store.pending()],[compound])
+        self.assertEqual(self.store.statistics()["turns"],2)
+        # A fresh user assertion AFTER deletion is new authorization.
+        fresh=self.store.add_turn(fact,"Értem.")
+        await self.run_worker([
+            {"action":"add","fact":"A szervizdoboz fedele kék.","source_turn":compound},
+            {"action":"add","fact":fact,"source_turn":fresh},
+        ])
+        self.assertEqual({r["fact"]:r["source_turn"] for r in self.store.memory_list()},
+                         {fact:fresh,"A szervizdoboz fedele kék.":compound})
+        self.assertEqual(self.store.pending(),[])

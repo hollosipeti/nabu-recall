@@ -253,6 +253,10 @@ async def process_pending():
                               1 for x in safe if x.get("action") == "delete")
                 if blocked:
                     LOG.warning("Blocked %d deletion proposals from automatic learning", blocked)
+                # The worker reads journal IDs in order. A model may emit
+                # updates out of order; apply older supported changes first.
+                # Stable sorting preserves operation order within one source.
+                safe.sort(key=lambda op: op["source_turn"])
                 store.apply_learning_batch(safe, [x["id"] for x in pending])
                 skipped = len(pending) - len(learnable)
                 state["last_learn"] = (
