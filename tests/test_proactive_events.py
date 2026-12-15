@@ -162,3 +162,88 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
             self.manager._calendar_changed(event)
             subscribe.assert_called_once()
         cancel.assert_called_once()
+
+    async def test_hu_confirmed_reminder_full_file_lifecycle_and_duplicate_trigger(self):
+        import tempfile
+        from zoneinfo import ZoneInfo
+        storage_module=importlib.import_module(package.__name__+".proactive_storage")
+        store_module=importlib.import_module(package.__name__+".proactive_store")
+        confirmation=importlib.import_module(package.__name__+".proactive_confirmation")
+        delivery=importlib.import_module(package.__name__+".proactive_delivery")
+        for home, hour, failure, expected, channels in (
+                (True,12,False,"submitted",["notify","assist_satellite"]),
+                (False,12,False,"submitted",["notify"]),
+                (True,23,False,"submitted",["notify"]),
+                (False,12,True,"delivery_unknown",["notify"])):
+            with self.subTest(home=home,hour=hour,failure=failure), tempfile.TemporaryDirectory() as tmp:
+                entry=SimpleNamespace(options={"proactive_enabled":True,"proactive_delivery_enabled":True,
+                    "proactive_recipients":{"person.test":"notify.test"},
+                    "proactive_satellites":["assist_satellite.primary","assist_satellite.secondary"]})
+                states={"person.test":SimpleNamespace(state="home" if home else "not_home",attributes={"friendly_name":"Peti"}),
+                        "notify.test":SimpleNamespace(state="unknown"),
+                        "assist_satellite.primary":SimpleNamespace(state="idle",attributes={"supported_features":3}),
+                        "assist_satellite.secondary":SimpleNamespace(state="idle",attributes={"supported_features":3})}
+                service=AsyncMock(side_effect=RuntimeError("test delivery failure") if failure else None)
+                hass=SimpleNamespace(config=SimpleNamespace(time_zone="Europe/Budapest",
+                    path=lambda *parts:str(Path(tmp).joinpath(*parts))),states=states,
+                    services=SimpleNamespace(has_service=Mock(return_value=True),async_call=service),
+                    async_add_executor_job=asyncio.to_thread)
+                storage=storage_module.StrictTaskStorage(hass,"nabu_recall.proactive.test")
+                registry=store_module.TaskRegistry(storage,True)
+                trigger={"type":"time","at":(datetime.now(timezone.utc)+timedelta(minutes=30)).isoformat()}
+                proposal=confirmation.prepare(hass,entry,"person.test","Vedd ki a kenyeret a sütőből!",trigger)
+                self.assertIsNone(await storage.async_load())
+                self.assertTrue(confirmation.is_confirmation("Igen, mentsd el!"))
+                tid=await confirmation.commit(hass,entry,registry,proposal)
+                registry=store_module.TaskRegistry(storage,True)
+                row,=await registry.list_tasks()
+                self.assertEqual(row["status"],"pending")
+                self.assertEqual(row["id"],tid)
+                self.assertEqual(row["recipient"],"person.test")
+                self.assertEqual(row["message"],"Vedd ki a kenyeret a sütőből!")
+                manager=events.EventManager(hass,entry,registry)
+                with patch.object(delivery,"datetime",wraps=datetime) as clock:
+                    clock.now.return_value=datetime(2099,1,1,hour,tzinfo=ZoneInfo("Europe/Budapest"))
+                    await asyncio.gather(manager._resolve(tid,row["trigger"],"triggered"),
+                                         manager._resolve(tid,row["trigger"],"triggered"))
+                self.assertEqual([call.args[0] for call in service.await_args_list],channels)
+                self.assertEqual(service.await_args_list[0].args[2]["entity_id"],"notify.test")
+                if len(channels)==2:
+                    self.assertEqual(service.await_args_list[1].args[2]["entity_id"],"assist_satellite.primary")
+                reloaded=store_module.TaskRegistry(storage,True)
+                await reloaded.recover_interrupted_delivery()
+                history=await reloaded.admin_page("history")
+                self.assertEqual(history["total"],1)
+                saved=history["tasks"][0]
+                self.assertEqual(saved["status"],expected)
+                self.assertEqual([a["channel"] for a in saved["delivery_report"]["attempts"]],
+                                 ["phone"]+["voice"]*(len(channels)==2))
+                manager=events.EventManager(hass,entry,reloaded)
+                await manager._resolve(tid,row["trigger"],"triggered")
+                self.assertEqual(service.await_count,len(channels))
+
+    async def test_hu_failed_claim_write_never_dispatches_and_restart_does_not_replay(self):
+        import tempfile
+        storage_module=importlib.import_module(package.__name__+".proactive_storage")
+        store_module=importlib.import_module(package.__name__+".proactive_store")
+        with tempfile.TemporaryDirectory() as tmp:
+            hass=SimpleNamespace(config=SimpleNamespace(path=lambda *parts:str(Path(tmp).joinpath(*parts))),
+                async_add_executor_job=asyncio.to_thread)
+            storage=storage_module.StrictTaskStorage(hass,"nabu_recall.proactive.test")
+            registry=store_module.TaskRegistry(storage,True)
+            trigger={"type":"time","at":(datetime.now(timezone.utc)+timedelta(minutes=5)).isoformat()}
+            tid=await registry.create("Vidd ki a kukát!",trigger,recipient="person.test",deliver_enabled=True)
+            self.assertTrue(await registry.mark_triggered(tid,trigger))
+            manager=events.EventManager(hass,self.entry,registry)
+            with patch.object(storage_module.os,"replace",side_effect=OSError("test disk failure")), patch.object(events,"deliver",AsyncMock()) as deliver:
+                with self.assertRaises(OSError):
+                    await manager._deliver_once(tid)
+                deliver.assert_not_awaited()
+            self.assertEqual((await registry.list_tasks())[0]["status"],"triggered")
+            reloaded=store_module.TaskRegistry(storage,True)
+            await reloaded.recover_interrupted_delivery()
+            self.assertEqual((await reloaded.list_tasks())[0]["status"],"delivery_blocked")
+            manager=events.EventManager(hass,self.entry,reloaded)
+            with patch.object(events,"deliver",AsyncMock()) as deliver:
+                await manager._deliver_once(tid)
+                deliver.assert_not_awaited()
