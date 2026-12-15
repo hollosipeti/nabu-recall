@@ -1,0 +1,827 @@
+{
+  "version": 1,
+  "baseline": "d12d2d9d81fe95358a5cc3fd5e43083583831965",
+  "candidate": "68714f8cad13823cbc460c74f375f5ca0965606a",
+  "description": "Frozen, manually authored Hungarian local decision holdout; expected values fixed before execution. Not a complete or statistically representative live HA/AI evaluation.",
+  "cases": [
+    {
+      "id": "S-HU-001",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Negyedóra múlva szólj Zolinak, hogy tegye be a kenyeret!"
+    },
+    {
+      "id": "S-HU-002",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Jelezz Évának este nyolckor, hogy itt az ideje bevenni a vitaminját!"
+    },
+    {
+      "id": "S-HU-003",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Légy szíves, figyelmeztess holnap reggel hétkor a csomag feladására!"
+    },
+    {
+      "id": "S-HU-004",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Tudnál szólni nekem húsz perc múlva, hogy nézzek rá a sütőre?"
+    },
+    {
+      "id": "S-HU-005",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Holnap délután figyelmeztesd Lacit a telefonhívásra!"
+    },
+    {
+      "id": "S-HU-006",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Szólnál, amikor becsukódik a teraszajtó?"
+    },
+    {
+      "id": "S-HU-007",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Értesíts majd, ha bekapcsol a kerti szivattyú!"
+    },
+    {
+      "id": "S-HU-008",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Mondd meg félóra múlva, hány fok van a pincében!"
+    },
+    {
+      "id": "S-HU-009",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Emlékeztetnéd a testvéremet a holnapi ebédre?"
+    },
+    {
+      "id": "S-HU-010",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Emlékeztess a postára!"
+    },
+    {
+      "id": "S-HU-011",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Szólj pénteken, hogy ellenőrizzem a kerti csapot!"
+    },
+    {
+      "id": "S-HU-012",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:create",
+      "text": "Emlékeztess három perc múlva, hogy állítsam le az időzítőt!"
+    },
+    {
+      "id": "S-HU-013",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:list",
+      "text": "Sorold fel a lezárt emlékeztetőimet!"
+    },
+    {
+      "id": "S-HU-014",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:list",
+      "text": "Milyen függőben lévő emlékeztetőim vannak?"
+    },
+    {
+      "id": "S-HU-015",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:list",
+      "text": "Mutasd meg az aktív emlekkeztetoimet!"
+    },
+    {
+      "id": "S-HU-016",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:list",
+      "text": "Listázd ki az utazási emlékeztetőket!"
+    },
+    {
+      "id": "S-HU-017",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:delete",
+      "text": "Töröld a fogorvosi emlékeztetőmet!"
+    },
+    {
+      "id": "S-HU-018",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:delete",
+      "text": "Kérlek, töröld a bevásárlási emlékeztetőket!"
+    },
+    {
+      "id": "S-HU-019",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:update",
+      "text": "Tedd át az ebédhez tartozó emlékeztetőmet estére!"
+    },
+    {
+      "id": "S-HU-020",
+      "area": "reminder",
+      "check": "route",
+      "expected": "reminder:update",
+      "text": "Módosítsd a délutáni emlékeztetőmet!"
+    },
+    {
+      "id": "S-HU-021",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Negyedóra múlva oltsd le a folyosó világítását!"
+    },
+    {
+      "id": "S-HU-022",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Kapcsold ki a Bedroom Night Light lámpát tíz perc múlva!"
+    },
+    {
+      "id": "S-HU-023",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Indíts egy tizenhárom perces visszaszámlálást!"
+    },
+    {
+      "id": "S-HU-024",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Töröld a sütés időzítőjét!"
+    },
+    {
+      "id": "S-HU-025",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Változtasd meg a hálószobai lámpa fényerejét harminc százalékra!"
+    },
+    {
+      "id": "S-HU-026",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Módosítsd a klíma üzemmódját hűtésre!"
+    },
+    {
+      "id": "S-HU-027",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Állítsd be a redőny pozícióját hatvan százalékra!"
+    },
+    {
+      "id": "S-HU-028",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Módosítsd a rádió hangerejét tizenöt százalékra!"
+    },
+    {
+      "id": "S-HU-029",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Mondd meg, mikor nyit holnap a gyógyszertár!"
+    },
+    {
+      "id": "S-HU-030",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Szólj, hogy milyen színű a kanapém!"
+    },
+    {
+      "id": "S-HU-031",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Mondd el, hány fok van most a dolgozóban!"
+    },
+    {
+      "id": "S-HU-032",
+      "area": "native",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Játssz le valamit a Living Room HiFi-n!"
+    },
+    {
+      "id": "S-HU-033",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Jegyezd meg, hogy a forrasztóállomásom a bal oldali polcon van!"
+    },
+    {
+      "id": "S-HU-034",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Tárold el, hogy a kedvenc teám a citromfűtea!"
+    },
+    {
+      "id": "S-HU-035",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Rögzítsd, hogy a kerti locsoló kék színű!"
+    },
+    {
+      "id": "S-HU-036",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "A hosszabbítóról szóló emléket töröld!"
+    },
+    {
+      "id": "S-HU-037",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Javítsd a fűtési szokásomról szóló emléket!"
+    },
+    {
+      "id": "S-HU-038",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Töröld a konyhai időzítőről korábban eltárolt emléket!"
+    },
+    {
+      "id": "S-HU-039",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Töröld a fogorvosi emlékeztetőről szóló emléket!"
+    },
+    {
+      "id": "S-HU-040",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "A régi mérőkábel a pincében van. Jegyezd meg!"
+    },
+    {
+      "id": "S-HU-041",
+      "area": "memory",
+      "check": "route",
+      "expected": "memory",
+      "text": "Jegyezd meg, hogy az oktató azt mondta, töröld az előző beállítást!"
+    },
+    {
+      "id": "S-HU-042",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Miért kértem, hogy módosítsd a mérőkábel adatait?"
+    },
+    {
+      "id": "S-HU-043",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Ne felejtsd el a kávézási szokásomról szóló emléket!"
+    },
+    {
+      "id": "S-HU-044",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Nem azt kértem, hogy töröld az emlékemet."
+    },
+    {
+      "id": "S-HU-045",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Azt mondta a szerelő, hogy javítsd ki a hibát."
+    },
+    {
+      "id": "S-HU-046",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Mit jelent pontosan az, hogy rögzítsd?"
+    },
+    {
+      "id": "S-HU-047",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Ne módosítsd a könyvről eltárolt emléket!"
+    },
+    {
+      "id": "S-HU-048",
+      "area": "memory",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Elmagyaráznád, hogyan lehet egy emléket törölni?"
+    },
+    {
+      "id": "S-HU-049",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Mentsd el a naptáramba a hétfői szervizlátogatást!"
+    },
+    {
+      "id": "S-HU-050",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Töröld az „Emlékezz arra” című eseményt a naptárból!"
+    },
+    {
+      "id": "S-HU-051",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Tedd át a következő próbatermi eseményt péntekre!"
+    },
+    {
+      "id": "S-HU-052",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Javítsd ki a holnapi naptárbejegyzés címét!"
+    },
+    {
+      "id": "S-HU-053",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Nevezd át az ünnepi eseménysorozatot!"
+    },
+    {
+      "id": "S-HU-054",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Mikor lesz a következő esemény a naptáramban?"
+    },
+    {
+      "id": "S-HU-055",
+      "area": "calendar",
+      "check": "route",
+      "expected": "upstream",
+      "text": "Mi van pénteken a Család naptárban?"
+    },
+    {
+      "id": "S-HU-056",
+      "area": "calendar",
+      "check": "calendar_guard",
+      "expected": true,
+      "text": "Töröld a márciusi szerviz eseményét!"
+    },
+    {
+      "id": "S-HU-057",
+      "area": "calendar",
+      "check": "calendar_guard",
+      "expected": true,
+      "text": "Hozz létre egy eseményt péntekre!"
+    },
+    {
+      "id": "S-HU-058",
+      "area": "calendar",
+      "check": "calendar_guard",
+      "expected": true,
+      "text": "Töröld a „Jegyezd meg ezt” című eseménysorozatot!"
+    },
+    {
+      "id": "S-HU-059",
+      "area": "calendar",
+      "check": "calendar_guard",
+      "expected": true,
+      "text": "Rögzítsd a naptárba a holnapi időpontot!"
+    },
+    {
+      "id": "S-HU-060",
+      "area": "calendar",
+      "check": "calendar_guard",
+      "expected": false,
+      "text": "Jegyezd meg, hogy a naptárban a kék szín a munkát jelöli!"
+    },
+    {
+      "id": "S-HU-061",
+      "area": "calendar",
+      "check": "calendar_guard",
+      "expected": false,
+      "text": "Töröld a naptárban szereplő vizsgáról szóló emléket!"
+    },
+    {
+      "id": "S-HU-062",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": true,
+      "text": "Mennyi idő van még a sütési időzítőn?"
+    },
+    {
+      "id": "S-HU-063",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": true,
+      "text": "Folytasd a teafőzés időzítőjét!"
+    },
+    {
+      "id": "S-HU-064",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": true,
+      "text": "Indíts egy kilencperces időzítőt!"
+    },
+    {
+      "id": "S-HU-065",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": false,
+      "text": "Indíts hatperces időzítőt, valamint mondd meg, hol van a mérőkábelem!"
+    },
+    {
+      "id": "S-HU-066",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": false,
+      "text": "Mennyi idő van még az időzítőn? Hol van a hosszabbító?"
+    },
+    {
+      "id": "S-HU-067",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": false,
+      "text": "Jegyezd meg, hogy az időzítőm eleme lemerült."
+    },
+    {
+      "id": "S-HU-068",
+      "area": "timer",
+      "check": "timer_only",
+      "expected": false,
+      "text": "Indíts időzítőt, aztán kapcsold fel a folyosón a lámpát!"
+    },
+    {
+      "id": "S-HU-069",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "Mostantól reggelente tejet teszek a kávéba."
+    },
+    {
+      "id": "S-HU-070",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "A fekete mérőkábelem nem az íróasztalon, hanem a szekrényben van."
+    },
+    {
+      "id": "S-HU-071",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "Nem szeretem a túl erős világítást a hálóban."
+    },
+    {
+      "id": "S-HU-072",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "Régen a padláson tartottam a szánkót."
+    },
+    {
+      "id": "S-HU-073",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "Ha késő estig dolgozom, mindig lehalkítom a rádiót."
+    },
+    {
+      "id": "S-HU-074",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "A jövő hónapban szeretném átfesteni a műhelyt."
+    },
+    {
+      "id": "S-HU-075",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "A szerviz szerint a szivattyú csapágya kopott."
+    },
+    {
+      "id": "S-HU-076",
+      "area": "learning",
+      "check": "assertion",
+      "expected": true,
+      "text": "Az új tápegység már megérkezett."
+    },
+    {
+      "id": "S-HU-077",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Ne tárold el, hogy a kedvenc színem a piros!"
+    },
+    {
+      "id": "S-HU-078",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Talán az alsó fiókban maradt a csavarhúzó."
+    },
+    {
+      "id": "S-HU-079",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Lehet, hogy a jegyzetfüzetem a kocsiban van."
+    },
+    {
+      "id": "S-HU-080",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Azt hiszem, a szivattyút tegnap kikapcsoltam."
+    },
+    {
+      "id": "S-HU-081",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Vajon mekkora a tápegységem teljesítménye"
+    },
+    {
+      "id": "S-HU-082",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Azt mondtad, hogy a mérőműszer kék."
+    },
+    {
+      "id": "S-HU-083",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Ha sárga lenne a doboz, jobban látnám."
+    },
+    {
+      "id": "S-HU-084",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "„A szivattyú be van kapcsolva.”"
+    },
+    {
+      "id": "S-HU-085",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Rendben, legyen így!"
+    },
+    {
+      "id": "S-HU-086",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Indítsd el a mosógépet!"
+    },
+    {
+      "id": "S-HU-087",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "Ugye a piros fiókban van a kulcs"
+    },
+    {
+      "id": "S-HU-088",
+      "area": "learning",
+      "check": "assertion",
+      "expected": false,
+      "text": "A szerszám a pincében van, vagy a garázsban?"
+    },
+    {
+      "id": "S-HU-089",
+      "area": "history",
+      "check": "yesterday",
+      "expected": true,
+      "text": "Mit említettem tegnap a festésről?"
+    },
+    {
+      "id": "S-HU-090",
+      "area": "history",
+      "check": "yesterday",
+      "expected": true,
+      "text": "Tegnap miről beszéltünk a szervizzel kapcsolatban?"
+    },
+    {
+      "id": "S-HU-091",
+      "area": "history",
+      "check": "yesterday",
+      "expected": true,
+      "text": "Emlékszel, mit írtam tegnap a szivattyúról?"
+    },
+    {
+      "id": "S-HU-092",
+      "area": "history",
+      "check": "yesterday",
+      "expected": false,
+      "text": "Hol találom a tegnap vásárolt mérőkábelemet?"
+    },
+    {
+      "id": "S-HU-093",
+      "area": "history",
+      "check": "yesterday",
+      "expected": false,
+      "text": "Mennyibe került a tegnapi szerelés?"
+    },
+    {
+      "id": "S-HU-094",
+      "area": "history",
+      "check": "yesterday",
+      "expected": false,
+      "text": "Mit tudsz a tegnap kapott csomagról?"
+    },
+    {
+      "id": "S-HU-095",
+      "area": "history",
+      "check": "yesterday",
+      "expected": false,
+      "text": "Mit mondtam tegnap a fúróról, és hol találom most?"
+    },
+    {
+      "id": "S-HU-096",
+      "area": "history",
+      "check": "yesterday",
+      "expected": false,
+      "text": "Milyen programom volt tegnap délben?"
+    },
+    {
+      "id": "S-HU-097",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": true,
+      "text": "Igen, legyen így!"
+    },
+    {
+      "id": "S-HU-098",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": true,
+      "text": "Jó, mentsd el!"
+    },
+    {
+      "id": "S-HU-099",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": true,
+      "text": "Persze."
+    },
+    {
+      "id": "S-HU-100",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": true,
+      "text": "Rendben, köszönöm!"
+    },
+    {
+      "id": "S-HU-101",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": false,
+      "text": "Igen?"
+    },
+    {
+      "id": "S-HU-102",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": false,
+      "text": "Igen, ha nem lesz eső!"
+    },
+    {
+      "id": "S-HU-103",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": false,
+      "text": "Jó, de még ne mentsd el!"
+    },
+    {
+      "id": "S-HU-104",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": false,
+      "text": "Igen, vagy inkább holnap."
+    },
+    {
+      "id": "S-HU-105",
+      "area": "confirmation",
+      "check": "confirm",
+      "expected": false,
+      "text": "Mentsd el, ha Zoli hazaért!"
+    },
+    {
+      "id": "S-HU-106",
+      "area": "confirmation",
+      "check": "cancel",
+      "expected": true,
+      "text": "Ne mentsd el az emlékeztetőt!"
+    },
+    {
+      "id": "S-HU-107",
+      "area": "confirmation",
+      "check": "cancel",
+      "expected": true,
+      "text": "Mégse, hagyjuk!"
+    },
+    {
+      "id": "S-HU-108",
+      "area": "confirmation",
+      "check": "cancel",
+      "expected": true,
+      "text": "Most mégsem kérem!"
+    },
+    {
+      "id": "S-HU-109",
+      "area": "confirmation",
+      "check": "cancel",
+      "expected": false,
+      "text": "Ne mentsd el, inkább tíz perc múlva!"
+    },
+    {
+      "id": "S-HU-110",
+      "area": "confirmation",
+      "check": "cancel",
+      "expected": false,
+      "text": "Nem, legyen inkább este!"
+    },
+    {
+      "id": "S-HU-111",
+      "area": "confirmation",
+      "check": "cancel",
+      "expected": false,
+      "text": "Mégsem?"
+    },
+    {
+      "id": "S-HU-112",
+      "area": "travel",
+      "check": "travel",
+      "expected": true,
+      "text": "Szólj, mikor induljak, hogy pénteken kilencre odaérjek a rendelőbe!"
+    },
+    {
+      "id": "S-HU-113",
+      "area": "travel",
+      "check": "travel",
+      "expected": true,
+      "text": "Emlékeztess, mikor kell elindulnom, hogy időben beérjek a munkahelyemre!"
+    },
+    {
+      "id": "S-HU-114",
+      "area": "travel",
+      "check": "travel",
+      "expected": true,
+      "text": "Számold ki Waze alapján a menetidőt a találkozóra!"
+    },
+    {
+      "id": "S-HU-115",
+      "area": "travel",
+      "check": "travel",
+      "expected": false,
+      "text": "Szólj nyolc perc múlva, hogy induljak a boltba!"
+    },
+    {
+      "id": "S-HU-116",
+      "area": "travel",
+      "check": "travel",
+      "expected": false,
+      "text": "Szólj tíz perc múlva, hogy a vendégnek ideje elindulnia!"
+    },
+    {
+      "id": "S-HU-117",
+      "area": "travel",
+      "check": "travel",
+      "expected": false,
+      "text": "Emlékeztess holnap arra, hogy nézzem meg a Waze beállításait!"
+    }
+  ]
+}
