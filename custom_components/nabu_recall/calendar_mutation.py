@@ -4,7 +4,7 @@ import re
 from contextvars import ContextVar
 from time import monotonic
 import asyncio
-from .calendar_ranges import iso_day, normalize_title
+from .calendar_ranges import iso_day, normalize_title, MONTHS
 
 # Original human utterance, scoped to this async turn only; never supplied by the model.
 calendar_user_text = ContextVar('calendar_user_text', default=None)
@@ -57,14 +57,54 @@ _NEGATED_WRITE = re.compile(
 _RELATIVE_DAY = re.compile(
     r"\b(?P<day>holnapután|holnap|ma)(?:i|ra|re)?\b", re.I
 )
+_DAYPART = r"(?:délután|este|délelőtt|reggel|hajnalban)"
+_NUMBER = r"(?:\d{1,2}|egy|kettő|két|három|négy|öt|hat|hét|nyolc|kilenc|tíz|tizenegy|tizenkettő|tizenkét|tizenhárom|tizennégy|tizenöt|tizenhat|tizenhét|tizennyolc|tizenkilenc|húsz|huszonegy|huszonkettő|huszonkét|huszonhárom|huszonnégy|huszonöt|huszonhat)"
 _CLOCK_VALUE = re.compile(
-    r"(?<![\w:])(?:(?P<period>délután|este|délelőtt|reggel|hajnalban)\s+)?"
-    r"(?P<hour>\d{1,2}):(?P<minute>\d{2})(?:-?(?:kor|ra|re|tól|től|ig))?(?![\w:-])", re.I
+    rf"(?<![\w:])(?:(?P<period>{_DAYPART})\s+)?"
+    rf"(?:(?P<hour>\d{{1,2}}):(?P<minute>\d{{2}})(?P<colon_suffix>-?(?:kor|ra|re|tól|től|ig))?"
+    rf"|(?:(?P<quarter>háromnegyed|negyed|fél)\s+)?(?P<spoken>{_NUMBER})"
+    r"\s*(?P<spoken_suffix>órakor|órára|órától|óráig|kor|ra|re))"
+    r"(?![\w:-])", re.I
 )
 _NUMERIC_ALTERNATIVE = re.compile(
-    r"(?<!\w)\d{1,2}(?::\d{2})?(?:-?(?:kor|ra|re)|\s+órakor|\s+órára)?"
-    r"\s+vagy\s+\d{1,2}(?::\d{2})?(?:-?(?:kor|ra|re)|\s+órakor|\s+órára)\b", re.I
+    rf"(?<!\w)(?:{_NUMBER}|\d{{1,2}}:\d{{2}})(?:-?(?:kor|ra|re)|\s+órakor|\s+órára)?"
+    rf"\s+vagy\s+(?:{_NUMBER}|\d{{1,2}}:\d{{2}})(?:-?(?:kor|ra|re)|\s+órakor|\s+órára)\b", re.I
 )
+_MONTH_DATE = re.compile(
+    r"(?<!\w)(?:(?P<year>\d{4})\.\s*)?(?P<month>" + "|".join(MONTHS)
+    + r")\s+(?P<day>\d{1,2})(?:\s*-\s*(?:án|én|jén|je|ától|étől|tól|től|ig|ra|re)|\.)(?![\w-])", re.I
+)
+
+
+def _clock_mentions(text):
+    """Recognize explicitly marked Hungarian clock values, not bare numbers."""
+    from .proactive_relative_time import _NUMBERS
+    result = []
+    for match in _CLOCK_VALUE.finditer(text):
+        number = match["hour"] or match["spoken"]
+        hour = int(number) if number.isdigit() else _NUMBERS.get(number)
+        if hour is None:
+            continue
+        minute = int(match["minute"] or 0)
+        if match["quarter"]:
+            if not 1 <= hour <= 24:
+                raise ValueError("Érvénytelen negyedórás időpont.")
+            minute = {"negyed": 15, "fél": 30, "háromnegyed": 45}[match["quarter"]]
+            hour -= 1
+        period = match["period"]
+        # For an unqualified spoken hour 1–12, both AM and PM remain
+        # plausible. This is a contradiction check, not an AM/PM guess.
+        if period in ("délután", "este") and hour < 12:
+            hour += 12
+        if hour > 24 or minute > 59 or (hour == 24 and minute != 0):
+            raise ValueError("A megadott időpont érvénytelen.")
+        suffix = match["colon_suffix"] or match["spoken_suffix"] or ""
+        hours = {hour}
+        if not period and match["spoken"] and hour < 12:
+            hours.add(hour + 12)
+        result.append((hours, minute, suffix))
+    return result
+
 _DAY_ALTERNATIVE = re.compile(
     r"\b(?:ma|holnap|holnapután)(?:i|ra|re)?\s+vagy\s+"
     r"(?:ma|holnap|holnapután)(?:i|ra|re)?\b", re.I
@@ -99,6 +139,7 @@ def validate_calendar_request(operation):
         raise ValueError(reason + " Pontosítsd a naptári időpontot.")
     if _NUMERIC_ALTERNATIVE.search(text) or _DAY_ALTERNATIVE.search(text):
         raise ValueError("Több lehetséges időpontot adtál meg. Melyiket használjam?")
+    _clock_mentions(text)
 
 
 def validate_calendar_dates(operation, now, start, end=None):
@@ -107,38 +148,42 @@ def validate_calendar_dates(operation, now, start, end=None):
     if not text:
         return
     days = {_RELATIVE_DAY_OFFSET[m["day"].casefold()] for m in _RELATIVE_DAY.finditer(text)}
-    if len(days) == 1 and operation in ("create", "delete"):
+    if operation in ("create", "delete"):
         actual_day = start.astimezone(now.tzinfo).date() if isinstance(start, datetime) else start
-        if actual_day != now.date() + timedelta(days=next(iter(days))):
-            raise ValueError("A naptári dátum eltér a kérésben megadott naptól.")
+        named = list(_MONTH_DATE.finditer(text))
+        if len(days) == 1 and not named:
+            if actual_day != now.date() + timedelta(days=next(iter(days))):
+                raise ValueError("A naptári dátum eltér a kérésben megadott naptól.")
+        elif len(named) == 1 and not days:
+            match = named[0]
+            # An explicitly stated year is fixed; without one only compare
+            # month/day. Existing engine chooses the applicable year.
+            if (actual_day.month != MONTHS.index(match["month"]) + 1
+                    or actual_day.day != int(match["day"])
+                    or (match["year"] and actual_day.year != int(match["year"]))):
+                raise ValueError("A naptári dátum eltér a kérésben megadott naptól.")
     if operation != "create":
         return
-    clocks = []
-    for match in _CLOCK_VALUE.finditer(text):
-        hour, minute = int(match["hour"]), int(match["minute"])
-        if hour < 12 and match["period"] in ("délután", "este"):
-            hour += 12
-        clocks.append((hour, minute))
+    clocks = _clock_mentions(text)
     if _ALL_DAY.search(text) and isinstance(start, datetime):
         raise ValueError("Egész napos eseményt kértél, nem időzítettet.")
     if clocks and not isinstance(start, datetime):
         raise ValueError("Időpontot adtál meg, nem egész napos eseményt.")
     if not clocks or not isinstance(start, datetime):
         return
-    # Only clear single start or explicit start/end pair is compared.
-    # An unlabelled second time may have another meaning.
-    if len(clocks) == 1 or (len(clocks) == 2 and re.search(r"\d{1,2}:\d{2}-?(?:tól|től)\b", text)
-                           and re.search(r"\d{1,2}:\d{2}-?ig\b", text)):
+    def matches(clock, actual):
+        hours, minute, _ = clock
+        return actual.hour in hours and actual.minute == minute
+    if len(clocks) == 1 or (len(clocks) == 2 and clocks[0][2].endswith(("tól", "től"))
+                           and clocks[1][2].endswith("ig")):
         local = start.astimezone(now.tzinfo)
-        if clocks[0] != (local.hour, local.minute):
+        if not matches(clocks[0], local):
             raise ValueError("A kezdési időpont eltér a kérésben megadott időtől.")
         if len(clocks) == 2 and isinstance(end, datetime):
             local_end = end.astimezone(now.tzinfo)
-            requested_end = clocks[1]
-            if requested_end == (24, 0):
+            valid = matches(clocks[1], local_end)
+            if 24 in clocks[1][0]:
                 valid = local_end.date() == local.date() + timedelta(days=1) and (local_end.hour, local_end.minute) == (0, 0)
-            else:
-                valid = requested_end == (local_end.hour, local_end.minute)
             if not valid:
                 raise ValueError("A befejezési időpont eltér a kérésben megadott időtől.")
 

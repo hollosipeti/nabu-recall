@@ -47,6 +47,33 @@ def select_calendar(calendars, target):
     return matches[0]
 
 
+def explicitly_named_calendar(calendars, utterance):
+    """Match configured names immediately attached to the calendar noun.
+
+    A name inside an event's quoted title is not a destination. An omitted
+    tool argument must not silently override an explicit calendar name.
+    """
+    if not isinstance(utterance, str) or not utterance.strip():
+        return None
+    text = normalize_title(utterance)
+    quoted = list(re.finditer(r'"([^"]*)"|„([^”]*)”|“([^”]*)”|«([^»]*)»', text))
+    plain = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text)
+    found = set()
+    destination = r"\s+(?:nevu\s+)?naptar(?:ba|ban|bol|hoz|nal|ra|on)?\b"
+    for eid, info in calendars.items():
+        labels = {normalize_title(v) for v in (eid, info["name"], *info["aliases"]) if v}
+        for label in labels:
+            if re.search(r"(?<!\w)" + re.escape(label) + destination, plain):
+                found.add(eid)
+            for match in quoted:
+                value = next((v for v in match.groups() if v is not None), "")
+                if value.strip() == label and re.match(destination, text[match.end():]):
+                    found.add(eid)
+    if len(found) > 1:
+        raise ValueError("Több naptárat neveztél meg. Melyiket használjam?")
+    return next(iter(found)) if found else None
+
+
 def event_sort_key(event, tz):
     value = datetime.fromisoformat(event["start"])
     return value.replace(tzinfo=tz) if value.tzinfo is None else value
@@ -104,8 +131,11 @@ class CalendarEngine:
         date_value = {"mai":"ma", "holnapi":"holnap", "holnaputáni":"holnapután"}.get(date_value, date_value)
         values["date"] = resolve_day(date_value, now).isoformat()
         validate_calendar_dates(values["action"], now, iso_day(values["date"]))
-        if "calendar" in values:
-            target = select_calendar(calendars, values["calendar"])
+        named = explicitly_named_calendar(calendars, calendar_user_text.get())
+        if "calendar" in values or named:
+            target = select_calendar(calendars, values["calendar"]) if "calendar" in values else named
+            if named and target != named:
+                raise ValueError("A kiválasztott naptár eltér a kérésben megnevezettől.")
             async with calendar_write_lock(hass, target):
                 return await self._edit_target(target, calendars, values, now)
         try:
@@ -241,9 +271,12 @@ class CalendarEngine:
         now = dt_util.now()
         all_day = values.get("all_day", False)
         calendars = self.calendars()
-        target = select_calendar(calendars, values["calendar"]) if "calendar" in values else self.default_id
-        info = calendars.get(target)
         utterance = calendar_user_text.get()
+        named = explicitly_named_calendar(calendars, utterance)
+        target = select_calendar(calendars, values["calendar"]) if "calendar" in values else named or self.default_id
+        if named and target != named:
+            raise ValueError("A kiválasztott naptár eltér a kérésben megnevezettől.")
+        info = calendars.get(target)
         if "calendar" in values and target != self.default_id and utterance and info:
             # Never inherit an arbitrary non-default target from conversation history.
             labels = [target, info["name"], *info["aliases"]]
