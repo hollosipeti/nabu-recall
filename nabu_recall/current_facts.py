@@ -93,7 +93,9 @@ def authoritative_preferences(query, memories):
             ambiguous = True
         elif (mentioned_owner.search(normalized)
                 and re.search(r"(?<!\w)" + attr + r"(?!\w)", normalized)
-                and PREFERENCE.search(fact) and not other_direct.match(normalized)):
+                and PREFERENCE.search(fact)
+                and (not other_direct.match(normalized)
+                     or re.match(r"^(?:(?:a|az)\s+)?kedvenc\b", normalized))):
             ambiguous = True
     if ambiguous or len(result) > 1:
         return None
