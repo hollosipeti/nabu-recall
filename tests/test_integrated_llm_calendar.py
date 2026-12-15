@@ -1018,5 +1018,30 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                     calendar_turn.reset(turn)
 
 
+
+    async def test_hu_calendar_second_boundary_corpus(self):
+        import json
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        self.states[0].name="Család"
+        self.add_calendar("calendar.other","Egyéb")
+        cases=json.loads((ROOT.parents[1]/"qa/hungarian_calendar_boundary.json").read_text(encoding="utf-8"))["cases"]
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"], args=case["args"]):
+                self.services.calls.clear()
+                turn=calendar_turn.set({})
+                utterance=calendar_user_text.set(case["text"])
+                try:
+                    tool=self.get_tools().tools[1]
+                    result=await tool.async_call(self.hass,SimpleNamespace(tool_args=case["args"]),self.ctx)
+                    self.assertEqual(not result.error,case["expected"],result.data)
+                    writes=[c for c in self.services.calls if c[1]=="create_event"]
+                    self.assertEqual(len(writes),int(case["expected"]))
+                    if case["expected"]:
+                        self.assertEqual(writes[0][2]["entity_id"],case["target"])
+                finally:
+                    calendar_user_text.reset(utterance)
+                    calendar_turn.reset(turn)
+
+
 if __name__ == "__main__":
     unittest.main()

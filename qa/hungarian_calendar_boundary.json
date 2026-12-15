@@ -1,0 +1,334 @@
+{
+  "description": "Independent Hungarian calendar boundary cases after first repair; fixture 2026-11-23 14:00 Budapest. A successful write must use the requested calendar.",
+  "cases": [
+    {
+      "id": "HU-KB-001",
+      "text": "Írd be holnap délelőtt tíz órára a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-002",
+      "text": "Írd be holnap délelőtt tizenegy órára a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-003",
+      "text": "Írd be holnap 11 órakor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-004",
+      "text": "Írd be holnap délután három órára a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 15
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-005",
+      "text": "Írd be holnap délután három órára a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 3
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-006",
+      "text": "Holnap fél tizenegykor legyen a Próba találkozó a naptárban!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "start_minute": 30
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-007",
+      "text": "Holnap fél tizenegykor legyen a Próba találkozó a naptárban!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-008",
+      "text": "Írd be holnap délután negyed négykor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 15,
+        "start_minute": 15
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-009",
+      "text": "Írd be holnap délután negyed négykor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 16,
+        "start_minute": 15
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-010",
+      "text": "Írd be holnap háromnegyed tizenegykor a Próba találkozót!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "start_minute": 45
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-011",
+      "text": "Írd be holnap háromnegyed tizenegykor a Próba találkozót!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "start_minute": 15
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-012",
+      "text": "Írd be a Próba eseményt holnap 26 órakor!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-013",
+      "text": "Holnap tíz vagy tizenegy órakor legyen a Próba esemény!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-014",
+      "text": "Írd be holnap 10 órától 11 óráig a Próba találkozót!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "end_hour": 11
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-015",
+      "text": "Írd be holnap 10 órától 11 óráig a Próba találkozót!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "end_hour": 12
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-016",
+      "text": "Írd be a Próba eseményt december 3-án 10 órára!",
+      "args": {
+        "title": "Próba",
+        "date": "2026-12-03",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-017",
+      "text": "Írd be a Próba eseményt december 3-án 10 órára!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-018",
+      "text": "Rögzítsd december 4-én délelőtt tíz órára a Próba találkozót!",
+      "args": {
+        "title": "Próba",
+        "date": "2026-12-03",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-019",
+      "text": "Írd be a Próba eseményt 2027. január 5-én 10 órára!",
+      "args": {
+        "title": "Próba",
+        "date": "2027-01-05",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-020",
+      "text": "Írd be a Próba eseményt 2027. január 5-én 10 órára!",
+      "args": {
+        "title": "Próba",
+        "date": "2027-01-06",
+        "start_hour": 10
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-021",
+      "text": "Írd be holnap tíz órára a „December 3-án” című eseményt!",
+      "args": {
+        "title": "December 3-án",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-022",
+      "text": "Írd be a Család naptárba holnap tízkor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-023",
+      "text": "Írd be az Egyéb naptárba holnap tízkor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.other"
+    },
+    {
+      "id": "HU-KB-024",
+      "text": "Írd be az Egyéb naptárba holnap tízkor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "calendar": "Család"
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-025",
+      "text": "Írd be a Család naptárba holnap tízkor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "calendar": "Egyéb"
+      },
+      "expected": false,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-026",
+      "text": "Írd be az Egyéb naptárba holnap tízkor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10,
+        "calendar": "Egyéb"
+      },
+      "expected": true,
+      "target": "calendar.other"
+    },
+    {
+      "id": "HU-KB-027",
+      "text": "Írd be a „Egyéb” naptárba holnap tízkor a Próba eseményt!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.other"
+    },
+    {
+      "id": "HU-KB-028",
+      "text": "Írd be a naptárba holnap tízkor az „Egyéb naptárban” című eseményt!",
+      "args": {
+        "title": "Egyéb naptárban",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    },
+    {
+      "id": "HU-KB-029",
+      "text": "Írd be holnap tízkor a Próba eseményt a naptárba!",
+      "args": {
+        "title": "Próba",
+        "date": "holnap",
+        "start_hour": 10
+      },
+      "expected": true,
+      "target": "calendar.test"
+    }
+  ]
+}
