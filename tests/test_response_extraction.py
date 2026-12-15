@@ -49,7 +49,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         from exact_recall import extract_precise
         from current_preference_reply import extract_current_preference
         from repo_instructions import compose_instructions
-        from calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
+        from calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool
         from contextlib import nullcontext
         from contextvars import ContextVar
         # Load the actual calendar mutation module with its relative imports.
@@ -166,6 +166,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "fresh_calendar_result": fresh_calendar_result,
             "has_write": has_write,
             "calendar_tool_scope": calendar_tool_scope,
+            "fresh_timer_result": fresh_timer_result,
+            "is_timer_tool": is_timer_tool,
             "suppress_nested_text": nullcontext,
             "_passthrough": nullcontext,
         }

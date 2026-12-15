@@ -49,3 +49,24 @@ class CalendarGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(guard.calendar_write_error([result(True),result(False)]))
         self.assertIsNotNone(guard.calendar_write_error([result(False),result(True)]))
         self.assertEqual(guard.calendar_write_error([result(True)]),"validation")
+
+    async def test_native_timer_scope_keeps_only_timer_intents_and_restores_api(self):
+        names=("intent__schedule_command","HassStartTimer","intent__HassTimerStatus",
+               "intent__HassCancelTimer","HassTurnOn","nabu_recall__calendar_query")
+        original=[SimpleNamespace(name=name) for name in names]
+        api=SimpleNamespace(tools=original)
+        class Chat:
+            llm_api=api
+            async def async_provide_llm_data(self,*args,**kwargs): pass
+        chat=Chat()
+        with guard.calendar_tool_scope(chat,timer_only=True):
+            await chat.async_provide_llm_data()
+            self.assertEqual([tool.name for tool in api.tools],list(names[1:4]))
+        self.assertIs(api.tools,original)
+
+    def test_native_timer_requires_fresh_actual_tool_result(self):
+        def result(name,error):
+            return SimpleNamespace(role="tool_result",tool_name=name,result=SimpleNamespace(error=error))
+        self.assertFalse(guard.fresh_timer_result([result("intent__schedule_command",False)]))
+        self.assertFalse(guard.fresh_timer_result([result("intent__HassStartTimer",True)]))
+        self.assertTrue(guard.fresh_timer_result([result("intent__HassStartTimer",False)]))

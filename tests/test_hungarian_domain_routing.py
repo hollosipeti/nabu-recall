@@ -70,6 +70,28 @@ class HungarianDomainTests(unittest.TestCase):
                 self.assertEqual(ha_domain(case["text"]),domain)
                 self.assertEqual(operation_kind(case["text"]),expected.removeprefix("memory_") if domain=="memory" else None)
 
+    def test_r33_timer_reminder_scheduler_separation(self):
+        cases=(
+            ("Szólj öt perc múlva!",True,None),
+            ("Öt perc múlva szólj!",True,None),
+            ("Kérek egy 120 perces időzítést!",True,None),
+            ("Kérnék egy tízperces időzítőt!",True,None),
+            ("Indíts egy ötperces időzítőt!",True,None),
+            ("Mennyi idő van még az időzítőn?",True,None),
+            ("Állítsd le az időzítőt!",True,None),
+            ("Szólj apának öt perc múlva, hogy dolgozzon!",False,"create"),
+            ("Szólj öt perc múlva, hogy nézzek rá a sütőre!",False,"create"),
+            ("Szólj holnap reggel nyolckor!",False,"create"),
+            ("Értesíts, ha kinyílik a garázsajtó!",False,"create"),
+            ("Öt perc múlva kapcsold le a konyhai lámpát!",False,None),
+            ("Jegyezd meg, hogy a konyhai időzítőm piros!",False,None),
+            ("Indíts egy időzítőt, és mondd meg, hol van a próbakulcs!",False,None),
+        )
+        for phrase,timer,reminder in cases:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(routing.timer_control_request(phrase),timer)
+                self.assertEqual(routing.reminder_operation(phrase),reminder)
+
     def test_ha_and_app_classification_source_stays_in_sync(self):
         def extract(path,name):
             tree=ast.parse(path.read_text())

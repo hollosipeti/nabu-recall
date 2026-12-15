@@ -19,7 +19,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
-from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
+from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool
 import re
 
 _LOGGER = logging.getLogger(__name__)
@@ -251,6 +251,16 @@ def memory_command_kind(text):
         if front_object and not re.search(r"\b(?:hogy|azt mondta|azt kérte|ne|nem)\b", plain[:front_object.start("verb")]):
             direct_delete = re.fullmatch(delete, front_object["verb"])
             direct_edit = re.fullmatch(edit, front_object["verb"])
+    # A concrete object's stored location can also precede a correction
+    # imperative, without the word "emlék": "a mérőm helyét javítsd ki".
+    # Limit this to an attributive object phrase, not reported speech or a
+    # free-standing second request. Calendar/device boundaries still apply.
+    if not direct_delete and not direct_edit and not explicit_memory:
+        location_object = re.match(prefix + r"(?:a|az)\s+(?P<object>[\w-]+(?:\s+[\w-]+){0,4})\s+helyét\s+" + edit + r"\b", plain)
+        if location_object and not re.search(
+                r"\b(?:hogy|ne|nem|mondta|kérte|mondtam|kértem|azt|és|majd|aztán|találkozó\w*|megbeszélés\w*|esemény\w*|alkalom\w*|időpont\w*|naptár\w*)\b",
+                location_object["object"]):
+            direct_edit = True
     if direct_delete or direct_edit:
         # Keep the existing bulk-protection policy. Never use payload verbs to
         # choose a different mutation.
@@ -426,8 +436,9 @@ class RecallAgent(ConversationEntity):
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
+        timer_only = timer_control_request(user_input.text)
         memory_command = memory_command_kind(user_input.text)
-        if memory_command and not calendar_action(user_input.text) and not timer_control_request(user_input.text):
+        if memory_command and not calendar_action(user_input.text) and not timer_only:
             # Only forward an explicitly separate question; never replay the memory command.
             tail = re.search(r"(?:[,;.]\s*|\s+és\s+)(?:és\s+)?(?:mondd meg,?\s+)?((?:mikor|meddig|hol|mennyi|mi|milyen|hány)\b.+)$", user_input.text, re.I)
             followup = tail.group(1).strip() if tail else ""
@@ -489,7 +500,7 @@ class RecallAgent(ConversationEntity):
             recall_chat = None
         candidates = history_candidates(recall_chat)
         try:
-            memory = "" if timer_control_request(user_input.text) else await bridge.recall(user_input.text, active_history=candidates)
+            memory = "" if timer_only else await bridge.recall(user_input.text, active_history=candidates)
         except Exception:
             memory = ""
             _LOGGER.warning("Nabu Recall lookup unavailable; original agent continues")
@@ -524,10 +535,15 @@ class RecallAgent(ConversationEntity):
         verify_write = calendar_action(user_input.text)
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
+        if timer_only:
+            extra += ("\nStandalone native HA timer request. Use only a native timer intent tool. "
+                      "A bare relative request to signal after a duration means start a timer. "
+                      "Never substitute a delayed command, reminder, calendar event or guessed time. "
+                      "If native timers are unavailable, say so briefly in Hungarian.")
         start = len(chat.content) if chat is not None else 0
         upstream_started = perf_counter()
-        with scoped_memory_history(chat, memory, getattr(bridge, "obsolete_history_ids", []), candidates), calendar_tool_scope(chat) as write_error:
-            with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
+        with scoped_memory_history(chat, memory, getattr(bridge, "obsolete_history_ids", []), candidates), calendar_tool_scope(chat, timer_only=timer_only) as write_error:
+            with suppress_nested_text() if (verify or verify_write or timer_only) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
                     conversation_id=user_input.conversation_id,
@@ -550,6 +566,12 @@ class RecallAgent(ConversationEntity):
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
             correction = write_error(contents)
+            if timer_only and not fresh_timer_result(contents):
+                api = getattr(chat, "llm_api", None)
+                if api is not None and not any(is_timer_tool(tool.name) for tool in api.tools):
+                    correction = "Ezen a felületen nem érhető el a natív hangasszisztens-időzítő."
+                else:
+                    correction = "Az időzítő művelete nem igazolt. Nem helyettesítem késleltetett paranccsal."
             if correction is None and verify:
                 if not fresh_calendar_result(contents) and not has_write(contents):
                     correction = "A naptárból most nem kaptam ellenőrzött, friss választ."
@@ -561,7 +583,7 @@ class RecallAgent(ConversationEntity):
                 if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
                     chat.content[-1] = replace(chat.content[-1], content=answer)
             listener = getattr(chat, "delta_listener", None)
-            if listener is not None and (verify or verify_write):
+            if listener is not None and (verify or verify_write or timer_only):
                 listener(chat, {"role": "assistant", "content": answer})
         self.hass.async_create_background_task(
             self._log(bridge, user_input.text, answer,

@@ -76,6 +76,16 @@ def memory_command_kind(text):
         if front_object and not re.search(r"\b(?:hogy|azt mondta|azt kérte|ne|nem)\b", plain[:front_object.start("verb")]):
             direct_delete = re.fullmatch(delete, front_object["verb"])
             direct_edit = re.fullmatch(edit, front_object["verb"])
+    # A concrete object's stored location can also precede a correction
+    # imperative, without the word "emlék": "a mérőm helyét javítsd ki".
+    # Limit this to an attributive object phrase, not reported speech or a
+    # free-standing second request. Calendar/device boundaries still apply.
+    if not direct_delete and not direct_edit and not explicit_memory:
+        location_object = re.match(prefix + r"(?:a|az)\s+(?P<object>[\w-]+(?:\s+[\w-]+){0,4})\s+helyét\s+" + edit + r"\b", plain)
+        if location_object and not re.search(
+                r"\b(?:hogy|ne|nem|mondta|kérte|mondtam|kértem|azt|és|majd|aztán|találkozó\w*|megbeszélés\w*|esemény\w*|alkalom\w*|időpont\w*|naptár\w*)\b",
+                location_object["object"]):
+            direct_edit = True
     if direct_delete or direct_edit:
         # Keep the existing bulk-protection policy. Never use payload verbs to
         # choose a different mutation.

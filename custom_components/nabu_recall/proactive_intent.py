@@ -10,11 +10,21 @@ def native_timer_request(text):
     """Leave direct timer commands, queries and cancellation on the normal HA path."""
     if not isinstance(text, str):
         return False
-    return bool(re.search(r"\b(?:időzítő\w*|visszaszámlál\w*|timer\w*)\b", text, re.I))
+    return bool(re.search(r"\b(?:időzítő\w*|időzítés\w*|visszaszámlál\w*|timer\w*)\b", text, re.I))
 
 
 def timer_control_request(text):
     """Exclude direct timer controls from memory mutations, not timer-related facts."""
+    if not isinstance(text, str):
+        return False
+    # A bare relative "szólj ... múlva" asks for a local alarm, not a
+    # durable reminder. A recipient, message or state condition remains
+    # outside this exact, standalone form.
+    normalized = " ".join(text.casefold().strip().rstrip("?! .").split())
+    if re.fullmatch(rf"{_POLITE}(?:szólj|jelezz|csipogj)\s+{_RELATIVE_CUE}", normalized):
+        return True
+    if re.fullmatch(rf"{_POLITE}{_RELATIVE_CUE}[ ,]+(?:szólj|jelezz|csipogj)", normalized):
+        return True
     if not native_timer_request(text):
         return False
     if re.search(r"\b(?:emlék\w*|memóriá?\w*|jegyezd\s+meg|emlékezz|mentsd\s+el|tárold\s+el)\b", text, re.I):
@@ -24,7 +34,7 @@ def timer_control_request(text):
     masked = re.sub(r'"[^"]*"|„[^”]*”|“[^”]*”|«[^»]*»', " ", text)
     if re.search(r"[.!?;]\s+\S|\b(?:és|illetve|valamint|aztán|majd)\s+(?:mondd|hol|mi|mit|milyen|mikor|mennyi|hány|kapcsold|oltsd|indíts\w*|állíts\w*|töröld|mutasd|jegyezd)\b", masked, re.I):
         return False
-    return bool(re.match(r"^\s*(?:kérlek,?\s+)?(?:indíts\w*|állíts\w*|töröld|törölj|módosíts\w*|változtasd|folytasd|szüneteltesd|mennyi|hány|mutasd|stop)\b", text, re.I))
+    return bool(re.match(r"^\s*(?:kérlek,?\s+)?(?:indíts\w*|állíts\w*|töröld|törölj|módosíts\w*|változtasd|folytasd|szüneteltesd|mennyi|hány|mutasd|kérek|kérnék|stop)\b", text, re.I))
 
 
 # A bare "érjen" is ambiguous (e.g. "érjen véget", "érjen rá").
@@ -216,6 +226,8 @@ def reminder_operation(text):
     text = " ".join(text.casefold().strip().split())
     # A missing separator after an imperative must not route to a calendar write.
     text = re.sub(r"^((?:kérlek,? )?emlékeztesd)(?=\w)", r"\1 ", text)
+    if timer_control_request(text):
+        return None
     if _reminder_creation(text):
         return "create"
     if native_timer_request(text):

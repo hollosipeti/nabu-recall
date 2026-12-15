@@ -51,8 +51,29 @@ def calendar_write_error(contents):
     return message
 
 
+# Home Assistant intent tools may be exposed with or without the intent
+# namespace. Only native timer operations are allowed in a standalone timer
+# turn; a delayed arbitrary command is not a timer.
+_TIMER_INTENTS = {
+    "HassStartTimer", "HassCancelTimer", "HassCancelAllTimers",
+    "HassTimerStatus", "HassPauseTimer", "HassUnpauseTimer",
+    "HassIncreaseTimer", "HassDecreaseTimer",
+}
+
+
+def is_timer_tool(name):
+    return isinstance(name, str) and name.removeprefix("intent__") in _TIMER_INTENTS
+
+
+def fresh_timer_result(contents):
+    return any(getattr(item, "role", None) == "tool_result"
+               and is_timer_tool(getattr(item, "tool_name", None))
+               and not getattr(getattr(item, "result", None), "error", True)
+               for item in contents)
+
+
 @contextmanager
-def calendar_tool_scope(chat_log):
+def calendar_tool_scope(chat_log, *, timer_only=False):
     """Filter only the current chat's API object, after HA prepares its tools.
 
     HA 2026.11 ChatLog is per conversation. Restore the instance method and
@@ -67,9 +88,14 @@ def calendar_tool_scope(chat_log):
     async def provide(*args, **kwargs):
         await original(*args, **kwargs)
         api = chat_log.llm_api
-        if api is not None and any(tool.name == _QUERY for tool in api.tools):
+        if api is not None:
             before = api.tools
-            after = [tool for tool in before if tool.name != _NATIVE]
+            if timer_only:
+                after = [tool for tool in before if is_timer_tool(tool.name)]
+            elif any(tool.name == _QUERY for tool in before):
+                after = [tool for tool in before if tool.name != _NATIVE]
+            else:
+                after = before
             if len(after) != len(before):
                 changed.append((api, before))
                 api.tools = after
