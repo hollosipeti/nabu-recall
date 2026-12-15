@@ -76,6 +76,8 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
                         revise_confirmation_time=Mock(return_value=None), describe=Mock(return_value="Módosított időpont. Mentsem?"),
                         reminder_operation=routing.reminder_operation,
                         native_timer_request=routing.native_timer_request,
+                        timer_control_request=routing.timer_control_request,
+                        calendar_read_question=load("calendar_guard").calendar_read_question,
                         travel_request=routing.travel_request, calendar_action=lambda s:False, memory_command_kind=lambda s:None,
                         recipient_names=lambda *args:{"person.one":["Test Parent", "Peti"], "person.two":["Anna"]},
                         resolve_recipient=people.resolve_recipient, direct_agenda=self.agenda)

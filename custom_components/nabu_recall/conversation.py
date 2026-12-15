@@ -326,9 +326,9 @@ class RecallAgent(ConversationEntity):
         marker = getattr(reminder_chat, "_nabu_reminder_pending", None)
         if enabled or marker is not None:
             key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
-            draft = self._reminder_drafts.take(key)
             if marker is not None and marker != (self.entry.entry_id, key):
                 return self._reminder_reply(user_input, "Az emlékeztető pontosítása ehhez a beszélgetéshez nem tartozik. Nem mentettem semmit.", user_input.conversation_id)
+            draft = self._reminder_drafts.take(key)
             # A complete, independently routed reminder request replaces the
             # old draft, never carrying its recipient or confirmation forward.
             operation = reminder_operation(user_input.text) if enabled else None
@@ -337,7 +337,8 @@ class RecallAgent(ConversationEntity):
                 if reminder_chat is not None:
                     reminder_chat._nabu_reminder_pending = None
                 return await self._process_reminder(user_input, upstream, operation, key=key)
-            if (draft and draft["operation"] == "create" and calendar_action(user_input.text)
+            if (draft and draft["operation"] == "create" and draft.get("missing") != "message"
+                    and calendar_action(user_input.text)
                     and re.match(r"^\s*(?:kérlek,?\s+)?(?:hozz létre|írd be|vegyél fel|rögzíts)\b", user_input.text, re.I)
                     and not reminder_operation(user_input.text)):
                 if reminder_chat is not None:
@@ -398,6 +399,30 @@ class RecallAgent(ConversationEntity):
                         # message or entity. Preserve the existing question.
                         self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"))
                         return self._reminder_reply(user_input, draft["question"], key[0], True)
+                    if draft.get("missing") in ("time", "arrival_at", "trigger"):
+                        text = user_input.text
+                        # A missing scheduling condition cannot be supplied by an
+                        # independent action. Keep the existing exclusive dialogue;
+                        # do not execute the other command or let it become a trigger.
+                        # This deliberately does not apply to a missing message:
+                        # an imperative may be exactly what the recipient should hear.
+                        kind = memory_command_kind(text)
+                        explicit_memory = (kind in ("add", "blocked") or
+                                           (kind in ("update", "delete") and re.search(
+                                               r"\b(?:memóriá\w*|emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\b", text, re.I)))
+                        explicit_calendar = calendar_action(text) and re.match(
+                            r"^\s*(?:kérlek,?\s+)?(?:töröld|törölj|nevezd át|módosítsd|tedd át|helyezd át|írd át)\b", text, re.I)
+                        direct_device = re.match(
+                            r"^\s*(?:(?:kérlek|légy szíves|légyszi|most),?\s+)*(?:kapcsold|oltsd|indíts\w*|állítsd|állíts|játszd|játssz|szüneteltesd|folytasd)\b", text, re.I)
+                        if (timer_control_request(text) or calendar_read_question(text)
+                                or explicit_memory or explicit_calendar or direct_device):
+                            self._reminder_drafts.put(
+                                key, draft["operation"], draft["question"], draft["original"],
+                                recipient=draft.get("recipient"), trigger=draft.get("trigger"),
+                                missing=draft.get("missing"), relative_time=draft.get("relative_time"))
+                            spoken = ("Még az emlékeztetőt pontosítjuk. " + draft["question"]
+                                      + " Ha másik feladatot szeretnél, mondd, hogy mégsem.")
+                            return self._reminder_reply(user_input, spoken, key[0], True)
                     return await self._process_reminder(user_input, upstream, draft["operation"], key=key, draft=draft, resolved_recipient=recipient)
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
