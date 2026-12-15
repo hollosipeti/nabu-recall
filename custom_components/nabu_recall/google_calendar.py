@@ -5,7 +5,8 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
-from .calendar_mutation import parse_bound, validate_recurrence
+from .calendar_mutation import (parse_bound, validate_recurrence,
+    validate_requested_recurrence, calendar_user_text)
 
 _LOGGER = logging.getLogger(__name__)
 _BASE = "https://www.googleapis.com/calendar/v3/calendars/"
@@ -150,6 +151,13 @@ def provider_rule(rule, start):
     return validate_recurrence(";".join(parts), start)
 
 
+def requested_rule(rule, start):
+    """Validate an explicit replacement against the actual series anchor."""
+    validated = validate_recurrence(rule, start)
+    validate_requested_recurrence(validated, start, calendar_user_text.get())
+    return validated
+
+
 def series_rule(parent, values, new_start):
     """Only alter recurrence explicitly, or shift a simple weekly day pattern."""
     old = parent.get("recurrence", [])
@@ -158,7 +166,7 @@ def series_rule(parent, values, new_start):
     old_start = _local_bound(parent, "start")
     rule = provider_rule(old[0][6:], old_start)
     if "new_rrule" in values:
-        return ["RRULE:" + validate_recurrence(values["new_rrule"], new_start)]
+        return ["RRULE:" + requested_rule(values["new_rrule"], new_start)]
     parts = dict(part.split("=", 1) for part in rule.split(";"))
     date_changed = new_start.date() != old_start.date() if isinstance(new_start, datetime) else new_start != old_start
     if date_changed:
@@ -195,7 +203,7 @@ def split_rules(parent, pivot, prior_count, values, start):
     if values.get("action") == "delete":
         return old_rule, None
     if "new_rrule" in values:
-        return old_rule, ["RRULE:" + validate_recurrence(values["new_rrule"], start)]
+        return old_rule, ["RRULE:" + requested_rule(values["new_rrule"], start)]
     if "COUNT" in parts:
         parts["COUNT"] = str(int(parts["COUNT"]) - prior_count)
     # Anchor the continuation to the selected occurrence; update simple weekly BYDAY

@@ -132,6 +132,10 @@ _FRACTION_DURATION = re.compile(r"\b(negyed|fél|háromnegyed|másfél)\s*órás
 _BARE_DURATION = re.compile(
     rf"{_AMOUNT_START}(?P<amount>{_AMOUNT_WORD})\s+(?P<unit>perc|óra)\b"
 )
+_COMPOUND_DURATION = re.compile(
+    rf"{_AMOUNT_START}(?P<hours>{_AMOUNT_WORD})\s+óra\s+(?:és\s+)?"
+    rf"(?P<minutes>{_AMOUNT_WORD})\s+(?P<unit>perces|percig|perc)\b"
+)
 _DURATION_ALTERNATIVE = re.compile(
     rf"{_AMOUNT_START}({_AMOUNT_WORD})(?:\s+(?:perces|órás))?\s+vagy\s+"
     rf"({_AMOUNT_WORD})\s+(?:perces|percig|órás)\b"
@@ -155,7 +159,34 @@ def _duration_constraints(text):
     for match in _DURATION_ALTERNATIVE.finditer(text):
         if all(_number_value(word) is not None for word in match.groups()):
             raise ValueError("Több lehetséges időtartamot adtál meg. Melyiket használjam?")
+    def negative_prefix(match):
+        return bool(re.search(r"\b(?:mínusz|negatív)\s+$|−\s*$", text[max(0, match.start()-12):match.start()]))
+
+    # Consume a compound duration once; its minute component must not be
+    # interpreted as a second, independent duration.
+    compound_spans = []
+    for match in _COMPOUND_DURATION.finditer(text):
+        hours, minutes = _number_value(match["hours"]), _number_value(match["minutes"])
+        if hours is None or minutes is None:
+            continue
+        if match["unit"] == "perc":
+            before = text[max(0, match.start()-48):match.start()]
+            after = text[match.end():match.end()+48]
+            if not (re.search(r"\bidőtartam(?:a|át)?\s+(?:legyen\s+)?$", before)
+                    or re.match(r"\s+(?:legyen\s+)?(?:az\s+)?időtartam(?:a)?\b", after)):
+                continue
+        if negative_prefix(match) or hours < 0 or minutes < 0:
+            raise ValueError("Pozitív időtartam szükséges.")
+        values.add(hours * 60 + minutes)
+        compound_spans.append(match.span())
+    if compound_spans:
+        masked = list(text)
+        for start, end in compound_spans:
+            masked[start:end] = " " * (end-start)
+        text = "".join(masked)
     for match in _FRACTION_DURATION.finditer(text):
+        if negative_prefix(match):
+            raise ValueError("Pozitív időtartam szükséges.")
         values.add(_FRACTION_HOURS[match[1]])
     mentions = list(_DURATION_VALUE.finditer(text))
     # Bare 'két óra' is a duration only with an explicit duration phrase.
@@ -167,7 +198,7 @@ def _duration_constraints(text):
             mentions.append(match)
     for match in mentions:
         word, unit = match["amount"], match["unit"]
-        if unit.startswith("óra") and word in _FRACTION_HOURS:
+        if unit in ("óra", "órás") and word in _FRACTION_HOURS:
             values.add(_FRACTION_HOURS[word])
             continue
         value = _number_value(word)
@@ -175,7 +206,7 @@ def _duration_constraints(text):
             prefix = text[max(0, match.start()-12):match.start()]
             if re.search(r"\b(?:mínusz|negatív)\s+$|−\s*$", prefix):
                 value = -value
-            values.add(value * (60 if unit.startswith("óra") else 1))
+            values.add(value * (60 if unit in ("óra", "órás") else 1))
     if any(v <= 0 or v != int(v) for v in values):
         raise ValueError("Pozitív, egész percben megadható időtartam szükséges.")
     if len(values) > 1:
@@ -198,9 +229,11 @@ _WEEKDAY_CODES = dict(zip(
     ("hétfőn", "kedden", "szerdán", "csütörtökön", "pénteken", "szombaton", "vasárnap"),
     ("MO", "TU", "WE", "TH", "FR", "SA", "SU")))
 _WEEKDAY = "(?:" + "|".join(_WEEKDAY_CODES) + ")"
-_WEEKLY = re.compile(r"\b(?:(?P<interval>két|kettő|három|négy|\d{1,2})\s*)?hetente\b")
-_REPEAT_DAYS = re.compile(
-    rf"\b(?:minden\s+|hetente\s+)(?P<days>{_WEEKDAY}(?:(?:\s*,\s*|\s+és\s+){_WEEKDAY})*)\b")
+_WEEKLY = re.compile(r"\b(?:(?P<interval>két|kettő|három|négy|\d{1,2})\s*)?(?:hetente|hetenként)\b")
+_EVERY_OTHER_WEEK = re.compile(r"\bminden második héten\b")
+_DAY_SEQUENCE = rf"(?P<days>{_WEEKDAY}(?:(?:\s*,\s*|\s+és\s+){_WEEKDAY})*)\b"
+_REPEAT_DAYS = re.compile(rf"\bminden\s+{_DAY_SEQUENCE}")
+_AFTER_WEEKLY = re.compile(rf"\s+(?:minden\s+)?{_DAY_SEQUENCE}")
 _COUNT = re.compile(rf"{_AMOUNT_START}(?P<count>{_AMOUNT_WORD})\s+alkalommal\b")
 _COUNT_ALTERNATIVE = re.compile(rf"{_AMOUNT_START}({_AMOUNT_WORD})\s+vagy\s+({_AMOUNT_WORD})\s+alkalommal\b")
 
@@ -223,10 +256,18 @@ def validate_requested_recurrence(rule, start, text):
     for match in weekly:
         interval = _number_value(match["interval"]) if match["interval"] else 1
         frequencies.add(("WEEKLY", interval))
+    other_weeks = list(_EVERY_OTHER_WEEK.finditer(text))
+    if other_weeks:
+        frequencies.add(("WEEKLY", 2))
     days = set()
-    for match in _REPEAT_DAYS.finditer(text):
+    day_matches = list(_REPEAT_DAYS.finditer(text))
+    for match in weekly + other_weeks:
+        following = _AFTER_WEEKLY.match(text, match.end())
+        if following:
+            day_matches.append(following)
+    for match in day_matches:
         days.update(_WEEKDAY_CODES[day] for day in re.findall(_WEEKDAY, match["days"]))
-    if days and not weekly:
+    if days and not weekly and not other_weeks:
         frequencies.add(("WEEKLY", 1))
     if len(frequencies) > 1:
         raise ValueError("Ellentmondásos ismétlődési gyakoriság. Pontosítsd.")
@@ -467,7 +508,7 @@ def parse_bound(value, day=None, tz=None):
 def recurrence_requested(text):
     """Recognize common explicit Hungarian recurrence expressions, not date ranges."""
     text = _QUOTED_TEXT.sub(" ", (text or "").casefold())
-    if _WEEKLY.search(text):
+    if _WEEKLY.search(text) or _EVERY_OTHER_WEEK.search(text):
         return True
     return bool(re.search(r'\b(?:ismetlod\w*|ismetl\w*|naponta|hetente|havonta|evente|mindennap|minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*))\b', normalize_title(text or '')))
 
@@ -477,7 +518,7 @@ def recurrence_change_requested(text):
     text = normalize_title(text or '')
     return bool(re.search(
         r'\b(?:ismetlodese\w*|ismetlesi szabaly\w*|ismetlodesi szabaly\w*|gyakorisag\w*|'
-        r'naponta|(?:ket|harom|negy)?hetente|havonta|evente|mindennap|'
+        r'naponta|(?:ket|ketto|harom|negy|\d+)\s*(?:hetente|hetenkent)|hetente|hetenkent|minden masodik heten|havonta|evente|mindennap|'
         r'minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*)|'
         r'(?:\d+|egy|ket|ketto|harom|negy|ot|hat|het|nyolc|kilenc|tiz)\s+alkalommal)\b', text))
 
@@ -666,9 +707,6 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
             valid_end = clock_matches(ending[0], new_end, now.tzinfo)
         if not valid_end:
             raise ValueError("Az új befejezési időpont eltér a kérésben megadottól.")
-    if "new_rrule" in values:
-        values["new_rrule"] = validate_recurrence(values["new_rrule"], new_start)
-        validate_requested_recurrence(values["new_rrule"], new_start, _calendar_words())
     summary = values["new_title"].strip() if "new_title" in values else event.summary
     if not summary.strip():
         raise ValueError("Üres eseménynév")

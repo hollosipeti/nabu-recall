@@ -78,7 +78,7 @@
     },
     {
       "id": "HU-RDB-007",
-      "text": "Rögzítsd november 26-án tízkor a 1,5 órás Próba eseményt!",
+      "text": "Rögzítsd november 26-án tízkor az 1,5 órás Próba eseményt!",
       "kind": "create",
       "args": {
         "title": "Próba",
@@ -91,7 +91,7 @@
     },
     {
       "id": "HU-RDB-008",
-      "text": "Rögzítsd november 26-án tízkor a 1,5 órás Próba eseményt!",
+      "text": "Rögzítsd november 26-án tízkor az 1,5 órás Próba eseményt!",
       "kind": "create",
       "args": {
         "title": "Próba",
