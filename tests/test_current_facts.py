@@ -46,5 +46,37 @@ class CurrentPreferenceTests(unittest.TestCase):
             "Mi Teszt Géza kedvenc gyümölcse?", [CURRENT, OTHER]), [])
 
 
+    def test_hungarian_current_and_history_scope_corpus(self):
+        import json
+        from journal_time import journal_window
+        cases=json.loads((ROOT/"qa/hungarian_current_history.json").read_text(encoding="utf-8"))["cases"]
+        for case in cases:
+            with self.subTest(id=case["id"], text=case["text"]):
+                if case["kind"].startswith("pref_"):
+                    self.assertEqual(current_preference_subject(case["text"]),
+                                     "teszt orion" if case["kind"]=="pref_current" else None)
+                else:
+                    self.assertEqual(journal_window(case["text"]) is not None,case["kind"]=="yesterday")
+
+    def test_same_name_in_value_or_other_subject_cannot_authorize_current_preference(self):
+        for fact in (
+            "Teszt Nova kedvenc gyümölcse az alma, Teszt Orion vette neki.",
+            "Teszt Nova kedvenc gyümölcse a Teszt Orion által termesztett körte.",
+            "Teszt Orion kedvenc itala a gyümölcse miatt a baracklé.",
+            "Teszt Orion kedvenc gyümölcse korábban az alma volt.",
+            "Teszt Orion kedvenc gyümölcse talán az alma.",
+            "Teszt Orion kedvenc gyümölcse nem ismert.",
+        ):
+            with self.subTest(fact=fact):
+                result=authoritative_preferences(QUERY,[{"id":99,"fact":fact}])
+                self.assertFalse(result,result)
+
+    def test_conflicting_preference_is_not_a_unique_authoritative_answer(self):
+        old=dict(OLD,updated=100)
+        new=dict(CURRENT,id=4,updated=100)
+        self.assertIsNone(authoritative_preferences(QUERY,[old,new]))
+
+
+
 if __name__ == "__main__":
     unittest.main()

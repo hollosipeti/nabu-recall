@@ -366,5 +366,27 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server.ai.recall.await_count,2)
 
 
+    async def test_hu_mixed_preference_does_not_skip_other_question(self):
+        from unittest.mock import AsyncMock
+        server.store.apply([{"action":"add","fact":"Teszt Orion kedvenc gyümölcse a barack."}])
+        server.ai.search_terms=AsyncMock(return_value=["Teszt Orion","gyümölcse"])
+        server.ai.recall=AsyncMock(return_value={"memory_ids":[],"turn_ids":[]})
+        response=await self.client.post("/bridge/recall",json={"query":"Mi Teszt Orion kedvenc gyümölcse, és hány fok van a garázsban?"},headers={"X-Recall-Token":"test-bridge-token"})
+        self.assertEqual(response.status,200)
+        self.assertNotIn("CURRENT CONFIRMED DURABLE FACTS ONLY", (await response.json())["context"])
+        server.ai.recall.assert_awaited_once()
+
+    async def test_hu_yesterday_object_descriptor_does_not_exclude_current_fact(self):
+        from unittest.mock import AsyncMock
+        server.store.apply([{"action":"add","fact":"A tegnap vett fúróm a garázsban van."}])
+        mid=server.store.memory_list()[0]["id"]
+        server.ai.search_terms=AsyncMock(return_value=["fúróm"])
+        server.ai.recall=AsyncMock(return_value={"memory_ids":[mid],"turn_ids":[]})
+        response=await self.client.post("/bridge/recall",json={"query":"Hol van a tegnap vett fúróm?"},headers={"X-Recall-Token":"test-bridge-token"})
+        self.assertEqual(response.status,200)
+        self.assertIn("garázsban",(await response.json())["context"])
+        self.assertEqual(server.ai.recall.await_args.args[2][0]["id"],mid)
+
+
 if __name__ == "__main__":
     unittest.main()

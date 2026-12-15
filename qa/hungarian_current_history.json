@@ -1,0 +1,195 @@
+{
+  "description": "Natural Hungarian current preference and explicit journal-date scope boundary tests. Not full semantic recall acceptance.",
+  "cases": [
+    {
+      "id": "HU-C-001",
+      "text": "Mi Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-002",
+      "text": "Mi a Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-003",
+      "text": "Milyen Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-004",
+      "text": "Mi most Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-005",
+      "text": "Mi Teszt Orion kedvenc gyümölcse jelenleg?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-006",
+      "text": "Mi a kedvenc gyümölcse Teszt Orionnak?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-007",
+      "text": "Teszt Orionnak mi a kedvenc gyümölcse?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-008",
+      "text": "Mi Teszt Orionnak a kedvenc gyümölcse?",
+      "kind": "pref_current"
+    },
+    {
+      "id": "HU-C-009",
+      "text": "Mi volt Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-010",
+      "text": "Mi lesz Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-011",
+      "text": "Mi Teszt Orion kedvenc gyümölcse és itala?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-012",
+      "text": "Mi Teszt Orion kedvenc gyümölcse, és hány fok van a műhelyben?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-013",
+      "text": "Mi Teszt Orion kedvenc gyümölcse és mi Teszt Nova kedvenc itala?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-014",
+      "text": "Mit mondtam tegnap Teszt Orion kedvenc gyümölcséről?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-015",
+      "text": "Mi volt korábban Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-016",
+      "text": "Mi Teszt Orion és Teszt Nova kedvenc gyümölcse?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-017",
+      "text": "Mi Teszt Orion kedvenc gyümölcse, ha jól emlékszem?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-018",
+      "text": "Szerinted mi Teszt Orion kedvenc gyümölcse?",
+      "kind": "pref_other"
+    },
+    {
+      "id": "HU-C-019",
+      "text": "Mit mondtam tegnap a kulcsról?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-020",
+      "text": "Tegnap mit mondtam a kalapácsról?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-021",
+      "text": "Miről beszéltünk tegnap?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-022",
+      "text": "Mit beszélgettünk tegnap a fúróról?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-023",
+      "text": "Emlékszel, mit mondtam tegnap a mérőműszerről?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-024",
+      "text": "Mit kérdeztem tegnap a naptárról?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-025",
+      "text": "Mi volt a tegnapi beszélgetésünk témája?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-026",
+      "text": "Mit írtam tegnap a tesztkulcsról?",
+      "kind": "yesterday"
+    },
+    {
+      "id": "HU-C-027",
+      "text": "Hol van a tegnap vett fúróm?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-028",
+      "text": "Milyen típusú a tegnap vásárolt termosztátom?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-029",
+      "text": "Tegnap vettem egy fúrót, milyen típusú?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-030",
+      "text": "Melyik fúrót vettem tegnap?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-031",
+      "text": "Milyen autóm van, és mit beszéltünk tegnap?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-032",
+      "text": "Mit mondtam tegnap a kulcsról, és hol van most?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-033",
+      "text": "Mit mondtam a tegnap vett kulcsról?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-034",
+      "text": "Mit tudsz a tegnapi találkozóról?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-035",
+      "text": "Hány fok volt tegnap a garázsban?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-036",
+      "text": "Milyen program volt tegnap a naptárban?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-037",
+      "text": "Milyen színű a kalapácsom jelenleg?",
+      "kind": "not_yesterday"
+    },
+    {
+      "id": "HU-C-038",
+      "text": "Mi a tegnap vett könyv címe?",
+      "kind": "not_yesterday"
+    }
+  ]
+}
