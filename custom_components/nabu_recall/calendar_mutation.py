@@ -228,6 +228,54 @@ def calendar_write_lock(hass, entity_id):
     # Adopted design principle: ha-calendar-actions, per-calendar async lock.
     return hass.data.setdefault('nabu_recall_calendar_locks', {}).setdefault(entity_id, asyncio.Lock())
 
+def original_clock_mentions():
+    """Only clock values grammatically attached to the original event."""
+    text = _calendar_words()
+    return [clock for match in _CLOCK_VALUE.finditer(text)
+            if re.match(r"\s+(?:kezdődő|kezdődött|kezdődik|kezdődőnek)\b", text[match.end():])
+            for clock in _clock_mentions(match[0])]
+
+
+def clock_matches(clock, start, tz):
+    if not isinstance(start, datetime):
+        return False
+    local = start.astimezone(tz)
+    hours, minute, _ = clock
+    return local.hour in hours and local.minute == minute
+
+
+def validate_edit_destination(values, new_start, now):
+    """Check narrowly explicit edit fields; do not silently add an edit."""
+    text = _calendar_words()
+    if not text:
+        return
+    move = bool(re.search(r"\b(?:tedd át|helyezd át|ütemezd át|rakd át|hozd előre|halaszd el)\b", text))
+    rename = bool(re.search(r"\b(?:nevezd át|neve legyen|címe legyen)\b", text))
+    if rename and not move and ("new_start" in values or "new_end" in values) and not explicit_duration_change(text):
+        raise ValueError("Átnevezést kértél, időpontváltoztatást nem.")
+    if not move:
+        return
+    if "new_start" not in values:
+        raise ValueError("Hiányzik az új kezdési időpont.")
+    # Relative date in destination case (-ra/-re), not the adjective
+    # describing the old event. Do not equate 'holnapi' with 'holnapra'.
+    days = {_RELATIVE_DAY_OFFSET[m[1]] for m in re.finditer(r"\b(holnapután|holnap|ma)(?:ra|re)\b", text)}
+    if len(days) == 1:
+        actual = new_start.astimezone(now.tzinfo).date() if isinstance(new_start, datetime) else new_start
+        if actual != now.date() + timedelta(days=next(iter(days))):
+            raise ValueError("Az új dátum eltér a kérésben megadott naptól.")
+    clocks = []
+    for match in _CLOCK_VALUE.finditer(text):
+        if re.match(r"\s+(?:kezdődő|kezdődött|kezdődik)\b", text[match.end():]):
+            continue
+        clock = _clock_mentions(match[0])[0]
+        if clock[2].endswith(("ra", "re", "kor")):
+            clocks.append(clock)
+    # A single clear destination time can be validated independently.
+    if len(clocks) == 1 and not clock_matches(clocks[0], new_start, now.tzinfo):
+        raise ValueError("Az új kezdési időpont eltér a kérésben megadott időtől.")
+
+
 def explicit_original_time(text, start, tz):
     if not text or not isinstance(start, datetime):
         return False
@@ -367,7 +415,16 @@ def find_event_candidates(events, values, now):
 
 def select_event_candidate(matches, values, now):
     day = iso_day(values["date"])
-    if len(matches) > 1 and "original_start" in values:
+    original_clocks = original_clock_mentions()
+    if len(original_clocks) == 1:
+        matches = [event for event in matches if clock_matches(original_clocks[0], event.start, now.tzinfo)]
+        if "original_start" in values:
+            requested = parse_bound(values["original_start"], day, now.tzinfo)
+            # If the user gave an ambiguous AM/PM hour, the model's chosen
+            # time cannot resolve multiple remaining candidates on its own.
+            if len(matches) == 1:
+                matches = [event for event in matches if event.start == requested]
+    elif len(matches) > 1 and "original_start" in values:
         requested = parse_bound(values["original_start"], day, now.tzinfo)
         if explicit_original_time(calendar_user_text.get(), requested, now.tzinfo):
             matches = [event for event in matches if event.start == requested]
@@ -444,6 +501,7 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
             raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
     new_start = parse_bound(values["new_start"], day, now.tzinfo) if "new_start" in values else event.start
+    validate_edit_destination(values, new_start, now)
     if isinstance(new_start, datetime) != isinstance(event.start, datetime):
         raise ValueError("Az egész napos és időzített típus közötti átalakítás nem támogatott")
     if "new_start" in values and "new_end" in values and calendar_user_text.get() is not None and not explicit_duration_change(calendar_user_text.get()):
