@@ -63,7 +63,11 @@ def authoritative_preferences(query, memories):
     name, attribute = parsed
     subject = re.escape(name)
     attr = re.escape(attribute)
-    direct = re.compile(r"^(?:(?:a|az)\s+)?" + subject + r"\s+kedvenc\s+" + attr + r"(?:\s+|:\s*)(\S.*)$")
+    owner = subject + r"(?:(?:nak|nek)\s+(?:a|az))?"
+    relation = owner + r"\s+kedvenc\s+" + attr + r"(?:\s+|:\s*)"
+    direct = re.compile(r"^(?:(?:a|az)\s+)?" + relation + r"(\S.*)$")
+    embedded_relation = re.compile(r"(?<!\w)" + relation)
+    mentioned_owner = re.compile(r"(?<!\w)" + subject + r"(?:nak|nek)?(?!\w)")
     other_direct = re.compile(r"^(?:(?:a|az)\s+)?" + _NAME + r"\s+kedvenc\s+" + _ATTR + r"(?:\s+|:)")
     result = []
     ambiguous = False
@@ -79,11 +83,15 @@ def authoritative_preferences(query, memories):
             # on the semantic path instead of the current-only shortcut.
             if HISTORY.search(fact) or _UNCERTAIN_FACT.search(fact):
                 continue
-            if re.search(r"[,;]|\b(?:de|hanem|illetve)\b", match[1]):
+            if re.search(r"[,;]|[.!?]\s+\S|\b(?:nem|de|hanem|illetve)\b", match[1]):
                 ambiguous = True
                 continue
             result.append(item)
-        elif (re.search(r"(?<!\w)" + subject + r"(?!\w)", normalized)
+        elif embedded_relation.search(normalized):
+            # A matching assertion may follow another person's assertion.
+            # Do not discard the whole record as an unrelated preference.
+            ambiguous = True
+        elif (mentioned_owner.search(normalized)
                 and re.search(r"(?<!\w)" + attr + r"(?!\w)", normalized)
                 and PREFERENCE.search(fact) and not other_direct.match(normalized)):
             ambiguous = True
