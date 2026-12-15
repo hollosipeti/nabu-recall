@@ -137,3 +137,63 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([(r["fact"],r["source_turn"]) for r in self.store.memory_list()],
                          [("A próbadoboz piros.",a)])
         self.assertEqual(self.store.pending(),[])
+
+    async def test_old_pending_assertion_cannot_reverse_confirmed_explicit_change(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        old_fact="A próbamérő a műhelyben van."
+        new_fact="A próbamérő a kamrában van."
+        independent="A szerelődoboz fedelének színe zöld."
+        for action in ("update", "delete"):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as tmp:
+                store=Store(Path(tmp)/"lifecycle.sqlite3")
+                try:
+                    store.apply([{"action":"add","fact":old_fact}])
+                    mid=store.memory_list()[0]["id"]
+                    stale=store.add_turn(old_fact,"Értem.","synthetic")
+                    fresh=store.add_turn(independent,"Értem.","synthetic")
+                    change={"action":action,"id":mid}
+                    if action=="update":
+                        change["fact"]=new_fact
+                    async def learn(turns, memories):
+                        operations=[]
+                        for turn in turns:
+                            if turn["id"]==stale:
+                                # Reproduce an old pending fact resurfacing.
+                                op={"action":"update","id":mid} if action=="update" else {"action":"add"}
+                                operations.append({**op,"fact":old_fact,"source_turn":stale})
+                            elif turn["id"]==fresh:
+                                operations.append({"action":"add","fact":independent,"source_turn":fresh})
+                        return operations
+                    model=SimpleNamespace(manage=AsyncMock(return_value=[change]),learn=AsyncMock(side_effect=learn))
+                    text=("Javítsd a próbamérő helyéről szóló emléket, most a kamrában van!"
+                          if action=="update" else "Töröld a próbamérő helyéről szóló emléket!")
+                    with patch.object(server,"store",store),patch.object(server,"ai",model),patch.object(server,"lock",asyncio.Lock()):
+                        response=await server.manage(SimpleNamespace(json=AsyncMock(return_value={"utterance":text,"conversation_id":"synthetic"})))
+                        self.assertEqual(json.loads(response.text)["status"],"confirmed")
+                        await server.process_pending()
+                    expected={independent}
+                    if action=="update":
+                        expected.add(new_fact)
+                    self.assertEqual({row["fact"] for row in store.memory_list()},expected)
+                    self.assertEqual(store.pending(),[])
+                    self.assertEqual(store.statistics()["turns"],2)
+                    self.assertEqual(store.memory_search(["szerelődoboz"])[0]["source_turn"],fresh)
+                finally:
+                    store.db.close()
+
+    async def test_learning_updates_follow_source_order_not_model_output_order(self):
+        old=self.store.add_turn("A próbamérő a műhelyben van.","Értem.")
+        self.store.apply([{"action":"add","fact":"A próbamérő a műhelyben van."}],old)
+        self.store.processed([old])
+        mid=self.store.memory_list()[0]["id"]
+        earlier=self.store.add_turn("A próbamérő átkerült a kamrába.","Értem.")
+        later=self.store.add_turn("Most már a próbamérő a padláson van.","Értem.")
+        await self.run_worker([
+            {"action":"update","id":mid,"fact":"A próbamérő a padláson van.","source_turn":later},
+            {"action":"update","id":mid,"fact":"A próbamérő a kamrában van.","source_turn":earlier},
+        ])
+        self.assertEqual([(r["fact"],r["source_turn"]) for r in self.store.memory_list()],
+                         [("A próbamérő a padláson van.",later)])
+        self.assertEqual(self.store.pending(),[])
