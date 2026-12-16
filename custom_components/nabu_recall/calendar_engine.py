@@ -208,6 +208,7 @@ class CalendarEngine:
             turn["series_confirmation_candidate"] = {
                 "values": {**values, "calendar": target},
                 "assistant": self.context.assistant,
+                "calendar_name": calendars[target]["name"],
                 "original": calendar_user_text.get(),
             }
         result = await edit_event(hass, entity, values, now, google=google, expected_identity=expected)
