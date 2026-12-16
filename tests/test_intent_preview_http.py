@@ -2,6 +2,7 @@
 
 Provider responses are mocked; no HA instance or cloud credentials required.
 """
+import asyncio
 import importlib.util
 import os
 import sys
@@ -683,6 +684,42 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
         self.assertEqual(result["status"],"expired")
         self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_same_session_concurrent_continuation_does_not_duplicate_write(self):
+        scope,session=await self.open_semantic_clarification()
+        self.prepare_semantic_clarification_answer()
+        entered=asyncio.Event()
+        release=asyncio.Event()
+        async def delayed(*args,**kwargs):
+            entered.set()
+            await release.wait()
+            return self.raw
+        self.ai.json_answer.side_effect=delayed
+        task=asyncio.create_task(self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True))
+        try:
+            await asyncio.wait_for(entered.wait(),timeout=3)
+            other=await self.bridge.semantic_turn("A garázsba.",session,session_scope=scope,continuation=True)
+            self.assertEqual(other["status"],"busy")
+            self.assertEqual(self.server.store.memory_list(),[self.record])
+        finally:
+            release.set()
+            result=await task
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(self.ai.json_answer.await_count,2)
+        self.assertEqual(self.server.store.memory_list()[0]["fact"],"A próbamérőm a padláson van, kék színű.")
+
+    async def test_clarification_journal_not_pending_learning(self):
+        scope,session=await self.open_semantic_clarification()
+        turns=self.server.store.recent_turns(5)
+        self.assertEqual(len(turns),1)
+        self.assertEqual(turns[0]["user_text"],"Javítsd ki a próbamérőm helyét!")
+        self.assertEqual(turns[0]["assistant_text"],"Hová került a próbamérő?")
+        self.assertEqual(turns[0]["processed"],1)
+        self.assertEqual(self.server.store.pending(),[])
+        self.prepare_semantic_clarification_answer()
+        await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(len(self.server.store.recent_turns(5)),2)
+        self.assertEqual(self.server.store.pending(),[])
 
     async def test_invalid_scope_rejected_before_provider(self):
         for scope in ([],[None,None,None],["user",False,None],["user","x"*257,None]):
