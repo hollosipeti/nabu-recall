@@ -23,10 +23,11 @@ def series_confirmation_reply(text):
 
 
 def require_series_delete_confirmation(hass, calendar_id, item):
-    """Two explicit requests in the same HA conversation, same parent and ETag.
+    """Require a bound confirmation, same provider parent and ETag.
 
-    Never accept confirmation from an LLM argument or a generic yes.
-    No durable storage; expire pending confirmations after two minutes.
+    Semantic mode accepts only a previously prepared target in a separately
+    verified human reply. Legacy mode keeps the full confirmation phrase.
+    Never accept confirmation from an LLM argument.
     """
     turn = calendar_turn.get()
     if not turn or not turn.get('conversation_id') or hass is None:
@@ -52,7 +53,7 @@ def require_series_delete_confirmation(hass, calendar_id, item):
             raise ValueError("A teljes sorozat törléséhez új, egyértelmű kérés szükséges.")
         turn["series_confirmation_draft"] = {
             **prepared, "expected": expected, "expires": monotonic() + 120,
-            "question": f"Biztosan töröljem a teljes {item['summary']} sorozatot?",
+            "question": f"Biztosan töröljem a teljes {item['summary']} sorozatot a(z) {prepared['calendar_name']} naptárból?",
         }
         block_calendar_write()
         raise ValueError(turn["series_confirmation_draft"]["question"])
