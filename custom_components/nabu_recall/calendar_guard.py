@@ -124,7 +124,7 @@ SEMANTIC_TIMER_INTENTS = {
     "start": {"HassStartTimer"}, "read": {"HassTimerStatus"},
     "pause": {"HassPauseTimer"}, "resume": {"HassUnpauseTimer"},
     "update": {"HassIncreaseTimer", "HassDecreaseTimer"},
-    "cancel": {"HassCancelTimer", "HassCancelAllTimers"},
+    "cancel": {"HassCancelTimer"},  # No cancel-all in the semantic pilot.
 }
 
 
