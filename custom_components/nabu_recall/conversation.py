@@ -19,6 +19,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
+from .music_guard import MODES as MUSIC_MODES, semantic_music_scope, semantic_music_result
 from .ha_guard import HA_CONTROL_INTENTS, semantic_ha_scope, semantic_ha_result
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool, semantic_timer_scope, semantic_timer_result, semantic_calendar_scope, semantic_calendar_result, calendar_write_error, semantic_memory_read_scope
 import re
@@ -621,6 +622,10 @@ class RecallAgent(ConversationEntity):
                     native = outcome.get("native_intent")
                     if (action == "read" and native is None) or (action == "control" and isinstance(native, str) and native in HA_CONTROL_INTENTS):
                         return await self._process_semantic_ha(user_input, upstream, chat, action, native)
+                if upstream and domain == "music":
+                    mode = outcome.get("music_mode")
+                    if isinstance(mode, str) and mode in MUSIC_MODES.get(action, ()):
+                        return await self._process_semantic_music(user_input, upstream, chat, action, mode)
                 if upstream and domain == "timer" and action in ("read", "start", "pause", "resume", "update", "cancel"):
                     return await self._process_semantic_timer(user_input, upstream, chat, action)
                 if upstream and domain == "calendar" and action in ("read", "create", "update", "delete"):
@@ -749,6 +754,53 @@ class RecallAgent(ConversationEntity):
             return result
         except Exception:
             return self._reminder_reply(user_input, "Az eszközművelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
+
+    async def _process_semantic_music(self, user_input, upstream, chat, action, mode):
+        """Reuse only existing Spotify scripts and native media tools."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        if chat is None:
+            return self._reminder_reply(user_input, "A zene kezeléséhez Assist munkamenet szükséges.", result_id)
+        start = len(chat.content)
+        try:
+            extra = (user_input.extra_system_prompt or "") + (
+                "\nUse the configured default Spotify provider and player from the existing HA instructions. "
+                "Preserve the original user request and explicit player selection. "
+                "Never invent a Spotify URI or switch the audio source or Bluetooth input. "
+                "Use the existing Spotify artist script for continuous artist playback, not a single track. "
+                "The artist script has a fixed target: do not call it for a different requested player. "
+                "For personal playlists use Spotify Library, not general search. "
+                "Use only a URI returned in this turn, with the original media type and matching player. "
+                "Use the exact configured or requested player name for native media tools. "
+                "If the target or requested music is ambiguous, ask instead of guessing. "
+                "The selected music action is " + mode + ". Never replay prior tool calls. "
+                "Never claim success without a fresh verified tool result.")
+            with semantic_music_scope(chat, action, mode), suppress_nested_text():
+                result = await conversation.async_converse(
+                    self.hass, text=user_input.text, conversation_id=result_id or None,
+                    context=user_input.context, language=user_input.language,
+                    agent_id=upstream, device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+            if result.conversation_id != result_id:
+                return self._reminder_reply(user_input, "A zenei művelet eredménye nem ellenőrizhető.", result_id)
+            contents = chat.content[start:]
+            if not semantic_music_result(contents, action, mode):
+                spoken = ("A Spotify-lekérdezéshez most nem kaptam ellenőrzött választ." if action == "read" else
+                          "A zenei művelet nem igazolt. Nem ismétlem meg automatikusan.")
+            else:
+                spoken = extract_spoken_answer(result)
+                if not spoken:
+                    spoken = ("A Spotify-adatok lekérdezése sikerült." if action == "read" else
+                              "A lejátszó igazolta a kért műveletet.")
+            result.response.async_set_speech(spoken)
+            if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
+                chat.content[-1] = _replace_content(chat.content[-1], content=spoken)
+            listener = getattr(chat, "delta_listener", None)
+            if listener is not None:
+                listener(chat, {"role": "assistant", "content": spoken})
+            return result
+        except Exception:
+            return self._reminder_reply(user_input, "A zenei művelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
 
     async def _process_semantic_timer(self, user_input, upstream, chat, action):
         """Delegate only the selected native timer action; verify fresh result."""
