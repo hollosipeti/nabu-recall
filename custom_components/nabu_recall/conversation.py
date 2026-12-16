@@ -2,6 +2,7 @@
 import logging
 from time import perf_counter, monotonic
 from dataclasses import replace as _replace_content, is_dataclass
+from types import SimpleNamespace
 from contextlib import contextmanager, nullcontext as _passthrough
 from homeassistant.components import conversation
 from homeassistant.components.conversation import ConversationEntity
@@ -18,6 +19,8 @@ from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
+from .calendar_engine import CalendarEngine
+from .google_calendar import google_target
 from .calendar_mutation import calendar_user_text, calendar_turn, series_confirmation_reply
 from .todo_guard import ACTIONS as TODO_ACTIONS, semantic_todo_scope, semantic_todo_result
 from .music_guard import MODES as MUSIC_MODES, semantic_music_scope, semantic_music_result
@@ -978,11 +981,13 @@ class RecallAgent(ConversationEntity):
             return self._reminder_reply(user_input, "A megerősítés nem ellenőrizhető. Nem töröltem semmit.", result_id)
         # Reuse the same calendar engine, current permissions and current
         # integration configuration, with the original validated utterance.
-        from types import SimpleNamespace
-        from .calendar_engine import CalendarEngine
-        from .google_calendar import google_target
         if not self.entry.options.get("google_calendar_edit", False):
             return self._reminder_reply(user_input, "A Google Naptár szerkesztése nincs engedélyezve.", result_id)
+        values = draft.get("values")
+        if (not isinstance(values, dict) or values.get("action") != "delete"
+                or values.get("scope") != "series" or not values.get("calendar")
+                or not isinstance(draft.get("original"), str) or not draft["original"].strip()):
+            return self._reminder_reply(user_input, "A törlési célpont nem ellenőrizhető. Nem töröltem semmit.", result_id)
         token = calendar_user_text.set(draft["original"])
         turn["semantic_calendar_action"] = "delete"
         turn["series_confirmation_expected"] = draft["expected"]
@@ -992,7 +997,7 @@ class RecallAgent(ConversationEntity):
             engine = CalendarEngine(self.hass,
                 SimpleNamespace(context=user_input.context, assistant=draft["assistant"]),
                 default_id, True, google_target)
-            outcome = await engine.edit(dict(draft["values"]))
+            outcome = await engine.edit(dict(values))
             if (outcome.get("status") == "deleted" and outcome.get("scope") == "series"
                     and turn.get("write_attempted")):
                 spoken = "Töröltem a teljes " + outcome["title"] + " sorozatot."
