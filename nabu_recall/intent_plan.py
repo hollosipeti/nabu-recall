@@ -214,6 +214,13 @@ def validate_combined(raw, utterance, candidates):
     return {"route":route(plan),"plan":plan,"memory_proposals":[p for _,p in checked],
             "authorization":False}
 
+# Restricted native HA actions; no arbitrary service or script API.
+HA_CONTROL_INTENTS = frozenset({
+    "HassTurnOn", "HassTurnOff", "HassLightSet",
+    "HassClimateSetTemperature", "HassSetPosition", "HassFanSetSpeed",
+})
+
+
 def checked_recall_terms(value):
     """Bounded search hints, never evidence or executable instructions."""
     if type(value) is not list or not 1 <= len(value) <= 6:
@@ -255,6 +262,13 @@ Exception to the two-key response: for exactly one memory/read operation, also
 return recall_terms at the top level, an array of 1–6 useful Hungarian search
 terms or phrases, including stems, synonyms and the exact subject. Search hints
 are not facts and must not invent personal values. For all other plans omit it.
+For exactly one ha/control operation also return ha_intent, a string from:
+HassTurnOn, HassTurnOff, HassLightSet, HassClimateSetTemperature,
+HassSetPosition, HassFanSetSpeed. Select only the requested native action.
+For unsupported or ambiguous control choose clarify, never substitute a
+different action. Media, scripts, locks, security, and lists are not supported
+by this pilot; do not convert them into a generic power action.
+For ha/read and other plans omit ha_intent.
 """
     if memory_kind is not None:
         if memory_kind not in ("add", "update", "delete"):
@@ -271,6 +285,11 @@ not as independent authorization. For an equivalent existing fact, preserve
 its exact stored wording. Do not invent a match or a missing replacement.
 """
     raw = await ai.json_answer(prompt, payload, timeout=16)
+    native = None
+    supplied_native = memory_pilot and type(raw) is dict and "ha_intent" in raw
+    if supplied_native:
+        raw = dict(raw)
+        native = raw.pop("ha_intent")
     terms = None
     supplied_terms = memory_pilot and type(raw) is dict and "recall_terms" in raw
     if supplied_terms:
@@ -283,6 +302,11 @@ its exact stored wording. Do not invent a match or a missing replacement.
         raise ValueError("Unexpected recall terms for non-read plan")
     if memory_pilot and is_read:
         result["recall_terms"] = terms
+    is_control = len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("ha", "control")
+    if supplied_native and (not is_control or type(native) is not str or native not in HA_CONTROL_INTENTS):
+        raise ValueError("Invalid native HA action")
+    if memory_pilot and is_control:
+        result["ha_intent"] = native
     result["latency_ms"] = round((perf_counter()-start)*1000,3)
     return result
 
