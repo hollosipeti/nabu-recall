@@ -19,6 +19,7 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         self.method=env["_process_semantic_memory"]
         self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)),
             _process_semantic_timer=AsyncMock(return_value="timer-result"),
+            _process_semantic_calendar=AsyncMock(return_value="calendar-result"),
             _process_reminder=AsyncMock(return_value="reminder-result"))
         self.input=SimpleNamespace(text="A próbamérőm most a garázsban van, javítsd ki a helyét!",
                                    conversation_id="user-id")
@@ -79,12 +80,22 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_dispatch_never_falls_through(self):
         for descriptor in (
-            {"status":"dispatch","domain":"calendar","action":"create","authorization":False},
+            {"status":"dispatch","domain":"calendar","action":"unexpected","authorization":False},
             {"status":"dispatch","domain":"timer","action":"start","authorization":True},
             {"status":"dispatch","domain":"travel","action":"delete","authorization":False},
         ):
             self.bridge.semantic_turn.return_value=descriptor
             await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.agent._process_reminder.assert_not_awaited()
+        self.agent._process_semantic_timer.assert_not_awaited()
+
+    async def test_calendar_dispatch_preserves_original_request(self):
+        self.input.text="Január 6-tól tedd át a Recall teszt alkalmait 14 órára!"
+        for action in ("read","create","update","delete"):
+            self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"calendar","action":action,"authorization":False}
+            result=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+            self.assertEqual(result,"calendar-result")
+            self.agent._process_semantic_calendar.assert_awaited_with(self.input,"conversation.test",self.chat,action)
         self.agent._process_reminder.assert_not_awaited()
         self.agent._process_semantic_timer.assert_not_awaited()
 
