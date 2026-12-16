@@ -19,6 +19,7 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         self.method=env["_process_semantic_memory"]
         self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)),
             _process_semantic_timer=AsyncMock(return_value="timer-result"),
+            _process_semantic_recall=AsyncMock(return_value="memory-result"),
             _process_semantic_calendar=AsyncMock(return_value="calendar-result"),
             _process_reminder=AsyncMock(return_value="reminder-result"))
         self.input=SimpleNamespace(text="A próbamérőm most a garázsban van, javítsd ki a helyét!",
@@ -98,6 +99,18 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
             self.agent._process_semantic_calendar.assert_awaited_with(self.input,"conversation.test",self.chat,action)
         self.agent._process_reminder.assert_not_awaited()
         self.agent._process_semantic_timer.assert_not_awaited()
+
+    async def test_memory_read_dispatch_reuses_hints(self):
+        self.input.text="Hol van a próbamérőm?"
+        hints=["próbamérő","műszer"]
+        self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"memory","action":"read",
+                                               "authorization":False,"search_terms":hints}
+        result=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.assertEqual(result,"memory-result")
+        self.agent._process_semantic_recall.assert_awaited_once_with(self.input,self.bridge,"conversation.test",self.chat,hints)
+        self.agent._process_semantic_timer.assert_not_awaited()
+        self.agent._process_reminder.assert_not_awaited()
+        self.agent._process_semantic_calendar.assert_not_awaited()
 
     def test_pilot_hook_precedes_legacy_routing(self):
         node=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_process_turn")
