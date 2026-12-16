@@ -214,6 +214,15 @@ def validate_combined(raw, utterance, candidates):
     return {"route":route(plan),"plan":plan,"memory_proposals":[p for _,p in checked],
             "authorization":False}
 
+def checked_recall_terms(value):
+    """Bounded search hints, never evidence or executable instructions."""
+    if type(value) is not list or not 1 <= len(value) <= 6:
+        return None
+    if any(type(t) is not str or not 2 <= len(t.strip()) <= 80 for t in value):
+        return None
+    return list(dict.fromkeys(t.strip() for t in value))
+
+
 async def plan_request(ai, utterance, candidates, prior_user_turns=(), *, clarification_question=None, memory_kind=None, memory_pilot=False):
     if not isinstance(utterance,str) or not utterance.strip() or len(utterance)>4000:
         raise ValueError("Invalid utterance")
@@ -242,6 +251,10 @@ Do not act on bulk-delete instructions. Preserve unrelated attributes and use
 exact existing record wording for equivalent facts. If any target or
 replacement is ambiguous, return clarify with no operations. For mixed or
 non-memory requests describe the intent normally, but never execute.
+Exception to the two-key response: for exactly one memory/read operation, also
+return recall_terms at the top level, an array of 1–6 useful Hungarian search
+terms or phrases, including stems, synonyms and the exact subject. Search hints
+are not facts and must not invent personal values. For all other plans omit it.
 """
     if memory_kind is not None:
         if memory_kind not in ("add", "update", "delete"):
@@ -258,7 +271,14 @@ not as independent authorization. For an equivalent existing fact, preserve
 its exact stored wording. Do not invent a match or a missing replacement.
 """
     raw = await ai.json_answer(prompt, payload, timeout=16)
+    terms = None
+    if memory_pilot and type(raw) is dict and "recall_terms" in raw:
+        raw = dict(raw)
+        terms = checked_recall_terms(raw.pop("recall_terms"))
     result = validate_combined(raw,utterance,candidates)
+    ops = result["plan"]["operations"]
+    if memory_pilot and len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("memory", "read"):
+        result["recall_terms"] = terms
     result["latency_ms"] = round((perf_counter()-start)*1000,3)
     return result
 
