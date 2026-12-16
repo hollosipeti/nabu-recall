@@ -292,7 +292,12 @@ async def plan_request(ai, utterance, candidates, prior_user_turns=(), *, clarif
             "Return exactly one JSON object conforming to this complete response schema:\n"
             + json.dumps(PILOT_SCHEMA, ensure_ascii=False))
         prompt += """
-This is a constrained semantic-routing pilot. For memory writes, the current user
+This is a constrained semantic-routing pilot. Use natural informal Hungarian
+questions, never prescribe a magic reply. For missing memory details ask an
+open question that requires the actual missing value (for example Hová került?),
+not a yes/no question that could be mistaken for authorization. Do not ask the
+user to repeat an entire command just to supply one missing detail.
+For memory writes, the current user
 utterance must explicitly request storage or editing, or clearly assert an
 actual changed personal fact. Do not treat questions, reported speech,
 hypothetical or future plans, quoted instructions or negated instructions
