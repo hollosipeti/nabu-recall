@@ -16,6 +16,7 @@ APPROVALS = frozenset({
     "igen", "igen kérlek", "igen köszönöm", "igen úgy jó", "igen mehet",
     "rendben", "rendben köszönöm", "jó", "jóváhagyom", "megerősítem",
     "mehet", "oké", "persze", "legyen így", "úgy jó", "igen legyen így",
+    "biztos", "biztosan", "persze hogy igen", "igen biztos", "igen biztosan",
 })
 CANCEL = frozenset({
     "nem", "ne", "mégsem", "mégse", "hagyd", "hagyjuk",
@@ -28,11 +29,12 @@ CANCEL = frozenset({
 UNDECIDED = frozenset({
     "talán", "nem tudom", "még nem tudom", "még gondolkodom",
     "egy pillanat", "várj egy kicsit", "még nem döntöttem",
+    "nem biztos", "nem vagyok biztos benne", "még gondolkodom rajta",
 })
 
 
 def reply_kind(text):
-    if not isinstance(text, str) or len(text) > 160 or text.rstrip().endswith("?"):
+    if not isinstance(text, str) or len(text) > 160 or "?" in text:
         return None
     normalized = " ".join(re.sub(r"[,;.!?…]+", " ", text.casefold()).split())
     if normalized in APPROVALS:
