@@ -141,3 +141,16 @@ python qa/run_intent_experiment.py --allow-cloud
 ```
 
 Alapértelmezett riport: `~/nabu-recall-intent-results.json`. Meglévő fájlt nem ír felül; másik név a `--output` kapcsolóval adható. A költséges API-futtatás még nem történt meg. Az offline CI nem kap kulcsot, a szintetikus adatokon kívül nincs éles adatküldés. Az APP/HA éles kódját nem módosítottuk. A következő döntési pont a valós magyar felismerési pontosság, a javaslatok kézi ellenőrzése és késleltetés mérése; a mostani sikeres mock tesztek csak a programoldali szerződést igazolják.
+
+
+## Első valós API-próba, 2026-12-16
+
+Felhasználó által futtatott szintetikus mérés, `gpt-6-luna`: 20 önálló kérésből 19 pontos egyezés, 20 párbeszédfordulóból 20 PASS, együtt 39/40. 31 API-kísérlet, 0 szolgáltatói hiba, 41782 bemeneti és 5604 kimeneti token. Az érvényes önálló kérések mediánja 1948.807 ms. Kilenc párbeszédforduló lokális, API-hívás nélkül. Ezek nem HA-végrehajtási tesztek, a vizsgált összeállítás kis fejlesztői készlet, a helyi modellek tesztkészlete eltér. A sikeres B01/B02/B10/B11/B12 a korábbi kritikus szándékfelismerési eseteket is lefedi. A B16 vegyes memória+HA lekérdezésnél ValueError jelent meg; a régi riport nem tartalmazza a konkrét okot. Nem állapítható meg, hogy a modell vagy a validator hibázott. A javaslatot elutasította, nem történt művelet. A sikeres státuszok nem jelentik, hogy minden műveleti paraméter vagy a teljes éles végrehajtási lánc ellenőrzött.
+
+Új `--case` kapcsoló és engedélyezett, rögzített validációs hibaüzenetek. Az ellenőrzéseket nem lazítottuk. B16 célzott megismétlése:
+
+```bash
+python qa/run_intent_experiment.py --allow-cloud --model gpt-6-luna --case B16 --output ~/nabu-recall-B16-results.json
+```
+
+Egyetlen új API-kísérlet. Ha reprodukálódik, a `validation_reason` megmutatja az ismert helyi elutasítási okot. Ha sikerül, az eredeti elutasítás oka továbbra is ismeretlen, és további változatokkal vizsgálandó. Az éles integráció nem változott.
