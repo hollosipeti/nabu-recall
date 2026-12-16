@@ -10,9 +10,9 @@
 
 **Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant Assist hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
-## Helyreállítási alfa jelölt — 3.3.1-alpha.1
+## Helyreállítási alfa jelölt — 3.3.1-alpha.2
 
-Az APP 3.3.1-alpha.1 tesztjelölt a 3.3.0 helyreállítási alapból készül; a HA-integráció marad 3.3.0. Nem a 4.x main vagy a régi alpha csatorna folytatása. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Az APP saját meglévő helyreállítási repositoryján csak sikeres CI után tehető elérhetővé. Nem szükséges integrációcsere vagy HA Core újraindítás; az APP frissítése viszont újraindítja magát az APP-ot.
+APP és HA-integráció 3.3.1-alpha.2. Az alpha.1 élő tesztje elfogadva; az alpha.2 a naptári sorozatalkalmak téves memóriatörlési útvonalát javítja. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. A már telepített recovery-3.3.0-baseline csatornán csak sikeres CI után elérhető. Az APP frissítése és az integráció külön frissítése, majd HA Core restart szükséges, mert a tényleges javítás mindkét komponensben van. A meglévő adatbázis, slug, és bridge beállítások változatlanok.
 
 ## Újdonságok a 3.3.0 fő kiadásban
 

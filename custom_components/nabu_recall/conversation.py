@@ -195,7 +195,7 @@ def calendar_action(text):
     if CALENDAR_DESTINATION.search(text):
         return True
     # Explicit event objects belong to the calendar, even without the word 'naptár'.
-    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat)\b", text, re.I):
+    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait|alkalmat|alkalmát|alkalmait|alkalmakat)\b", text, re.I):
         if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
             return True
     return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)

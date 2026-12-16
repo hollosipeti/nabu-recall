@@ -1,6 +1,6 @@
-# Nabu Recall 3.3.1-alpha.1 — helyreállítási APP tesztjelölt
+# Nabu Recall 3.3.1-alpha.2 — helyreállítási tesztjelölt
 
-**A helyreállítási APP-only frissítéshez a 3.3.0 HA-integráció változatlanul használható.** Csak a már telepített helyreállítási APP frissítendő, amikor a jelölt CI-je sikeres és a tesztcsatorna frissült. Az alábbi stabil telepítési útmutató történeti; ehhez az alfához ne futtasd a main telepítőt, és ne indítsd újra a HA Core-t.
+**Ebben az alfában az APP és a HA-integráció is frissítendő** a már telepített recovery-3.3.0-baseline csatornáról, sikeres CI után. Az adatbázis séma és a beállítások változatlanok. Az új integráció telepítése a recovery ág telepítőjével történik, majd Core újraindítás szükséges; ne a main ágat telepítsd. Az alábbi 3.3.0 telepítési útmutató történeti.
 
 A 3.3.0 kiadás az APP-ot és a HA-integrációt egyaránt érinti. A meglévő APP frissítendő, nem új APP telepítendő.
 

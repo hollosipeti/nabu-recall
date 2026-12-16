@@ -1,3 +1,10 @@
+## 3.3.1-alpha.2 — 2026-12-16 (helyreállítási APP és HA-integráció)
+
+- A03.05: a ragos „alkalmát/alkalmait/alkalmat/alkalmakat” naptári objektum a naptári útra kerül. A korábbi R30-javításból az eseménysorozatát/eseménysorozatait alakok célzott visszaemelése.
+- A HA- és APP-oldali naptár/memória célpont-ellenőrzés egyezik; explicit emlékparancsok elsőbbsége változatlan. Felismerhető naptármódosítás/törlés nem kerül a tartósmemória-műveletbe vagy háttértanulásba; a napló megmarad.
+- Az alpha.1 szótövezős keresése, a naptár végrehajtómotorja, a DB és a natív HA útvonalak változatlanok. Nem kerül át proaktív router vagy 4.x logika.
+- APP és integráció 3.3.1-alpha.2; a recovery telepítő igazolt, név szerint engedélyezett ágakat fogad. A naptári törlés tényleges élő újratesztje még szükséges.
+
 ## 3.3.1-alpha.1 — 2026-12-16 (helyreállítási APP tesztjelölt)
 
 - A változatlan 3.3.0 helyreállítási alapból indul. Az APP a tartós emlékek visszakeresésénél a már rendelkezésre álló AI és helyi keresőkifejezéseket nem vágja le hat-hat elemre.

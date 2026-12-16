@@ -277,6 +277,19 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.managed), 1)
         self.assertEqual(self.calls, [])
 
+    async def test_recurring_occurrence_delete_reaches_upstream_not_memory(self):
+        for phrase in (
+            "Töröld kizárólag a Nabu sorozatpróba január 20-i alkalmát!",
+            "Töröld a Nabu sorozatpróba január 20-i alkalmát!",
+            "Töröld a műhelypróba január 20-tól kezdődő alkalmait!",
+        ):
+            with self.subTest(phrase=phrase):
+                self.calls.clear()
+                await self.ask(phrase)
+                self.assertEqual(self.managed, [])
+                self.assertEqual(len(self.calls), 1)
+                self.assertEqual(self.calls[0]["text"], phrase)
+
     async def test_memory_audit_title_reaches_calendar_not_manage(self):
         phrase="Töröld a naptárból a holnapi Memória audit próba eseményt!"
         await self.ask(phrase)

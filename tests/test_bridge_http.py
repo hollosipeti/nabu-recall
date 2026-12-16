@@ -55,6 +55,25 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_auth(self):
         status,_=await self.post("manage",{"utterance":"Töröld mindet"},False)
         self.assertEqual(status,401)
+    async def test_calendar_occurrence_never_reaches_memory_ai(self):
+        server.store.apply([{"action": "add", "fact": "A műhelypróba neve Nabu."}])
+        original = server.store.memory_list()
+        server.ai = FakeAI([{"action": "delete", "id": original[0]["id"]}])
+        phrase = "Töröld a Nabu sorozatpróba január 20-i alkalmát!"
+        status, body = await self.post("manage", {"utterance": phrase})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["status"], "not_command")
+        self.assertFalse(server.ai.calls)
+        self.assertEqual(server.store.memory_list(), original)
+        # Keep the transcript, but never re-learn a calendar mutation as a fact.
+        status, body = await self.post("turn", {"user": phrase, "assistant": "Törölve."})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        self.assertFalse(server.store.pending())
+        self.assertEqual(server.store.recent_turns()[0]["user_text"], phrase)
+        self.assertFalse(server.ai.calls)
+        self.assertEqual(server.store.memory_list(), original)
+
     async def test_insert_and_confirm(self):
         server.ai=FakeAI([{"action":"add","fact":"A tesztállatom neve Maszat."}])
         status,body=await self.post("manage",{"utterance":"Jegyezd meg, hogy a tesztállatom neve Maszat."})

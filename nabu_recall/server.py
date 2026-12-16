@@ -12,7 +12,7 @@ from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
-from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import calendar_mutation_command, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -38,7 +38,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.1-alpha.1'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.1-alpha.2'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -47,7 +47,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.1-alpha.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.1-alpha.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -58,8 +58,8 @@ async def log_turn(request):
     if not user.strip() or len(user) > 12000 or len(assistant) > 16000:
         raise web.HTTPBadRequest()
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160])
-    if operation_kind(user) is not None:
-        store.processed([turn_id])  # Explicit command handled synchronously; never run it twice.
+    if operation_kind(user) is not None or calendar_mutation_command(user):
+        store.processed([turn_id])  # Explicit memory/calendar writes are not durable learning.
     else:
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})
@@ -157,6 +157,7 @@ async def process_pending():
                 learnable = [row for row in pending if assertion_turn(row["user_text"]) and
                              not live_agenda_only(row["user_text"]) and
                              not routine_control_only(row["user_text"]) and
+                             not calendar_mutation_command(row["user_text"]) and
                              not is_shopping_list_action(
                                  row["user_text"], row["assistant_text"])]
                 if learnable:
