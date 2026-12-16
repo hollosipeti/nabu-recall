@@ -12,7 +12,9 @@ from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
-from .calendar_mutation import calendar_user_text, calendar_turn
+from .calendar_mutation import (calendar_user_text, calendar_turn,
+    take_series_delete_confirmation, discard_series_delete_confirmation)
+from .calendar_engine import confirm_series_delete
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
 import re
 
@@ -239,7 +241,18 @@ class RecallAgent(ConversationEntity):
                  'device_id': user_input.device_id}
         turn_token = calendar_turn.set(state)
         try:
-            return await self._process_turn(user_input)
+            result = await self._process_turn(user_input)
+            prompt = state.get("series_confirmation_prompt")
+            if prompt:
+                if extract_spoken_answer(result) == prompt:
+                    result.continue_conversation = True
+                else:
+                    discard_series_delete_confirmation(self.hass)
+            return result
+        except BaseException:
+            if state.get("series_confirmation_prompt"):
+                discard_series_delete_confirmation(self.hass)
+            raise
         finally:
             calendar_turn.reset(turn_token)
             calendar_user_text.reset(token)
@@ -250,6 +263,31 @@ class RecallAgent(ConversationEntity):
         if upstream in (self.entity_id, user_input.agent_id):
             raise ValueError("Nabu Recall cannot call itself as upstream agent")
         bridge = Bridge(async_get_clientsession(self.hass), opts["url"], opts["token"])
+        confirmation = take_series_delete_confirmation(self.hass)
+        if confirmation is not None:
+            pending, accepted = confirmation
+            if not accepted:
+                spoken = "Rendben, nem törlöm az eseménysorozatot."
+            else:
+                try:
+                    outcome = await confirm_series_delete(self.hass, self.entry, user_input.context, pending)
+                    spoken = f"Töröltem a teljes {outcome['title']} eseménysorozatot."
+                    if not outcome["ha_sync_confirmed"]:
+                        spoken += " A Google igazolta a törlést, a Home Assistant frissítése még nem igazolt."
+                except ValueError as exc:
+                    spoken = str(exc)
+                except Exception:
+                    _LOGGER.warning("Nabu Recall series delete unverified")
+                    spoken = "A törlés nem igazolt; ellenőrizd a naptárt, ne ismételd meg automatikusan."
+            from homeassistant.helpers import intent
+            response = intent.IntentResponse(language=user_input.language)
+            response.async_set_speech(spoken)
+            record_direct_reply(self.entity_id, spoken)
+            result = conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id or "")
+            self.hass.async_create_background_task(
+                self._log(bridge, user_input.text, spoken, result.conversation_id),
+                "Nabu Recall: store series delete reply")
+            return result
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
         memory_command = re.search(

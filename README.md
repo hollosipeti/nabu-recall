@@ -10,9 +10,9 @@
 
 **Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant Assist hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
-## Helyreállítási alfa jelölt — 3.3.1-alpha.2
+## Helyreállítási alfa jelölt — 3.3.1-alpha.3 HA-integráció
 
-APP és HA-integráció 3.3.1-alpha.2. Az alpha.1 élő tesztje elfogadva; az alpha.2 a naptári sorozatalkalmak téves memóriatörlési útvonalát javítja. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. A már telepített recovery-3.3.0-baseline csatornán csak sikeres CI után elérhető. Az APP frissítése és az integráció külön frissítése, majd HA Core restart szükséges, mert a tényleges javítás mindkét komponensben van. A meglévő adatbázis, slug, és bridge beállítások változatlanok.
+APP: 3.3.1-alpha.2 (változatlan); HA-integráció: 3.3.1-alpha.3. Az alpha.1 élő tesztje elfogadva; az alpha.2 sorozatalkalom-javítása élő PASS. Az alpha.3 a teljes sorozat törlésének természetes „Igen!” / „Nem!” megerősítését kezeli a közvetlen következő, azonos beszélgetési fordulóban, két percen belül. A konkrét sorozat, jogosultság és ETag ellenőrzése megmarad. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. Csak sikeres CI után elérhető a telepített recovery-3.3.0-baseline csatornán. Kizárólag az integráció frissítése és HA Core restart szükséges; az APP, adatbázis, slug és bridge beállítások változatlanok.
 
 ## Újdonságok a 3.3.0 fő kiadásban
 
@@ -316,7 +316,7 @@ A natív HA naptáreszközök a provider által támogatott műveleteket haszná
 | Teljes sorozat átnevezése | Nevezd át a teljes próba sorozatot műszaki ellenőrzésre! | Egyértelmű azonosítás, Google-bővítés |
 | Ettől az alkalomtól | December 22-től kezdve tedd át a próba sorozat alkalmait 17 órára! | Google-bővítés, támogatott ismétlődési szabály |
 | Jövőbeli alkalmak törlése | Január 5-től kezdve töröld a próba sorozat alkalmait! | Google-bővítés |
-| Teljes sorozat törlése | Töröld a teljes próba sorozatot! | Külön megerősítés szükséges |
+| Teljes sorozat törlése | Töröld a teljes próba sorozatot! | A megnevezett sorozatra „Igen!” / „Nem!” ugyanabban a beszélgetésben |
 
 A dátumos példák szemléltető jellegűek; mindig a tényleges esemény dátumát add meg. A rendszer az esemény nevét és eredeti dátumát használja azonosításra, szükség esetén az eredeti kezdőidőt is. A módosítás alapértelmezésben megtartja az esemény időtartamát.
 

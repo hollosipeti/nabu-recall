@@ -137,6 +137,28 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.get_tools().tools), 2)
 
 
+    async def test_series_confirmation_rechecks_calendar_visibility_and_google_access(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package import calendar_engine as engine
+        pending={"entity_id":"calendar.test","assistant":"conversation"}
+        with patch.object(engine,"google_target",return_value=("entity","auth","cal")) as target, \
+                patch.object(engine,"delete_confirmed_series",AsyncMock(return_value={"status":"deleted"})) as delete:
+            self.entry.options["google_calendar_edit"]=True
+            result=await engine.confirm_series_delete(self.hass,self.entry,SimpleNamespace(user_id=None),pending)
+            self.assertEqual(result["status"],"deleted")
+            target.assert_called_once_with(self.hass,"calendar.test",True)
+            delete.assert_awaited_once_with(self.hass,("entity","auth","cal"),pending)
+            delete.reset_mock()
+            self.entry.options["calendar_entity"]="calendar.other"
+            with self.assertRaises(ValueError):
+                await engine.confirm_series_delete(self.hass,self.entry,SimpleNamespace(user_id=None),pending)
+            delete.assert_not_awaited()
+            self.hass.exposed.add("calendar.test")
+            target.return_value=None
+            with self.assertRaises(ValueError):
+                await engine.confirm_series_delete(self.hass,self.entry,SimpleNamespace(user_id=None),pending)
+            delete.assert_not_awaited()
+
     async def test_creation_validation_does_not_consume_write_slot(self):
         from _nabu_test_package.calendar_mutation import calendar_turn
         token = calendar_turn.set({})

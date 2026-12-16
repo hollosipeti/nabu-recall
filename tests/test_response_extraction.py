@@ -60,10 +60,12 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         sys.modules[package.__name__] = package
         calendar_user_text = import_module(package.__name__ + '.calendar_mutation').calendar_user_text
         calendar_turn = import_module(package.__name__ + '.calendar_mutation').calendar_turn
+        self.mutation = import_module(package.__name__ + '.calendar_mutation')
         self.calendar_turn = calendar_turn
         self.calendar_user_text = calendar_user_text
         self.chat_context = ContextVar('test_chat', default=None)
         self.fresh = False
+        self.series_prompt = None
         self.manage_outcome = {"status": "confirmed", "message": "Rendben."}
         self.upstream_history = []
         self.history_candidates = []
@@ -105,7 +107,14 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     if parent.fresh:
                         chat.content.append(SimpleNamespace(role='tool_result', tool_name='nabu_recall__calendar_query', result=SimpleNamespace(error=False)))
                 r = IntentResponse()
-                r.async_set_speech("Az eredeti asszisztens válasza.")
+                if parent.series_prompt is not None:
+                    try:
+                        parent.mutation.require_series_delete_confirmation(hass,"cal",
+                            {"id":"master","etag":"v1","summary":"Test","iCalUID":"uid"},"calendar.test")
+                    except ValueError as exc:
+                        r.async_set_speech(str(exc) if parent.series_prompt else "Töröltem.")
+                else:
+                    r.async_set_speech("Az eredeti asszisztens válasza.")
                 return Result(r, kwargs["conversation_id"])
 
         class FakeBridge:
@@ -124,6 +133,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 parent.logged.append((user, assistant, cid))
 
         class Hass:
+            def __init__(self):
+                self.data = {}
             def async_create_background_task(self, task, name):
                 parent.tasks.append(asyncio.create_task(task))
 
@@ -148,6 +159,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "contextmanager": __import__("contextlib").contextmanager,
             "calendar_user_text": calendar_user_text,
             "calendar_turn": calendar_turn,
+            "take_series_delete_confirmation": self.mutation.take_series_delete_confirmation,
+            "discard_series_delete_confirmation": self.mutation.discard_series_delete_confirmation,
+            "confirm_series_delete": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value={"title":"Test","ha_sync_confirmed":True}),
             "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),
             "re": re, "Bridge": FakeBridge, "json": __import__("json"),
             "async_get_clientsession": lambda hass: None,
@@ -173,6 +187,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                      str(SOURCE), "exec"), namespace)
         Agent._process_turn = namespace["_process_turn"]
         self.agent = Agent()
+        self.confirm_series_delete = namespace["confirm_series_delete"]
         self.process = namespace["async_process"]
         ha = ModuleType("homeassistant")
         helpers = ModuleType("homeassistant.helpers")
@@ -201,6 +216,53 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.calendar_user_text.get())
         self.assertIsNone(self.calendar_turn.get())
         return result
+
+    def seed_series_confirmation(self):
+        token=self.calendar_turn.set({"conversation_id":"same-conversation","device_id":None,"user_id":None})
+        try:
+            with self.assertRaisesRegex(ValueError,"Igen vagy nem"):
+                self.mutation.require_series_delete_confirmation(self.agent.hass,"cal",
+                    {"id":"master","etag":"v1","summary":"Test","iCalUID":"uid"},"calendar.test")
+        finally:
+            self.calendar_turn.reset(token)
+
+    async def test_series_prompt_requests_followup_and_only_delivered_prompt_is_valid(self):
+        self.series_prompt=True
+        result=await self.ask("Töröld a teljes Test eseménysorozatot!")
+        self.assertIn("Igen vagy nem",extract_spoken_answer(result))
+        self.assertTrue(result.continue_conversation)
+        self.series_prompt=None
+        await self.ask("Igen!")
+        self.confirm_series_delete.assert_awaited_once()
+        self.confirm_series_delete.reset_mock()
+        self.series_prompt=False
+        await self.ask("Töröld a teljes Test eseménysorozatot!")
+        self.series_prompt=None
+        await self.ask("Igen!")
+        self.confirm_series_delete.assert_not_awaited()
+
+    async def test_series_yes_bypasses_memory_and_upstream(self):
+        self.seed_series_confirmation()
+        result=await self.ask("Igen!")
+        self.assertIn("Töröltem a teljes Test",extract_spoken_answer(result))
+        self.confirm_series_delete.assert_awaited_once()
+        self.assertEqual(self.calls,[])
+        self.assertEqual(self.managed,[])
+        await self.ask("Igen!")
+        self.confirm_series_delete.assert_awaited_once()
+        self.assertEqual(len(self.calls),1)
+
+    async def test_series_no_and_unrelated_reply_cancel_confirmation(self):
+        self.seed_series_confirmation()
+        result=await self.ask("Nem!")
+        self.assertIn("nem törlöm",extract_spoken_answer(result))
+        self.assertEqual(self.calls,[])
+        self.confirm_series_delete.assert_not_awaited()
+        self.seed_series_confirmation()
+        await self.ask("Milyen idő van?")
+        await self.ask("Igen!")
+        self.confirm_series_delete.assert_not_awaited()
+        self.assertEqual(len(self.calls),2)
 
     async def test_compound_exact_answer_only_once_no_upstream(self):
         result = await self.ask("Mi apa TAJ száma és személyi igazolvány száma?")

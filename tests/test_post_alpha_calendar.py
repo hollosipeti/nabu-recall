@@ -393,30 +393,51 @@ class RecurrenceRuleTests(unittest.TestCase):
                 mutation.calendar_turn.reset(token)
         asyncio.run(run())
 
-    def test_confirmation_identity_expiry_and_exact_text(self):
+    def test_confirmation_identity_expiry_and_natural_reply(self):
         hass=types.SimpleNamespace(data={})
-        parent={"id":"master","etag":"v1","summary":"Test"}
-        turn=mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
+        parent={"id":"master","etag":"v1","summary":"Test","iCalUID":"uid"}
+        identity={"conversation_id":"c","user_id":"u","device_id":"d"}
+        turn=mutation.calendar_turn.set(dict(identity))
         utterance=mutation.calendar_user_text.set("Töröld az összes Test eseményt a naptárból!")
+        def start(now=100):
+            mutation.calendar_turn.set(dict(identity))
+            mutation.calendar_user_text.set("Töröld a teljes Test sorozatot!")
+            with patch.object(mutation,"monotonic",return_value=now):
+                with self.assertRaisesRegex(ValueError,"Igen vagy nem"):
+                    mutation.require_series_delete_confirmation(hass,"cal",parent,"calendar.test")
+        def take(text="Igen!",now=101,**changes):
+            mutation.calendar_user_text.set(text)
+            mutation.calendar_turn.set({**identity,**changes})
+            with patch.object(mutation,"monotonic",return_value=now):
+                return mutation.take_series_delete_confirmation(hass)
         try:
-            with patch.object(mutation,"monotonic",return_value=100):
-                with self.assertRaises(ValueError):
-                    mutation.require_series_delete_confirmation(hass,"cal",parent)
-            mutation.calendar_user_text.set("Megerősítem, töröld a teljes Test sorozatot a naptárból!")
-            mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
-            with patch.object(mutation,"monotonic",return_value=221):
-                with self.assertRaises(ValueError):
-                    mutation.require_series_delete_confirmation(hass,"cal",parent)
-            mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
-            with patch.object(mutation,"monotonic",return_value=222):
-                mutation.require_series_delete_confirmation(hass,"cal",parent)
-                with self.assertRaises(ValueError):
-                    mutation.require_series_delete_confirmation(hass,"cal",parent)
-                with self.assertRaises(ValueError):
-                    mutation.require_series_delete_confirmation(hass,"cal",{**parent,"etag":"v2"})
+            self.assertIsNone(take())
+            start()
+            for change in ({"conversation_id":"other"},{"device_id":"other"},{"user_id":"other"}):
+                self.assertIsNone(take(**change))
+            pending,accepted=take()
+            self.assertTrue(accepted)
+            self.assertEqual((pending["calendar_id"],pending["parent_id"],pending["etag"]),("cal","master","v1"))
+            self.assertIsNone(take())
+            start()
+            self.assertIsNone(take(now=220))
+            self.assertIsNone(take(now=221))
+            for text in ("Nem!", "Mégsem!", "Ne töröld!"):
+                start()
+                self.assertFalse(take(text)[1])
+                self.assertIsNone(take())
+            for text in ("Milyen idő van?", "Igen, de ne töröld!", "Igen, a másikat töröld!"):
+                start()
+                self.assertIsNone(take(text))
+                self.assertIsNone(take())
+            for text in ("Rendben.", "Megerősítem!", "Igen, töröld!", "Megerősítem, töröld a teljes Test sorozatot a naptárból!"):
+                start()
+                self.assertTrue(take(text)[1])
         finally:
             mutation.calendar_user_text.reset(utterance)
             mutation.calendar_turn.reset(turn)
+
+
 
 
 class RecurringHTTPTests(HTTPTests):
@@ -482,6 +503,60 @@ class RecurringHTTPTests(HTTPTests):
         with self.assertRaises(ValueError):
             await self.execute({"scope":"series","action":"delete"},summary="Test")
         self.assertEqual(self.session.request.call_count,2)
+
+    async def test_natural_confirmation_deletes_only_verified_parent(self):
+        self.recurring_fixture()
+        hass=types.SimpleNamespace(data={})
+        turn=mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
+        text=mutation.calendar_user_text.set("Töröld a teljes Test eseménysorozatot!")
+        try:
+            self.plan(self.reply(200,self.item),self.reply(200,self.parent))
+            with self.assertRaisesRegex(ValueError,"Igen vagy nem"):
+                await google.patch_google_event(hass,self.target,self.event,
+                   {"scope":"series","action":"delete"},self.event.start,self.event.end,"Test",NOW)
+            self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET"])
+            mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
+            mutation.calendar_user_text.set("Igen!")
+            pending,accepted=mutation.take_series_delete_confirmation(hass)
+            self.assertTrue(accepted)
+            self.session.request.reset_mock()
+            self.plan(self.reply(200,self.parent),self.reply(204))
+            outcome=await google.delete_confirmed_series(hass,self.target,pending)
+            self.assertEqual(outcome["status"],"deleted")
+            self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","DELETE"])
+            self.assertTrue(self.session.request.call_args.args[1].endswith("/master"))
+            self.assertEqual(self.session.request.call_args.kwargs["headers"]["If-Match"],self.parent["etag"])
+            self.assertIsNone(mutation.take_series_delete_confirmation(hass))
+        finally:
+            mutation.calendar_turn.reset(turn)
+            mutation.calendar_user_text.reset(text)
+
+    async def test_confirmed_series_changed_parent_or_calendar_no_delete(self):
+        self.recurring_fixture()
+        pending={"calendar_id":self.target[2],"parent_id":self.parent["id"],
+                 "etag":self.parent["etag"],"uid":self.parent["iCalUID"],"summary":self.parent["summary"]}
+        for change in ({"etag":"other"},{"id":"other"},{"summary":"Other"},{"iCalUID":"other"},
+                       {"recurrence":[]},{"locked":True},{"status":"cancelled"}):
+            self.session.request.reset_mock()
+            self.plan(self.reply(200,{**self.parent,**change}))
+            with self.assertRaises(ValueError):
+                await google.delete_confirmed_series(None,self.target,pending)
+            self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET"])
+        self.session.request.reset_mock()
+        with self.assertRaises(ValueError):
+            await google.delete_confirmed_series(None,self.target,{**pending,"calendar_id":"other"})
+        self.session.request.assert_not_called()
+
+    async def test_confirmed_series_precondition_or_uncertain_write_not_retried(self):
+        self.recurring_fixture()
+        pending={"calendar_id":self.target[2],"parent_id":self.parent["id"],
+                 "etag":self.parent["etag"],"uid":self.parent["iCalUID"],"summary":self.parent["summary"]}
+        for response in (self.reply(412),TimeoutError()):
+            self.session.request.reset_mock()
+            self.plan(self.reply(200,self.parent),response)
+            with self.assertRaises((ValueError,TimeoutError)):
+                await google.delete_confirmed_series(None,self.target,pending)
+            self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","DELETE"])
 
     async def test_series_move_and_change_rule(self):
         self.recurring_fixture()
@@ -767,16 +842,18 @@ class BetaEightSafetyTests(unittest.TestCase):
 
     def test_confirmation_cannot_be_replayed_in_same_turn(self):
         hass=types.SimpleNamespace(data={})
-        parent={"id":"master","etag":"v1","summary":"Test"}
+        parent={"id":"master","etag":"v1","summary":"Test","iCalUID":"uid"}
         token=mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
-        utterance=mutation.calendar_user_text.set("Megerősítem, töröld a teljes Test sorozatot a naptárból!")
+        utterance=mutation.calendar_user_text.set("Töröld a teljes Test sorozatot!")
         try:
             for _ in range(2):
                 with self.assertRaises(ValueError):
-                    mutation.require_series_delete_confirmation(hass,"cal",parent)
+                    mutation.require_series_delete_confirmation(hass,"cal",parent,"calendar.test")
             self.assertFalse(mutation.calendar_turn.get().get("write_attempted"))
             mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
-            mutation.require_series_delete_confirmation(hass,"cal",parent)
+            mutation.calendar_user_text.set("Igen!")
+            self.assertTrue(mutation.take_series_delete_confirmation(hass)[1])
+            self.assertIsNone(mutation.take_series_delete_confirmation(hass))
         finally:
             mutation.calendar_user_text.reset(utterance)
             mutation.calendar_turn.reset(token)

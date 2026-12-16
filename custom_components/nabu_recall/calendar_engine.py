@@ -10,8 +10,8 @@ from .calendar_logic import event_bounds, event_overlaps, present_event, query_w
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
 from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text,
-    find_event_candidates, select_event_candidate, event_identity, block_calendar_write)
-from .google_calendar import create_google_event
+    find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
+from .google_calendar import create_google_event, google_target, delete_confirmed_series
 
 def available_calendars(hass, llm_context, default_id):
     """Explicitly configured default plus calendars exposed to this assistant."""
@@ -79,6 +79,21 @@ async def check_control(hass, context, target):
         user = await hass.auth.async_get_user(user_id)
         if user is None or not user.permissions.check_entity(target, POLICY_CONTROL):
             raise ValueError("Nincs jogosultság a naptár módosítására")
+
+
+async def confirm_series_delete(hass, entry, context, pending):
+    """No model-selected arguments: recheck availability, permission and exact parent."""
+    target = pending["entity_id"]
+    default = entry.options.get("calendar_entity", entry.data.get("calendar_entity"))
+    if not target or (target != default and (not pending["assistant"]
+            or not async_should_expose(hass, pending["assistant"], target))):
+        raise ValueError("A naptár már nem elérhető a hangasszisztensnek.")
+    async with calendar_write_lock(hass, target):
+        await check_control(hass, context, target)
+        google = google_target(hass, target, entry.options.get("google_calendar_edit", False))
+        if google is None:
+            raise ValueError("A Google Naptár már nem elérhető írásra.")
+        return await delete_confirmed_series(hass, google, pending)
 
 
 class CalendarEngine:
@@ -166,6 +181,9 @@ class CalendarEngine:
         google = self.google_resolver(hass, target, self.google_enabled)
         if not entity.supported_features & feature and google is None:
             raise ValueError("A naptár nem támogatja a kért műveletet")
+        turn = calendar_turn.get()
+        if turn is not None:
+            turn["calendar_assistant"] = getattr(self.context, "assistant", None)
         result = await edit_event(hass, entity, values, now, google=google, expected_identity=expected)
         return {**result, "calendar": target}
 
