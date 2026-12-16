@@ -44,7 +44,8 @@
           "proactive_preparation": "Készülődési idő",
           "proactive_app_edit": "APP beállításszerkesztés engedélyezése",
           "proactive_travel_voice": "Utazási emlékeztető: telefon és otthon elsődleges hangasszisztens",
-          "proactive_history_days": "Emlékeztetők előzményeinek megőrzése (nap; 0 = nincs törlés)"
+          "proactive_history_days": "Emlékeztetők előzményeinek megőrzése (nap; 0 = nincs törlés)",
+          "semantic_memory_routing": "Kísérleti szemantikai memóriaútválasztás (csak memória; más műveletek letiltva)"
         }
       },
       "notify_target": {
