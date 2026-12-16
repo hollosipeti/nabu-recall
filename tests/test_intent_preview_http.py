@@ -252,5 +252,23 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"],"not_found")
         self.assertEqual(self.server.store.memory_list(),[self.record])
 
+    async def test_semantic_turn_second_fact_first_case(self):
+        from management import operation_kind
+        text="A tartalék multiméteremet áttettem a dolgozóba, módosítsd a helyét!"
+        self.assertIsNone(operation_kind(text))
+        self.server.semantic_memory=True
+        old="A tartalék multiméterem a garázsban van."
+        new="A tartalék multiméterem a dolgozóban van."
+        self.server.store.apply_confirmed_batch([{"action":"add","fact":old}])
+        record=next(m for m in self.server.store.memory_list() if m["fact"]==old)
+        self.raw["plan"]["operations"][0].update(evidence=text,target="multiméter",value="dolgozó")
+        self.raw["memory_changes"][0].update(id=record["id"],fact=new)
+        result=await self.bridge.semantic_turn(text,"synthetic-session")
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(result["effects"],[{"action":"update","before":old,"after":new}])
+        self.assertEqual({m["fact"] for m in self.server.store.memory_list()},{OLD,new})
+        self.assertEqual(self.server.store.pending(),[])
+        self.ai.json_answer.assert_awaited_once()
+
 if __name__=="__main__":
     unittest.main()
