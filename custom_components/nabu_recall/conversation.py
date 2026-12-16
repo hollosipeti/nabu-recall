@@ -337,8 +337,12 @@ class RecallAgent(ConversationEntity):
             reminder_chat = None
         enabled = getattr(self.entry, "options", {}).get("proactive_enabled") is True
         marker = getattr(reminder_chat, "_nabu_reminder_pending", None)
-        if (getattr(self.entry, "options", {}).get("semantic_memory_routing") is True
-                and marker is None):
+        semantic_enabled = getattr(self.entry, "options", {}).get("semantic_memory_routing") is True
+        semantic_pending = getattr(reminder_chat, "_nabu_semantic_pending", None)
+        if semantic_pending is not None and (not semantic_enabled or marker is not None):
+            reminder_chat._nabu_semantic_pending = None
+            return self._reminder_reply(user_input, "A korábbi pontosítás lezárult. Mondd el újra a teljes kérést.", user_input.conversation_id)
+        if semantic_enabled and marker is None:
             return await self._process_semantic_memory(user_input, bridge, reminder_chat, upstream=upstream)
         if enabled or marker is not None:
             key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
@@ -610,9 +614,24 @@ class RecallAgent(ConversationEntity):
         """Isolated developer pilot. No unrestricted upstream fallback."""
         result_id = (getattr(chat, "conversation_id", None)
                      or user_input.conversation_id or "")
+        key = session_key(user_input, result_id) if chat is not None else None
+        pending = getattr(chat, "_nabu_semantic_pending", None)
+        if pending is not None and pending != key:
+            return self._reminder_reply(user_input, "Ez a pontosítás másik munkamenethez tartozik. Nem végeztem műveletet.", result_id)
         try:
-            outcome = await bridge.semantic_turn(user_input.text, result_id)
+            if key is not None:
+                outcome = await bridge.semantic_turn(user_input.text, result_id,
+                    session_scope=key[1:], continuation=pending is not None)
+            else:
+                outcome = await bridge.semantic_turn(user_input.text, result_id)
             status = outcome.get("status")
+            if status == "clarify" and key is not None and isinstance(outcome.get("message"), str):
+                chat._nabu_semantic_pending = key
+                return self._reminder_reply(user_input, outcome["message"], result_id, True)
+            if status == "busy":
+                return self._reminder_reply(user_input, "A kérés feldolgozása még tart.", result_id, pending is not None)
+            if chat is not None:
+                chat._nabu_semantic_pending = None
             if status == "confirmed":
                 remember_invalidated_facts(chat, outcome)
             if status == "dispatch" and outcome.get("authorization") is False:
@@ -645,13 +664,15 @@ class RecallAgent(ConversationEntity):
             if status == "advisory":
                 spoken = ("Ez a kérés még nem támogatott önálló művelet. "
                           "A kísérleti útválasztásban nem hajtottam végre.")
-            elif status in ("confirmed", "blocked", "no_action", "not_found", "error"):
+            elif status in ("confirmed", "blocked", "no_action", "not_found", "error", "expired"):
                 spoken = outcome.get("message") or "A memóriaművelet nem ellenőrizhető."
             else:
                 spoken = "A kísérleti memóriaművelet nem ellenőrizhető."
         except Exception:
             # The request might already have committed at the APP. Never retry
             # or fall through to an unrelated tool after an ambiguous timeout.
+            if chat is not None:
+                chat._nabu_semantic_pending = None
             spoken = "A memóriaművelet eredménye nem ellenőrizhető."
         return self._reminder_reply(user_input, spoken, result_id)
 
