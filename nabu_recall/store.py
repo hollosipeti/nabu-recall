@@ -55,8 +55,8 @@ class Store:
                 next_id = max(highest_active, highest_archive) + 1
                 return self.db.execute(
                     "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text,processed)"
-                    " VALUES(?,?,?,?,?)",
-                    (next_id, timestamp, conversation_id, user, assistant)
+                    " VALUES(?,?,?,?,?,?)",
+                    (next_id, timestamp, conversation_id, user, assistant, int(processed))
                 ).lastrowid
             return self.db.execute(
                 "INSERT INTO turns(created,conversation_id,user_text,assistant_text,processed)"
