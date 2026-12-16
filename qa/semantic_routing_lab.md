@@ -223,3 +223,10 @@ python qa/run_semantic_pilot.py --allow-cloud --model gpt-6-luna --output ~/nabu
 ```
 
 A valós API-mérés még nem futott le. A main, az éles APP és integráció változatlan.
+
+
+## Kibővített valós API-mérés és válaszséma-korrekció
+
+A felhasználó által 2026-12-16-án futtatott gpt-6-luna report: 38/38 végrehajtott tervezési eset, 34/38 exact és plan PASS, 38 API-kísérlet, 0 provider error, 72 466 input és 7 139 output token, report szerinti valid tervek mediánja 1861.542 ms, maximum 3895.277 ms. B-készlet 18/20, P-készlet 16/18. B18 no_action a várt clarify helyett, nincs művelet vagy memory proposal (az éles tömeges törlési előkapu külön tilt); B20 Evidence not present in current utterance; P06 Unexpected recall terms for non-read plan; P09 Unexpected combined response. A három elutasított nyers válasz nem szerepel a reportban, ezért a konkrét hibás mezők/idézet nem rekonstruálhatók. B01/B02/B16 sikeres, a mixed végrehajtás ettől még nem aktív. Az APP/HA végrehajtást nem mérte ez a teszt.
+
+A korábbi kétkulcsos envelope + feltételes kivételek prompt helyett a memory_pilot egyetlen teljes PILOT_SCHEMA-t és öt felső szintű kulcsot ír elő: plan, memory_changes, recall_terms, ha_intent, music_mode. Inaktív hint null; a parser kompatibilitási okból elfogadja a korábbi elhagyást is, nem null kereszt-domain hintet továbbra is elutasít. A lokális validátor, memória-ID és pontos evidence ellenőrzés változatlan. Egy műveletnél teljes eredeti current_utterance idézés, több műveletnél pontos részlet; a tömeges memóriatörléshez explicit clarify utasítás (grading változatlan). A provider továbbra is JSON-object módban fut; nem állítjuk, hogy a szolgáltató strict schema enforcementet végez. Nyolc új szintetikus schema regressziós teszt, egy többes case selection teszt. A célzott API-futtatás B01, B03, B16, B18, B20, P04, P06, P09 eseteket vizsgál (8 hívás maximum), a korábbi report nem módosul. Nincs éles telepítés; a valós ismétlés szükséges a javítás igazolásához.
