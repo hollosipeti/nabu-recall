@@ -1,0 +1,165 @@
+[
+  {
+    "id": "D01",
+    "turns": [
+      {
+        "text": "Tedd át holnapra!",
+        "status": "clarify"
+      },
+      {
+        "text": "A fogorvosi időpontot a naptárban.",
+        "status": "proposal",
+        "route": "calendar",
+        "actions": [
+          [
+            "calendar",
+            "update"
+          ]
+        ]
+      },
+      {
+        "text": "Igen!",
+        "status": "unbound_reply"
+      }
+    ]
+  },
+  {
+    "id": "D02",
+    "turns": [
+      {
+        "text": "A próbamérőm tárolási helyét javítsd ki!",
+        "status": "clarify"
+      },
+      {
+        "text": "Most a garázsban van.",
+        "status": "proposal",
+        "route": "memory",
+        "actions": [
+          [
+            "memory",
+            "update"
+          ]
+        ],
+        "ids": [
+          7
+        ]
+      }
+    ]
+  },
+  {
+    "id": "D03",
+    "turns": [
+      {
+        "text": "A holnapit töröld!",
+        "status": "clarify"
+      },
+      {
+        "text": "Mégsem!",
+        "status": "cancelled"
+      },
+      {
+        "text": "Megerősítem!",
+        "status": "unbound_reply"
+      }
+    ]
+  },
+  {
+    "id": "D04",
+    "turns": [
+      {
+        "text": "Módosítsd a helyét!",
+        "status": "clarify"
+      },
+      {
+        "text": "Igen!",
+        "session": "other",
+        "status": "unbound_reply"
+      },
+      {
+        "text": "A próbamérőmet a padlásra tettem.",
+        "status": "proposal",
+        "route": "memory",
+        "actions": [
+          [
+            "memory",
+            "update"
+          ]
+        ],
+        "ids": [
+          7
+        ]
+      }
+    ]
+  },
+  {
+    "id": "D05",
+    "turns": [
+      {
+        "text": "Tedd át holnapra!",
+        "status": "clarify"
+      },
+      {
+        "text": "Kapcsold fel a dolgozó lámpáját!",
+        "status": "proposal",
+        "route": "ha",
+        "actions": [
+          [
+            "ha",
+            "control"
+          ]
+        ]
+      },
+      {
+        "text": "Igen!",
+        "status": "unbound_reply"
+      }
+    ]
+  },
+  {
+    "id": "D06",
+    "turns": [
+      {
+        "text": "Tedd át holnapra!",
+        "status": "clarify"
+      },
+      {
+        "text": "Igen!",
+        "advance": 121,
+        "status": "expired"
+      }
+    ]
+  },
+  {
+    "id": "D07",
+    "turns": [
+      {
+        "text": "Igen!",
+        "status": "unbound_reply"
+      },
+      {
+        "text": "Mégsem!",
+        "status": "cancelled"
+      }
+    ]
+  },
+  {
+    "id": "D08",
+    "turns": [
+      {
+        "text": "A holnapi találkozót töröld a naptárból!",
+        "status": "proposal",
+        "route": "calendar",
+        "actions": [
+          [
+            "calendar",
+            "delete"
+          ]
+        ]
+      },
+      {
+        "text": "Igen!",
+        "status": "unbound_reply"
+      }
+    ]
+  }
+]
