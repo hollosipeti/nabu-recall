@@ -12,7 +12,7 @@ from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_t
 from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write,
-    validate_calendar_dates, validate_requested_recurrence)
+    validate_calendar_dates, validate_requested_recurrence, calendar_turn)
 from .google_calendar import create_google_event
 
 def available_calendars(hass, llm_context, default_id):
@@ -199,6 +199,17 @@ class CalendarEngine:
         google = self.google_resolver(hass, target, self.google_enabled)
         if not entity.supported_features & feature and google is None:
             raise ValueError("A naptár nem támogatja a kért műveletet")
+        turn = calendar_turn.get()
+        if (turn is not None and turn.get("semantic_calendar_action") == "delete"
+                and values["action"] == "delete" and values.get("scope") == "series"
+                and google is not None and "series_confirmation_expected" not in turn):
+            # Record resolved date/HA calendar only after normal target and
+            # permission checks. The provider parent/ETag is added later.
+            turn["series_confirmation_candidate"] = {
+                "values": {**values, "calendar": target},
+                "assistant": self.context.assistant,
+                "original": calendar_user_text.get(),
+            }
         result = await edit_event(hass, entity, values, now, google=google, expected_identity=expected)
         return {**result, "calendar": target}
 
