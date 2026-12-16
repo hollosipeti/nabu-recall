@@ -103,19 +103,30 @@ async def run_cases(ai, cases):
             "max_ms":max(timings) if timings else None,"usage":ai.usage,"results":rows}
 
 
+def select_cases(cases, case_ids=None):
+    """Select a bounded, reproducible subset without changing grading."""
+    if not case_ids:
+        return cases
+    requested = set(case_ids)
+    known = {row["id"] for row in cases}
+    if not requested <= known:
+        raise ValueError("Unknown case ID")
+    return [row for row in cases if row["id"] in requested]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-cloud", action="store_true")
     parser.add_argument("--model", default=os.environ.get("OPENAI_MODEL"))
-    parser.add_argument("--case")
+    parser.add_argument("--case", action="append", help="Repeat to select specific test IDs")
     parser.add_argument("--output", type=Path, default=Path.home()/"nabu-recall-pilot-results.json")
     args = parser.parse_args()
     cases = load_cases()
-    if args.case:
-        cases = [row for row in cases if row["id"] == args.case]
-        if not cases:
-            parser.error("Unknown case ID")
+    try:
+        cases = select_cases(cases, args.case)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.dry_run:
         print(json.dumps({"mode":"dry-run","cases":len(cases),"maximum_calls":len(cases)},ensure_ascii=False))
         return 0
