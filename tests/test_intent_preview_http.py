@@ -207,13 +207,13 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.server.store.memory_list(),[self.record])
         self.assertEqual(self.server.store.pending(),[])
 
-    async def test_semantic_turn_nonmemory_is_advisory(self):
+    async def test_semantic_turn_unsupported_ha_is_advisory(self):
         self.server.semantic_memory=True
-        text="Töröld a holnapi találkozót a naptárból!"
-        self.raw["plan"]["operations"][0].update(domain="calendar",action="delete",evidence=text)
+        text="Kapcsold fel a dolgozó lámpáját!"
+        self.raw["plan"]["operations"][0].update(domain="ha",action="control",evidence=text)
         self.raw["memory_changes"]=[]
         result=await self.bridge.semantic_turn(text,"synthetic-session")
-        self.assertEqual(result,{"status":"dispatch","domain":"calendar","action":"delete","authorization":False})
+        self.assertEqual(result,{"status":"advisory","route":"ha","authorization":False})
         self.assertEqual(self.server.store.memory_list(),[self.record])
 
     async def test_semantic_turn_wrong_delete_denied(self):
