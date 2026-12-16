@@ -517,7 +517,8 @@ async def semantic_turn(request):
                                               "authorization": False})
                 supported = {"timer": {"read", "start", "pause", "resume", "update", "cancel"},
                              "reminder": {"read", "create", "update", "delete"},
-                             "travel": {"create"}, "calendar": {"read", "create", "update", "delete"}}
+                             "travel": {"create"}, "calendar": {"read", "create", "update", "delete"},
+                             "todo": {"read", "create", "update", "delete"}}
                 if op["action"] in supported.get(op["domain"], ()):
                     return web.json_response({"status": "dispatch", "domain": op["domain"],
                                               "action": op["action"], "authorization": False})
