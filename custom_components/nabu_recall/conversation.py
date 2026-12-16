@@ -19,6 +19,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
+from .todo_guard import ACTIONS as TODO_ACTIONS, semantic_todo_scope, semantic_todo_result
 from .music_guard import MODES as MUSIC_MODES, semantic_music_scope, semantic_music_result
 from .ha_guard import HA_CONTROL_INTENTS, semantic_ha_scope, semantic_ha_result
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool, semantic_timer_scope, semantic_timer_result, semantic_calendar_scope, semantic_calendar_result, calendar_write_error, semantic_memory_read_scope
@@ -626,6 +627,8 @@ class RecallAgent(ConversationEntity):
                     mode = outcome.get("music_mode")
                     if isinstance(mode, str) and mode in MUSIC_MODES.get(action, ()):
                         return await self._process_semantic_music(user_input, upstream, chat, action, mode)
+                if upstream and domain == "todo" and action in TODO_ACTIONS:
+                    return await self._process_semantic_todo(user_input, upstream, chat, action)
                 if upstream and domain == "timer" and action in ("read", "start", "pause", "resume", "update", "cancel"):
                     return await self._process_semantic_timer(user_input, upstream, chat, action)
                 if upstream and domain == "calendar" and action in ("read", "create", "update", "delete"):
@@ -801,6 +804,52 @@ class RecallAgent(ConversationEntity):
             return result
         except Exception:
             return self._reminder_reply(user_input, "A zenei művelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
+
+    async def _process_semantic_todo(self, user_input, upstream, chat, action):
+        """Use only the selected native to-do action on exposed lists."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        if chat is None:
+            return self._reminder_reply(user_input, "A listakezeléshez Assist munkamenet szükséges.", result_id)
+        start = len(chat.content)
+        try:
+            extra = (user_input.extra_system_prompt or "") + (
+                "\nUse only the exposed native Home Assistant to-do tools. "
+                "Keep the original Hungarian request, item, quantity and explicit list. "
+                "Use the configured default list only when unambiguous. "
+                "Never invent a list, item or UID. "
+                "For completing/removing an item first query all items of the same list (status=all). "
+                "Use the unique returned item UID; if multiple items match, ask rather than guess. "
+                "Only one item may be added, completed or removed in this turn. "
+                "Do not replace rename, reopen or bulk clear with a different action. "
+                "The selected to-do action is " + action + " (update means complete). "
+                "Never replay old calls or claim success without a fresh verified result.")
+            with semantic_todo_scope(chat, action), suppress_nested_text():
+                result = await conversation.async_converse(
+                    self.hass, text=user_input.text, conversation_id=result_id or None,
+                    context=user_input.context, language=user_input.language,
+                    agent_id=upstream, device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+            if result.conversation_id != result_id:
+                return self._reminder_reply(user_input, "A listaművelet eredménye nem ellenőrizhető.", result_id)
+            contents = chat.content[start:]
+            if not semantic_todo_result(contents, action):
+                spoken = ("A listából most nem kaptam ellenőrzött választ." if action == "read" else
+                          "A listaművelet nem igazolt. Nem ismétlem meg automatikusan.")
+            else:
+                spoken = extract_spoken_answer(result)
+                if not spoken:
+                    spoken = ("A listát lekérdeztem." if action == "read" else
+                              "A listaműveletet a Home Assistant igazolta.")
+            result.response.async_set_speech(spoken)
+            if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
+                chat.content[-1] = _replace_content(chat.content[-1], content=spoken)
+            listener = getattr(chat, "delta_listener", None)
+            if listener is not None:
+                listener(chat, {"role": "assistant", "content": spoken})
+            return result
+        except Exception:
+            return self._reminder_reply(user_input, "A listaművelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
 
     async def _process_semantic_timer(self, user_input, upstream, chat, action):
         """Delegate only the selected native timer action; verify fresh result."""
