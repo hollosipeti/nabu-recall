@@ -378,9 +378,20 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Fact: "+OLD,result["context"])
         self.assertEqual(self.ai.recall.await_args.args[2],[])
 
-    async def test_recall_terms_not_allowed_on_memory_mutation(self):
+    async def test_irrelevant_recall_terms_do_not_change_validated_memory_mutation(self):
         self.server.semantic_memory=True
         self.raw["recall_terms"]=["próbamérő"]
+        result=await self.bridge.semantic_turn(TEXT,"session")
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(self.server.store.memory_list()[0]["fact"],NEW)
+        self.assertNotIn("recall_terms",result)
+        self.assertNotIn("search_terms",result)
+        self.ai.json_answer.assert_awaited_once()
+
+    async def test_irrelevant_recall_terms_cannot_rescue_unknown_memory_id(self):
+        self.server.semantic_memory=True
+        self.raw["recall_terms"]=["próbamérő"]
+        self.raw["memory_changes"][0]["id"]=999999
         result=await self.bridge.semantic_turn(TEXT,"session")
         self.assertEqual(result["status"],"error")
         self.assertEqual(self.server.store.memory_list(),[self.record])
