@@ -1,0 +1,32 @@
+# Nabu Recall — helyreállítási alap és elfogadási kapuk
+
+2026-12-16. Ez az ág a változatlan 3.3.0 kiadási futtatókódon alapul: 7cdb73dead76c7ea8bc86437fd0f151d9ff689e1. A korábbi CI [47530574989](https://github.com/hollosipeti/nabu-recall/actions/runs/47530574989) sikeres; a későbbi HISTORY 29/29 alpha és 23/23 stabil célzott élő próbát rögzít. Ez történeti bizonyíték, nem a jelenlegi HA 2026.12.2 kompatibilitás igazolása. A main (4.1.0, d12d2d9d81fe95358a5cc3fd5e43083583831965) és az alpha.3 tesztcsatorna (3300de42bd42f473209cb8261802018ec56cacde) érintetlen marad. Ez nem telepítési kiadás és nem adatbázis-downgrade.
+
+## Döntés
+
+A 4.1.1-alpha.3 univerzális semantic_turn útvonal fejlesztését felfüggesztjük. A 2026-12-16 élő próba naplója három ValueError kivételt mutat 13 kérésből, sikeresen beolvasott AI JSON után. A pontos helyi kivétel nem azonosítható a naplóból; az API-késleltetés nem a kivétel oka. Nem általános hibaarány-becslés. Az eredeti 3.3.0 alapot reprodukáljuk, mielőtt bővítenénk. A 4.0.5 és későbbi proaktív motor, kézbesítés és Waze kód megmarad donor forrásnak, nem automatikus teljes cherry-pick.
+
+## Egyszerű, véges elfogadási sorrend
+
+1. **B0 — 3.3.0 alap**: elkülönített teszt APP/DB és HA, ellenőrzött mentés; a jelenlegi HA-verzión telepítés/import és kapcsolat ellenőrzése. Nem cserélünk modellt és promptot egyidejűleg.
+2. **B1 — memória**: egy új próbaobjektum két tulajdonsággal, új beszélgetésben visszahívás, hely módosítása, megmaradó szín ellenőrzése, célzott törlés és újabb lekérdezés. Minden írásnál tényleges tárolóellenőrzés, nincs elég a bemondott siker.
+3. **B2 — normál HA**: biztonságos egyedi lámpa, szenzor, natív timer (fizikai eszközön), naptári olvasás és egy mesterséges esemény írása/módosítása/törlése, Spotify a meglévő HA-eszközökkel. APP kiesése ne akadályozza a normál HA-műveletet, explicit memóriaírás ne állítson hamis sikert. Egy eset FAIL esetén állj meg az érintett kapunál; csak reprodukált hibát javíts.
+4. **B3 — proaktív motor**: kizárólag B1/B2 elfogadása után a 4.0.5 kódjának scheduler/registry/delivery/Waze részét vizsgáljuk. A HA conversation agent legyen a szemantikai eszközválasztó, ne új univerzális APP-router; a meglévő HA LLM API lehetőségét használjuk. Először egy szűk, címzett+üzenet+idő eszköz, ellenőrzött célponttal és jóváhagyással, majd ugyanazon alap-regressziók. Csak ezután jelenlétfüggő telefon/hang, Waze, nyugtázás. Nincs egész 4.x conversation.py átvétel.
+5. **Kiadási kapu**: a releváns célzott automatikus tesztek, teljes CI és tulajdonosi élő elfogadás szükséges. A release előtti smoke teszt legyen rövid, ugyanaz a modell/Instructions és ugyanaz a természetes korpusz. Naplózzuk a teljes válaszidőt és API-hívásszámot; nincs állítólagos gyorsulás mérések nélkül. Nem futtatunk új, fizetős AI-korpuszt pusztán a PASS-szám növelésére; az élő hibákat rögzítjük reprodukcióként.
+
+## Tudatosan kizárt / nem garantált az első stabil alapban
+
+- Proaktív feladatok és Waze az első 3.3.0 alapkiadásban nincsenek; csak a saját kapujuk után kerülhetnek vissza.
+- Univerzális előzetes semantic_turn, külön natív HA/timer/Spotify/todo router, tetszőleges többműveletes tranzakciók, teljes általános többfordulós végrehajtás nem része a helyreállítási célnak.
+- Nem ígérünk 100%-os természetesnyelvi értelmezést. Hiányos vagy bizonytalan, kockázatos írás esetén pontosítás vagy ellenőrzött elutasítás; nincs automatikus másik művelet. A tényleges magyar kérdés-válasz pár legyen tesztelve.
+- Eseményvezérelt funkció csak elkülönített, jól definiált triggerrel; jelenlét és csendes időszak szabályai változatlanul szükségesek. Hang nem azonosítja biztosan a beszélőt.
+- A meglévő stabil és újabb tesztadatbázisra nem telepítjük rá automatikusan a régi verziót; régi és új tárolóséma kompatibilitás nincs igazolva. Külön APP/HA mentés vagy külön HAOS tesztkörnyezet. Semmilyen main vagy állandó tesztcsatorna felülírás nincs.
+
+## Külső architekturális minták
+
+- [Home Assistant LLM API](https://contributors.home-assistant.io/core/internals/llm-api/): az agent eszközöket kap és végrehajtja a modell hívásait; az integráció az Assist API-hoz saját eszközöket adhat. Nem szükséges minden natív műveletet újraosztályozni.
+- [Riscue/ha-ai-memory](https://github.com/Riscue/ha-ai-memory): memória külön natív LLM-eszközökön, szemantikai visszakereséssel. 
+- [jayzuccarelli/ha-memory](https://github.com/jayzuccarelli/ha-memory): meglévő agenthez kapcsolódó LLM API, memória mentés/olvasás/törlés. A tárolási módjukat nem szükséges átvenni.
+- A külső projektek architektúrája nem bizonyít magyar, Waze vagy teljes Nabu Recall funkcionális kompatibilitást; ezek nem átemelendő új projektek.
+
+A recovery ág első commitja csak ezt a döntést rögzíti, futtatókód változtatása nélkül. A tényleges telepítés és következő funkció integrálása külön elfogadási lépés; nem várunk automatikus háttérmunkára.
