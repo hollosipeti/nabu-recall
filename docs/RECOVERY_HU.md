@@ -60,3 +60,7 @@ Tulajdonosi összesített PASS: B04.01–06 (mai, holnapi, következő hét nap,
 ## 2026-12-16 — B05, egyszeri naptári esemény kezelése: 6/6 PASS
 
 Tulajdonosi összesített PASS: B05.01–06 (Nabu próba létrehozása holnap 16:00–16:30, visszaolvasás, áthelyezés 17:00–17:30, visszaolvasás, törlés és utóellenőrzés). A tesztutasítás kérte az írások tényleges naptári ellenőrzését és az alapértelmezett naptár használatát; a tulajdonos összesített elfogadást adott, a részletes válaszok és eszközeredmények nem mellékeltek. Ismétlődő események sorozatmódosítása nem része ennek a próbának. Futtatókód változatlan.
+
+## 2026-12-16 — B06, natív időzítő és Spotify
+
+B06.01–03 NEM TESZTELT: a tulajdonos nincs otthon, fizikai HA hangasszisztens nem áll rendelkezésére. Nem FAIL, nem PASS; otthoni hangpróbára halasztva. B06.04–06 PASS: Pink Floyd indítása nappaliban, Spotify-lejátszási listák lekérdezése, lejátszás leállítása. Tulajdonosi összesített eredmény; részletes eszköznapló nem mellékelt. A timer natív HA-funkció, nem proaktív Recall-emlékeztető. Futtatókód változatlan.
