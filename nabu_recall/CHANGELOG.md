@@ -1,3 +1,10 @@
+# 4.1.1-alpha.3 — szemantikai élő tesztjelölt
+
+- Külön kapcsolható APP és HA szemantikai útválasztás, műveletspecifikus eszközhozzáféréssel.
+- Memória, naptár, natív időzítő, emlékeztető, Waze, HA, Spotify, listák és általános kérdések kísérleti útvonalai.
+- Munkamenethez kötött memória-pontosítás és naptári rövid jóváhagyás, természetesebb címzettkérdés és nyugtázás.
+- Korlát: vegyes műveletek, általános többfordulós folytatás és teljes nyelvi audit még nem kész; élő HA-ellenőrzés szükséges. A stabil main 4.1.0 változatlan.
+
 ## 4.1.1-alpha.2 — R33 élő regresszió, natív időzítő
 
 - Az „A próbamérőm helyét javítsd ki, most a kamrában van!” természetes tárgy-elöl szórend mindkét komponensben közvetlen memóriamódosításként kezelhető.
