@@ -431,5 +431,41 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"],"error")
         self.assertEqual(self.server.store.memory_list(),[self.record])
 
+    async def test_music_modes_dispatch_without_memory_mutation(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        for text,action,mode in (
+            ("Játssz le egy kis Pink Floydot!","play","artist"),
+            ("Milyen Spotify lejátszási listáim vannak?","read","library"),
+            ("Indítsd el a kedvenc listámat!","play","playlist"),
+            ("Melyik szám szól?","read","state"),
+            ("Állítsd le a zenét!","control","pause"),
+            ("Folytasd a zenét!","control","resume"),
+        ):
+            self.raw["plan"]["operations"][0].update(domain="music",action=action,evidence=text)
+            self.raw["music_mode"]=mode
+            result=await self.bridge.semantic_turn(text,"session")
+            self.assertEqual(result,{"status":"dispatch","domain":"music","action":action,
+                                     "music_mode":mode,"authorization":False})
+        self.assertEqual(self.ai.json_answer.await_count,6)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_music_hint_not_allowed_outside_music(self):
+        self.server.semantic_memory=True
+        self.raw["music_mode"]="artist"
+        result=await self.bridge.semantic_turn(TEXT,"session")
+        self.assertEqual(result["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_music_wrong_mode_rejected(self):
+        self.server.semantic_memory=True
+        text="Milyen Spotify listáim vannak?"
+        self.raw["memory_changes"]=[]
+        self.raw["plan"]["operations"][0].update(domain="music",action="read",evidence=text)
+        self.raw["music_mode"]="artist"
+        result=await self.bridge.semantic_turn(text,"session")
+        self.assertEqual(result["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
 if __name__=="__main__":
     unittest.main()
