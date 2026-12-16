@@ -414,12 +414,13 @@ class RecallAgent(ConversationEntity):
                     if draft["question"] == "Kit emlékeztessek?":
                         names = recipient_names(self.hass, self.entry.options)
                         recipient = resolve_recipient(user_input.text, names)
-                        if recipient is None and len(names) == 1 and is_confirmation(user_input.text):
-                            recipient = next(iter(names))
+                        if (recipient is None and len(names) == 1 and is_confirmation(user_input.text)
+                                and draft.get("offered_recipient") in names):
+                            recipient = draft["offered_recipient"]
                         if recipient is None:
-                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"), semantic_travel=draft.get("semantic_travel"))
                             choices = ", ".join(aliases[0] for aliases in names.values())
-                            question = (f"{choices} legyen a címzett?" if len(names) == 1 else "Kit emlékeztessek? Választható címzettek: " + choices + ".") if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
+                            question = (f"{choices} legyen a címzett?" if len(names) == 1 else "Kit emlékeztessek? Választható címzettek: " + choices + ".") if choices else "Nincs elérhető címzett."
+                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"), semantic_travel=draft.get("semantic_travel"), offered_recipient=next(iter(names)) if len(names) == 1 else None, spoken_question=question)
                             return self._reminder_reply(user_input, question, key[0], True)
                     elif is_confirmation(user_input.text):
                         # An affirmation does not supply a missing date, trigger,
@@ -1176,18 +1177,20 @@ class RecallAgent(ConversationEntity):
                                     and ack.content == spoken)
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
-                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=turn.get("resolved_recipient", resolved_recipient), trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time"), semantic_travel=semantic_travel):
-                        spoken = turn["question"]
-                        if spoken == "Kit emlékeztessek?":
-                            names = recipient_names(self.hass, self.entry.options)
-                            choices = ", ".join(aliases[0] for aliases in names.values())
-                            if len(names) == 1:
-                                spoken = f"{choices} legyen a címzett?"
-                            elif choices:
-                                spoken += " Választható címzettek: " + choices + "."
+                    spoken = turn["question"]
+                    offered = None
+                    if spoken == "Kit emlékeztessek?":
+                        names = recipient_names(self.hass, self.entry.options)
+                        choices = ", ".join(aliases[0] for aliases in names.values())
+                        if len(names) == 1:
+                            offered = next(iter(names))
+                            spoken = f"{choices} legyen a címzett?"
+                        elif choices:
+                            spoken += " Választható címzettek: " + choices + "."
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=turn.get("resolved_recipient", resolved_recipient), trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time"), semantic_travel=semantic_travel, offered_recipient=offered, spoken_question=spoken):
                         continue_conversation = True
                     else:
-                        spoken = turn["question"] + " Kérlek, ismételd meg a teljes kérést."
+                        spoken += " Kérlek, ismételd meg a teljes kérést."
                 else:
                     spoken = turn.get("failure_message") or "Nem történt igazolt feladatművelet. Kérlek, ismételd meg a teljes kérést."
             except Exception:
