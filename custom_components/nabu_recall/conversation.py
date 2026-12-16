@@ -1,6 +1,6 @@
 """Transparent wrapper retaining the actual assistant speech and device control."""
 import logging
-from time import perf_counter
+from time import perf_counter, monotonic
 from dataclasses import replace as _replace_content, is_dataclass
 from contextlib import contextmanager, nullcontext as _passthrough
 from homeassistant.components import conversation
@@ -18,7 +18,7 @@ from .exact_recall import extract_precise
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
-from .calendar_mutation import calendar_user_text, calendar_turn
+from .calendar_mutation import calendar_user_text, calendar_turn, series_confirmation_reply
 from .todo_guard import ACTIONS as TODO_ACTIONS, semantic_todo_scope, semantic_todo_result
 from .music_guard import MODES as MUSIC_MODES, semantic_music_scope, semantic_music_result
 from .ha_guard import HA_CONTROL_INTENTS, semantic_ha_scope, semantic_ha_result
@@ -338,6 +338,10 @@ class RecallAgent(ConversationEntity):
         enabled = getattr(self.entry, "options", {}).get("proactive_enabled") is True
         marker = getattr(reminder_chat, "_nabu_reminder_pending", None)
         semantic_enabled = getattr(self.entry, "options", {}).get("semantic_memory_routing") is True
+        calendar_pending = getattr(reminder_chat, "_nabu_calendar_confirmation", None)
+        if calendar_pending is not None:
+            return await self._process_series_confirmation(user_input, reminder_chat, calendar_pending,
+                enabled=semantic_enabled and marker is None and getattr(reminder_chat, "_nabu_semantic_pending", None) is None)
         semantic_pending = getattr(reminder_chat, "_nabu_semantic_pending", None)
         if semantic_pending is not None and (not semantic_enabled or marker is not None):
             reminder_chat._nabu_semantic_pending = None
@@ -952,6 +956,58 @@ class RecallAgent(ConversationEntity):
         except Exception:
             return self._reminder_reply(user_input, "A natív időzítő nem elérhető, vagy a művelet eredménye nem ellenőrizhető.", result_id)
 
+    async def _process_series_confirmation(self, user_input, chat, draft, *, enabled):
+        """One-time, exact series deletion; never re-interpret an affirmative with AI."""
+        result_id = getattr(chat, "conversation_id", None) or user_input.conversation_id or ""
+        chat._nabu_calendar_confirmation = None
+        key = session_key(user_input, result_id)
+        if (not enabled or key is None or draft.get("key") != key
+                or draft.get("entry_id") != self.entry.entry_id
+                or draft.get("upstream") != self.entry.data.get("upstream")
+                or draft.get("expires", 0) <= monotonic()):
+            return self._reminder_reply(user_input, "A naptári megerősítés lejárt vagy másik munkamenethez tartozik. Nem töröltem semmit.", result_id)
+        if is_cancel(user_input.text) and not user_input.text.rstrip().endswith("?"):
+            return self._reminder_reply(user_input, "Rendben, nem töröltem a sorozatot.", result_id)
+        if is_undecided(user_input.text) and not user_input.text.rstrip().endswith("?"):
+            chat._nabu_calendar_confirmation = draft
+            return self._reminder_reply(user_input, draft["question"], result_id, True)
+        if not series_confirmation_reply(user_input.text):
+            return self._reminder_reply(user_input, "A törlési kérést lezártam. Nem töröltem semmit. Mondd el újra a teljes kérést.", result_id)
+        turn = calendar_turn.get()
+        if turn is None or turn.get("conversation_id") != result_id:
+            return self._reminder_reply(user_input, "A megerősítés nem ellenőrizhető. Nem töröltem semmit.", result_id)
+        # Reuse the same calendar engine, current permissions and current
+        # integration configuration, with the original validated utterance.
+        from types import SimpleNamespace
+        from .calendar_engine import CalendarEngine
+        from .google_calendar import google_target
+        if not self.entry.options.get("google_calendar_edit", False):
+            return self._reminder_reply(user_input, "A Google Naptár szerkesztése nincs engedélyezve.", result_id)
+        token = calendar_user_text.set(draft["original"])
+        turn["semantic_calendar_action"] = "delete"
+        turn["series_confirmation_expected"] = draft["expected"]
+        turn["series_confirmation_expires"] = draft["expires"]
+        try:
+            default_id = self.entry.options.get("calendar_entity", self.entry.data.get("calendar_entity"))
+            engine = CalendarEngine(self.hass,
+                SimpleNamespace(context=user_input.context, assistant=draft["assistant"]),
+                default_id, True, google_target)
+            outcome = await engine.edit(dict(draft["values"]))
+            if (outcome.get("status") == "deleted" and outcome.get("scope") == "series"
+                    and turn.get("write_attempted")):
+                spoken = "Töröltem a teljes " + outcome["title"] + " sorozatot."
+            else:
+                spoken = "A sorozat törlése nem igazolt. Nem ismétlem meg automatikusan."
+        except ValueError as exc:
+            spoken = str(exc) or "A sorozat törlése nem igazolt."
+        except Exception:
+            spoken = "A sorozat törlése nem igazolt. Nem ismétlem meg automatikusan."
+        finally:
+            calendar_user_text.reset(token)
+            for name in ("semantic_calendar_action", "series_confirmation_expected", "series_confirmation_expires"):
+                turn.pop(name, None)
+        return self._reminder_reply(user_input, spoken, result_id)
+
     async def _process_semantic_calendar(self, user_input, upstream, chat, action):
         """Delegate to the existing calendar engine with a turn-local action guard."""
         result_id = (getattr(chat, "conversation_id", None)
@@ -986,6 +1042,20 @@ class RecallAgent(ConversationEntity):
             contents = chat.content[start:]
             if result.conversation_id != result_id:
                 return self._reminder_reply(user_input, "A naptári művelet eredménye nem ellenőrizhető.", result_id)
+            draft = turn.get("series_confirmation_draft")
+            if action == "delete" and draft is not None and not turn.get("write_attempted"):
+                # Only a genuine fresh tool rejection can expose the question.
+                failed = any(getattr(item, "role", None) == "tool_result"
+                    and getattr(item, "tool_name", None) == "nabu_recall__calendar_edit"
+                    and getattr(getattr(item, "result", None), "error", False)
+                    and isinstance(getattr(item.result, "data", None), dict)
+                    and item.result.data.get("error") == draft["question"] for item in contents)
+                key = session_key(user_input, result_id)
+                if failed and key is not None and draft["expires"] > monotonic():
+                    chat._nabu_calendar_confirmation = {
+                        **draft, "key": key, "entry_id": self.entry.entry_id, "upstream": upstream,
+                    }
+                    return self._reminder_reply(user_input, draft["question"], result_id, True)
             if semantic_calendar_result(contents, action):
                 spoken = extract_spoken_answer(result)
                 if not spoken:
@@ -1007,6 +1077,8 @@ class RecallAgent(ConversationEntity):
         except Exception:
             return self._reminder_reply(user_input, "A naptári művelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
         finally:
+            turn.pop("series_confirmation_candidate", None)
+            turn.pop("series_confirmation_draft", None)
             if old_action is None:
                 turn.pop("semantic_calendar_action", None)
             else:
