@@ -82,3 +82,30 @@ Források:
 - https://docs.aurelio.ai/docs/semantic-router/v1/user-guide/features/decision-models
 
 A második GitHub Actions workflow fájlja `.github/workflows/semantic-decision-experiment.yml`. A futás eredményének ellenőrzéséig a modell működése, pontossága és sebessége nincs igazolva. Az éles integráció és APP változatlan. Ha a döntési modell sem hoz érdemi előnyt, nem folytatjuk korlátlanul az embedding modellek cseréjét: strukturált OpenAI-döntés, kontextusos tisztázás és programoldali alrendszerhatárok prototípusa következik.
+
+
+## GLiNER screening eredmény, 2026-12-16
+
+Forrás: https://github.com/hollosipeti/nabu-recall/actions/runs/49743376433 (sikeres mérés).
+
+- Nyers top-1: 14/36. Küszöbbel: 3 helyes elfogadott, 3 indokolt clarify, 0 téves elfogadott, 30 felesleges clarify.
+- Medián 477.639 ms, p95 511.537 ms; inicializáció 18742.9 ms, bemelegítés 578.649 ms. GitHub CPU-n, nem az éles HA szerveren.
+- A három vizsgált helyi konfiguráció egyikét sem választjuk ki éles útválasztónak. Ez nem általános ítélet minden magyar modellről.
+- A CPU/RAM erőforrásjelentés az artifactban található; a RAM-érték itt nem ellenőrzött.
+
+## Strukturált AI-terv, harmadik kísérlet
+
+`qa/structured_intent_lab.py`: eredeti magyar mondat + legfeljebb 4 korábbi felhasználói mondat -> egy Responses API kérés, szigorú JSON Schema -> plan / clarify / no_action, sorrendben felsorolt domain és művelet, nyers időmegfogalmazás, címzett, cél, érték, feltétel, szó szerinti bizonyítékrészlet. Sem HA-eszköz, sem adatbázis, sem webes kereső nem érhető el. A sémaellenőrzés és a domain/művelet-párok ellenőrzése nem bizonyít szemantikai helyességet; a kimenet nem végrehajtási engedély. A tényleges célt, azonosítókat, időpontot és jogosultságokat később meglévő domain-kezelőknek kell validálniuk.
+
+`qa/structured_intent_hu.json`: 32 új fejlesztői teszt, műveleti címkékkel, összetett, tagadó, idézett, szórendi és kontextusos esetekkel. Nem teljes körű, vak végleges validáció. A régi 36 mondatos összehasonlításhoz továbbra is az eredeti cloud backend használható. A többfordulós jóváhagyás hitelesített, munkamenethez kötött állapota nem része ennek a prototípusnak.
+
+`tests/test_structured_intent_lab.py`: 14 offline szerződésellenőrzés, mockolt AI-válaszokkal. Semmilyen tényleges API-pontossági vagy HA-válaszidő állítás nem vezethető le belőlük.
+
+A felhős teszt explicit engedélyezése és egy elérhető modell azonosítója szükséges; a kulcsot az OPENAI_API_KEY környezeti változóban kell tartani, nem a repóban. Nem használunk éles memóriaadatot. A költség és késleltetés a tényleges modellválasztás függvénye. Futtatás a meglévő izolált venv-ben:
+
+```bash
+python -m pip install openai
+python qa/structured_intent_lab.py --allow-cloud --model "$NR_TEST_MODEL" --output /tmp/nr-structured.json
+```
+
+A GitHub Actions offline teszt nem kér és nem használ API-kulcsot. A valós OpenAI-mérés még nincs elvégezve. A main, a termelési APP és a HA integráció változatlan. A következő éles architekturális döntéshez külön mérendő a már meglévő API-hívások kiváltásának lehetősége; az egy tervezési hívás nem jelenti automatikusan, hogy a teljes művelethez is csak egy API-hívás kell.
