@@ -13,7 +13,7 @@ from .proactive_retention import retention_days, validate_days, CHOICES
 DOMAIN = "nabu_recall"
 BOOLEAN_OPTIONS = ("google_calendar_edit", "proactive_enabled", "proactive_delivery_enabled",
                    "proactive_conversation_enabled", "proactive_waze_enabled", "proactive_voice_both",
-                   "proactive_app_edit", "proactive_travel_voice")
+                   "proactive_app_edit", "proactive_travel_voice", "semantic_memory_routing")
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
