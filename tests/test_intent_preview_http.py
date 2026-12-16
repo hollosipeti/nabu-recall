@@ -722,6 +722,7 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.server.store.pending(),[])
 
     async def test_invalid_scope_rejected_before_provider(self):
+        self.server.semantic_memory=True
         for scope in ([],[None,None,None],["user",False,None],["user","x"*257,None]):
             with self.assertRaises(ClientResponseError) as ctx:
                 await self.bridge.semantic_turn(TEXT,"session",session_scope=scope)
