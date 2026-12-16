@@ -52,3 +52,33 @@ A következő döntéshez külön mérendő a helyi CPU/RAM-igény, a hívássz�
 - https://qdrant.github.io/fastembed/examples/Supported_Models/
 - https://legacy-docs-oss.rasa.com/docs/rasa/fallback-handoff/
 - https://pypi.org/project/semantic-router/1.4.0/
+
+
+## 2026-12-16 – első GitHub Actions eredmények
+
+Forrás: https://github.com/hollosipeti/nabu-recall/actions/runs/49606481921 (commit 1da27a782a7b448bacfcce195165e829f13396cf, sikeres futás).
+
+| Módszer | Nyers top-1 /36 | Helyes elfogadott | Helyes clarify | Téves elfogadott | Felesleges clarify | p50 / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| TF-IDF | 25 | 12 | 3 | 3 | 18 | 0.554 / 0.731 |
+| Aurelio MiniLM | 20 | 5 | 3 | 2 | 26 | 9.071 / 15.935 |
+
+A MiniLM inicializációja 5785.982 ms, a TF-IDF inicializációja 1182.182 ms. A mérés GitHub CPU-n történt, nem HA-n. A két módszer közül egyik sem alkalmas önálló végrehajtási jogosultság meghatározására. A 36 mondatot immár megtekintettük, így további módszerválasztáshoz screening készlet, nem végleges független holdout.
+
+A régi lokális kapuk eredményei ugyanazon 36 mondaton (helyes explicit kapu / téves explicit kapu / továbbadás az upstream agentnek):
+- 3.3.0-alpha.4: 3 / 4 / 29.
+- 4.0.5: 3 / 4 / 29.
+- 4.1.0: 3 / 4 / 29.
+- 4.1.1-alpha.2: 5 / 2 / 29.
+
+Ez csak a lokális kapuk mérése, nem a teljes rendszer helyessége. A továbbadott esetek kimenete ismeretlen, a régebbi verziók nem rendelkeztek minden új képességgel. A mért kapuidő nem a felhasználói válaszidő. A 3.3.0-alpha.4 és alpha.2 forrásreferenciákat a futás feloldotta; a jelentésben teljes commit SHA szerepel.
+
+### Következő kísérlet: tényleges döntési modell
+
+`qa/semantic_decision_lab.py`: Aurelio DecisionRouter, `fastino/GLiNER2.5-multi-Decide`, 11 magyar szemantikai domain-leírással, nincs példamondat-alapú index. A kalibráció kizárólag a 21 kalibrációs mondaton történik, majd a 36 ismert screening mondaton mérünk. Nem hasonlósági modell, nem generatív LLM; a nyers pontszámokhoz nem társítunk igazolt valószínűséget. A modell mérete 287M paraméter, az aktuális RAM-igényt a GitHub runneren külön mérjük. Sem eszköz, sem adatbázis, sem fizetős API-kulcs nincs engedélyezve.
+
+Források:
+- https://huggingface.co/fastino/GLiNER2.5-multi-Decide
+- https://docs.aurelio.ai/docs/semantic-router/v1/user-guide/features/decision-models
+
+A második GitHub Actions workflow fájlja `.github/workflows/semantic-decision-experiment.yml`. A futás eredményének ellenőrzéséig a modell működése, pontossága és sebessége nincs igazolva. Az éles integráció és APP változatlan. Ha a döntési modell sem hoz érdemi előnyt, nem folytatjuk korlátlanul az embedding modellek cseréjét: strukturált OpenAI-döntés, kontextusos tisztázás és programoldali alrendszerhatárok prototípusa következik.
