@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
+from time import monotonic
 
 ROOT=Path(__file__).resolve().parents[1]
 HA=ROOT/"custom_components/nabu_recall"
@@ -124,8 +125,8 @@ class Assistant:
 class CalendarConversationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.turn=ContextVar("turn",default={"conversation_id":"session"})
-        self.agent=SimpleNamespace(hass=object(),entry=object(),
-            _reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)))
+        self.agent=SimpleNamespace(hass=object(),entry=SimpleNamespace(entry_id='entry'),
+            _reminder_reply=Mock(side_effect=lambda u,s,c,*a:(s,c)))
         self.chat=SimpleNamespace(conversation_id="session",content=[object()],
                                   delta_listener=Mock())
         self.user=SimpleNamespace(text="Töröld a holnapi találkozót a naptárból!",
@@ -147,7 +148,8 @@ class CalendarConversationTests(unittest.IsolatedAsyncioTestCase):
             "semantic_calendar_result":guard.semantic_calendar_result,
             "calendar_write_error":guard.calendar_write_error,
             "extract_spoken_answer":lambda r:"A kérés teljesült.",
-            "_replace_content":replace},cls="RecallAgent")
+            "_replace_content":replace, "monotonic":monotonic,
+            "session_key":lambda u,c:(c,"user","device",None)},cls="RecallAgent")
         self.expected_action="delete"
 
     async def test_verified_write_uses_fresh_result(self):
@@ -172,6 +174,27 @@ class CalendarConversationTests(unittest.IsolatedAsyncioTestCase):
         self.payload=[output(EDIT,error=True,message=message)]
         await self.fn(self.agent,self.user,"upstream",self.chat,"delete")
         self.reply.response.async_set_speech.assert_called_once_with(message)
+
+    async def test_only_fresh_matching_rejection_opens_confirmation(self):
+        message="Biztosan töröljem a teljes Recall teszt sorozatot?"
+        draft={"values":{"action":"delete","scope":"series","calendar":"calendar.test"},
+               "assistant":"conversation","original":self.user.text,
+               "expected":("provider","parent","etag","recall teszt"),
+               "expires":monotonic()+120,"question":message}
+        self.turn.get()["series_confirmation_draft"]=draft
+        self.payload=[output(EDIT,error=True,message=message)]
+        result=await self.fn(self.agent,self.user,"upstream",self.chat,"delete")
+        self.assertEqual(result,(message,"session"))
+        self.agent._reminder_reply.assert_called_once_with(self.user,message,"session",True)
+        self.assertEqual(self.chat._nabu_calendar_confirmation["expected"],draft["expected"])
+        self.assertEqual(self.chat._nabu_calendar_confirmation["key"],("session","user","device",None))
+        self.assertNotIn("series_confirmation_draft",self.turn.get())
+
+    async def test_unrelated_tool_error_does_not_open_confirmation(self):
+        self.turn.get()["series_confirmation_draft"]={"question":"Ellenőrzött kérdés"}
+        self.payload=[output(EDIT,error=True,message="Más hiba")]
+        await self.fn(self.agent,self.user,"upstream",self.chat,"delete")
+        self.assertFalse(hasattr(self.chat,"_nabu_calendar_confirmation"))
 
     async def test_direct_agenda_skips_second_ai_request(self):
         self.direct.return_value="Holnap nincs esemény."
