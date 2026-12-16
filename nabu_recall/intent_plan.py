@@ -273,8 +273,8 @@ For exactly one ha/control operation also return ha_intent, a string from:
 HassTurnOn, HassTurnOff, HassLightSet, HassClimateSetTemperature,
 HassSetPosition, HassFanSetSpeed. Select only the requested native action.
 For unsupported or ambiguous control choose clarify, never substitute a
-different action. Media, scripts, locks, security, and lists are not supported
-by this pilot; do not convert them into a generic power action.
+different action. Media, scripts, locks, security, and lists do not belong
+in generic ha/control; do not convert them into a generic power action.
 For ha/read and other plans omit ha_intent.
 For exactly one music operation also return music_mode:
 read: library (personal playlists or count), state (currently playing/status);
