@@ -17,6 +17,7 @@ config_channels = ConfigChannels()
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
+from intent_plan import plan_request
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
@@ -420,6 +421,36 @@ async def cleanup_task(app):
             LOG.info("45-day journal cleanup: %d expired turns deleted", removed)
         await asyncio.sleep(900)
 
+@measure("intent_preview_total")
+async def intent_preview(request):
+    """Authenticated, explicit read-only entry point. Never calls a write handler.
+
+    Collect candidates locally using the existing search; don't hold the APP's
+    write lock during a provider request. Results are proposals, not commit tokens.
+    """
+    try:
+        data = await request.json()
+        if type(data) is not dict or set(data) != {"utterance"}:
+            raise ValueError("Invalid request")
+        utterance = data["utterance"]
+        if not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 4000:
+            raise ValueError("Invalid utterance")
+    except (ValueError, TypeError):
+        raise web.HTTPBadRequest(text="Invalid intent preview request")
+    if ai is None:
+        return web.json_response({"status": "unavailable", "authorization": False}, status=503)
+    try:
+        async with measured_lock("intent_candidates_lock"):
+            relevant = store.memory_search(store.memory_query_terms(utterance), limit=120)
+            candidates = list({m["id"]: {"id":m["id"], "fact":m["fact"]}
+                               for m in relevant + store.memory_list(40)}.values())[:160]
+        result = await plan_request(ai, utterance, candidates)
+        return web.json_response({"status": "preview", **result})
+    except Exception as exc:
+        LOG.warning("Intent preview unavailable: %s", type(exc).__name__)
+        return web.json_response({"status": "invalid", "authorization": False}, status=502)
+
+
 async def proactive_snapshot(request):
     try:
         accept_snapshot(state.setdefault("proactive_snapshots", {}), await request.json())
@@ -460,6 +491,7 @@ app.router.add_post("/bridge/ping", ping)
 app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)
+app.router.add_post("/bridge/intent_preview", intent_preview)
 app.router.add_post("/bridge/proactive_snapshot", proactive_snapshot)
 app.router.add_get("/bridge/proactive_config_channel", config_channels.connect)
 
