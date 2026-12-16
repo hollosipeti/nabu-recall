@@ -18,7 +18,7 @@ from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from intent_plan import plan_request, plan_memory_edit
-from management import BULK, DELETE, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import BULK, DELETE, calendar_action, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -463,7 +463,7 @@ async def semantic_turn(request):
     """Opt-in, isolated memory routing pilot; one provider call, no client plan.
 
     The server owns candidate selection, validation and the atomic memory write.
-    Single timer and reminder/travel plans return a bounded dispatch descriptor.
+    Single timer, calendar and reminder/travel plans return a bounded dispatch descriptor.
     Mixed and other plans remain advisory and cannot enter a write path.
     """
     if not semantic_memory:
@@ -482,7 +482,7 @@ async def semantic_turn(request):
         return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
     # Retain conservative destructive-operation vetoes, even if a model would
     # reduce a bulk request to one record.
-    if operation_kind(utterance) == "blocked" or (DELETE.search(utterance) and BULK.search(utterance)):
+    if operation_kind(utterance) == "blocked" or (DELETE.search(utterance) and BULK.search(utterance) and not calendar_action(utterance)):
         return web.json_response({"status": "blocked", "message": "A tömeges törlés ebben a tesztüzemben tiltott."})
     try:
         async with measured_lock("semantic_turn_lock"):
@@ -500,7 +500,7 @@ async def semantic_turn(request):
                 op = ops[0]
                 supported = {"timer": {"read", "start", "pause", "resume", "update", "cancel"},
                              "reminder": {"read", "create", "update", "delete"},
-                             "travel": {"create"}}
+                             "travel": {"create"}, "calendar": {"read", "create", "update", "delete"}}
                 if op["action"] in supported.get(op["domain"], ()):
                     return web.json_response({"status": "dispatch", "domain": op["domain"],
                                               "action": op["action"], "authorization": False})
@@ -509,7 +509,7 @@ async def semantic_turn(request):
             checked = result["memory_proposals"]
             # Keep the existing explicit destructive gate; semantic deletion
             # alone cannot bypass it. Add/update use the existing record validator.
-            if any(o["action"] == "delete" for o in checked) and operation_kind(utterance) != "delete":
+            if any(o["action"] == "delete" for o in checked) and (operation_kind(utterance) != "delete" or BULK.search(utterance)):
                 return web.json_response({"status": "blocked", "message": "A törléshez egy konkrét emléket kell egyértelműen megjelölni."})
             if not checked or len(checked) != len(ops):
                 return web.json_response({"status": "not_found", "message": "A memóriaművelet nem egyértelmű."})
