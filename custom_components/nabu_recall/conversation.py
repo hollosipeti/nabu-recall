@@ -962,6 +962,8 @@ class RecallAgent(ConversationEntity):
     async def _process_series_confirmation(self, user_input, chat, draft, *, enabled):
         """One-time, exact series deletion; never re-interpret an affirmative with AI."""
         result_id = getattr(chat, "conversation_id", None) or user_input.conversation_id or ""
+        if getattr(chat, "_nabu_calendar_confirmation", None) is not draft:
+            return self._reminder_reply(user_input, "Nincs aktív naptári megerősítés. Nem töröltem semmit.", result_id)
         chat._nabu_calendar_confirmation = None
         key = session_key(user_input, result_id)
         if (not enabled or key is None or draft.get("key") != key
