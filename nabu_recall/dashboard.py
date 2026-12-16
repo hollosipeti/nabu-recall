@@ -130,7 +130,7 @@ def performance_report(state):
         row = stages.get(stage, {})
         lines.append("\t".join([stage, *(str(row.get(k, 0)) for k in ("count", "errors", "samples")),
                                *(fmt(row.get(k)) for k in ("mean", "median", "p95", "max"))]))
-    total_routes = sum(routes.get(key, 0) for key in ROUTES)
+    total_routes = sum(routes.get(key, 0) for key in ROUTES if key != "semantic_search_terms")
     skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
     ratio = f"{100 * skipped / total_routes:.1f}%" if total_routes else "—"
     lines += ["", f"Memória-AI kihagyása: {ratio} ({skipped}/{total_routes})", "route\tcount"]
@@ -183,7 +183,7 @@ def render_performance(state):
     api_attempts = sum(row.get("count", 0) for key, row in stages.items() if key.startswith("api_"))
     api_errors = sum(row.get("errors", 0) for key, row in stages.items() if key.startswith("api_"))
     tokens = sum(row["input"] + row["output"] for row in usage.values())
-    route_count = sum(routes.values())
+    route_count = sum(routes.get(key, 0) for key in ROUTES if key != "semantic_search_terms")
     skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
     skip_label = f"{100 * skipped / route_count:.1f}%" if route_count else "—"
     body = ('<section class="performance"><h2>Teljesítmény – APP</h2>'
