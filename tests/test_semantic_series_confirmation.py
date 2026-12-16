@@ -1,11 +1,33 @@
 """Series confirmation is a one-time local decision, not a second model plan."""
 import unittest
+import importlib.util
+import sys
+import types
 from contextvars import ContextVar
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 from test_semantic_calendar_isolation import HA, extract
 
+spec=importlib.util.spec_from_file_location("series_reply_policy",HA/"proactive_draft.py")
+policy=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(policy)
+
+
+def actual_confirmation_policy():
+    package=types.ModuleType("series_confirmation_test_package")
+    package.__path__=[]
+    with patch.dict(sys.modules,{"series_confirmation_test_package":package,
+                                "series_confirmation_test_package.proactive_draft":policy}):
+        fn=extract(HA/"calendar_mutation.py","series_confirmation_reply",
+                   {"__package__":"series_confirmation_test_package"})
+        return [fn(text) for text in ("Megerősítem!","Igen!","Igen?","Mégsem!",
+                "Mentsd el!","Igen, de csak a holnapit!","Igen, kapcsold fel a lámpát!","Jóváhagyom.")]
+
+
 class SeriesConfirmationTests(unittest.IsolatedAsyncioTestCase):
+    def test_real_approval_policy_rejects_questions_and_compound_commands(self):
+        self.assertEqual(actual_confirmation_policy(),[True,True,False,False,False,False,False,True])
+
     async def asyncSetUp(self):
         self.now=100.0
         self.original="Töröld a teljes Recall teszt sorozatot a naptárból!"
@@ -81,6 +103,9 @@ class SeriesConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result,("Töröltem a teljes Recall teszt sorozatot.","session"))
         self.engine.edit.assert_awaited_once_with(self.values)
         self.assertIsNone(self.chat._nabu_calendar_confirmation)
+        replay=await self.confirm(draft)
+        self.assertIn("Nincs aktív",replay[0])
+        self.engine.edit.assert_awaited_once_with(self.values)
         self.assertEqual(self.text.get(),self.user.text)
         self.assertNotIn("series_confirmation_expected",self.turn.get())
         self.assertIs(self.factory.call_args.args[1].context,self.user.context)
