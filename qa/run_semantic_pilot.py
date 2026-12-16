@@ -12,7 +12,7 @@ from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "nabu_recall"))
-from intent_plan import plan_request
+from intent_plan import plan_request, ACTIONS, DECISIONS
 from run_intent_experiment import CountedAI, validation_reason
 
 BASE_ACTIONS = {
@@ -67,13 +67,56 @@ def evaluate(case, result):
             "pass":plan_match and wording_match}
 
 
+class ScreeningAI(CountedAI):
+    """Retain the latest synthetic reply in memory for shape diagnostics only."""
+    last_reply = None
+
+    async def json_answer(self, *args, **kwargs):
+        self.last_reply = None
+        self.last_reply = await super().json_answer(*args, **kwargs)
+        return self.last_reply
+
+
+def response_shape(raw, utterance):
+    """No arbitrary model text, memory contents, keys or provider secrets in errors."""
+    if type(raw) is not dict:
+        return {"object": False}
+    known = {"plan", "memory_changes", "recall_terms", "ha_intent", "music_mode"}
+    result = {"object": True, "known_fields": sorted(known.intersection(raw)),
+              "unknown_field_count": len(set(raw)-known)}
+    plan = raw.get("plan")
+    if type(plan) is dict:
+        decision = plan.get("decision")
+        result["decision"] = decision if isinstance(decision,str) and decision in DECISIONS else None
+        ops = plan.get("operations")
+        if type(ops) is list:
+            result["operation_count"] = len(ops)
+            result["operations"] = []
+            for op in ops[:4]:
+                if type(op) is not dict:
+                    result["operations"].append({"object":False})
+                    continue
+                domain, action = op.get("domain"), op.get("action")
+                evidence = op.get("evidence")
+                valid_domain = isinstance(domain,str) and domain in ACTIONS
+                result["operations"].append({
+                    "domain": domain if valid_domain else None,
+                    "action": action if valid_domain and isinstance(action,str) and action in ACTIONS[domain] else None,
+                    "evidence_matches": isinstance(evidence,str) and bool(evidence) and evidence in utterance})
+    changes = raw.get("memory_changes")
+    if type(changes) is list:
+        result["memory_change_count"] = len(changes)
+    return result
+
+
 async def run_cases(ai, cases):
-    counted = CountedAI(ai)
+    counted = ScreeningAI(ai)
     rows = []
     try:
         for case in cases:
             row = {"id":case["id"], "expected":{key:value for key,value in case.items() if key != "candidates"}}
             start = perf_counter()
+            counted.last_reply = None
             try:
                 result = await plan_request(counted,case["text"],case["candidates"],
                                             case.get("context",()),memory_pilot=True)
@@ -88,6 +131,8 @@ async def run_cases(ai, cases):
                     reason = exc.args[0]
                 if reason is not None:
                     row["validation_reason"] = reason
+                if counted.last_reply is not None:
+                    row["response_shape"] = response_shape(counted.last_reply,case["text"])
             row["elapsed_ms"] = round((perf_counter()-start)*1000,3)
             rows.append(row)
             print(row["id"],"PASS" if row["pass"] else "REVIEW",row.get("validation_reason",""),flush=True)
@@ -96,11 +141,16 @@ async def run_cases(ai, cases):
     finally:
         await ai.close()
     timings = sorted(row["elapsed_ms"] for row in rows if "result" in row)
+    all_timings = [row["elapsed_ms"] for row in rows]
     return {"authorization":False,"expected_cases":len(cases),"executed_cases":len(rows),
             "aborted":len(rows)<len(cases),"plan_pass":sum(row["plan_match"] for row in rows),
             "exact_pass":sum(row["pass"] for row in rows),"api_attempts":counted.calls,
             "provider_errors":counted.failed,"p50_ms":round(median(timings),3) if timings else None,
-            "max_ms":max(timings) if timings else None,"usage":ai.usage,"results":rows}
+            "max_ms":max(timings) if timings else None,
+            "all_attempt_p50_ms":round(median(all_timings),3) if all_timings else None,
+            "all_attempt_max_ms":max(all_timings) if all_timings else None,
+            "discarded_hint_cases":[row["id"] for row in rows if row.get("result",{}).get("discarded_hints")],
+            "usage":ai.usage,"results":rows}
 
 
 def select_cases(cases, case_ids=None):
