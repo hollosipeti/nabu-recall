@@ -127,3 +127,17 @@ python qa/intent_memory_bridge_lab.py --allow-cloud --model "$NR_TEST_MODEL" --o
 ```
 
 A már meglévő `OPENAI_API_KEY` környezeti változó használható, nem kell megosztani a kulcsot a repóval vagy a beszélgetésben. A teszt API-díjat okozhat. Az offline CI nem küld adatot OpenAI-nak. Éles módosítás vagy telepítés nincs.
+
+
+## Munkamenethez kötött pontosítás és egyesített API-próba
+
+A `qa/intent_dialogue_lab.py` csak árnyéküzem: ugyanazt a tervezőt használja, de nincs HA-kapcsolat, adatbázis vagy végrehajtási jog. A függő pontosítás az eredeti felhasználói mondatokat és a legutóbbi pontosító kérdést tartalmazza; a munkamenetkulcs a beszélgetés és a felhasználó/eszköz/szatellit kombinációja. A tervezet egyszer használható, 120 s alatt lejár, nem hosszabbodik meg a válaszra várva; legfeljebb két pontosítási kör, 32 tárolt munkamenet. Másik munkamenet, megszakítás, lejárat, ütköző párhuzamos kérés vagy hibás szolgáltatói válasz nem játszhatja újra a javaslatot. A rövid nyugtázások kis, zárt listája csak a munkamenet-védelemhez tartozik, nem általános magyar szándékfelismerés. A jelenlegi laborkód nem implementálja az éles megerősítéses commitot. A 14 offline teszt sikeres: https://github.com/hollosipeti/nabu-recall/actions/runs/49752101206.
+
+A `qa/run_intent_experiment.py` egyetlen futtatással végzi a 20 önálló és 8 többfordulós (összesen 20 párbeszédfordulós) szintetikus tesztesetet. Legfeljebb 40 API-próbálkozás, a helyi rövid válaszok és megszakítások nem igényelnek AI-t. Két szolgáltatói hibánál leáll, részleges riportot ment. A teljes faktum-szövegegyezés szigorú ellenőrzés, ezért a REVIEW sorokat emberileg ellenőrizni kell. Az API-kulcs környezeti változóból vagy rejtett terminálbevitellel érkezik; nem kerül a riportba. Az API-modell az APP ténylegesen használt, API-ban elérhető modellazonosítója, nem feltétlenül a HA conversation agent megnevezése.
+
+```bash
+python -m pip install aiohttp
+python qa/run_intent_experiment.py --allow-cloud
+```
+
+Alapértelmezett riport: `~/nabu-recall-intent-results.json`. Meglévő fájlt nem ír felül; másik név a `--output` kapcsolóval adható. A költséges API-futtatás még nem történt meg. Az offline CI nem kap kulcsot, a szintetikus adatokon kívül nincs éles adatküldés. Az APP/HA éles kódját nem módosítottuk. A következő döntési pont a valós magyar felismerési pontosság, a javaslatok kézi ellenőrzése és késleltetés mérése; a mostani sikeres mock tesztek csak a programoldali szerződést igazolják.
