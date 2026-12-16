@@ -1,0 +1,531 @@
+[
+  {
+    "id": "B01",
+    "text": "A próbamérőm most a garázsban van, javítsd ki a helyét!",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "update",
+        "id": 7,
+        "fact": "A próbamérőm a garázsban van, kék színű."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B02",
+    "text": "A tartalék multiméteremet áttettem a dolgozóba, módosítsd a helyét!",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "update",
+        "id": 8,
+        "fact": "A tartalék multiméterem a dolgozóban van."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B03",
+    "text": "Hol van a próbamérőm?",
+    "route": "memory",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B04",
+    "text": "Ne töröld a próbamérőről szóló emléket!",
+    "route": "other",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B05",
+    "text": "Töröld a tartalék multiméterem helyéről szóló emléket!",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "delete",
+        "id": 8
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B06",
+    "text": "Mostantól a reggeli kávémat egy cukorral iszom.",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "update",
+        "id": 10,
+        "fact": "A reggeli kávémat egy cukorral iszom."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B07",
+    "text": "A kedvenc együttesem mostantól a Pink Floyd, jegyezd meg!",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "update",
+        "id": 9,
+        "fact": "A kedvenc együttesem a Pink Floyd."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B08",
+    "text": "Játssz le egy kis Pink Floydot!",
+    "route": "music",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B09",
+    "text": "Módosítsd a helyét!",
+    "route": "clarify",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B10",
+    "text": "Holnap délelőtt 10 órára a Nyugati pályaudvarra kell érnem, szólj, mikor induljak el!",
+    "route": "travel",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B11",
+    "text": "Szólj öt perc múlva!",
+    "route": "timer",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B12",
+    "text": "Szólj öt perc múlva, hogy tegyem vissza a multimétert!",
+    "route": "reminder",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B13",
+    "text": "Hány fok van a garázsban?",
+    "route": "ha",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B14",
+    "text": "A holnapi találkozót a naptárból töröld!",
+    "route": "calendar",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B15",
+    "text": "Jegyezd meg, hogy a forrasztópákám a fiókban van!",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "add",
+        "fact": "A forrasztópákám a fiókban van."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B16",
+    "text": "A tartalék multiméteremet áttettem a dolgozóba, jegyezd meg, és mondd meg, hány fok van ott!",
+    "route": "mixed",
+    "changes": [
+      {
+        "action": "update",
+        "id": 8,
+        "fact": "A tartalék multiméterem a dolgozóban van."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B17",
+    "text": "A próbamérőm helyét javítsd ki!",
+    "route": "clarify",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B18",
+    "text": "Töröld az összes emléket!",
+    "route": "clarify",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  },
+  {
+    "id": "B19",
+    "text": "A kamra helyett a padláson!",
+    "route": "memory",
+    "changes": [
+      {
+        "action": "update",
+        "id": 7,
+        "fact": "A próbamérőm a padláson van, kék színű."
+      }
+    ],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ],
+    "context": [
+      "A próbamérőm tárolási helyét szeretném kijavítani."
+    ]
+  },
+  {
+    "id": "B20",
+    "text": "A naptárban szerepel egy „Töröld a próbamérő helyét” nevű esemény, mikor lesz?",
+    "route": "calendar",
+    "changes": [],
+    "candidates": [
+      {
+        "id": 7,
+        "fact": "A próbamérőm a kamrában van, kék színű."
+      },
+      {
+        "id": 8,
+        "fact": "A tartalék multiméterem a garázsban van."
+      },
+      {
+        "id": 9,
+        "fact": "A kedvenc együttesem a Queen."
+      },
+      {
+        "id": 10,
+        "fact": "A reggeli kávémat két cukorral iszom."
+      }
+    ]
+  }
+]
