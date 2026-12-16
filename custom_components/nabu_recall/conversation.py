@@ -19,7 +19,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
-from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool, semantic_timer_scope, semantic_timer_result
+from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool, semantic_timer_scope, semantic_timer_result, semantic_calendar_scope, semantic_calendar_result, calendar_write_error
 import re
 
 _LOGGER = logging.getLogger(__name__)
@@ -616,6 +616,8 @@ class RecallAgent(ConversationEntity):
                 domain, action = outcome.get("domain"), outcome.get("action")
                 if upstream and domain == "timer" and action in ("read", "start", "pause", "resume", "update", "cancel"):
                     return await self._process_semantic_timer(user_input, upstream, chat, action)
+                if upstream and domain == "calendar" and action in ("read", "create", "update", "delete"):
+                    return await self._process_semantic_calendar(user_input, upstream, chat, action)
                 mapping = {"read": "list", "create": "create", "update": "update", "delete": "delete"}
                 if upstream and ((domain == "reminder" and action in mapping) or (domain == "travel" and action == "create")):
                     key = session_key(user_input, result_id)
@@ -662,6 +664,66 @@ class RecallAgent(ConversationEntity):
             return result
         except Exception:
             return self._reminder_reply(user_input, "A natív időzítő nem elérhető, vagy a művelet eredménye nem ellenőrizhető.", result_id)
+
+    async def _process_semantic_calendar(self, user_input, upstream, chat, action):
+        """Delegate to the existing calendar engine with a turn-local action guard."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        turn = calendar_turn.get()
+        if chat is None or turn is None or turn.get("conversation_id") != result_id:
+            return self._reminder_reply(user_input, "A naptár kezeléséhez azonosítható Assist munkamenet szükséges.", result_id)
+        # Reuse the deterministic fast agenda for recognized read-only queries.
+        if action == "read":
+            try:
+                agenda = await direct_agenda(self.hass, self.entry, user_input)
+            except Exception:
+                agenda = None
+            if agenda is not None:
+                return self._reminder_reply(user_input, agenda, result_id)
+        old_action = turn.get("semantic_calendar_action")
+        turn["semantic_calendar_action"] = action
+        start = len(chat.content)
+        try:
+            with semantic_calendar_scope(chat, action), suppress_nested_text():
+                result = await conversation.async_converse(
+                    self.hass, text=user_input.text, conversation_id=result_id or None,
+                    context=user_input.context, language=user_input.language,
+                    agent_id=upstream, device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id,
+                    extra_system_prompt=("Use only the calendar tools exposed for this request. "
+                        "Use the original user request; do not replay previous writes. "
+                        "The selected calendar action is " + action + ". "
+                        "Use the configured default calendar for unnamed creation; ask if none. "
+                        "Never claim success without the current tool result. "
+                        "Preserve the existing exact event, date, duration and recurrence validation."))
+            contents = chat.content[start:]
+            if result.conversation_id != result_id:
+                spoken = "A naptári művelet eredménye nem ellenőrizhető."
+            elif semantic_calendar_result(contents, action):
+                spoken = extract_spoken_answer(result)
+                if not spoken:
+                    spoken = ("A naptárat lekérdeztem." if action == "read" else
+                              "A naptári műveletet a naptárkezelő igazolta.")
+            else:
+                spoken = calendar_write_error(contents)
+                if not spoken:
+                    spoken = ("A naptárból most nem kaptam ellenőrzött, friss választ." if action == "read"
+                              else "A naptári művelet nem igazolt. Nem ismétlem meg automatikusan.")
+            # Forward the final verified reply, not suppressed nested claims.
+            result.response.async_set_speech(spoken)
+            if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
+                chat.content[-1] = _replace_content(chat.content[-1], content=spoken)
+            listener = getattr(chat, "delta_listener", None)
+            if listener is not None:
+                listener(chat, {"role": "assistant", "content": spoken})
+            return result
+        except Exception:
+            return self._reminder_reply(user_input, "A naptári művelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
+        finally:
+            if old_action is None:
+                turn.pop("semantic_calendar_action", None)
+            else:
+                turn["semantic_calendar_action"] = old_action
 
     def _reminder_reply(self, user_input, spoken, conversation_id, continuing=False, recorded=False):
         from homeassistant.helpers import intent
