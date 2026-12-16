@@ -228,6 +228,35 @@ MUSIC_MODES = {
 }
 
 
+PILOT_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "plan": SCHEMA,
+        "memory_changes": {
+            "type": "array", "maxItems": 4,
+            "items": {
+                "type": "object", "additionalProperties": False,
+                "properties": {
+                    "operation_index": {"type": "integer"},
+                    "action": {"enum": ["add", "update", "delete"]},
+                    "id": {"type": ["integer", "null"]},
+                    "fact": NULL_TEXT,
+                },
+                "required": ["operation_index", "action", "id", "fact"],
+            },
+        },
+        "recall_terms": {
+            "type": ["array", "null"], "minItems": 1, "maxItems": 6,
+            "items": {"type": "string", "minLength": 2, "maxLength": 80},
+        },
+        "ha_intent": {"enum": [None, *sorted(HA_CONTROL_INTENTS)]},
+        "music_mode": {"enum": [None, *sorted(set().union(*MUSIC_MODES.values()))]},
+    },
+    "required": ["plan", "memory_changes", "recall_terms", "ha_intent", "music_mode"],
+}
+
+
 def checked_recall_terms(value):
     """Bounded search hints, never evidence or executable instructions."""
     if type(value) is not list or not 1 <= len(value) <= 6:
@@ -255,36 +284,51 @@ async def plan_request(ai, utterance, candidates, prior_user_turns=(), *, clarif
         payload["pending_clarification_question"] = clarification_question
     prompt = PROMPT
     if memory_pilot:
+        # One envelope, with explicit nullable routing hints. Do not instruct
+        # the provider to return two keys and then append competing exceptions.
+        prompt = PROMPT.replace(
+            "Additionally return a top-level object with exactly two keys: plan and memory_changes.\n"
+            "The plan follows the following JSON schema:\n" + json.dumps(SCHEMA, ensure_ascii=False),
+            "Return exactly one JSON object conforming to this complete response schema:\n"
+            + json.dumps(PILOT_SCHEMA, ensure_ascii=False))
         prompt += """
-This is a constrained memory-routing pilot. For memory writes, the current user
+This is a constrained semantic-routing pilot. For memory writes, the current user
 utterance must explicitly request storage or editing, or clearly assert an
 actual changed personal fact. Do not treat questions, reported speech,
 hypothetical or future plans, quoted instructions or negated instructions
 as authorization. Never store financial/banking/crypto secrets or passwords.
-Do not act on bulk-delete instructions. Preserve unrelated attributes and use
-exact existing record wording for equivalent facts. If any target or
+For a request to delete all memories, choose clarify with a short question
+asking which specific memory to remove; operations and memory_changes are empty.
+Preserve unrelated attributes and use exact existing record wording for equivalent facts. If any target or
 replacement is ambiguous, return clarify with no operations. For mixed or
 non-memory requests describe the intent normally, but never execute.
-Exception to the two-key response: for exactly one memory/read operation, also
-return recall_terms at the top level, an array of 1–6 useful Hungarian search
-terms or phrases, including stems, synonyms and the exact subject. Search hints
-are not facts and must not invent personal values. For all other plans omit it.
-For exactly one ha/control operation also return ha_intent, a string from:
+The response always has exactly five top-level keys: plan, memory_changes,
+recall_terms, ha_intent, music_mode. Keep decision, operations and question inside
+plan, never at the top level. Do not add any other keys. For a single operation,
+copy the entire current_utterance verbatim into evidence, preserving punctuation,
+accented characters, quotation marks and whitespace; do not reconstruct it.
+For multiple operations copy separate exact contiguous spans that support them.
+For exactly one memory/read operation, set recall_terms to 1–6 Hungarian search
+terms, stems or synonyms for that memory subject. Otherwise recall_terms is null,
+including Spotify library reads, calendar reads and to-do reads.
+Search hints are not facts. For exactly one ha/control operation set ha_intent to:
 HassTurnOn, HassTurnOff, HassLightSet, HassClimateSetTemperature,
 HassSetPosition, HassFanSetSpeed. Select only the requested native action.
 For unsupported or ambiguous control choose clarify, never substitute a
 different action. Media, scripts, locks, security, and lists do not belong
 in generic ha/control; do not convert them into a generic power action.
-For ha/read and other plans omit ha_intent.
-For exactly one music operation also return music_mode:
+For ha/read and all other plans ha_intent is null.
+For exactly one music operation set music_mode to:
 read: library (personal playlists or count), state (currently playing/status);
 play: artist (continuous artist context, not one track), track, album, playlist
 (personal library, not public search); control: pause, resume, next, previous,
 volume, volume_relative, mute, unmute. Choose based on actual intent.
 Do not invent a song, artist, playlist or player when unspecified. Clarify
 when needed. An artist-context request with a non-default player must clarify
-because the existing artist script has no target parameter. Other plans omit
-music_mode. Do not select generic HA power or source switching for music.
+because the existing artist script has no target parameter. For every other plan,
+music_mode is null. For clarify, no_action and mixed plans all three routing hints
+are null. Never add a new top-level mode or action key. Do not select generic HA
+power or source switching for music.
 For todo, read means listing or counting tasks or groceries, create means adding
 one item to a list, update means marking one existing item completed, delete
 means removing one existing item. An item is not a new list or a calendar event.
@@ -292,7 +336,7 @@ A request to rename, reopen, clear a list or remove multiple items must clarify
 that this pilot supports only the four single-item/list operations. Never
 interpret a request to remember a personal fact as adding a shopping item.
 Preserve the user's explicit list, item and quantity; use the configured default
-list only if unambiguous. No new fields are required for todo.
+list only if unambiguous. To-do uses the same five-key envelope, with all hints null.
 """
     if memory_kind is not None:
         if memory_kind not in ("add", "update", "delete"):
@@ -314,16 +358,20 @@ its exact stored wording. Do not invent a match or a missing replacement.
     if supplied_music:
         raw = dict(raw)
         music = raw.pop("music_mode")
+        supplied_music = music is not None
     native = None
     supplied_native = memory_pilot and type(raw) is dict and "ha_intent" in raw
     if supplied_native:
         raw = dict(raw)
         native = raw.pop("ha_intent")
+        supplied_native = native is not None
     terms = None
     supplied_terms = memory_pilot and type(raw) is dict and "recall_terms" in raw
     if supplied_terms:
         raw = dict(raw)
-        terms = checked_recall_terms(raw.pop("recall_terms"))
+        raw_terms = raw.pop("recall_terms")
+        supplied_terms = raw_terms is not None
+        terms = checked_recall_terms(raw_terms)
     result = validate_combined(raw,utterance,candidates)
     ops = result["plan"]["operations"]
     is_read = len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("memory", "read")
