@@ -1,4 +1,4 @@
-# 4.1.1-alpha.3 — szemantikai élő tesztjelölt
+## 4.1.1-alpha.3 — szemantikai élő tesztjelölt
 
 - Külön kapcsolható APP és HA szemantikai útválasztás, műveletspecifikus eszközhozzáféréssel.
 - Memória, naptár, natív időzítő, emlékeztető, Waze, HA, Spotify, listák és általános kérdések kísérleti útvonalai.
