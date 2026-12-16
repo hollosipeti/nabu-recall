@@ -218,6 +218,15 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("másik munkamenethez",spoken)
         self.bridge.semantic_turn.assert_not_awaited()
 
+    async def test_pending_fragment_cannot_dispatch_other_domain(self):
+        self.chat._nabu_semantic_pending=("chat-id","user",None,None)
+        self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"ha","action":"control",
+                                               "native_intent":"HassTurnOn","authorization":False}
+        spoken,_=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.assertIn("Mondd el újra",spoken)
+        self.agent._process_semantic_ha.assert_not_awaited()
+        self.assertIsNone(self.chat._nabu_semantic_pending)
+
     async def test_expired_reply_clears_marker(self):
         self.chat._nabu_semantic_pending=("chat-id","user",None,None)
         self.bridge.semantic_turn.return_value={"status":"expired","message":"Lejárt."}
