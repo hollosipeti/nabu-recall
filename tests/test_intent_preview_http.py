@@ -213,7 +213,7 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.raw["plan"]["operations"][0].update(domain="calendar",action="delete",evidence=text)
         self.raw["memory_changes"]=[]
         result=await self.bridge.semantic_turn(text,"synthetic-session")
-        self.assertEqual(result,{"status":"advisory","route":"calendar","authorization":False})
+        self.assertEqual(result,{"status":"dispatch","domain":"calendar","action":"delete","authorization":False})
         self.assertEqual(self.server.store.memory_list(),[self.record])
 
     async def test_semantic_turn_wrong_delete_denied(self):
@@ -296,6 +296,22 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         result=await self.bridge.semantic_turn(text,"synthetic-session")
         self.assertEqual(result,{"status":"advisory","route":"mixed","authorization":False})
         self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_calendar_dispatch_actions_and_no_memory_writes(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        for text,action in (
+            ("Mi van holnap a naptárban?","read"),
+            ("Írd be holnap 15 órára a fogorvost a naptárba!","create"),
+            ("Január 6-tól tedd át a Recall teszt alkalmait 14 órára!","update"),
+            ("Töröld a teljes Recall teszt sorozatot a naptárból!","delete"),
+        ):
+            self.raw["plan"]["operations"][0].update(domain="calendar",action=action,evidence=text)
+            result=await self.bridge.semantic_turn(text,"synthetic-session")
+            self.assertEqual(result,{"status":"dispatch","domain":"calendar","action":action,"authorization":False})
+        self.assertEqual(self.ai.json_answer.await_count,4)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.assertEqual(self.server.store.pending(),[])
 
 if __name__=="__main__":
     unittest.main()
