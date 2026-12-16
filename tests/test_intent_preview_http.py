@@ -270,5 +270,32 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.server.store.pending(),[])
         self.ai.json_answer.assert_awaited_once()
 
+    async def test_semantic_dispatch_distinguishes_three_domains(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        for text,domain,action in (
+            ("Szólj öt perc múlva!","timer","start"),
+            ("Szólj öt perc múlva, hogy tegyem vissza a multimétert!","reminder","create"),
+            ("Holnap délelőtt 10 órára a Nyugati pályaudvarra kell érnem, szólj, mikor induljak el!","travel","create"),
+            ("Milyen emlékeztetőim vannak?","reminder","read"),
+        ):
+            self.raw["plan"]["operations"][0].update(domain=domain,action=action,evidence=text)
+            result=await self.bridge.semantic_turn(text,"synthetic-session")
+            self.assertEqual(result,{"status":"dispatch","domain":domain,"action":action,"authorization":False})
+        self.assertEqual(self.ai.json_answer.await_count,4)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.assertEqual(self.server.store.pending(),[])
+
+    async def test_semantic_dispatch_mixed_timer_reminder_refused(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        text="Szólj öt perc múlva, és emlékeztess holnap a találkozóra!"
+        op=self.raw["plan"]["operations"][0]
+        op.update(domain="timer",action="start",evidence=text)
+        self.raw["plan"]["operations"].append(dict(op,domain="reminder",action="create"))
+        result=await self.bridge.semantic_turn(text,"synthetic-session")
+        self.assertEqual(result,{"status":"advisory","route":"mixed","authorization":False})
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
 if __name__=="__main__":
     unittest.main()
