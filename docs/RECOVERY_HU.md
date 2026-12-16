@@ -105,3 +105,7 @@ A tulajdonos két teljes mondattal próbált egyetlen 2027. január 20-i alkalma
 ### Alpha.2 átadás
 
 Futtatókód commit 6e07b88bd09408bc3ba3a4e90c27f9412ead3eb3. [CI 49899106815](https://github.com/hollosipeti/nabu-recall/actions/runs/49899106815) SUCCESS: függőségek, compile, teljes teszt, HAOS Docker build, konténer server import. A telepített recovery-3.3.0-baseline ág a jelöltre fast-forwarddal frissítve; alpha.1 megőrizve a recovery-3.3.1-alpha.1 ágon, a 3.3.0 verified baseline és 4.x ágak érintetlenek. Az eredeti A03.05 élő újratesztje még szükséges. A jelen dokumentációs commit futtatókódot nem módosít.
+
+## 2026-12-16 — A03.05 újrateszt, 3.3.1-alpha.2: PASS
+
+Tulajdonosi PASS a változatlan eredeti kérésre: „Töröld kizárólag a Nabu sorozatpróba január 20-i alkalmát!” A teszt elvárása szerint csak a január 20-i alkalom törlődik, a január 6., 13., 27. megmarad. A javítás élő elfogadása rögzítve; konkrét eszköznapló nem mellékelt. Az A03.06–08 utóellenőrzés és a teljes sorozat törlése még következik. A tulajdonos a korábbi 4.1.1-alpha.3 APP eltávolítását tervezte; a 4.x GitHub-ágak kizárólag donor/archívum, érintetlenek. Futtatókód változatlan.
