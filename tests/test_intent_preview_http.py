@@ -537,5 +537,159 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
             await self.bridge.post("turn",{"user":"Teszt","assistant":"Teszt","journal_only":"true"})
         self.assertEqual(ctx.exception.status,400)
 
+    async def open_semantic_clarification(self, scope=("user","device",None), session="clarify-session"):
+        self.server.semantic_memory=True
+        self.ai.json_answer.return_value={"plan":{"decision":"clarify","operations":[],
+            "question":"Hová került a próbamérő?"},"memory_changes":[]}
+        result=await self.bridge.semantic_turn("Javítsd ki a próbamérőm helyét!",session,session_scope=scope)
+        self.assertEqual(result,{"status":"clarify","message":"Hová került a próbamérő?"})
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        return scope,session
+
+    def prepare_semantic_clarification_answer(self, text="A padlásra."):
+        self.raw["plan"]["operations"][0].update(evidence=text,value="padlás")
+        self.raw["memory_changes"][0]["fact"]="A próbamérőm a padláson van, kék színű."
+        self.ai.json_answer.return_value=self.raw
+
+    async def test_real_scoped_clarification_commits_fresh_plan_once(self):
+        scope,session=await self.open_semantic_clarification()
+        self.prepare_semantic_clarification_answer()
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(self.server.store.memory_list()[0]["fact"],"A próbamérőm a padláson van, kék színű.")
+        payload=self.ai.json_answer.await_args.args[1]
+        self.assertEqual(payload["prior_user_turns"],["Javítsd ki a próbamérőm helyét!"])
+        self.assertEqual(payload["pending_clarification_question"],"Hová került a próbamérő?")
+        self.assertEqual(payload["current_utterance"],"A padlásra.")
+        self.assertEqual(payload["existing_memories"],[{"id":self.record["id"],"fact":OLD}])
+        self.assertEqual(self.ai.json_answer.await_count,2)
+        self.assertEqual(self.server.store.pending(),[])
+        replay=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(replay["status"],"expired")
+        self.assertEqual(self.ai.json_answer.await_count,2)
+
+    async def test_clarification_isolated_across_user_device_satellite_and_conversation(self):
+        scope,session=await self.open_semantic_clarification()
+        self.prepare_semantic_clarification_answer()
+        for other_scope,other_session in (
+            (("other","device",None),session),
+            (("user","other",None),session),
+            (("user","device","other-satellite"),session),
+            (scope,"other-session"),
+        ):
+            result=await self.bridge.semantic_turn("A padlásra.",other_session,session_scope=other_scope,continuation=True)
+            self.assertEqual(result["status"],"expired")
+        self.assertEqual(self.ai.json_answer.await_count,1)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"confirmed")
+
+    async def test_bare_approval_cannot_supply_location(self):
+        scope,session=await self.open_semantic_clarification()
+        self.prepare_semantic_clarification_answer()
+        for answer in ("Igen!","Megerősítem!","Még nem tudom"):
+            result=await self.bridge.semantic_turn(answer,session,session_scope=scope,continuation=True)
+            self.assertEqual(result["status"],"clarify")
+        self.assertEqual(self.ai.json_answer.await_count,1)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        result=await self.bridge.semantic_turn("Mégsem!",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"no_action")
+        result=await self.bridge.semantic_turn("Igen!",session,session_scope=scope)
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(self.ai.json_answer.await_count,1)
+
+    async def test_expired_clarification_no_write_or_provider_call(self):
+        now=[100.0]
+        self.server.semantic_drafts.clock=lambda:now[0]
+        scope,session=await self.open_semantic_clarification()
+        now[0]+=121
+        self.prepare_semantic_clarification_answer()
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"expired")
+        self.assertEqual(self.ai.json_answer.await_count,1)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_provider_reply_after_deadline_cannot_commit(self):
+        now=[100.0]
+        self.server.semantic_drafts.clock=lambda:now[0]
+        scope,session=await self.open_semantic_clarification()
+        self.prepare_semantic_clarification_answer()
+        async def late(*args,**kwargs):
+            now[0]+=121
+            return self.raw
+        self.ai.json_answer.side_effect=late
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"expired")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_fresh_candidates_after_external_change(self):
+        scope,session=await self.open_semantic_clarification()
+        changed="A próbamérőm a kamrában van, piros színű."
+        self.server.store.apply_confirmed_batch([{"action":"update","id":self.record["id"],"fact":changed}])
+        self.prepare_semantic_clarification_answer()
+        self.raw["memory_changes"][0]["fact"]="A próbamérőm a padláson van, piros színű."
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(self.ai.json_answer.await_args.args[1]["existing_memories"],[{"id":self.record["id"],"fact":changed}])
+        self.assertIn("piros",self.server.store.memory_list()[0]["fact"])
+
+    async def test_new_nonmemory_request_does_not_execute_old_clarification_or_dispatch_fragment(self):
+        scope,session=await self.open_semantic_clarification()
+        text="Kapcsold fel a dolgozó lámpáját!"
+        self.raw["plan"]["operations"][0].update(domain="ha",action="control",evidence=text)
+        self.raw["memory_changes"]=[]
+        self.raw["ha_intent"]="HassTurnOn"
+        self.ai.json_answer.return_value=self.raw
+        result=await self.bridge.semantic_turn(text,session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        result=await self.bridge.semantic_turn(text,session,session_scope=scope)
+        self.assertEqual(result["status"],"dispatch")
+        self.assertEqual(result["native_intent"],"HassTurnOn")
+        self.assertEqual(self.ai.json_answer.await_args.args[1]["prior_user_turns"],[])
+
+    async def test_clarification_delete_never_commits(self):
+        scope,session=await self.open_semantic_clarification()
+        text="Töröld a próbamérő emlékét!"
+        self.raw["plan"]["operations"][0].update(action="delete",evidence=text)
+        self.raw["memory_changes"][0].update(action="delete",fact=None)
+        self.ai.json_answer.return_value=self.raw
+        result=await self.bridge.semantic_turn(text,session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_clarification_rounds_bounded_and_no_deadline_extension(self):
+        now=[100.0]
+        self.server.semantic_drafts.clock=lambda:now[0]
+        scope,session=await self.open_semantic_clarification()
+        key=(session,*scope)
+        initial=self.server.semantic_drafts.pending[key].expires
+        now[0]+=10
+        result=await self.bridge.semantic_turn("Nem a kamrában.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"clarify")
+        self.assertEqual(self.server.semantic_drafts.pending[key].expires,initial)
+        result=await self.bridge.semantic_turn("Valahol fent.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"not_found")
+        self.assertNotIn(key,self.server.semantic_drafts.pending)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_clarification_provider_failure_consumes_draft(self):
+        scope,session=await self.open_semantic_clarification()
+        self.ai.json_answer.side_effect=TimeoutError()
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"error")
+        self.ai.json_answer.side_effect=None
+        self.prepare_semantic_clarification_answer()
+        result=await self.bridge.semantic_turn("A padlásra.",session,session_scope=scope,continuation=True)
+        self.assertEqual(result["status"],"expired")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_invalid_scope_rejected_before_provider(self):
+        for scope in ([],[None,None,None],["user",False,None],["user","x"*257,None]):
+            with self.assertRaises(ClientResponseError) as ctx:
+                await self.bridge.semantic_turn(TEXT,"session",session_scope=scope)
+            self.assertEqual(ctx.exception.status,400)
+        self.ai.json_answer.assert_not_awaited()
+
 if __name__=="__main__":
     unittest.main()
