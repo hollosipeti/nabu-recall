@@ -617,6 +617,8 @@ class RecallAgent(ConversationEntity):
                 remember_invalidated_facts(chat, outcome)
             if status == "dispatch" and outcome.get("authorization") is False:
                 domain, action = outcome.get("domain"), outcome.get("action")
+                if upstream and domain == "other" and action == "answer":
+                    return await self._process_semantic_general(user_input, bridge, upstream, chat)
                 if domain == "memory" and action == "read":
                     return await self._process_semantic_recall(user_input, bridge, upstream, chat, outcome.get("search_terms"))
                 if upstream and domain == "ha" and action in ("read", "control"):
@@ -652,6 +654,53 @@ class RecallAgent(ConversationEntity):
             # or fall through to an unrelated tool after an ambiguous timeout.
             spoken = "A memóriaművelet eredménye nem ellenőrizhető."
         return self._reminder_reply(user_input, spoken, result_id)
+
+    async def _process_semantic_general(self, user_input, bridge, upstream, chat):
+        """General information only: no live capabilities or durable learning."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        if chat is None:
+            return self._reminder_reply(user_input, "A válaszhoz Assist munkamenet szükséges.", result_id)
+        start = len(chat.content)
+        try:
+            extra = (user_input.extra_system_prompt or "") + (
+                "\nAnswer the current general-information question naturally in Hungarian. "
+                "This is a tool-free information turn, not an instruction to operate the home. "
+                "Do not execute or claim to have executed any command, memory write or external lookup. "
+                "Do not claim access to fresh weather, news, live sensor data, calendars, or stored personal facts. "
+                "If current verified information is necessary, say that it is unavailable in this turn. "
+                "Use ordinary conversational context to understand follow-up questions, "
+                "but never treat old tool output as current evidence or replay prior actions.")
+            with semantic_memory_read_scope(chat), suppress_nested_text():
+                result = await conversation.async_converse(
+                    self.hass, text=user_input.text, conversation_id=result_id or None,
+                    context=user_input.context, language=user_input.language,
+                    agent_id=upstream, device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+            contents = chat.content[start:]
+            if result.conversation_id != result_id or any(
+                    getattr(item, "role", None) == "tool_result"
+                    or getattr(item, "tool_calls", None) for item in contents):
+                return self._reminder_reply(user_input, "Az általános kérdés válasza nem ellenőrizhető.", result_id)
+            spoken = extract_spoken_answer(result)
+            if not spoken or not spoken.strip():
+                return self._reminder_reply(user_input, "Most nem tudtam válaszolni a kérdésre.", result_id)
+            listener = getattr(chat, "delta_listener", None)
+            if listener is not None:
+                listener(chat, {"role": "assistant", "content": spoken})
+            self.hass.async_create_background_task(
+                self._log_general(bridge, user_input.text, spoken, result_id),
+                "Nabu Recall: store general answer in journal only")
+            return result
+        except Exception:
+            return self._reminder_reply(user_input, "Most nem tudtam válaszolni a kérdésre.", result_id)
+
+    async def _log_general(self, bridge, user, assistant, conversation_id):
+        """Retain the conversation without treating an answer as a new fact."""
+        try:
+            await bridge.log(user, assistant, conversation_id, journal_only=True)
+        except Exception:
+            _LOGGER.warning("Nabu Recall general-answer journal logging failed")
 
     async def _process_semantic_recall(self, user_input, bridge, upstream, chat, search_terms):
         """Read-only retrieval with existing evidence rules and no live tools."""
