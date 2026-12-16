@@ -47,7 +47,7 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         # Use the actual registered route and middleware without starting the
         # unrelated dashboard server or periodic learning worker.
         app=web.Application(middlewares=[self.server.authorization])
-        for route_path in ("/bridge/intent_preview","/bridge/manage"):
+        for route_path in ("/bridge/intent_preview","/bridge/manage","/bridge/semantic_turn"):
             registered=next(r for r in self.server.app.router.routes()
                             if r.method=="POST" and r.resource.canonical==route_path)
             app.router.add_post(route_path,registered.handler)
@@ -173,6 +173,84 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["message"],"Hová került a próbamérő?")
         self.assertEqual(self.server.store.memory_list(),[self.record])
         self.ai.manage.assert_not_awaited()
+
+    async def test_semantic_turn_fact_first_transaction(self):
+        from management import operation_kind
+        self.assertIsNone(operation_kind(TEXT))  # Former gate misses this request.
+        self.server.semantic_memory=True
+        result=await self.bridge.semantic_turn(TEXT,"synthetic-session")
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(result["effects"],[{"action":"update","before":OLD,"after":NEW}])
+        self.assertEqual(self.server.store.memory_list()[0]["fact"],NEW)
+        self.assertEqual(self.server.store.pending(),[])
+        row=self.server.store.recent_turns(1)[0]
+        self.assertEqual(row["user_text"],TEXT)
+        self.assertEqual(row["processed"],1)
+        self.assertEqual(row["conversation_id"],"synthetic-session")
+        self.ai.json_answer.assert_awaited_once()
+        self.ai.manage.assert_not_awaited()
+
+    async def test_semantic_turn_disabled(self):
+        with self.assertRaises(ClientResponseError) as ctx:
+            await self.bridge.semantic_turn(TEXT,"synthetic-session")
+        self.assertEqual(ctx.exception.status,503)
+        self.ai.json_answer.assert_not_awaited()
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_semantic_turn_mixed_cannot_partially_commit(self):
+        self.server.semantic_memory=True
+        self.raw["plan"]["operations"].append(
+            {"domain":"ha","action":"read","evidence":TEXT,"target":"garázs",
+             "value":None,"time_expression":None,"recipient":None,"condition":None})
+        result=await self.bridge.semantic_turn(TEXT,"synthetic-session")
+        self.assertEqual(result,{"status":"advisory","route":"mixed","authorization":False})
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.assertEqual(self.server.store.pending(),[])
+
+    async def test_semantic_turn_nonmemory_is_advisory(self):
+        self.server.semantic_memory=True
+        text="Töröld a holnapi találkozót a naptárból!"
+        self.raw["plan"]["operations"][0].update(domain="calendar",action="delete",evidence=text)
+        self.raw["memory_changes"]=[]
+        result=await self.bridge.semantic_turn(text,"synthetic-session")
+        self.assertEqual(result,{"status":"advisory","route":"calendar","authorization":False})
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_semantic_turn_wrong_delete_denied(self):
+        self.server.semantic_memory=True
+        self.raw["plan"]["operations"][0].update(action="delete")
+        self.raw["memory_changes"][0].update(action="delete",fact=None)
+        result=await self.bridge.semantic_turn(TEXT,"synthetic-session")
+        self.assertEqual(result["status"],"blocked")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_semantic_turn_bulk_blocked_before_provider(self):
+        self.server.semantic_memory=True
+        result=await self.bridge.semantic_turn("Az összes emléket töröld!","synthetic-session")
+        self.assertEqual(result["status"],"blocked")
+        self.ai.json_answer.assert_not_awaited()
+
+    async def test_semantic_turn_invalid_target(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"][0]["id"]=999999
+        result=await self.bridge.semantic_turn(TEXT,"synthetic-session")
+        self.assertEqual(result["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_semantic_turn_no_client_supplied_plan(self):
+        self.server.semantic_memory=True
+        with self.assertRaises(ClientResponseError) as ctx:
+            await self.bridge.post("semantic_turn",{"utterance":TEXT,"conversation_id":"s","plan":self.raw})
+        self.assertEqual(ctx.exception.status,400)
+        self.ai.json_answer.assert_not_awaited()
+
+    async def test_semantic_turn_clarify_not_a_write(self):
+        self.server.semantic_memory=True
+        self.ai.json_answer.return_value={"plan":{"decision":"clarify","operations":[],
+            "question":"Hová került a próbamérő?"},"memory_changes":[]}
+        result=await self.bridge.semantic_turn("Javítsd ki a próbamérőm helyét!","s")
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
 
 if __name__=="__main__":
     unittest.main()
