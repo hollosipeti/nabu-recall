@@ -289,7 +289,7 @@ async def recall(request):
     data = await request.json()
     query = data.get("query", "")
     supplied_history = data.get("active_history", [])
-    prepared_terms = checked_recall_terms(data.get("semantic_terms")) if semantic_memory else None
+    prepared_terms = checked_recall_terms(data["semantic_terms"]) if data.get("semantic_terms") is not None and semantic_memory else None
     active_history = []
     if isinstance(supplied_history, list):
         for item in supplied_history[-12:]:
