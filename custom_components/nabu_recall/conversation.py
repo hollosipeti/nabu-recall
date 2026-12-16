@@ -19,6 +19,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
+from .ha_guard import HA_CONTROL_INTENTS, semantic_ha_scope, semantic_ha_result
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool, semantic_timer_scope, semantic_timer_result, semantic_calendar_scope, semantic_calendar_result, calendar_write_error, semantic_memory_read_scope
 import re
 
@@ -616,6 +617,10 @@ class RecallAgent(ConversationEntity):
                 domain, action = outcome.get("domain"), outcome.get("action")
                 if domain == "memory" and action == "read":
                     return await self._process_semantic_recall(user_input, bridge, upstream, chat, outcome.get("search_terms"))
+                if upstream and domain == "ha" and action in ("read", "control"):
+                    native = outcome.get("native_intent")
+                    if (action == "read" and native is None) or (action == "control" and isinstance(native, str) and native in HA_CONTROL_INTENTS):
+                        return await self._process_semantic_ha(user_input, upstream, chat, action, native)
                 if upstream and domain == "timer" and action in ("read", "start", "pause", "resume", "update", "cancel"):
                     return await self._process_semantic_timer(user_input, upstream, chat, action)
                 if upstream and domain == "calendar" and action in ("read", "create", "update", "delete"):
@@ -699,6 +704,51 @@ class RecallAgent(ConversationEntity):
             return result
         except Exception:
             return self._reminder_reply(user_input, "A memória válasza most nem ellenőrizhető.", result_id)
+
+    async def _process_semantic_ha(self, user_input, upstream, chat, action, native_intent):
+        """Use only the current native Assist capability, never raw service calls."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        if chat is None:
+            return self._reminder_reply(user_input, "Az eszközkezeléshez Assist munkamenet szükséges.", result_id)
+        start = len(chat.content)
+        try:
+            extra = (user_input.extra_system_prompt or "") + (
+                "\nUse only the exposed native Home Assistant tools. "
+                "Use fresh device data, the original user request, and the existing exposure and area rules. "
+                "Never replay earlier commands or use unrelated tools. "
+                "For a singular light request select the single main or ceiling light in the requested area; "
+                "do not target the whole area unless the user explicitly requests multiple lights. "
+                "Resolve actual entity names using live context, never invent a name. "
+                "For power control include the actual supported entity domain. "
+                "Ask when the target or intended value is ambiguous. "
+                "Never claim success without the current native tool result.")
+            with semantic_ha_scope(chat, action, native_intent), suppress_nested_text():
+                result = await conversation.async_converse(
+                    self.hass, text=user_input.text, conversation_id=result_id or None,
+                    context=user_input.context, language=user_input.language,
+                    agent_id=upstream, device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+            if result.conversation_id != result_id:
+                return self._reminder_reply(user_input, "Az eszközművelet eredménye nem ellenőrizhető.", result_id)
+            contents = chat.content[start:]
+            if not semantic_ha_result(contents, action, native_intent):
+                spoken = ("Az eszköz állapotáról most nem kaptam ellenőrzött választ." if action == "read" else
+                          "Az eszközvezérlés nem igazolt. Nem ismétlem meg automatikusan.")
+            else:
+                spoken = extract_spoken_answer(result)
+                if not spoken:
+                    spoken = ("Az eszköz adatait lekérdeztem." if action == "read" else
+                              "A vezérlési műveletet a Home Assistant igazolta.")
+            result.response.async_set_speech(spoken)
+            if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
+                chat.content[-1] = _replace_content(chat.content[-1], content=spoken)
+            listener = getattr(chat, "delta_listener", None)
+            if listener is not None:
+                listener(chat, {"role": "assistant", "content": spoken})
+            return result
+        except Exception:
+            return self._reminder_reply(user_input, "Az eszközművelet eredménye nem ellenőrizhető. Nem ismétlem meg automatikusan.", result_id)
 
     async def _process_semantic_timer(self, user_input, upstream, chat, action):
         """Delegate only the selected native timer action; verify fresh result."""
