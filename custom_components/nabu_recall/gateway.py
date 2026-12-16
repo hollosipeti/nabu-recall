@@ -16,7 +16,7 @@ class Bridge:
         try:
             return await self._post(path, payload, timeout)
         finally:
-            LOG.info("NR_PERF stage=bridge_%s ms=%.3f", path if path in ("ping", "recall", "manage", "turn") else "other", (perf_counter()-started)*1000)
+            LOG.info("NR_PERF stage=bridge_%s ms=%.3f", path if path in ("ping", "recall", "manage", "turn", "intent_preview") else "other", (perf_counter()-started)*1000)
 
     async def _post(self, path, payload, timeout):
         async with self.session.post(
@@ -41,6 +41,10 @@ class Bridge:
 
     async def manage(self, utterance, conversation_id=""):
         return await self.post("manage", {"utterance": utterance, "conversation_id": conversation_id}, timeout=25)
+
+    async def intent_preview(self, utterance):
+        """Explicit advisory request; never dispatch or commit the returned plan."""
+        return await self.post("intent_preview", {"utterance": utterance}, timeout=20)
 
     async def log(self, user, assistant, conversation_id):
         return await self.post(
