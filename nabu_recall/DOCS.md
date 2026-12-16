@@ -1,6 +1,6 @@
-# Nabu Recall 4.1.1-alpha.2 — teszt APP
+# Nabu Recall 4.1.1-alpha.3 — teszt APP
 
-A Home Assistant meglévő OpenAI Conversation asszisztensének kettős memóriával, ellenőrzött naptárkezeléssel és opcionális proaktív feladatokkal bővített rendszere. Az APP és a HA-integráció külön telepített komponensek; mindkettő tesztverziója 4.1.1-alpha.2. A stabil main 4.1.0.
+A Home Assistant meglévő OpenAI Conversation asszisztensének kettős memóriával, ellenőrzött naptárkezeléssel és opcionális proaktív feladatokkal bővített rendszere. Az APP és a HA-integráció külön telepített komponensek; mindkettő tesztverziója 4.1.1-alpha.3. A stabil main 4.1.0.
 
 ## Beállítás és frissítés
 
@@ -34,4 +34,6 @@ Az OpenAI API külön díjazású; az általános HA Instructions megmarad. Ne t
 - [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
 - [Élő tesztállapot és történet](https://github.com/hollosipeti/nabu-recall/blob/main/HISTORY.md)
 
-A jelölt alapjának CI-je: 851/851 Python, JS, amd64/aarch64 build/import PASS. A tényleges 4.1.1-alpha.2 kiadási CI és élő elfogadás külön igazolandó.
+A jelölt alapjának CI-je: 1097/1097 Python, JS, amd64/aarch64 build/import PASS. A kiadási CI és az élő elfogadás külön igazolandó.
+
+Szemantikai próba: APP konfiguráció `semantic_memory: true`, majd APP restart; a teszt integráció opcióiban `semantic_memory_routing` bekapcsolása. Mindkét kapcsoló alapból kikapcsolt. A teljes próba és visszaállítás: [SEMANTIC_TRIAL_HU.md](https://github.com/hollosipeti/nabu-recall/blob/alpha-3.3.0-3/docs/SEMANTIC_TRIAL_HU.md).
