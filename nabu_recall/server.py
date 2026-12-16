@@ -18,6 +18,8 @@ from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from intent_plan import plan_request, plan_memory_edit, checked_recall_terms
+from semantic_dialogue import SemanticDrafts, scope_key, reply_kind
+semantic_drafts = SemanticDrafts()
 from management import BULK, DELETE, calendar_action, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
@@ -483,14 +485,45 @@ async def semantic_turn(request):
         return web.json_response({"status": "disabled"}, status=503)
     try:
         data = await request.json()
-        if type(data) is not dict or set(data) != {"utterance", "conversation_id"}:
+        if type(data) is not dict or set(data) not in (
+                {"utterance", "conversation_id"},
+                {"utterance", "conversation_id", "session_scope", "continuation"}):
             raise ValueError("Invalid request")
         utterance, conversation_id = data["utterance"], data["conversation_id"]
         if (not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 4000
                 or not isinstance(conversation_id, str) or len(conversation_id) > 160):
             raise ValueError("Invalid request")
+        session = None
+        continuation = False
+        if "session_scope" in data:
+            session = scope_key(conversation_id, data["session_scope"])
+            continuation = data["continuation"]
+            if type(continuation) is not bool:
+                raise ValueError("Invalid continuation")
     except (ValueError, TypeError):
         raise web.HTTPBadRequest(text="Invalid semantic turn request")
+    if session is None:
+        return await _semantic_turn_impl(utterance, conversation_id)
+    status, draft = semantic_drafts.begin(session, continuation)
+    if status != "ready":
+        message = ("A kérés feldolgozása még tart." if status == "busy" else
+                   "A pontosítás lejárt. Kérlek, mondd el újra a teljes kérést.")
+        return web.json_response({"status": status, "message": message})
+    try:
+        kind = reply_kind(utterance)
+        if kind == "cancel":
+            return web.json_response({"status": "no_action", "message": "Rendben, nem hajtottam végre semmit."})
+        if kind in ("approval", "undecided"):
+            if draft is not None and semantic_drafts.retain(session, draft):
+                return web.json_response({"status": "clarify", "message": draft.question})
+            return web.json_response({"status": "not_found", "message": "Nincs aktív pontosítandó kérés. Mondd el a teljes kérést."})
+        return await _semantic_turn_impl(utterance, conversation_id, session=session, draft=draft)
+    finally:
+        semantic_drafts.end(session)
+
+
+async def _semantic_turn_impl(utterance, conversation_id, *, session=None, draft=None):
+    started = semantic_drafts.clock()
     if ai is None:
         return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
     # Retain conservative destructive-operation vetoes, even if a model would
@@ -499,16 +532,34 @@ async def semantic_turn(request):
         return web.json_response({"status": "blocked", "message": "A tömeges törlés ebben a tesztüzemben tiltott."})
     try:
         async with measured_lock("semantic_turn_lock"):
-            relevant = store.memory_search(store.memory_query_terms(utterance), limit=120)
+            if draft is not None and semantic_drafts.expired(draft):
+                return web.json_response({"status": "expired", "message": "A pontosítás lejárt. Mondd el újra a teljes kérést."})
+            lookup = "\n".join((*draft.user_turns, utterance)) if draft else utterance
+            relevant = store.memory_search(store.memory_query_terms(lookup), limit=120)
             memories = list({m["id"]: m for m in relevant + store.memory_list(40)}.values())[:160]
             candidates = [{"id": m["id"], "fact": m["fact"]} for m in memories]
-            result = await plan_request(ai, utterance, candidates, memory_pilot=True)
+            result = await plan_request(ai, utterance, candidates,
+                                        draft.user_turns if draft else (),
+                                        clarification_question=draft.question if draft else None,
+                                        memory_pilot=True)
+            if draft is not None and semantic_drafts.expired(draft):
+                return web.json_response({"status": "expired", "message": "A pontosítás lejárt. Mondd el újra a teljes kérést."})
             plan = result["plan"]
             if plan["decision"] == "clarify":
+                if session is not None:
+                    if semantic_drafts.clarify(session, utterance, plan["question"], started, draft):
+                        return web.json_response({"status": "clarify", "message": plan["question"]})
+                    return web.json_response({"status": "not_found", "message": "Nem sikerült pontosítani. Mondd el újra a teljes kérést."})
                 return web.json_response({"status": "not_found", "message": plan["question"]})
             if plan["decision"] == "no_action":
                 return web.json_response({"status": "no_action", "message": "Rendben, nem hajtottam végre műveletet."})
             ops = plan["operations"]
+            # In this first continuation stage only a single non-destructive
+            # memory edit is executable. A new domain or deletion needs a
+            # fresh standalone utterance. Never dispatch a fragment to HA.
+            if draft is not None and (len(ops) != 1 or ops[0]["domain"] != "memory"
+                    or ops[0]["action"] not in ("remember", "update")):
+                return web.json_response({"status": "not_found", "message": "A korábbi pontosítást lezártam. Mondd el újra a teljes kérést."})
             if len(ops) == 1 and not result["memory_proposals"]:
                 op = ops[0]
                 if (op["domain"], op["action"]) == ("memory", "read"):
