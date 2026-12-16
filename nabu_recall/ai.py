@@ -38,7 +38,8 @@ class AI:
             await self._session.close()
 
     async def json_answer(self, instruction, payload, timeout=25):
-        operation = ("search_terms" if "terms array only" in instruction else
+        operation = ("intent_plan" if "Return a semantic proposal, not a tool invocation." in instruction else
+                     "search_terms" if "terms array only" in instruction else
                      "recall" if "turn_ids" in instruction else
                      "manage" if "exact memory-editing parser" in instruction else
                      "learn" if "long-term memory for a Hungarian" in instruction else "maintenance")
@@ -80,7 +81,8 @@ class AI:
                 raise OpenAIRequestError(response.status, error_code)
             result = await response.json()
         # Record only aggregate provider-reported usage, never prompt contents.
-        operation = ("search_terms" if "terms array only" in instruction else
+        operation = ("intent_plan" if "Return a semantic proposal, not a tool invocation." in instruction else
+                     "search_terms" if "terms array only" in instruction else
                      "recall" if "turn_ids" in instruction else
                      "manage" if "exact memory-editing parser" in instruction else
                      "learn" if "long-term memory for a Hungarian" in instruction else "maintenance")
