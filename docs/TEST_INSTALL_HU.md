@@ -1,6 +1,8 @@
 # Nabu Recall – biztonságos teszttelepítés
 
-**Tesztcsatorna, nem éles kiadás.** A mostani tesztjelölt 4.1.1-alpha.2, a 4.1.0 stabil főág változatlan; a main éles verzióját mindig külön ellenőrizd. A 4.1.0 kiadási csomag és visszaállítás: [RELEASE_41_HU.md](RELEASE_41_HU.md). Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
+**Tesztcsatorna, nem éles kiadás.** A mostani tesztjelölt 4.1.1-alpha.3, a 4.1.0 stabil főág változatlan; a main éles verzióját mindig külön ellenőrizd. A 4.1.0 kiadási csomag és visszaállítás: [RELEASE_41_HU.md](RELEASE_41_HU.md). Az állandó HA tesztcsatorna továbbra is `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. A jelölt ág nem azonos a telepített tesztcsatornával. Csak ellenőrzött CI és biztonsági mentés után frissítsük a tesztcsatornát; a két ág történetét meg kell őrizni, force push nélkül.
+
+A szemantikai alpha.3 saját kapcsolói és első rövid próbasorozata: [SEMANTIC_TRIAL_HU.md](SEMANTIC_TRIAL_HU.md).
 
 ## 1. Mit jelent az elkülönítés?
 
@@ -18,7 +20,7 @@ A HA-integráció domainje közös (nabu_recall). **Egy HA Core csak egy forrás
 
 ## 3. Telepítés – csak jóváhagyott jelölt publikálása után
 
-1. A tesztcsatornán megjelenő 4.1.1-alpha.2 verziót ellenőrizd. Az APP és az integráció verziójának egyeznie kell. A jelölt CI sikeressége önmagában nem éles HA-teszt.
+1. A tesztcsatornán megjelenő 4.1.1-alpha.3 verziót ellenőrizd. Az APP és az integráció verziójának egyeznie kell. A jelölt CI sikeressége önmagában nem éles HA-teszt.
 2. A stabil APP-ot állítsd le; csak a teszt APP fusson. A stabil Recall helyett átmenetileg a natív OpenAI agent használható, amíg a teszt pipeline elkészül. Ne irányítsd a stabil Recall bejegyzést a teszt APP-ra.
 3. Kizárólag a meglévő teszt APP-ot frissítsd az alkalmazások felületén. Ne adj hozzá új repository URL-t, ne telepíts külön APP-ot minden új jelölt ágról. Ellenőrizd a teszt APP Hostname-jét és verzióját.
 4. A tesztcsatorna jóváhagyott verziójának publikálása után a HA Terminalban:
