@@ -103,7 +103,9 @@ def _wrap(tool, action, mode, state):
                 # on the same player; never use a model-invented source URI.
                 within = args.get("within_media_content_id")
                 within_type = args.get("within_media_content_type")
-                if (within or within_type) and (within, within_type, _target(args)) not in state["searchable"]:
+                if (within is not None or within_type is not None) and (
+                        not isinstance(within, str) or not isinstance(within_type, str)
+                        or (within, within_type, _target(args)) not in state["searchable"]):
                     return reject("A keresés forrása nem igazolt.")
                 state["reads"] += 1
             if name == LIBRARY:
@@ -118,7 +120,7 @@ def _wrap(tool, action, mode, state):
                 if mode == "playlist":
                     if kind != "playlist" or uri not in state["playlists"]:
                         return reject("A saját lejátszási lista nem szerepel az aktuális találatokban.")
-                elif (uri, kind, _target(args)) not in state["playable"]:
+                elif not isinstance(kind, str) or (uri, kind, _target(args)) not in state["playable"]:
                     return reject("A médiaazonosító nem az aktuális lejátszó kereséséből származik.")
             if action == "control" and write:
                 # The native media control matcher otherwise may target all
@@ -204,7 +206,8 @@ def semantic_music_result(contents, action, mode):
     if mode == "state":
         return any(isinstance(data := _data(item.result), dict) and
                    (isinstance(data.get("result"), str) and data["result"].strip()
-                    or data.get("response_type") == "query_answer") for item in results)
+                    or data.get("response_type") == "query_answer" and isinstance(data.get("data"), dict)
+                    and not data["data"].get("failed")) for item in results)
     writes = [item for item in results if item.tool_name in {ARTIST, PLAY}
               or action == "control" and control_name(item.tool_name) == CONTROLS[mode]]
     if len(writes) != 1:
@@ -215,7 +218,18 @@ def semantic_music_result(contents, action, mode):
     if mode == "artist":
         return isinstance(data.get("result"), dict) and data["result"].get("success") is True
     if action == "play":
-        return data.get("success") is True
+        before = results[:results.index(writes[0])]
+        if mode == "playlist":
+            evidence = any(item.tool_name == LIBRARY and bool(_library(_data(item.result))) for item in before)
+        else:
+            evidence = any(item.tool_name == SEARCH and isinstance(search := _data(item.result), dict)
+                           and isinstance(search.get("results"), list)
+                           and any(isinstance(row, dict) and row.get("can_play") is True
+                                   and isinstance(row.get("media_content_id"), str)
+                                   and row["media_content_id"].startswith("spotify:"+mode+":")
+                                   and _URI.fullmatch(row["media_content_id"]) for row in search["results"])
+                           for item in before)
+        return bool(evidence) and data.get("success") is True
     details = data.get("data")
     return (data.get("response_type") == "action_done" and isinstance(details, dict)
             and not details.get("failed") and isinstance(details.get("success"), list)
