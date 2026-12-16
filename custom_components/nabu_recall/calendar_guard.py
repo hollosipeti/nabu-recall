@@ -248,3 +248,35 @@ def semantic_calendar_result(contents, action):
         return False
     data = getattr(successful[0].result, "data", None)
     return isinstance(data, dict) and data.get("status") in _CALENDAR_SUCCESS[action] and not data.get("error")
+
+
+@contextmanager
+def semantic_memory_read_scope(chat):
+    """For memory-only synthesis, expose no HA, web or external tools."""
+    if chat is None:
+        raise RuntimeError("Memory read session unavailable")
+    original = chat.async_provide_llm_data
+    own = chat.__dict__.get("async_provide_llm_data")
+    old_extra = getattr(chat, "extra_system_prompt", None)
+    old_system = chat.content[0] if getattr(chat, "content", None) else None
+    chat.llm_api = None
+
+    async def provide(*args, **kwargs):
+        chat.llm_api = None
+        await original(*args, **kwargs)
+        if chat.llm_api is not None:
+            chat.llm_api.tools = []
+
+    chat.async_provide_llm_data = provide
+    try:
+        yield
+    finally:
+        chat.llm_api = None
+        if hasattr(chat, "extra_system_prompt"):
+            chat.extra_system_prompt = old_extra
+        if old_system is not None and chat.content:
+            chat.content[0] = old_system
+        if own is None:
+            del chat.async_provide_llm_data
+        else:
+            chat.async_provide_llm_data = own
