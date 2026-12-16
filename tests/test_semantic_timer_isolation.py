@@ -56,6 +56,12 @@ class TimerIsolationTests(unittest.IsolatedAsyncioTestCase):
                 await chat.async_provide_llm_data()
         self.assertIsNone(chat.llm_api)
 
+    async def test_cancel_does_not_expose_cancel_all(self):
+        chat=self.make_chat([tool("HassCancelTimer"),tool("HassCancelAllTimers")])
+        with guard.semantic_timer_scope(chat,"cancel"):
+            await chat.async_provide_llm_data()
+            self.assertEqual([t.name for t in chat.llm_api.tools],["HassCancelTimer"])
+
     def test_result_must_match_action_and_succeed(self):
         self.assertFalse(guard.semantic_timer_result([result("HassTimerStatus")],"start"))
         self.assertFalse(guard.semantic_timer_result([result("HassStartTimer",True)],"start"))
