@@ -272,12 +272,16 @@ its exact stored wording. Do not invent a match or a missing replacement.
 """
     raw = await ai.json_answer(prompt, payload, timeout=16)
     terms = None
-    if memory_pilot and type(raw) is dict and "recall_terms" in raw:
+    supplied_terms = memory_pilot and type(raw) is dict and "recall_terms" in raw
+    if supplied_terms:
         raw = dict(raw)
         terms = checked_recall_terms(raw.pop("recall_terms"))
     result = validate_combined(raw,utterance,candidates)
     ops = result["plan"]["operations"]
-    if memory_pilot and len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("memory", "read"):
+    is_read = len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("memory", "read")
+    if supplied_terms and not is_read:
+        raise ValueError("Unexpected recall terms for non-read plan")
+    if memory_pilot and is_read:
         result["recall_terms"] = terms
     result["latency_ms"] = round((perf_counter()-start)*1000,3)
     return result
