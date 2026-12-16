@@ -19,7 +19,7 @@ from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import calendar_user_text, calendar_turn
-from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool
+from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope, fresh_timer_result, is_timer_tool, semantic_timer_scope, semantic_timer_result
 import re
 
 _LOGGER = logging.getLogger(__name__)
@@ -336,7 +336,7 @@ class RecallAgent(ConversationEntity):
         marker = getattr(reminder_chat, "_nabu_reminder_pending", None)
         if (getattr(self.entry, "options", {}).get("semantic_memory_routing") is True
                 and marker is None):
-            return await self._process_semantic_memory(user_input, bridge, reminder_chat)
+            return await self._process_semantic_memory(user_input, bridge, reminder_chat, upstream=upstream)
         if enabled or marker is not None:
             key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
             if marker is not None and marker != (self.entry.entry_id, key):
@@ -403,14 +403,14 @@ class RecallAgent(ConversationEntity):
                         if recipient is None and len(names) == 1 and is_confirmation(user_input.text):
                             recipient = next(iter(names))
                         if recipient is None:
-                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"))
+                            self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"), semantic_travel=draft.get("semantic_travel"))
                             choices = ", ".join(aliases[0] for aliases in names.values())
                             question = (f"{choices} legyen a címzett?" if len(names) == 1 else "Kit emlékeztessek? Választható címzettek: " + choices + ".") if choices else "Nincs elérhető címzett. Mondd, hogy mégsem."
                             return self._reminder_reply(user_input, question, key[0], True)
                     elif is_confirmation(user_input.text):
                         # An affirmation does not supply a missing date, trigger,
                         # message or entity. Preserve the existing question.
-                        self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"))
+                        self._reminder_drafts.put(key, draft["operation"], draft["question"], draft["original"], recipient=draft.get("recipient"), trigger=draft.get("trigger"), missing=draft.get("missing"), relative_time=draft.get("relative_time"), semantic_travel=draft.get("semantic_travel"))
                         return self._reminder_reply(user_input, draft["question"], key[0], True)
                     if draft.get("missing") in ("time", "arrival_at", "trigger"):
                         text = user_input.text
@@ -432,7 +432,7 @@ class RecallAgent(ConversationEntity):
                             self._reminder_drafts.put(
                                 key, draft["operation"], draft["question"], draft["original"],
                                 recipient=draft.get("recipient"), trigger=draft.get("trigger"),
-                                missing=draft.get("missing"), relative_time=draft.get("relative_time"))
+                                missing=draft.get("missing"), relative_time=draft.get("relative_time"), semantic_travel=draft.get("semantic_travel"))
                             spoken = ("Még az emlékeztetőt pontosítjuk. " + draft["question"]
                                       + " Ha másik feladatot szeretnél, mondd, hogy mégsem.")
                             return self._reminder_reply(user_input, spoken, key[0], True)
@@ -603,7 +603,7 @@ class RecallAgent(ConversationEntity):
             "Nabu Recall: store conversation turn")
         return result
 
-    async def _process_semantic_memory(self, user_input, bridge, chat):
+    async def _process_semantic_memory(self, user_input, bridge, chat, upstream=None):
         """Isolated developer pilot. No unrestricted upstream fallback."""
         result_id = (getattr(chat, "conversation_id", None)
                      or user_input.conversation_id or "")
@@ -612,9 +612,20 @@ class RecallAgent(ConversationEntity):
             status = outcome.get("status")
             if status == "confirmed":
                 remember_invalidated_facts(chat, outcome)
+            if status == "dispatch" and outcome.get("authorization") is False:
+                domain, action = outcome.get("domain"), outcome.get("action")
+                if upstream and domain == "timer" and action in ("read", "start", "pause", "resume", "update", "cancel"):
+                    return await self._process_semantic_timer(user_input, upstream, chat, action)
+                mapping = {"read": "list", "create": "create", "update": "update", "delete": "delete"}
+                if upstream and ((domain == "reminder" and action in mapping) or (domain == "travel" and action == "create")):
+                    key = session_key(user_input, result_id)
+                    if key is None or chat is None:
+                        return self._reminder_reply(user_input, "Az emlékeztetőhöz azonosítható beszélgetés szükséges.", result_id)
+                    return await self._process_reminder(user_input, upstream, mapping[action], key=key,
+                                                        semantic_travel=(domain == "travel"))
             if status == "advisory":
-                spoken = ("Ez a kérés nem önálló memóriaművelet. "
-                          "A kísérleti memória-útválasztásban nem hajtottam végre.")
+                spoken = ("Ez a kérés még nem támogatott önálló művelet. "
+                          "A kísérleti útválasztásban nem hajtottam végre.")
             elif status in ("confirmed", "blocked", "no_action", "not_found", "error"):
                 spoken = outcome.get("message") or "A memóriaművelet nem ellenőrizhető."
             else:
@@ -624,6 +635,33 @@ class RecallAgent(ConversationEntity):
             # or fall through to an unrelated tool after an ambiguous timeout.
             spoken = "A memóriaművelet eredménye nem ellenőrizhető."
         return self._reminder_reply(user_input, spoken, result_id)
+
+    async def _process_semantic_timer(self, user_input, upstream, chat, action):
+        """Delegate only the selected native timer action; verify fresh result."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        if chat is None:
+            return self._reminder_reply(user_input, "Az időzítőhöz Assist munkamenet szükséges.", result_id)
+        start = len(chat.content)
+        try:
+            with semantic_timer_scope(chat, action), suppress_nested_text():
+                result = await conversation.async_converse(
+                    self.hass, text=user_input.text, conversation_id=result_id or None,
+                    context=user_input.context, language=user_input.language,
+                    agent_id=upstream, device_id=user_input.device_id,
+                    satellite_id=user_input.satellite_id,
+                    extra_system_prompt="Use only the native timer intent exposed for this request. A bare relative signal is a countdown. Never substitute a delayed command, calendar event or reminder. Use the original user request; never replay prior tool calls.")
+            if result.conversation_id != result_id or not semantic_timer_result(chat.content[start:], action):
+                spoken = "Az időzítő művelete nem igazolt. Nem helyettesítem késleltetett paranccsal."
+                # Remove the unsupported success claim from the active history.
+                if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
+                    chat.content[-1] = _replace_content(chat.content[-1], content=spoken)
+                    result.response.async_set_speech(spoken)
+                    return result
+                return self._reminder_reply(user_input, spoken, result_id)
+            return result
+        except Exception:
+            return self._reminder_reply(user_input, "A natív időzítő nem elérhető, vagy a művelet eredménye nem ellenőrizhető.", result_id)
 
     def _reminder_reply(self, user_input, spoken, conversation_id, continuing=False, recorded=False):
         from homeassistant.helpers import intent
@@ -635,7 +673,7 @@ class RecallAgent(ConversationEntity):
                                                conversation_id=conversation_id or "",
                                                continue_conversation=continuing)
 
-    async def _process_reminder(self, user_input, upstream, operation, key=None, draft=None, resolved_recipient=None):
+    async def _process_reminder(self, user_input, upstream, operation, key=None, draft=None, resolved_recipient=None, semantic_travel=None):
         spoken = "A proaktív tesztüzem nincs engedélyezve."
         result_id = key[0] if key else user_input.conversation_id or ""
         continue_conversation = False
@@ -644,7 +682,10 @@ class RecallAgent(ConversationEntity):
             turn = {"entry_id": self.entry.entry_id, "operation": operation, "active": True}
             original = (draft["original"] + "\nQuestion: " + draft["question"]
                         + "\nUser clarification: " + user_input.text) if draft else user_input.text
-            turn["travel_requested"] = operation == "create" and travel_request(original)
+            if draft is not None and draft.get("semantic_travel") is not None:
+                semantic_travel = draft["semantic_travel"]
+            turn["travel_requested"] = operation == "create" and (
+                travel_request(original) if semantic_travel is None else semantic_travel)
             turn["request_text"] = original
             # Check only the current schedule request or the answer to its
             # clarification, not a previously rejected date in the history.
@@ -707,7 +748,7 @@ class RecallAgent(ConversationEntity):
                                     and ack.content == spoken)
                 elif turn.get("question") and not turn.get("attempted"):
                     next_key = session_key(user_input, result_id)
-                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=turn.get("resolved_recipient", resolved_recipient), trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time")):
+                    if self._reminder_drafts.put(next_key, operation, turn["question"], original, recipient=turn.get("resolved_recipient", resolved_recipient), trigger=turn.get("retained_trigger"), missing=turn.get("missing"), relative_time=turn.get("relative_time"), semantic_travel=semantic_travel):
                         spoken = turn["question"]
                         if spoken == "Kit emlékeztessek?":
                             names = recipient_names(self.hass, self.entry.options)
