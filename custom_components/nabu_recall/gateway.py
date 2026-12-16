@@ -39,6 +39,15 @@ class Bridge:
         self.obsolete_history_ids = result.get("obsolete_history_ids", [])
         return result.get("context", "")
 
+    async def semantic_recall(self, query, active_history=None, search_terms=None):
+        """Read-only retrieval; keep warnings distinct from an empty result."""
+        payload = {"query": query}
+        if active_history:
+            payload["active_history"] = active_history
+        if search_terms is not None:
+            payload["semantic_terms"] = search_terms
+        return await self.post("recall", payload, timeout=20)
+
     async def manage(self, utterance, conversation_id=""):
         return await self.post("manage", {"utterance": utterance, "conversation_id": conversation_id}, timeout=25)
 
