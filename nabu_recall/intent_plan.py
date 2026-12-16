@@ -109,7 +109,7 @@ def route(plan):
     return next(iter(domains)) if len(domains) == 1 else "mixed"
 
 MEMORY_ACTIONS = {"remember": "add", "update": "update", "delete": "delete"}
-FIELDS = {"action", "id", "fact"}
+CHANGE_FIELDS = {"action", "id", "fact"}
 MAX_CANDIDATES = 160
 PROMPT = INSTRUCTIONS + """
 Additionally return a top-level object with exactly two keys: plan and memory_changes.
@@ -177,7 +177,7 @@ def validate_combined(raw, utterance, candidates):
     seen_indices, seen_ids, seen_facts = set(), set(), set()
     checked = []
     for item in changes:
-        if type(item) is not dict or set(item) != FIELDS | {"operation_index"}:
+        if type(item) is not dict or set(item) != CHANGE_FIELDS | {"operation_index"}:
             raise ValueError("Unexpected memory change fields")
         i = item["operation_index"]
         if type(i) is not int or i not in expected or i in seen_indices:
