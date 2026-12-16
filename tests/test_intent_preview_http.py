@@ -47,7 +47,7 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         # Use the actual registered route and middleware without starting the
         # unrelated dashboard server or periodic learning worker.
         app=web.Application(middlewares=[self.server.authorization])
-        for route_path in ("/bridge/intent_preview","/bridge/manage","/bridge/semantic_turn","/bridge/recall"):
+        for route_path in ("/bridge/intent_preview","/bridge/manage","/bridge/semantic_turn","/bridge/recall","/bridge/turn"):
             registered=next(r for r in self.server.app.router.routes()
                             if r.method=="POST" and r.resource.canonical==route_path)
             app.router.add_post(route_path,registered.handler)
@@ -501,6 +501,41 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.raw["plan"]["operations"][0].update(domain="todo",action="clear",evidence=text)
         self.assertEqual((await self.bridge.semantic_turn(text,"session"))["status"],"error")
         self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_general_question_dispatch_no_durable_mutation(self):
+        self.server.semantic_memory=True
+        text="Miért melegszik egy ellenállás, ha áram folyik rajta?"
+        self.raw["memory_changes"]=[]
+        self.raw["plan"]["operations"][0].update(domain="other",action="answer",evidence=text)
+        result=await self.bridge.semantic_turn(text,"session")
+        self.assertEqual(result,{"status":"dispatch","domain":"other","action":"answer","authorization":False})
+        self.ai.json_answer.assert_awaited_once()
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.assertEqual(self.server.store.pending(),[])
+
+    async def test_general_journal_is_processed_without_scheduling_learning(self):
+        self.server.semantic_memory=True
+        with patch.object(self.server,"schedule_learning") as learning:
+            result=await self.bridge.log("Mi az Ohm-törvény?","U = I × R.","session",journal_only=True)
+            learning.assert_not_called()
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.server.store.pending(),[])
+        row=self.server.store.recent_turns(1)[0]
+        self.assertEqual(row["user_text"],"Mi az Ohm-törvény?")
+        self.assertEqual(row["processed"],1)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_general_journal_only_requires_enabled_pilot(self):
+        with self.assertRaises(ClientResponseError) as ctx:
+            await self.bridge.log("Teszt kérdés","Teszt válasz","session",journal_only=True)
+        self.assertEqual(ctx.exception.status,503)
+        self.assertEqual(self.server.store.recent_turns(1),[])
+
+    async def test_journal_flag_rejects_nonboolean(self):
+        self.server.semantic_memory=True
+        with self.assertRaises(ClientResponseError) as ctx:
+            await self.bridge.post("turn",{"user":"Teszt","assistant":"Teszt","journal_only":"true"})
+        self.assertEqual(ctx.exception.status,400)
 
 if __name__=="__main__":
     unittest.main()
