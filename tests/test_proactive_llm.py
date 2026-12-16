@@ -396,6 +396,8 @@ class ReminderToolTests(unittest.IsolatedAsyncioTestCase):
         self.registry.create.assert_not_awaited()
         draft = agent._reminder_drafts.take(key)
         self.assertEqual(draft["trigger"], {"type":"state", "entity_id":"light.test_garage", "to":"on"})
+        self.assertEqual(draft["offered_recipient"], "person.test")
+        self.assertEqual(draft["spoken_question"], first[0])
         user.text = "Test Parent"
         second = await env["_process_reminder"](agent, user, "upstream", "create",
                                                   key=key, draft=draft, resolved_recipient="person.test")
