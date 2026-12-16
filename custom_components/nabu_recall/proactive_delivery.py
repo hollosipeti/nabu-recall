@@ -83,9 +83,9 @@ async def dispatch(hass, task, domain, service, data, **kwargs):
 async def ask_for_reply(hass, entry, task, registry, target, message, tz):
     """The native response belongs to this exact service call, not another conversation."""
     can_snooze = task["trigger"]["type"] != "travel" and task.get("snooze_count", 0) < MAX_SNOOZES
-    question = message + " Nyugtázáshoz mondd, hogy rendben."
+    question = message + " Rendben?"
     if can_snooze:
-        question += " Vagy kérj újabb jelzést, például: szólj újra húsz perc múlva."
+        question += " Ha szeretnéd, később újra szólhatok."
     expected_config = revision(entry.options)
     async with asyncio.timeout(60):
         result = await dispatch(hass, task, "assist_satellite", "ask_question",
