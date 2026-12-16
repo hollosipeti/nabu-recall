@@ -13,20 +13,27 @@ policy=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(policy)
 
 
-def actual_confirmation_policy():
+def actual_confirmation_policy(text):
     package=types.ModuleType("series_confirmation_test_package")
     package.__path__=[]
     with patch.dict(sys.modules,{"series_confirmation_test_package":package,
                                 "series_confirmation_test_package.proactive_draft":policy}):
         fn=extract(HA/"calendar_mutation.py","series_confirmation_reply",
                    {"__package__":"series_confirmation_test_package"})
-        return [fn(text) for text in ("Megerősítem!","Igen!","Igen?","Mégsem!",
-                "Mentsd el!","Igen, de csak a holnapit!","Igen, kapcsold fel a lámpát!","Jóváhagyom.")]
+        return fn(text)
 
 
 class SeriesConfirmationTests(unittest.IsolatedAsyncioTestCase):
     def test_real_approval_policy_rejects_questions_and_compound_commands(self):
-        self.assertEqual(actual_confirmation_policy(),[True,True,False,False,False,False,False,True])
+        for text in ("Megerősítem!","Igen!","Biztos","Biztosan.","Persze!",
+                     "IGEN, biztosan!","Persze, hogy igen.","Jóváhagyom."):
+            with self.subTest(text=text):
+                self.assertTrue(actual_confirmation_policy(text))
+        for text in ("Igen?","Biztos?","Biztosan?!","Persze?","Nem biztos.",
+                     "Mégsem!","Mentsd el!","Igen, de csak a holnapit!",
+                     "Persze, de mégse!","Igen, kapcsold fel a lámpát!"):
+            with self.subTest(text=text):
+                self.assertFalse(actual_confirmation_policy(text))
 
     async def asyncSetUp(self):
         self.now=100.0
@@ -72,7 +79,7 @@ class SeriesConfirmationTests(unittest.IsolatedAsyncioTestCase):
             "session_key":lambda u,c:(c,u.context.user_id,u.device_id,u.satellite_id),
             "monotonic":lambda:self.now,"is_cancel":lambda s:s=="Mégsem!",
             "is_undecided":lambda s:s=="Még nem tudom",
-            "series_confirmation_reply":lambda s:s in ("Igen!","Megerősítem!"),
+            "series_confirmation_reply":actual_confirmation_policy,
             "calendar_turn":self.turn,"calendar_user_text":self.text,
             "CalendarEngine":self.factory,"SimpleNamespace":SimpleNamespace,
             "google_target":self.google_target},cls="RecallAgent")
@@ -111,6 +118,17 @@ class SeriesConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(self.factory.call_args.args[1].context,self.user.context)
         self.assertEqual(self.factory.call_args.args[1].assistant,"conversation")
         self.assertEqual(self.factory.call_args.args[2],"calendar.default")
+
+    async def test_natural_short_answers_confirm_bound_series(self):
+        for text in ("Biztos", "Biztosan!", "Igen.", "Persze!"):
+            with self.subTest(text=text):
+                self.user.text=text
+                draft=self.prepare()
+                self.engine.edit.reset_mock()
+                result=await self.confirm(draft)
+                self.assertEqual(result,("Töröltem a teljes Recall teszt sorozatot.","session"))
+                self.engine.edit.assert_awaited_once_with(self.values)
+                self.assertIsNone(self.chat._nabu_calendar_confirmation)
 
     async def test_changed_etag_blocks_before_provider_write(self):
         draft=self.prepare()
