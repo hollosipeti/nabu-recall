@@ -40,7 +40,7 @@ class Store:
         from maintenance import init_schema
         init_schema(self)
 
-    def add_turn(self, user, assistant, conversation_id="", created=None):
+    def add_turn(self, user, assistant, conversation_id="", created=None, *, processed=False):
         with self.db:
             timestamp = int(time.time()) if created is None else int(created)
             # SQLite INTEGER PRIMARY KEY may reuse the last deleted ID.
@@ -54,14 +54,14 @@ class Store:
                 ).fetchone()[0] or 0
                 next_id = max(highest_active, highest_archive) + 1
                 return self.db.execute(
-                    "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text)"
+                    "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text,processed)"
                     " VALUES(?,?,?,?,?)",
                     (next_id, timestamp, conversation_id, user, assistant)
                 ).lastrowid
             return self.db.execute(
-                "INSERT INTO turns(created,conversation_id,user_text,assistant_text)"
-                " VALUES(?,?,?,?)",
-                (timestamp, conversation_id, user, assistant)).lastrowid
+                "INSERT INTO turns(created,conversation_id,user_text,assistant_text,processed)"
+                " VALUES(?,?,?,?,?)",
+                (timestamp, conversation_id, user, assistant, int(processed))).lastrowid
 
     def pending(self, limit=20):
         return [dict(r) for r in self.db.execute(
