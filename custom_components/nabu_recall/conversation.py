@@ -683,7 +683,8 @@ class RecallAgent(ConversationEntity):
             if not spoken:
                 return self._reminder_reply(user_input, "A memória válasza nem ellenőrizhető.", result_id)
             if (memory.startswith("RETRIEVED HISTORICAL DATA.")
-                    and re.fullmatch(r"\\s*(?:miről beszélgettünk|mit beszéltünk|mit mondtam|mit mondtál)\\s+(?:korábban|régebben|múltkor|tegnap)\\b[^?!;,]*[?!. ]*", user_input.text, re.I)):
+                    and re.fullmatch(r"\s*(?:miről beszélgettünk|mit beszéltünk|mit mondtam|mit mondtál)\s+(?:korábban|régebben|múltkor|tegnap)\b[^?!;,]*[?!. ]*", user_input.text, re.I)
+                    and not re.search(r"\b(?:és|most|jelenleg|illetve)\b", user_input.text, re.I)):
                 prior = list(getattr(chat, "_nabu_historical_answers", ()))
                 prior.extend(item for item in contents if getattr(item, "role", None) == "assistant"
                              and getattr(item, "content", None)
