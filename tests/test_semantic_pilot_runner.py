@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"qa"))
-from run_semantic_pilot import load_cases, evaluate, run_cases, main
+from run_semantic_pilot import load_cases, evaluate, run_cases, main, select_cases
 from intent_plan import ACTIONS
 
 class PilotRunnerTests(unittest.IsolatedAsyncioTestCase):
@@ -61,6 +61,14 @@ class PilotRunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["provider_errors"],2)
         self.assertTrue(report["aborted"])
         ai.close.assert_awaited_once()
+
+    def test_multiple_cases_selection_unique_in_fixture_order(self):
+        cases=load_cases()
+        selected=select_cases(cases,["P09","B20","P06","P09"])
+        self.assertEqual([row["id"] for row in selected],["B20","P06","P09"])
+        self.assertEqual(select_cases(cases),cases)
+        with self.assertRaisesRegex(ValueError,"Unknown case ID"):
+            select_cases(cases,["B20","unknown"])
 
     def test_dry_run_needs_no_key(self):
         with patch.object(sys,"argv",["run_semantic_pilot.py","--dry-run"]),patch("getpass.getpass") as key:
