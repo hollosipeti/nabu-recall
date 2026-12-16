@@ -1,4 +1,4 @@
-> **TESZTÁG — 4.1.1-alpha.2.** A stabil main 4.1.0 marad. A tizennégy stabilizálási kör élő tesztjelöltje, nem éles kiadás. Telepítés: [tesztútmutató](docs/TEST_INSTALL_HU.md). Az alábbi stabil telepítési útmutató nem a teszt APP-ra vonatkozik.
+> **TESZTÁG — 4.1.1-alpha.3.** Szemantikai élő tesztjelölt, nem stabil kiadás. Main 4.1.0 marad. [Teszttelepítés és próbasorrend](docs/SEMANTIC_TRIAL_HU.md). A stabil útmutató nem a teszt APP-ra vonatkozik.
 
 <h1>
   <img src="Pics/icon.png" width="80" align="center" alt="Ikon">
@@ -9,8 +9,8 @@
 
 | Komponens | Aktuális fő kiadás |
 | --- | --- |
-| Nabu Recall HAOS alkalmazás (APP), teszt | **4.1.1-alpha.2** |
-| Nabu Recall HA-integráció, teszt | **4.1.1-alpha.2** |
+| Nabu Recall HAOS alkalmazás (APP), teszt | **4.1.1-alpha.3** |
+| Nabu Recall HA-integráció, teszt | **4.1.1-alpha.3** |
 
 **Magyar nyelvű, AI-alapú kettős memória, intelligens naptárkezelés és eseményvezérelt proaktív asszisztens a Home Assistant Assist rendszeréhez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
@@ -206,7 +206,7 @@ A proaktív rendszer opcionális. A memória és a normál Assist-vezérlés né
 | Emlékeztetők előzményeinek megőrzése | Alapból 14 nap a lezárástól; 7/14/30/45/90 vagy 0 (nincs automatikus törlés). Az aktív feladatok nem járnak le e karbantartás miatt. |
 | APP beállításszerkesztés engedélyezése | Opcionális; a Web UI proaktív beállításai közvetlenül a HA integráció beállításait módosíthatják. Nem kötelező a működéshez. |
 
-Mentsd a beállításokat, és új címzettnél fejezd be a külön telefonos célpontválasztó lépéseket. Ellenőrizd, hogy a tényleges Assist pipeline továbbra is a Nabu Recall – memória ügynököt használja. A megosztott hang nem igazolja, ki beszél hozzá; a címzettet egyértelműen add meg, vagy válaszolj a pontosításra. Egyetlen elérhető címzett esetén az „Igen” megerősítés elfogadható, nem kell megismételni a nevét.
+Mentsd a beállításokat, és új címzettnél fejezd be a külön telefonos célpontválasztó lépéseket. Ellenőrizd, hogy a tényleges Assist pipeline továbbra is a Nabu Recall – memória ügynököt használja. A megosztott hang nem igazolja, ki beszél hozzá; a címzettet egyértelműen add meg, vagy válaszolj a pontosításra. Az „Igen” csak a ténylegesen felkínált, konkrét címzettre vonatkozó igen/nem kérdés után fogadható el.
 
 #### Kézbesítési szabályok és első próba
 
@@ -416,7 +416,7 @@ A korábbi kiadásokból örökölt funkciók és a részletes fejlesztési tör
 - [Aktuális fejlesztési ütemterv és nyitott célok](ROADMAP.md) · [Fejlesztési történet, tanulságok és elvetett irányok](HISTORY.md)
 
 - **[Kötelező AI-fejlesztői útmutató](AGENTS.md)** és **[minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md)**.
-- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (tesztjelölt: 4.1.1-alpha.2). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
+- **Állandó fejlesztési csatorna: `alpha-3.3.0-3`** (tesztjelölt: 4.1.1-alpha.3). Repository: `https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3`. Külön Supervisor APP, külön /data, SQLCipher-kulcs és tesztemlékek. A meglévő fejlesztői APP-ot ne töröld, ne telepítsd újra és ne adj hozzá új repositoryt verziónként. Az ág neve állandó, a szoftververzió változik. A korábbi `alpha-3.3.0` ág nem a telepített tesztcsatorna. Egyszerre csak a kiválasztott APP fusson, az integráció bridge URL/token értéke az adott APP-ra mutasson. Éles adatbázist ne másolj a teszt APP-ba.
 
 - **[Az összes aktív OpenAI-utasítás pontos helye](NABU_RECALL_PROMPT.md)** — forrásfájlok, telepítési útvonalak, felhasználói HA-utasításokkal való összevetés.
 - **[Változásnapló](nabu_recall/CHANGELOG.md)** és [fejlesztési történet](HISTORY.md).
