@@ -1,3 +1,11 @@
+## 3.3.1-alpha.1 — 2026-12-16 (helyreállítási APP tesztjelölt)
+
+- A változatlan 3.3.0 helyreállítási alapból indul. Az APP a tartós emlékek visszakeresésénél a már rendelkezésre álló AI és helyi keresőkifejezéseket nem vágja le hat-hat elemre.
+- A Snowball magyar szótövező csak a jelöltkeresést egészíti ki; az emlékek szövege, a jelentés szerinti AI-kiválasztás és a név-/azonosság-ellenőrzés változatlan.
+- Nincs új AI-hívási lépés vagy új útvonal, nincs tárolóséma-változás. A kiszolgáló csak legfeljebb 34 keresőalternatívát és a korábbi, legfeljebb 160 tartós jelöltet kezeli; az illesztéshez egy sor normalizált alakját helyben gyorsítótárazza.
+- A HA-integráció futtatókódja és verziója 3.3.0 marad. A naptár, natív HA, Spotify, explicit memóriaműveletek és forgó napló útvonala nincs módosítva. Kizárólag helyreállítási tesztjelölt, nem stabil kiadás; 4.x ágak érintetlenek.
+- A B03.08 problémát két determinisztikus HTTP-teszt (négy mesterséges kérdés) reprodukálja és ellenőrzi. Az eredeti élő eset újratesztje még szükséges.
+
 ## 3.3.0 — 2026-12-05 (fő kiadás, APP és HA-integráció)
 
 - A tesztelt alpha.4 futási logikája változatlan, mindkét komponens 3.3.0; stabil APP stage, eredeti repository-identitás.

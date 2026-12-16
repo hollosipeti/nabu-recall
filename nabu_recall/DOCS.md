@@ -1,4 +1,6 @@
-# Nabu Recall 3.3.0 — Home Assistant alkalmazás
+# Nabu Recall 3.3.1-alpha.1 — helyreállítási APP tesztjelölt
+
+**A helyreállítási APP-only frissítéshez a 3.3.0 HA-integráció változatlanul használható.** Csak a már telepített helyreállítási APP frissítendő, amikor a jelölt CI-je sikeres és a tesztcsatorna frissült. Az alábbi stabil telepítési útmutató történeti; ehhez az alfához ne futtasd a main telepítőt, és ne indítsd újra a HA Core-t.
 
 A 3.3.0 kiadás az APP-ot és a HA-integrációt egyaránt érinti. A meglévő APP frissítendő, nem új APP telepítendő.
 

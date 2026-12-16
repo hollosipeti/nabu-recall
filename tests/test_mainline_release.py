@@ -1,15 +1,15 @@
-"""Release 3.3.0 keeps the existing HAOS app identity and stored data location."""
+"""Recovery alpha keeps the existing HAOS app identity and stored data location."""
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 class MainlineReleaseTests(unittest.TestCase):
-    def test_same_stable_addon_slug(self):
+    def test_same_addon_slug_and_alpha_stage(self):
         config=(ROOT/"nabu_recall"/"config.yaml").read_text(encoding="utf-8")
         self.assertIn("slug: nabu_recall\n",config)
-        self.assertIn('version: "3.3.0"',config)
-        self.assertIn("stage: stable",config)
+        self.assertIn('version: "3.3.1-alpha.1"',config)
+        self.assertIn("stage: experimental",config)
         self.assertNotIn("slug: nabu_recall_beta",config)
 
     def test_same_database_and_integration(self):
@@ -21,7 +21,7 @@ class MainlineReleaseTests(unittest.TestCase):
 
     def test_server_version(self):
         server=(ROOT/"nabu_recall"/"server.py").read_text(encoding="utf-8")
-        self.assertIn('3.3.0',server)
+        self.assertIn("'version': '3.3.1-alpha.1'",server)
 
     def test_container_includes_every_local_server_import(self):
         """Catch imports that pass host tests but crash the packaged add-on."""

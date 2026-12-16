@@ -38,7 +38,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.0'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.1-alpha.1'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -47,7 +47,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.0"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.1-alpha.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -246,7 +246,8 @@ async def recall(request):
         terms = await ai.search_terms(query)
         # Search ALL durable facts before passing a bounded relevance shortlist.
         # Do not accidentally treat the newest 200 as the whole memory.
-        memories = store.memory_search(terms[:6] + store.memory_query_terms(query)[:6], limit=160)
+        primary, supplemental = store.recall_search_terms(query, terms)
+        memories = store.memory_search(primary, limit=160, supplemental=supplemental)
         time_range = journal_window(query)
         ownership = time_range is None and current_ownership_question(query)
         turns = [] if ownership else store.candidates(terms)

@@ -194,6 +194,76 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post("/bridge/recall", json={"query":"Mi Teszt Orion kedvenc gyümölcse?"}, headers={"X-Recall-Token":"test-bridge-token"})
         self.assertIn("barack", (await response.json())["context"])
 
+    async def test_mixed_recall_keeps_terms_after_sixth(self):
+        """A valid late search term must not vanish before the selector."""
+        class MixedAI:
+            def __init__(self):
+                self.search_calls = self.selection_calls = 0
+
+            async def search_terms(self, query):
+                self.search_calls += 1
+                return ["garázs", "hőmérséklet", "szenzor", "fok",
+                        "mérés", "élő", "Fluke"]
+
+            async def recall(self, query, turns, memories):
+                self.selection_calls += 1
+                return {"turn_ids": [],
+                        "memory_ids": [m["id"] for m in memories
+                                       if "Fluke" in m["fact"]]}
+
+        model = MixedAI()
+        server.ai = model
+        server.store.apply([{"action": "add", "fact": "A Fluke 179 gyári száma 123456."}])
+        response = await self.client.post(
+            "/bridge/recall",
+            json={"query": "Hány fok van a garázsban, és mi a megvásárolt kéziműszerem azonosítója?"},
+            headers={"X-Recall-Token": "test-bridge-token"})
+        self.assertEqual(response.status, 200)
+        self.assertIn("A Fluke 179 gyári száma 123456.", (await response.json())["context"])
+        self.assertEqual((model.search_calls, model.selection_calls), (1, 1))
+
+    async def test_mixed_recall_inflected_object_survives_missing_ai_term(self):
+        """Local Hungarian stems preserve the independent memory subject."""
+        class LiveOnlyAI:
+            def __init__(self):
+                self.search_calls = self.selection_calls = 0
+
+            async def search_terms(self, query):
+                self.search_calls += 1
+                return ["garázs", "hőmérséklet", "szenzor"]
+
+            async def recall(self, query, turns, memories):
+                self.selection_calls += 1
+                return {"turn_ids": [],
+                        "memory_ids": [m["id"] for m in memories
+                                       if m["fact"] in expected_facts]}
+
+        expected_facts = [
+            "A multiméter piros.",
+            "A kalapács a felső polcon található.",
+            "A fúrógép Bosch típusú.",
+        ]
+        server.store.apply([{"action": "add", "fact": fact} for fact in expected_facts])
+        queries = [
+            "Hány fok van a garázsban, és milyen színű a multiméterem?",
+            "Mekkora a garázsban a hőmérséklet, és hová tettem a kalapácsomat?",
+            "Hány fok van a garázsban, és milyen márkájú a fúrógépem?",
+        ]
+        for query, fact in zip(queries, expected_facts):
+            with self.subTest(query=query):
+                model = LiveOnlyAI()
+                server.ai = model
+                response = await self.client.post(
+                    "/bridge/recall", json={"query": query},
+                    headers={"X-Recall-Token": "test-bridge-token"})
+                self.assertEqual(response.status, 200)
+                context = (await response.json())["context"]
+                self.assertIn(fact, context)
+                for other in expected_facts:
+                    if other != fact:
+                        self.assertNotIn(other, context)
+                self.assertEqual((model.search_calls, model.selection_calls), (1, 1))
+
     async def test_old_fact_is_recalled_beyond_latest_200(self):
         server.store.apply([{
             "action": "add",
