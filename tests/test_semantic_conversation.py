@@ -17,7 +17,7 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         env={"TODO_ACTIONS":{"read","create","update","delete"}, "MUSIC_MODES":{"read":{"library","state"},"play":{"artist","track","album","playlist"},"control":{"pause","resume","volume"}}, "HA_CONTROL_INTENTS":{"HassTurnOn","HassTurnOff"}, "remember_invalidated_facts":self.invalidate,"session_key":lambda u,c:(c,"user",None,None)}
         exec(compile(ast.Module(body=[METHOD],type_ignores=[]),"<actual semantic HA path>","exec"),env)
         self.method=env["_process_semantic_memory"]
-        self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)),
+        self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c,*a:(s,c)),
             _process_semantic_timer=AsyncMock(return_value="timer-result"),
             _process_semantic_ha=AsyncMock(return_value="ha-result"),
             _process_semantic_music=AsyncMock(return_value="music-result"),
@@ -36,7 +36,7 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         self.bridge.semantic_turn.return_value=outcome
         result=await self.method(self.agent,self.input,self.bridge,self.chat)
         self.assertEqual(result,(outcome["message"],"chat-id"))
-        self.bridge.semantic_turn.assert_awaited_once_with(self.input.text,"chat-id")
+        self.bridge.semantic_turn.assert_awaited_once_with(self.input.text,"chat-id",session_scope=("user",None,None),continuation=False)
         self.invalidate.assert_called_once_with(self.chat,outcome)
         for legacy in (self.bridge.manage,self.bridge.recall,self.bridge.log):
             legacy.assert_not_awaited()
@@ -197,6 +197,32 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
             self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"other","action":action,"authorization":auth}
             await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
         self.agent._process_semantic_general.assert_not_awaited()
+
+    async def test_clarification_sets_marker_and_continues_same_scope(self):
+        self.input.text="Javítsd ki a próbamérőm helyét!"
+        self.bridge.semantic_turn.return_value={"status":"clarify","message":"Hová került?"}
+        result=await self.method(self.agent,self.input,self.bridge,self.chat)
+        self.assertEqual(result,("Hová került?","chat-id"))
+        self.agent._reminder_reply.assert_called_with(self.input,"Hová került?","chat-id",True)
+        self.assertEqual(self.chat._nabu_semantic_pending,("chat-id","user",None,None))
+        self.input.text="A padlásra."
+        self.bridge.semantic_turn.return_value={"status":"confirmed","message":"Módosítottam.","effects":[]}
+        await self.method(self.agent,self.input,self.bridge,self.chat)
+        self.bridge.semantic_turn.assert_awaited_with("A padlásra.","chat-id",session_scope=("user",None,None),continuation=True)
+        self.assertIsNone(self.chat._nabu_semantic_pending)
+
+    async def test_mismatched_clarification_scope_never_calls_bridge(self):
+        self.chat._nabu_semantic_pending=("chat-id","different-user",None,None)
+        self.input.text="A padlásra."
+        spoken,_=await self.method(self.agent,self.input,self.bridge,self.chat)
+        self.assertIn("másik munkamenethez",spoken)
+        self.bridge.semantic_turn.assert_not_awaited()
+
+    async def test_expired_reply_clears_marker(self):
+        self.chat._nabu_semantic_pending=("chat-id","user",None,None)
+        self.bridge.semantic_turn.return_value={"status":"expired","message":"Lejárt."}
+        await self.method(self.agent,self.input,self.bridge,self.chat)
+        self.assertIsNone(self.chat._nabu_semantic_pending)
 
     def test_pilot_hook_precedes_legacy_routing(self):
         node=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_process_turn")
