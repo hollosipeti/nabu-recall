@@ -1,0 +1,56 @@
+name: Hungarian decision model experiment
+on:
+  push:
+    branches:
+      - experiment/semantic-routing-hu
+    paths:
+      - 'qa/semantic_decision_lab.py'
+      - '.github/workflows/semantic-decision-experiment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: semantic-decision-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/experiment/semantic-routing-hu'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      TOKENIZERS_PARALLELISM: 'false'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare diagnostics
+        run: |
+          mkdir -p decision-results
+          python -VV > decision-results/environment.txt
+          lscpu >> decision-results/environment.txt
+          free -m >> decision-results/environment.txt
+          git rev-parse HEAD >> decision-results/environment.txt
+          python -m py_compile qa/semantic_decision_lab.py
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install decision model library
+        run: |
+          python -m pip install 'semantic-router[local]==1.4.0'
+          python -m pip freeze > decision-results/requirements-resolved.txt
+      - name: Benchmark multilingual GLiNER decision model
+        run: |
+          /usr/bin/time -v -o decision-results/resource-usage.txt python qa/semantic_decision_lab.py --output decision-results/gliner-multi.json
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hungarian-decision-results
+          path: decision-results/
+          retention-days: 14
+          if-no-files-found: warn
