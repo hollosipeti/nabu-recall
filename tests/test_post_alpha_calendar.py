@@ -426,10 +426,20 @@ class RecurrenceRuleTests(unittest.TestCase):
                 start()
                 self.assertFalse(take(text)[1])
                 self.assertIsNone(take())
-            for text in ("Milyen idő van?", "Igen, de ne töröld!", "Igen, a másikat töröld!"):
+            for text in ("Persze, törölheted!", "Milyen idő van?", "Igen, de ne töröld!", "Igen, a másikat töröld!"):
                 start()
-                self.assertIsNone(take(text))
+                waiting,accepted=take(text)
+                self.assertIsNone(accepted)
+                self.assertEqual(waiting["expires"],220)
+                self.assertEqual(waiting["parent_id"],"master")
+                self.assertTrue(take()[1])
                 self.assertIsNone(take())
+            start()
+            for now in (101,150,219):
+                waiting,accepted=take("Talán!",now=now)
+                self.assertIsNone(accepted)
+                self.assertEqual(waiting["expires"],220)
+            self.assertIsNone(take(now=220))
             for text in ("Rendben.", "Megerősítem!", "Igen, töröld!", "Megerősítem, töröld a teljes Test sorozatot a naptárból!"):
                 start()
                 self.assertTrue(take(text)[1])

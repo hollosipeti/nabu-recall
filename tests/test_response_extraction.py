@@ -252,17 +252,31 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.confirm_series_delete.assert_awaited_once()
         self.assertEqual(len(self.calls),1)
 
-    async def test_series_no_and_unrelated_reply_cancel_confirmation(self):
+    async def test_series_no_cancels_and_unknown_reply_prompts_again(self):
         self.seed_series_confirmation()
         result=await self.ask("Nem!")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
         self.assertEqual(self.calls,[])
         self.confirm_series_delete.assert_not_awaited()
         self.seed_series_confirmation()
+        for text in ("Persze, törölheted!", "Igen, de ne töröld!", "Talán!"):
+            result=await self.ask(text)
+            self.assertEqual(extract_spoken_answer(result),"Igen, vagy nem?")
+            self.assertTrue(result.continue_conversation)
+            self.confirm_series_delete.assert_not_awaited()
+            self.assertEqual(self.calls,[])
+            self.assertEqual(self.managed,[])
+        result=await self.ask("Igen!")
+        self.assertIn("Töröltem a teljes Test",extract_spoken_answer(result))
+        self.confirm_series_delete.assert_awaited_once()
+        self.assertEqual(self.calls,[])
+        self.seed_series_confirmation()
+        await self.ask("Talán!")
+        result=await self.ask("Nem!")
+        self.assertIn("nem törlöm",extract_spoken_answer(result))
+        self.confirm_series_delete.assert_awaited_once()
         await self.ask("Milyen idő van?")
-        await self.ask("Igen!")
-        self.confirm_series_delete.assert_not_awaited()
-        self.assertEqual(len(self.calls),2)
+        self.assertEqual(len(self.calls),1)
 
     async def test_compound_exact_answer_only_once_no_upstream(self):
         result = await self.ask("Mi apa TAJ száma és személyi igazolvány száma?")

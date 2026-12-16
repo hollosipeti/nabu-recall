@@ -266,7 +266,10 @@ class RecallAgent(ConversationEntity):
         confirmation = take_series_delete_confirmation(self.hass)
         if confirmation is not None:
             pending, accepted = confirmation
-            if not accepted:
+            if accepted is None:
+                spoken = "Igen, vagy nem?"
+                calendar_turn.get()["series_confirmation_prompt"] = spoken
+            elif not accepted:
                 spoken = "Rendben, nem törlöm az eseménysorozatot."
             else:
                 try:

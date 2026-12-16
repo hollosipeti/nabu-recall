@@ -10,9 +10,9 @@
 
 **Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant Assist hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
-## Helyreállítási alfa jelölt — 3.3.1-alpha.3 HA-integráció
+## Helyreállítási alfa jelölt — 3.3.1-alpha.4 HA-integráció
 
-APP: 3.3.1-alpha.2 (változatlan); HA-integráció: 3.3.1-alpha.3. Az alpha.1 élő tesztje elfogadva; az alpha.2 sorozatalkalom-javítása élő PASS. Az alpha.3 a teljes sorozat törlésének természetes „Igen!” / „Nem!” megerősítését kezeli a közvetlen következő, azonos beszélgetési fordulóban, két percen belül. A konkrét sorozat, jogosultság és ETag ellenőrzése megmarad. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. Csak sikeres CI után elérhető a telepített recovery-3.3.0-baseline csatornán. Kizárólag az integráció frissítése és HA Core restart szükséges; az APP, adatbázis, slug és bridge beállítások változatlanok.
+APP: 3.3.1-alpha.2 (változatlan); HA-integráció: 3.3.1-alpha.4. Az alpha.1 élő tesztje elfogadva; az alpha.2 sorozatalkalom-javítása élő PASS. Az alpha.3 a teljes sorozat törlésének természetes „Igen!” / „Nem!” megerősítését kezeli azonos beszélgetésben, két percen belül. Az alpha.4 ismeretlen vagy kétértelmű válasznál visszakérdez: „Igen, vagy nem?”; a határidő nem hosszabbodik meg. A konkrét sorozat, jogosultság és ETag ellenőrzése megmarad. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. Csak sikeres CI után elérhető a telepített recovery-3.3.0-baseline csatornán. Kizárólag az integráció frissítése és HA Core restart szükséges; az APP, adatbázis, slug és bridge beállítások változatlanok.
 
 ## Újdonságok a 3.3.0 fő kiadásban
 

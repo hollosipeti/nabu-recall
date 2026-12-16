@@ -43,7 +43,7 @@ def require_series_delete_confirmation(hass, calendar_id, item, entity_id):
 
 
 def take_series_delete_confirmation(hass):
-    """Consume only the immediate next turn of the same conversation/device/user."""
+    """Resolve one pending confirmation in the same conversation/device/user."""
     key = _confirmation_key(calendar_turn.get())
     pending = hass.data.get("nabu_recall_series_confirmation", {})
     previous = pending.pop(key, None) if key else None
@@ -57,8 +57,9 @@ def take_series_delete_confirmation(hass):
         return previous, True
     if text in ("nem", "megsem", "ne torold", "nem, ne torold", "nem ne torold"):
         return previous, False
-    # An unrelated or ambiguous reply invalidates this confirmation.
-    return None
+    # Ask again without changing the original target or extending its deadline.
+    pending[key] = previous
+    return previous, None
 
 
 def discard_series_delete_confirmation(hass):
