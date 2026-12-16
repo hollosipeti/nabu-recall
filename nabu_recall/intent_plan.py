@@ -375,8 +375,12 @@ its exact stored wording. Do not invent a match or a missing replacement.
     result = validate_combined(raw,utterance,candidates)
     ops = result["plan"]["operations"]
     is_read = len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("memory", "read")
+    # Search hints are optional retrieval metadata, not operation selectors.
+    # After validating the entire plan and memory changes, only project them
+    # onto a standalone memory read. An irrelevant hint must never reach a
+    # dispatcher, memory write or downstream prompt.
     if supplied_terms and not is_read:
-        raise ValueError("Unexpected recall terms for non-read plan")
+        result["discarded_hints"] = ["recall_terms"]
     if memory_pilot and is_read:
         result["recall_terms"] = terms
     is_control = len(ops) == 1 and (ops[0]["domain"], ops[0]["action"]) == ("ha", "control")
