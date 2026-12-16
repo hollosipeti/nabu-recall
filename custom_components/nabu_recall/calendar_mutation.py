@@ -23,6 +23,28 @@ def require_series_delete_confirmation(hass, calendar_id, item):
     ensure_calendar_write_allowed()
     text = normalize_title(calendar_user_text.get() or '')
     title = normalize_title(item.get('summary', ''))
+    # Semantic route: a prepared, exact target is carried by HA turn state,
+    # never by an LLM-supplied confirmation argument.
+    if turn.get("semantic_calendar_action") == "delete":
+        expected = (calendar_id, item["id"], item["etag"], title)
+        if "series_confirmation_expected" in turn:
+            if turn["series_confirmation_expected"] != expected:
+                block_calendar_write()
+                raise ValueError("A sorozat időközben megváltozott; kérdezd le újra.")
+            if turn.get("series_confirmation_expires", 0) <= monotonic():
+                block_calendar_write()
+                raise ValueError("A megerősítés lejárt.")
+            return
+        prepared = turn.get("series_confirmation_candidate")
+        if not title or not prepared or prepared["values"].get("scope") != "series":
+            block_calendar_write()
+            raise ValueError("A teljes sorozat törléséhez új, egyértelmű kérés szükséges.")
+        turn["series_confirmation_draft"] = {
+            **prepared, "expected": expected, "expires": monotonic() + 120,
+            "question": f"Biztosan töröljem a teljes {item['summary']} sorozatot?",
+        }
+        block_calendar_write()
+        raise ValueError(turn["series_confirmation_draft"]["question"])
     key = (turn['conversation_id'], turn.get('user_id'), turn.get('device_id'))
     pending = hass.data.setdefault('nabu_recall_series_confirmation', {})
     now = monotonic()
