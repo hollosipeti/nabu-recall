@@ -391,5 +391,45 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(result["ai_ready"],False)
 
 
+    async def test_native_ha_dispatch_uses_one_planner_call_per_request(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        for text,action,native in (
+            ("Hány fok van a garázsban?","read",None),
+            ("Kapcsold fel a dolgozó lámpáját!","control","HassTurnOn"),
+            ("Kapcsold le a konyhai lámpát!","control","HassTurnOff"),
+            ("Állítsd a lámpát ötven százalékra!","control","HassLightSet"),
+            ("Állítsd a termosztátot 22 fokra!","control","HassClimateSetTemperature"),
+            ("Engedd le félig a redőnyt!","control","HassSetPosition"),
+            ("A ventilátort állítsd ötven százalékra!","control","HassFanSetSpeed"),
+        ):
+            self.raw["plan"]["operations"][0].update(domain="ha",action=action,evidence=text)
+            expected={"status":"dispatch","domain":"ha","action":action,"authorization":False}
+            if native is None:
+                self.raw.pop("ha_intent",None)
+            else:
+                self.raw["ha_intent"]=native
+                expected["native_intent"]=native
+            self.assertEqual(await self.bridge.semantic_turn(text,"session"),expected)
+        self.assertEqual(self.ai.json_answer.await_count,7)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_native_hint_not_allowed_outside_standalone_control(self):
+        self.server.semantic_memory=True
+        self.raw["ha_intent"]="HassTurnOn"
+        result=await self.bridge.semantic_turn(TEXT,"session")
+        self.assertEqual(result["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_unknown_native_action_rejected(self):
+        self.server.semantic_memory=True
+        text="Kapcsold fel a lámpát!"
+        self.raw["memory_changes"]=[]
+        self.raw["plan"]["operations"][0].update(domain="ha",action="control",evidence=text)
+        self.raw["ha_intent"]="HassStartTimer"
+        result=await self.bridge.semantic_turn(text,"session")
+        self.assertEqual(result["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
 if __name__=="__main__":
     unittest.main()
