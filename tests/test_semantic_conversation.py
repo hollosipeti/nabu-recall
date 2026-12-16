@@ -14,11 +14,12 @@ METHOD=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.na
 class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.invalidate=Mock()
-        env={"remember_invalidated_facts":self.invalidate,"session_key":lambda u,c:(c,"user",None,None)}
+        env={"HA_CONTROL_INTENTS":{"HassTurnOn","HassTurnOff"}, "remember_invalidated_facts":self.invalidate,"session_key":lambda u,c:(c,"user",None,None)}
         exec(compile(ast.Module(body=[METHOD],type_ignores=[]),"<actual semantic HA path>","exec"),env)
         self.method=env["_process_semantic_memory"]
         self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)),
             _process_semantic_timer=AsyncMock(return_value="timer-result"),
+            _process_semantic_ha=AsyncMock(return_value="ha-result"),
             _process_semantic_recall=AsyncMock(return_value="memory-result"),
             _process_semantic_calendar=AsyncMock(return_value="calendar-result"),
             _process_reminder=AsyncMock(return_value="reminder-result"))
@@ -111,6 +112,28 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         self.agent._process_semantic_timer.assert_not_awaited()
         self.agent._process_reminder.assert_not_awaited()
         self.agent._process_semantic_calendar.assert_not_awaited()
+
+    async def test_native_ha_dispatch(self):
+        for action,native,text in (
+            ("read",None,"Hány fok van a garázsban?"),
+            ("control","HassTurnOn","Kapcsold fel a dolgozó lámpáját!"),
+        ):
+            self.input.text=text
+            self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"ha","action":action,
+                                                   "native_intent":native,"authorization":False}
+            result=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+            self.assertEqual(result,"ha-result")
+            self.agent._process_semantic_ha.assert_awaited_with(self.input,"conversation.test",self.chat,action,native)
+        self.agent._process_semantic_calendar.assert_not_awaited()
+        self.agent._process_reminder.assert_not_awaited()
+        self.bridge.recall.assert_not_awaited()
+
+    async def test_invalid_native_intents_do_not_dispatch(self):
+        for action,native in (("read","HassTurnOn"),("control",None),("control","script__arbitrary"),("control",[])):
+            self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"ha","action":action,
+                                                   "native_intent":native,"authorization":False}
+            await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.agent._process_semantic_ha.assert_not_awaited()
 
     def test_pilot_hook_precedes_legacy_routing(self):
         node=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_process_turn")
