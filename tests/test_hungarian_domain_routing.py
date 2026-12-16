@@ -123,7 +123,7 @@ class HungarianManagementEndpointTests(unittest.IsolatedAsyncioTestCase):
         @asynccontextmanager
         async def measured_lock(name):
             yield
-        env=dict(operation_kind=operation_kind,validate_batch=validate_batch,
+        env=dict(operation_kind=operation_kind,validate_batch=validate_batch, semantic_memory=False,
                  context_needed=context_needed,previous_context=previous_context,
                  identical_existing_fact=identical_existing_fact,
                  store=store,ai=ai,measured_lock=measured_lock,time=time,LOG=Mock(),
