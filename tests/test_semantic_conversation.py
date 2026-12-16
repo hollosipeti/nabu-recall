@@ -14,10 +14,12 @@ METHOD=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.na
 class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.invalidate=Mock()
-        env={"remember_invalidated_facts":self.invalidate}
+        env={"remember_invalidated_facts":self.invalidate,"session_key":lambda u,c:(c,"user",None,None)}
         exec(compile(ast.Module(body=[METHOD],type_ignores=[]),"<actual semantic HA path>","exec"),env)
         self.method=env["_process_semantic_memory"]
-        self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)))
+        self.agent=SimpleNamespace(_reminder_reply=Mock(side_effect=lambda u,s,c:(s,c)),
+            _process_semantic_timer=AsyncMock(return_value="timer-result"),
+            _process_reminder=AsyncMock(return_value="reminder-result"))
         self.input=SimpleNamespace(text="A próbamérőm most a garázsban van, javítsd ki a helyét!",
                                    conversation_id="user-id")
         self.chat=SimpleNamespace(conversation_id="chat-id")
@@ -54,6 +56,37 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         spoken,_=await self.method(self.agent,self.input,self.bridge,self.chat)
         self.assertEqual(spoken,"Hová került a próbamérő?")
         self.invalidate.assert_not_called()
+
+    async def test_native_timer_dispatch(self):
+        self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"timer","action":"start","authorization":False}
+        result=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.assertEqual(result,"timer-result")
+        self.agent._process_semantic_timer.assert_awaited_once_with(self.input,"conversation.test",self.chat,"start")
+        self.agent._process_reminder.assert_not_awaited()
+
+    async def test_travel_dispatch_preserves_original_request(self):
+        self.input.text="Holnap délelőtt 10 órára a Nyugati pályaudvarra kell érnem, szólj, mikor induljak el!"
+        self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"travel","action":"create","authorization":False}
+        result=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.assertEqual(result,"reminder-result")
+        self.agent._process_reminder.assert_awaited_once_with(self.input,"conversation.test","create",key=("chat-id","user",None,None),semantic_travel=True)
+        self.agent._process_semantic_timer.assert_not_awaited()
+
+    async def test_ordinary_reminder_dispatch_is_not_travel(self):
+        self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"reminder","action":"create","authorization":False}
+        await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.agent._process_reminder.assert_awaited_once_with(self.input,"conversation.test","create",key=("chat-id","user",None,None),semantic_travel=False)
+
+    async def test_invalid_dispatch_never_falls_through(self):
+        for descriptor in (
+            {"status":"dispatch","domain":"calendar","action":"create","authorization":False},
+            {"status":"dispatch","domain":"timer","action":"start","authorization":True},
+            {"status":"dispatch","domain":"travel","action":"delete","authorization":False},
+        ):
+            self.bridge.semantic_turn.return_value=descriptor
+            await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.agent._process_reminder.assert_not_awaited()
+        self.agent._process_semantic_timer.assert_not_awaited()
 
     def test_pilot_hook_precedes_legacy_routing(self):
         node=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_process_turn")
