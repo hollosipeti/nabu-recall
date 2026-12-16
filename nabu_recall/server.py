@@ -463,7 +463,8 @@ async def semantic_turn(request):
     """Opt-in, isolated memory routing pilot; one provider call, no client plan.
 
     The server owns candidate selection, validation and the atomic memory write.
-    Non-memory and mixed plans are advisory and cannot enter any write path.
+    Single timer and reminder/travel plans return a bounded dispatch descriptor.
+    Mixed and other plans remain advisory and cannot enter a write path.
     """
     if not semantic_memory:
         return web.json_response({"status": "disabled"}, status=503)
@@ -495,6 +496,14 @@ async def semantic_turn(request):
             if plan["decision"] == "no_action":
                 return web.json_response({"status": "no_action", "message": "Rendben, nem hajtottam végre műveletet."})
             ops = plan["operations"]
+            if len(ops) == 1 and not result["memory_proposals"]:
+                op = ops[0]
+                supported = {"timer": {"read", "start", "pause", "resume", "update", "cancel"},
+                             "reminder": {"read", "create", "update", "delete"},
+                             "travel": {"create"}}
+                if op["action"] in supported.get(op["domain"], ()):
+                    return web.json_response({"status": "dispatch", "domain": op["domain"],
+                                              "action": op["action"], "authorization": False})
             if any(o["domain"] != "memory" or o["action"] not in ("remember", "update", "delete") for o in ops):
                 return web.json_response({"status": "advisory", "route": result["route"], "authorization": False})
             checked = result["memory_proposals"]
