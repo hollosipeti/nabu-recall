@@ -285,6 +285,14 @@ Do not invent a song, artist, playlist or player when unspecified. Clarify
 when needed. An artist-context request with a non-default player must clarify
 because the existing artist script has no target parameter. Other plans omit
 music_mode. Do not select generic HA power or source switching for music.
+For todo, read means listing or counting tasks or groceries, create means adding
+one item to a list, update means marking one existing item completed, delete
+means removing one existing item. An item is not a new list or a calendar event.
+A request to rename, reopen, clear a list or remove multiple items must clarify
+that this pilot supports only the four single-item/list operations. Never
+interpret a request to remember a personal fact as adding a shopping item.
+Preserve the user's explicit list, item and quantity; use the configured default
+list only if unambiguous. No new fields are required for todo.
 """
     if memory_kind is not None:
         if memory_kind not in ("add", "update", "delete"):
