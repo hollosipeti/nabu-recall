@@ -117,3 +117,61 @@ def calendar_tool_scope(chat_log, *, timer_only=False):
             del chat_log.async_provide_llm_data
         else:
             chat_log.async_provide_llm_data = own
+
+# Scope each semantic timer action to its actual native HA intent. No delayed
+# command, calendar tool, or alternative timer mutation is exposed.
+SEMANTIC_TIMER_INTENTS = {
+    "start": {"HassStartTimer"}, "read": {"HassTimerStatus"},
+    "pause": {"HassPauseTimer"}, "resume": {"HassUnpauseTimer"},
+    "update": {"HassIncreaseTimer", "HassDecreaseTimer"},
+    "cancel": {"HassCancelTimer", "HassCancelAllTimers"},
+}
+
+
+def semantic_timer_tool(name, action):
+    return isinstance(name, str) and name.removeprefix("intent__") in SEMANTIC_TIMER_INTENTS.get(action, ())
+
+
+def semantic_timer_result(contents, action):
+    return any(getattr(item, "role", None) == "tool_result"
+               and semantic_timer_tool(getattr(item, "tool_name", None), action)
+               and not getattr(getattr(item, "result", None), "error", True)
+               and not _intent_response_error(getattr(getattr(item, "result", None), "data", None))
+               for item in contents)
+
+
+@contextmanager
+def semantic_timer_scope(chat, action):
+    """Build fresh isolated tools; never restore capabilities to the used API."""
+    if chat is None or action not in SEMANTIC_TIMER_INTENTS:
+        raise RuntimeError("Timer scope unavailable")
+    original = chat.async_provide_llm_data
+    own = chat.__dict__.get("async_provide_llm_data")
+    old_extra = getattr(chat, "extra_system_prompt", None)
+    old_system = chat.content[0] if getattr(chat, "content", None) else None
+    chat.llm_api = None
+
+    async def provide(*args, **kwargs):
+        chat.llm_api = None
+        await original(*args, **kwargs)
+        api = chat.llm_api
+        if api is None:
+            raise RuntimeError("Timer API unavailable")
+        api.tools = [tool for tool in api.tools if semantic_timer_tool(tool.name, action)]
+        if not api.tools:
+            chat.llm_api = None
+            raise RuntimeError("Native timer action unavailable")
+
+    chat.async_provide_llm_data = provide
+    try:
+        yield
+    finally:
+        chat.llm_api = None
+        if hasattr(chat, "extra_system_prompt"):
+            chat.extra_system_prompt = old_extra
+        if old_system is not None and chat.content:
+            chat.content[0] = old_system
+        if own is None:
+            del chat.async_provide_llm_data
+        else:
+            chat.async_provide_llm_data = own
