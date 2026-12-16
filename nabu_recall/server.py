@@ -511,6 +511,10 @@ async def semantic_turn(request):
                     if op["action"] == "control" and result.get("ha_intent"):
                         return web.json_response({"status": "dispatch", "domain": "ha", "action": "control",
                                                   "native_intent": result["ha_intent"], "authorization": False})
+                if op["domain"] == "music" and result.get("music_mode"):
+                    return web.json_response({"status": "dispatch", "domain": "music",
+                                              "action": op["action"], "music_mode": result["music_mode"],
+                                              "authorization": False})
                 supported = {"timer": {"read", "start", "pause", "resume", "update", "cancel"},
                              "reminder": {"read", "create", "update", "delete"},
                              "travel": {"create"}, "calendar": {"read", "create", "update", "delete"}}
