@@ -17,7 +17,7 @@ config_channels = ConfigChannels()
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
-from intent_plan import plan_request, plan_memory_edit
+from intent_plan import plan_request, plan_memory_edit, checked_recall_terms
 from management import BULK, DELETE, calendar_action, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
@@ -289,6 +289,7 @@ async def recall(request):
     data = await request.json()
     query = data.get("query", "")
     supplied_history = data.get("active_history", [])
+    prepared_terms = checked_recall_terms(data.get("semantic_terms")) if semantic_memory else None
     active_history = []
     if isinstance(supplied_history, list):
         for item in supplied_history[-12:]:
@@ -320,7 +321,9 @@ async def recall(request):
                 PERFORMANCE.route("local_preference")
                 state["last_recall"] = "Egyértelmű helyi tartós emlék; AI-keresés kihagyva."
                 return web.json_response({"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"]})
-        terms = await ai.search_terms(query)
+        terms = prepared_terms if prepared_terms is not None else await ai.search_terms(query)
+        if prepared_terms is not None:
+            PERFORMANCE.route("semantic_search_terms")
         # Search ALL durable facts before passing a bounded relevance shortlist.
         # Do not accidentally treat the newest 200 as the whole memory.
         memories = store.memory_search(terms[:6] + store.memory_query_terms(query)[:6], limit=160)
@@ -498,6 +501,9 @@ async def semantic_turn(request):
             ops = plan["operations"]
             if len(ops) == 1 and not result["memory_proposals"]:
                 op = ops[0]
+                if (op["domain"], op["action"]) == ("memory", "read"):
+                    return web.json_response({"status": "dispatch", "domain": "memory", "action": "read",
+                                              "authorization": False, "search_terms": result.get("recall_terms")})
                 supported = {"timer": {"read", "start", "pause", "resume", "update", "cancel"},
                              "reminder": {"read", "create", "update", "delete"},
                              "travel": {"create"}, "calendar": {"read", "create", "update", "delete"}}
