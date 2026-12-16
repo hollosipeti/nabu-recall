@@ -235,7 +235,7 @@ def semantic_calendar_scope(chat, action):
 def semantic_calendar_result(contents, action):
     """Check actual current-turn tool output, not the upstream speech."""
     if action == "read":
-        return fresh_calendar_result(contents)
+        return not has_write(contents) and fresh_calendar_result(contents)
     if action not in _CALENDAR_SUCCESS:
         return False
     expected_tool = "nabu_recall__calendar_create" if action == "create" else "nabu_recall__calendar_edit"
