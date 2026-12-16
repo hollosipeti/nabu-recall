@@ -22,6 +22,7 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
             _process_semantic_ha=AsyncMock(return_value="ha-result"),
             _process_semantic_music=AsyncMock(return_value="music-result"),
             _process_semantic_todo=AsyncMock(return_value="todo-result"),
+            _process_semantic_general=AsyncMock(return_value="general-result"),
             _process_semantic_recall=AsyncMock(return_value="memory-result"),
             _process_semantic_calendar=AsyncMock(return_value="calendar-result"),
             _process_reminder=AsyncMock(return_value="reminder-result"))
@@ -180,6 +181,22 @@ class SemanticConversationTests(unittest.IsolatedAsyncioTestCase):
         self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"todo","action":"clear","authorization":False}
         await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
         self.agent._process_semantic_todo.assert_not_awaited()
+
+    async def test_general_question_uses_only_general_handler(self):
+        self.input.text="Miért melegszik egy ellenállás?"
+        self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"other","action":"answer","authorization":False}
+        result=await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.assertEqual(result,"general-result")
+        self.agent._process_semantic_general.assert_awaited_once_with(self.input,self.bridge,"conversation.test",self.chat)
+        self.agent._process_semantic_ha.assert_not_awaited()
+        self.agent._process_semantic_recall.assert_not_awaited()
+        self.bridge.manage.assert_not_awaited()
+
+    async def test_general_rejects_invalid_descriptor(self):
+        for action,auth in (("answer",True),("control",False)):
+            self.bridge.semantic_turn.return_value={"status":"dispatch","domain":"other","action":action,"authorization":auth}
+            await self.method(self.agent,self.input,self.bridge,self.chat,upstream="conversation.test")
+        self.agent._process_semantic_general.assert_not_awaited()
 
     def test_pilot_hook_precedes_legacy_routing(self):
         node=next(n for n in AGENT.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_process_turn")
