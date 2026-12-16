@@ -60,6 +60,8 @@ class Bridge:
         return await self.post("semantic_turn", {"utterance": utterance,
                             "conversation_id": conversation_id}, timeout=25)
 
-    async def log(self, user, assistant, conversation_id):
-        return await self.post(
-            "turn", {"user": user, "assistant": assistant, "conversation_id": conversation_id})
+    async def log(self, user, assistant, conversation_id, *, journal_only=False):
+        payload = {"user": user, "assistant": assistant, "conversation_id": conversation_id}
+        if journal_only:
+            payload["journal_only"] = True
+        return await self.post("turn", payload)
