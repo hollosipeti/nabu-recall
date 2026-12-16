@@ -436,6 +436,9 @@ def ensure_calendar_write_allowed(operation=None):
         if reminder_operation(calendar_user_text.get()) == "create":
             raise ValueError("Ez emlékeztető kérés, nem naptáresemény létrehozása.")
     turn = calendar_turn.get()
+    if operation is not None and turn is not None and 'semantic_calendar_action' in turn:
+        if turn['semantic_calendar_action'] != operation:
+            raise ValueError('A naptárírás nem egyezik az aktuális szemantikai művelettel.')
     if operation is not None:
         validate_calendar_request(operation)
     if turn is None:
