@@ -109,3 +109,21 @@ python qa/structured_intent_lab.py --allow-cloud --model "$NR_TEST_MODEL" --outp
 ```
 
 A GitHub Actions offline teszt nem kér és nem használ API-kulcsot. A valós OpenAI-mérés még nincs elvégezve. A main, a termelési APP és a HA integráció változatlan. A következő éles architekturális döntéshez külön mérendő a már meglévő API-hívások kiváltásának lehetősége; az egy tervezési hívás nem jelenti automatikusan, hogy a teljes művelethez is csak egy API-hívás kell.
+
+
+## Egy hívásos APP-illesztési kísérlet
+
+A jelenlegi `nabu_recall/server.py:manage` már eleve meghívja az `AI.manage`-t; az `AI.json_answer` az APP meglévő Chat Completions JSON-object transzportja. Az új kísérlet nem ad elé külön domain API-hívást. `qa/intent_memory_bridge_lab.py` egyetlen ilyen hívásban kéri a strukturált szándékot és a konkrét memóriarekord-javaslatot, majd közvetlenül a meglévő `management.validate_batch` függvénnyel is ellenőrzi azt. A JSON-object transzport miatt itt a programoldali sémaellenőrzés szükséges, nem állítjuk, hogy a szolgáltató szigorú JSON-sémát kényszerít ki. A prototípus nem ír adatbázist, nem importálja a szervert, nem használ éles memóriát és nem tesz elérhetővé HA-eszközöket. Érvényes szintaktikai javaslatból nem következik szemantikai helyesség vagy végrehajtási engedély.
+
+A 20 szintetikus esetben ellenőrizzük a tényleges memóriaazonosítót és a javasolt műveletet, az eltérő alrendszereket, többféle magyar szórendet, a vegyes kérést és a hiányos hivatkozást. A teljes faktum szövegegyezése szigorú mérőszám, amely a szemantikailag azonos megfogalmazást is eltérésként jelölheti; ezeket a sorokat kézzel kell ellenőrizni.
+
+16 offline teszt a programoldali illesztéshez. A többfordulós tisztázás végrehajtási engedélye, a session-bound megerősítés és a többi domain tényleges illesztése még nem készült el.
+
+Az opcionális valós összehasonlításhoz azonos, ténylegesen elérhető API-modellel és külön venv-ben:
+
+```bash
+python -m pip install aiohttp
+python qa/intent_memory_bridge_lab.py --allow-cloud --model "$NR_TEST_MODEL" --output /tmp/nr-combined.json
+```
+
+A már meglévő `OPENAI_API_KEY` környezeti változó használható, nem kell megosztani a kulcsot a repóval vagy a beszélgetésben. A teszt API-díjat okozhat. Az offline CI nem küld adatot OpenAI-nak. Éles módosítás vagy telepítés nincs.
