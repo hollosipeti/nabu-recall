@@ -338,6 +338,17 @@ interpret a request to remember a personal fact as adding a shopping item.
 Preserve the user's explicit list, item and quantity; use the configured default
 list only if unambiguous. To-do uses the same five-key envelope, with all hints null.
 """
+    if memory_pilot and clarification_question is not None:
+        prompt += """
+The server has a live clarification bound to this session. A concrete answer
+may supply the missing detail of an original explicit memory remember/update
+request; it need not repeat the entire imperative. Use the original request
+only to resolve the actual clarification, never to authorize a different
+operation. Revalidate against fresh existing_memories. If the answer is
+unrelated, ambiguous, negated, a new request or asks for deletion, do not
+complete the old memory change; describe the new request independently or
+return clarify/no_action. Never use an affirmative alone as a missing value.
+"""
     if memory_kind is not None:
         if memory_kind not in ("add", "update", "delete"):
             raise ValueError("Invalid memory edit kind")
