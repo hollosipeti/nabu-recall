@@ -8,7 +8,7 @@ from .proactive_travel import effective_buffers, parse_arrival
 from .proactive_people import common_buffers
 from .proactive_calendar import revalidate_calendar
 from .proactive_context import validate_sources, describe_briefing
-from .proactive_draft import normalize_reply
+from .proactive_draft import normalize_reply, is_affirmative
 from .proactive_relative_time import resolve_relative_time
 import re
 
@@ -17,9 +17,9 @@ CHANNELS = ("phone", "voice", "conversation", "both")
 
 def is_confirmation(text):
     """An entire, unconditional answer to the current yes/no question."""
-    if not isinstance(text, str) or text.rstrip().endswith("?"):
+    if not isinstance(text, str) or "?" in text:
         return False
-    return normalize_reply(text) in {
+    return is_affirmative(text) or normalize_reply(text) in {
         "igen", "igen mentsd el", "mentsd el az emlékeztetőt", "mentsd el",
         "jóváhagyom", "igen jóváhagyom", "jóváhagyom köszönöm",
         "igen köszönöm", "igen kérlek", "igen úgy jó", "igen legyen így",
