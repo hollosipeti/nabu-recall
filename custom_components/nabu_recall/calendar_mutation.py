@@ -14,9 +14,10 @@ calendar_turn = ContextVar('calendar_turn', default=None)
 def series_confirmation_reply(text):
     """Only whole, affirmative answers to an already bound delete question."""
     from .proactive_draft import normalize_reply
-    return (isinstance(text, str) and not text.rstrip().endswith("?")
+    return (isinstance(text, str) and "?" not in text
             and normalize_reply(text) in {
-                "igen", "igen kérlek", "igen köszönöm", "megerősítem",
+                "biztos", "biztosan", "persze", "igen biztos", "igen biztosan",
+                "persze hogy igen", "igen", "igen kérlek", "igen köszönöm", "megerősítem",
                 "jóváhagyom", "igen jóváhagyom", "igen megerősítem",
                 "rendben", "rendben köszönöm", "mehet", "igen mehet", "oké",
             })
