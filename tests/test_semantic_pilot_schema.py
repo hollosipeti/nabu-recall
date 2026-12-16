@@ -46,11 +46,30 @@ class PilotSchemaTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("recall_terms",result)
         self.assertNotIn("ha_intent",result)
 
-    async def test_active_cross_domain_hint_still_rejected(self):
+    async def test_irrelevant_search_hint_discarded_without_changing_music_route(self):
         text="Milyen saját Spotify lejátszási listáim vannak?"
-        with self.assertRaisesRegex(ValueError,"Unexpected recall terms"):
+        result,_=await self.request(text,reply(text,"music","read",music_mode="library",
+                                              recall_terms=["Spotify"]),memory_pilot=True)
+        self.assertEqual(result["music_mode"],"library")
+        self.assertNotIn("recall_terms",result)
+        self.assertEqual(result["discarded_hints"],["recall_terms"])
+        self.assertEqual(result["memory_proposals"],[])
+        self.assertFalse(result["authorization"])
+
+    async def test_operative_cross_domain_hints_still_rejected(self):
+        text="Milyen saját Spotify lejátszási listáim vannak?"
+        with self.assertRaisesRegex(ValueError,"Invalid native HA action"):
             await self.request(text,reply(text,"music","read",music_mode="library",
-                                         recall_terms=["Spotify"]),memory_pilot=True)
+                                         ha_intent="HassTurnOn"),memory_pilot=True)
+        with self.assertRaisesRegex(ValueError,"Invalid music mode"):
+            await self.request(text,reply(text,"ha","read",music_mode="library"),memory_pilot=True)
+
+    async def test_irrelevant_hint_does_not_rescue_invalid_evidence(self):
+        text="A próbamérőm a garázsban van."
+        raw=reply(text,"memory","read",recall_terms=["próbamérő"])
+        raw["plan"]["operations"][0]["evidence"]="Kitalált mondat"
+        with self.assertRaisesRegex(ValueError,"Evidence not present"):
+            await self.request(text,raw,memory_pilot=True)
 
     async def test_flat_plan_or_unknown_key_rejected(self):
         text="Szüneteltesd a zenét a nappaliban!"
