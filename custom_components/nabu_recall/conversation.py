@@ -334,6 +334,9 @@ class RecallAgent(ConversationEntity):
             reminder_chat = None
         enabled = getattr(self.entry, "options", {}).get("proactive_enabled") is True
         marker = getattr(reminder_chat, "_nabu_reminder_pending", None)
+        if (getattr(self.entry, "options", {}).get("semantic_memory_routing") is True
+                and marker is None):
+            return await self._process_semantic_memory(user_input, bridge, reminder_chat)
         if enabled or marker is not None:
             key = session_key(user_input, calendar_turn.get().get("conversation_id") if calendar_turn.get() else user_input.conversation_id)
             if marker is not None and marker != (self.entry.entry_id, key):
@@ -599,6 +602,28 @@ class RecallAgent(ConversationEntity):
                       result.conversation_id or user_input.conversation_id or ""),
             "Nabu Recall: store conversation turn")
         return result
+
+    async def _process_semantic_memory(self, user_input, bridge, chat):
+        """Isolated developer pilot. No unrestricted upstream fallback."""
+        result_id = (getattr(chat, "conversation_id", None)
+                     or user_input.conversation_id or "")
+        try:
+            outcome = await bridge.semantic_turn(user_input.text, result_id)
+            status = outcome.get("status")
+            if status == "confirmed":
+                remember_invalidated_facts(chat, outcome)
+            if status == "advisory":
+                spoken = ("Ez a kérés nem önálló memóriaművelet. "
+                          "A kísérleti memória-útválasztásban nem hajtottam végre.")
+            elif status in ("confirmed", "blocked", "no_action", "not_found", "error"):
+                spoken = outcome.get("message") or "A memóriaművelet nem ellenőrizhető."
+            else:
+                spoken = "A kísérleti memóriaművelet nem ellenőrizhető."
+        except Exception:
+            # The request might already have committed at the APP. Never retry
+            # or fall through to an unrelated tool after an ambiguous timeout.
+            spoken = "A memóriaművelet eredménye nem ellenőrizhető."
+        return self._reminder_reply(user_input, spoken, result_id)
 
     def _reminder_reply(self, user_input, spoken, conversation_id, continuing=False, recorded=False):
         from homeassistant.helpers import intent
