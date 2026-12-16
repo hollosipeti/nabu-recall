@@ -21,8 +21,10 @@ options:
   openai_model: "gpt-4.1-mini"
   bridge_token: ""
   dashboard_password: ""
+  semantic_memory: false
 schema:
   openai_api_key: password
   openai_model: str
   bridge_token: password
   dashboard_password: password
+  semantic_memory: bool?
