@@ -98,6 +98,15 @@ async def log_turn(request):
         raise web.HTTPBadRequest()
     if not user.strip() or len(user) > 12000 or len(assistant) > 16000:
         raise web.HTTPBadRequest()
+    journal_only = data.get("journal_only", False)
+    if type(journal_only) is not bool:
+        raise web.HTTPBadRequest()
+    if journal_only:
+        if not semantic_memory:
+            raise web.HTTPServiceUnavailable()
+        turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
+                                 processed=True)
+        return web.json_response({"ok": True, "id": turn_id})
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160])
     if operation_kind(user) is not None:
         store.processed([turn_id])  # Explicit command handled synchronously; never run it twice.
@@ -467,7 +476,8 @@ async def semantic_turn(request):
 
     The server owns candidate selection, validation and the atomic memory write.
     Single timer, calendar and reminder/travel plans return a bounded dispatch descriptor.
-    Mixed and other plans remain advisory and cannot enter a write path.
+    Standalone general questions return a tool-free answer descriptor.
+    Mixed plans remain advisory and cannot enter a write path.
     """
     if not semantic_memory:
         return web.json_response({"status": "disabled"}, status=503)
@@ -518,7 +528,8 @@ async def semantic_turn(request):
                 supported = {"timer": {"read", "start", "pause", "resume", "update", "cancel"},
                              "reminder": {"read", "create", "update", "delete"},
                              "travel": {"create"}, "calendar": {"read", "create", "update", "delete"},
-                             "todo": {"read", "create", "update", "delete"}}
+                             "todo": {"read", "create", "update", "delete"},
+                             "other": {"answer"}}
                 if op["action"] in supported.get(op["domain"], ()):
                     return web.json_response({"status": "dispatch", "domain": op["domain"],
                                               "action": op["action"], "authorization": False})
