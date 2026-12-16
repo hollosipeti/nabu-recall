@@ -467,5 +467,29 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"],"error")
         self.assertEqual(self.server.store.memory_list(),[self.record])
 
+    async def test_todo_dispatch_actions_never_change_memory(self):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        for text,action in (
+            ("Mi van a bevásárlólistán?","read"),
+            ("Írj fel két liter tejet a bevásárlólistára!","create"),
+            ("Jelöld késznek a tej beszerzését!","update"),
+            ("Vedd le a tejet a bevásárlólistáról!","delete"),
+        ):
+            self.raw["plan"]["operations"][0].update(domain="todo",action=action,evidence=text)
+            self.assertEqual(await self.bridge.semantic_turn(text,"session"),
+                {"status":"dispatch","domain":"todo","action":action,"authorization":False})
+        self.assertEqual(self.ai.json_answer.await_count,4)
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.assertEqual(self.server.store.pending(),[])
+
+    async def test_todo_unsupported_clear_rejected(self):
+        self.server.semantic_memory=True
+        text="Ürítsd ki a bevásárlólistát!"
+        self.raw["memory_changes"]=[]
+        self.raw["plan"]["operations"][0].update(domain="todo",action="clear",evidence=text)
+        self.assertEqual((await self.bridge.semantic_turn(text,"session"))["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
 if __name__=="__main__":
     unittest.main()
