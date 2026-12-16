@@ -13,14 +13,8 @@ calendar_turn = ContextVar('calendar_turn', default=None)
 
 def series_confirmation_reply(text):
     """Only whole, affirmative answers to an already bound delete question."""
-    from .proactive_draft import normalize_reply
-    return (isinstance(text, str) and "?" not in text
-            and normalize_reply(text) in {
-                "biztos", "biztosan", "persze", "igen biztos", "igen biztosan",
-                "persze hogy igen", "igen", "igen kérlek", "igen köszönöm", "megerősítem",
-                "jóváhagyom", "igen jóváhagyom", "igen megerősítem",
-                "rendben", "rendben köszönöm", "mehet", "igen mehet", "oké",
-            })
+    from .proactive_draft import is_affirmative
+    return is_affirmative(text)
 
 
 def require_series_delete_confirmation(hass, calendar_id, item):
