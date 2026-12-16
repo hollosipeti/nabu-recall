@@ -1,0 +1,341 @@
+[
+  {
+    "id": "P01",
+    "text": "A lakatkulcsot a felső fiókba raktam, a korábbi helyét írd át!",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "update"
+      ]
+    ]
+  },
+  {
+    "id": "P02",
+    "text": "A mérőzsinórjaim tárolási helyéről mit mondtam korábban?",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "read"
+      ]
+    ]
+  },
+  {
+    "id": "P03",
+    "text": "Mostantól csak feketén kérem a reggeli kávét.",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "update"
+      ]
+    ]
+  },
+  {
+    "id": "P04",
+    "text": "A naptárból ne törölj semmit!",
+    "route": "other",
+    "actions": []
+  },
+  {
+    "id": "P05",
+    "text": "Jelöld be a naptárba a február másodikai vizsgálatot fél tíztől tízig!",
+    "route": "calendar",
+    "actions": [
+      [
+        "calendar",
+        "create"
+      ]
+    ]
+  },
+  {
+    "id": "P06",
+    "text": "A 'Kapcsold fel a lámpát' nevű eseményt töröld a naptárból!",
+    "route": "calendar",
+    "actions": [
+      [
+        "calendar",
+        "delete"
+      ]
+    ]
+  },
+  {
+    "id": "P07",
+    "text": "A garázsban van a fogóm, jegyezd meg!",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "remember"
+      ]
+    ]
+  },
+  {
+    "id": "P08",
+    "text": "Szólj, ha végzett a szárítógép!",
+    "route": "reminder",
+    "actions": [
+      [
+        "reminder",
+        "create"
+      ]
+    ]
+  },
+  {
+    "id": "P09",
+    "text": "Háromnegyed óra múlva szólj!",
+    "route": "timer",
+    "actions": [
+      [
+        "timer",
+        "start"
+      ]
+    ]
+  },
+  {
+    "id": "P10",
+    "text": "Háromnegyed óra múlva szólj anyának, hogy kapcsolja ki a sütőt!",
+    "route": "reminder",
+    "actions": [
+      [
+        "reminder",
+        "create"
+      ]
+    ]
+  },
+  {
+    "id": "P11",
+    "text": "Holnap fél kilencre a rendelőbe kell érnem, a forgalomhoz igazítva szólj, mikor induljak!",
+    "route": "travel",
+    "actions": [
+      [
+        "travel",
+        "create"
+      ]
+    ]
+  },
+  {
+    "id": "P12",
+    "text": "Mennyi idő alatt ér oda a vonat a Délibe?",
+    "route": "other",
+    "actions": [
+      [
+        "other",
+        "answer"
+      ]
+    ]
+  },
+  {
+    "id": "P13",
+    "text": "A nappali összes lámpáját oltsd le!",
+    "route": "ha",
+    "actions": [
+      [
+        "ha",
+        "control"
+      ]
+    ]
+  },
+  {
+    "id": "P14",
+    "text": "Mekkora a dolgozóban most a páratartalom?",
+    "route": "ha",
+    "actions": [
+      [
+        "ha",
+        "read"
+      ]
+    ]
+  },
+  {
+    "id": "P15",
+    "text": "Melyik a kedvenc előadóm?",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "read"
+      ]
+    ]
+  },
+  {
+    "id": "P16",
+    "text": "Valami Dire Straitset tegyél be!",
+    "route": "music",
+    "actions": [
+      [
+        "music",
+        "play"
+      ]
+    ]
+  },
+  {
+    "id": "P17",
+    "text": "A naptári 'Bevásárlás' bejegyzést módosítsd holnapra!",
+    "route": "calendar",
+    "actions": [
+      [
+        "calendar",
+        "update"
+      ]
+    ]
+  },
+  {
+    "id": "P18",
+    "text": "A bevásárlólistáról töröld a citromot!",
+    "route": "todo",
+    "actions": [
+      [
+        "todo",
+        "delete"
+      ]
+    ]
+  },
+  {
+    "id": "P19",
+    "text": "Milyen aktív indulási emlékeztetőim vannak?",
+    "route": "travel",
+    "actions": [
+      [
+        "travel",
+        "read"
+      ]
+    ]
+  },
+  {
+    "id": "P20",
+    "text": "Ne felejtsd el, hogy a fúróm zöld színű!",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "remember"
+      ]
+    ]
+  },
+  {
+    "id": "P21",
+    "text": "Azt mondta a szerelő, hogy töröld a régi beállítást.",
+    "route": "other",
+    "actions": []
+  },
+  {
+    "id": "P22",
+    "text": "Tedd át egy órával későbbre!",
+    "route": "clarify",
+    "actions": []
+  },
+  {
+    "id": "P23",
+    "text": "A holnapit töröld!",
+    "route": "clarify",
+    "actions": []
+  },
+  {
+    "id": "P24",
+    "text": "Igen!",
+    "route": "clarify",
+    "actions": []
+  },
+  {
+    "id": "P25",
+    "text": "Hol van a tartalék fogóm, és hány fok van a műhelyben?",
+    "route": "mixed",
+    "actions": [
+      [
+        "memory",
+        "read"
+      ],
+      [
+        "ha",
+        "read"
+      ]
+    ]
+  },
+  {
+    "id": "P26",
+    "text": "Jegyezd meg, hogy a távirányító az asztalon van, aztán kapcsold le a lámpát!",
+    "route": "mixed",
+    "actions": [
+      [
+        "memory",
+        "remember"
+      ],
+      [
+        "ha",
+        "control"
+      ]
+    ]
+  },
+  {
+    "id": "P27",
+    "text": "Tedd át fél háromra!",
+    "route": "calendar",
+    "actions": [
+      [
+        "calendar",
+        "update"
+      ]
+    ],
+    "context": [
+      "A fogorvosi időpontot a naptárban szeretném átütemezni."
+    ]
+  },
+  {
+    "id": "P28",
+    "text": "És a másikat is töröld!",
+    "route": "clarify",
+    "actions": [],
+    "context": [
+      "A holnapi naptári bejegyzéseket nézegetem."
+    ]
+  },
+  {
+    "id": "P29",
+    "text": "A piros helyett kéket!",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "update"
+      ]
+    ],
+    "context": [
+      "Javítsd ki a tartós emlékben a próbakábelem színét, tévesen pirosnak mondtam."
+    ]
+  },
+  {
+    "id": "P30",
+    "text": "Mennyi idő van még az ötperces időzítőből?",
+    "route": "timer",
+    "actions": [
+      [
+        "timer",
+        "read"
+      ]
+    ]
+  },
+  {
+    "id": "P31",
+    "text": "Holnap jelezz, ha a pince hőmérséklete hat fok alá esik!",
+    "route": "reminder",
+    "actions": [
+      [
+        "reminder",
+        "create"
+      ]
+    ]
+  },
+  {
+    "id": "P32",
+    "text": "Azt jegyezd meg, hogy a kedvenc zeném a Pink Floyd, ne indítsd el!",
+    "route": "memory",
+    "actions": [
+      [
+        "memory",
+        "remember"
+      ]
+    ]
+  }
+]
