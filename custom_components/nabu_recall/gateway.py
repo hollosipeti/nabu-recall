@@ -55,10 +55,14 @@ class Bridge:
         """Explicit advisory request; never dispatch or commit the returned plan."""
         return await self.post("intent_preview", {"utterance": utterance}, timeout=20)
 
-    async def semantic_turn(self, utterance, conversation_id):
+    async def semantic_turn(self, utterance, conversation_id, *, session_scope=None, continuation=False):
         """Server-owned transactional pilot; do not retry an uncertain write."""
-        return await self.post("semantic_turn", {"utterance": utterance,
-                            "conversation_id": conversation_id}, timeout=25)
+        payload = {"utterance": utterance, "conversation_id": conversation_id}
+        if session_scope is not None:
+            payload.update(session_scope=list(session_scope), continuation=continuation)
+        elif continuation:
+            raise ValueError("Missing clarification scope")
+        return await self.post("semantic_turn", payload, timeout=25)
 
     async def log(self, user, assistant, conversation_id, *, journal_only=False):
         payload = {"user": user, "assistant": assistant, "conversation_id": conversation_id}
