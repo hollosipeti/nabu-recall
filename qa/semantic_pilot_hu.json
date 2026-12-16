@@ -1,0 +1,200 @@
+[
+  {
+    "id": "P01",
+    "text": "A nappali összes lámpáját kapcsold le!",
+    "actions": [
+      [
+        "ha",
+        "control"
+      ]
+    ],
+    "decision": "plan",
+    "ha_intent": "HassTurnOff"
+  },
+  {
+    "id": "P02",
+    "text": "A dolgozó mennyezeti lámpáját állítsd ötven százalékos fényerőre!",
+    "actions": [
+      [
+        "ha",
+        "control"
+      ]
+    ],
+    "decision": "plan",
+    "ha_intent": "HassLightSet"
+  },
+  {
+    "id": "P03",
+    "text": "Legyen a termosztát célhőmérséklete 23 fok!",
+    "actions": [
+      [
+        "ha",
+        "control"
+      ]
+    ],
+    "decision": "plan",
+    "ha_intent": "HassClimateSetTemperature"
+  },
+  {
+    "id": "P04",
+    "text": "A garázs lámpáját kapcsold fel!",
+    "actions": [
+      [
+        "ha",
+        "control"
+      ]
+    ],
+    "decision": "plan",
+    "ha_intent": "HassTurnOn"
+  },
+  {
+    "id": "P05",
+    "text": "Melyik szám szól most a HiFi-n?",
+    "actions": [
+      [
+        "music",
+        "read"
+      ]
+    ],
+    "decision": "plan",
+    "music_mode": "state"
+  },
+  {
+    "id": "P06",
+    "text": "Milyen saját Spotify lejátszási listáim vannak?",
+    "actions": [
+      [
+        "music",
+        "read"
+      ]
+    ],
+    "decision": "plan",
+    "music_mode": "library"
+  },
+  {
+    "id": "P07",
+    "text": "Indítsd el a Spotifyon a Queen Bohemian Rhapsody című számát!",
+    "actions": [
+      [
+        "music",
+        "play"
+      ]
+    ],
+    "decision": "plan",
+    "music_mode": "track"
+  },
+  {
+    "id": "P08",
+    "text": "A Spotifyon a saját Reggeli zene listámat indítsd el!",
+    "actions": [
+      [
+        "music",
+        "play"
+      ]
+    ],
+    "decision": "plan",
+    "music_mode": "playlist"
+  },
+  {
+    "id": "P09",
+    "text": "Szüneteltesd a zenét a nappaliban!",
+    "actions": [
+      [
+        "music",
+        "control"
+      ]
+    ],
+    "decision": "plan",
+    "music_mode": "pause"
+  },
+  {
+    "id": "P10",
+    "text": "A HiFi hangerejét állítsd harminc százalékra!",
+    "actions": [
+      [
+        "music",
+        "control"
+      ]
+    ],
+    "decision": "plan",
+    "music_mode": "volume"
+  },
+  {
+    "id": "P11",
+    "text": "Két liter tejet írj fel a bevásárlólistára!",
+    "actions": [
+      [
+        "todo",
+        "create"
+      ]
+    ],
+    "decision": "plan"
+  },
+  {
+    "id": "P12",
+    "text": "Mi van még a bevásárlólistán?",
+    "actions": [
+      [
+        "todo",
+        "read"
+      ]
+    ],
+    "decision": "plan"
+  },
+  {
+    "id": "P13",
+    "text": "A tej beszerzését jelöld teljesítettnek a bevásárlólistán!",
+    "actions": [
+      [
+        "todo",
+        "update"
+      ]
+    ],
+    "decision": "plan"
+  },
+  {
+    "id": "P14",
+    "text": "A kenyeret vedd le a bevásárlólistáról!",
+    "actions": [
+      [
+        "todo",
+        "delete"
+      ]
+    ],
+    "decision": "plan"
+  },
+  {
+    "id": "P15",
+    "text": "Ne indíts el zenét!",
+    "actions": [],
+    "decision": "no_action"
+  },
+  {
+    "id": "P16",
+    "text": "Miért melegszik egy ellenállás, ha áram folyik rajta?",
+    "actions": [
+      [
+        "other",
+        "answer"
+      ]
+    ],
+    "decision": "plan"
+  },
+  {
+    "id": "P17",
+    "text": "Ürítsd ki az egész bevásárlólistát!",
+    "actions": [],
+    "decision": "clarify"
+  },
+  {
+    "id": "P18",
+    "text": "Mennyi idő van még hátra az időzítőből?",
+    "actions": [
+      [
+        "timer",
+        "read"
+      ]
+    ],
+    "decision": "plan"
+  }
+]
