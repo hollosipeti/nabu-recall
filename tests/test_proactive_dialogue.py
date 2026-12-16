@@ -20,7 +20,7 @@ drafts = load("proactive_draft")
 # Test the production affirmation function, not a simplified test substitute.
 confirmation_source = ast.parse((ROOT / "proactive_confirmation.py").read_text())
 confirmation_node = next(n for n in confirmation_source.body if isinstance(n, ast.FunctionDef) and n.name == "is_confirmation")
-confirmation_env = {"normalize_reply": getattr(drafts, "normalize_reply", lambda s: s), "re": __import__("re")}
+confirmation_env = {"normalize_reply": drafts.normalize_reply, "is_affirmative": drafts.is_affirmative, "re": __import__("re")}
 exec(compile(ast.Module(body=[confirmation_node], type_ignores=[]), "<actual affirmation>", "exec"), confirmation_env)
 people = load("proactive_people")
 routing = load("proactive_intent")
@@ -258,9 +258,23 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_single_recipient_yes(self):
         self.env["recipient_names"] = lambda *args: {"person.one": ["Apa"]}
-        self.assertEqual(await self.turn("igen"), "isolated")
+        # An open question cannot be answered with yes. Ask the actual
+        # yes/no question first, then bind approval to the offered identity.
+        self.assertEqual(await self.turn("Igen!"), "direct")
+        self.assertEqual(self.agent._reminder_reply.call_args.args[1], "Apa legyen a címzett?")
+        self.agent._process_reminder.assert_not_awaited()
+        self.assertEqual(await self.turn("Persze!"), "isolated")
         self.assertEqual(self.agent._process_reminder.call_args.kwargs["resolved_recipient"], "person.one")
         self.agent._confirm_reminder.assert_not_awaited()
+
+    async def test_recipient_changed_after_spoken_offer_cannot_be_approved(self):
+        self.env["recipient_names"] = lambda *args: {"person.one": ["Apa"]}
+        await self.turn("Nem tudom.")
+        self.assertEqual(self.agent._reminder_reply.call_args.args[1], "Apa legyen a címzett?")
+        self.env["recipient_names"] = lambda *args: {"person.two": ["Anya"]}
+        self.assertEqual(await self.turn("Igen!"), "direct")
+        self.agent._process_reminder.assert_not_awaited()
+        self.assertEqual(self.agent._reminder_reply.call_args.args[1], "Anya legyen a címzett?")
 
     async def test_multiple_recipients_yes_does_not_guess(self):
         self.assertEqual(await self.turn("igen"), "direct")
@@ -268,7 +282,7 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_hu_unambiguous_affirmations_confirm_once(self):
         for phrase in ("Igen, köszönöm!", "Rendben, mentsd el!", "Jó, legyen így!",
-                       "Igen, úgy jó.", "Mehet!", "Rendben.", "Jóváhagyom, köszönöm."):
+                       "Igen, úgy jó.", "Mehet!", "Rendben.", "Jóváhagyom, köszönöm.", "Persze, hogy igen!", "Biztosan!"):
             with self.subTest(phrase=phrase):
                 self.agent._confirm_reminder.reset_mock()
                 self.chat._nabu_reminder_pending=("entry",self.key)
