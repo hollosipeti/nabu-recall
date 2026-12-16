@@ -472,6 +472,15 @@ async def intent_preview(request):
         return web.json_response({"status": "invalid", "authorization": False}, status=502)
 
 
+def _semantic_clarification_reply(utterance, question, conversation_id):
+    """Keep actual questions in the rotating journal without learning from them."""
+    try:
+        store.add_turn(utterance, question, conversation_id, processed=True)
+    except Exception:
+        LOG.warning("Semantic clarification journal write unavailable")
+    return web.json_response({"status": "clarify", "message": question})
+
+
 @measure("semantic_turn_total")
 async def semantic_turn(request):
     """Opt-in, isolated memory routing pilot; one provider call, no client plan.
@@ -515,7 +524,7 @@ async def semantic_turn(request):
             return web.json_response({"status": "no_action", "message": "Rendben, nem hajtottam végre semmit."})
         if kind in ("approval", "undecided"):
             if draft is not None and semantic_drafts.retain(session, draft):
-                return web.json_response({"status": "clarify", "message": draft.question})
+                return _semantic_clarification_reply(utterance, draft.question, conversation_id)
             return web.json_response({"status": "not_found", "message": "Nincs aktív pontosítandó kérés. Mondd el a teljes kérést."})
         return await _semantic_turn_impl(utterance, conversation_id, session=session, draft=draft)
     finally:
@@ -548,7 +557,7 @@ async def _semantic_turn_impl(utterance, conversation_id, *, session=None, draft
             if plan["decision"] == "clarify":
                 if session is not None:
                     if semantic_drafts.clarify(session, utterance, plan["question"], started, draft):
-                        return web.json_response({"status": "clarify", "message": plan["question"]})
+                        return _semantic_clarification_reply(utterance, plan["question"], conversation_id)
                     return web.json_response({"status": "not_found", "message": "Nem sikerült pontosítani. Mondd el újra a teljes kérést."})
                 return web.json_response({"status": "not_found", "message": plan["question"]})
             if plan["decision"] == "no_action":
