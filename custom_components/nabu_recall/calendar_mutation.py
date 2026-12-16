@@ -11,6 +11,17 @@ calendar_user_text = ContextVar('calendar_user_text', default=None)
 calendar_turn = ContextVar('calendar_turn', default=None)
 
 
+def series_confirmation_reply(text):
+    """Only whole, affirmative answers to an already bound delete question."""
+    from .proactive_draft import normalize_reply
+    return (isinstance(text, str) and not text.rstrip().endswith("?")
+            and normalize_reply(text) in {
+                "igen", "igen kérlek", "igen köszönöm", "megerősítem",
+                "jóváhagyom", "igen jóváhagyom", "igen megerősítem",
+                "rendben", "rendben köszönöm", "mehet", "igen mehet", "oké",
+            })
+
+
 def require_series_delete_confirmation(hass, calendar_id, item):
     """Two explicit requests in the same HA conversation, same parent and ETag.
 
