@@ -56,3 +56,7 @@ A tartós emlék már **a jelöltek előállításakor** hiányzott (a relevanci
 ## 2026-12-16 — B04, naptári olvasás: 6/6 PASS
 
 Tulajdonosi összesített PASS: B04.01–06 (mai, holnapi, következő hét nap, név szerinti következő esemény, 2027 január, családi naptár holnap). A pontos válaszok és eszközhívások nem mellékeltek; a tulajdonosi elfogadást rögzítjük, nem állítunk független ellenőrzést. Következő B05: mesterséges, nem ismétlődő tesztesemény létrehozása, visszaolvasása, időpont módosítása, ellenőrzése és törlése. A futtatókód változatlan.
+
+## 2026-12-16 — B05, egyszeri naptári esemény kezelése: 6/6 PASS
+
+Tulajdonosi összesített PASS: B05.01–06 (Nabu próba létrehozása holnap 16:00–16:30, visszaolvasás, áthelyezés 17:00–17:30, visszaolvasás, törlés és utóellenőrzés). A tesztutasítás kérte az írások tényleges naptári ellenőrzését és az alapértelmezett naptár használatát; a tulajdonos összesített elfogadást adott, a részletes válaszok és eszközeredmények nem mellékeltek. Ismétlődő események sorozatmódosítása nem része ennek a próbának. Futtatókód változatlan.
