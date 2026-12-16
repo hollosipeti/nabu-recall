@@ -17,7 +17,7 @@ class Drafts:
             if value["expires"] <= now:
                 self._items.pop(key, None)
 
-    def put(self, key, operation, question, original, recipient=None, trigger=None, missing=None, relative_time=None, semantic_travel=None):
+    def put(self, key, operation, question, original, recipient=None, trigger=None, missing=None, relative_time=None, semantic_travel=None, offered_recipient=None, spoken_question=None):
         if not key or operation != "create" or not question or len(original) > 1600:
             return False
         self._prune()
@@ -27,6 +27,7 @@ class Drafts:
         self._items[key] = {"operation": operation, "question": question,
                             "original": original, "recipient": recipient, "trigger": deepcopy(trigger), "missing": missing,
                             "relative_time": deepcopy(relative_time), "semantic_travel": semantic_travel,
+                            "offered_recipient": offered_recipient, "spoken_question": spoken_question,
                             "expires": monotonic() + TTL}
         return True
 
@@ -66,9 +67,20 @@ def normalize_reply(text):
     return " ".join(re.sub(r"[,;.!?…]+", " ", text.casefold()).split())
 
 
+def is_affirmative(text):
+    """Common short answer to a concrete yes/no question, not a missing value."""
+    return isinstance(text, str) and "?" not in text and normalize_reply(text) in {
+        "igen", "igen kérlek", "igen köszönöm", "igen úgy jó", "igen legyen így",
+        "rendben", "rendben köszönöm", "mehet", "igen mehet", "oké", "persze",
+        "biztos", "biztosan", "igen biztos", "igen biztosan", "persze hogy igen",
+        "megerősítem", "jóváhagyom", "igen jóváhagyom", "igen megerősítem",
+        "jóváhagyom köszönöm", "jó legyen így", "legyen így", "úgy jó",
+    }
+
+
 def is_cancel(text):
     """Explicit cancellation of the pending request, not a stored-task delete."""
-    return normalize_reply(text) in {
+    return isinstance(text, str) and "?" not in text and normalize_reply(text) in {
         "nem", "ne", "mégsem", "mégse", "hagyd", "hagyjuk",
         "ne mentsd", "ne mentsd el", "ne mentsd el az emlékeztetőt",
         "töröld a kérést", "vond vissza a kérést", "felejtsd el ezt a kérést",
@@ -83,4 +95,5 @@ def is_undecided(text):
     return normalize_reply(text) in {
         "talán", "nem tudom", "még nem tudom", "még gondolkodom",
         "egy pillanat", "várj egy kicsit", "még nem döntöttem",
+        "nem biztos", "nem vagyok biztos benne", "még gondolkodom rajta",
     }
