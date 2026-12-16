@@ -45,7 +45,7 @@
           "google_calendar_edit": "Enable experimental Google Calendar editing",
           "proactive_travel_voice": "Travel reminders: phone plus primary satellite when home",
           "proactive_history_days": "Reminder history retention (days; 0 = never delete)",
-          "semantic_memory_routing": "Experimental semantic memory-only routing (other operations disabled)"
+          "semantic_memory_routing": "Experimental semantic routing (memory, timer, reminder; other operations disabled)"
         }
       },
       "notify_target": {
