@@ -698,8 +698,8 @@ class RecallAgent(ConversationEntity):
                         "Preserve the existing exact event, date, duration and recurrence validation."))
             contents = chat.content[start:]
             if result.conversation_id != result_id:
-                spoken = "A naptári művelet eredménye nem ellenőrizhető."
-            elif semantic_calendar_result(contents, action):
+                return self._reminder_reply(user_input, "A naptári művelet eredménye nem ellenőrizhető.", result_id)
+            if semantic_calendar_result(contents, action):
                 spoken = extract_spoken_answer(result)
                 if not spoken:
                     spoken = ("A naptárat lekérdeztem." if action == "read" else
