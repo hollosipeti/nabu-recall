@@ -227,12 +227,28 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         registry.respond.assert_awaited_once_with("test", "dispatch", "acknowledge", None)
         self.assertEqual(self.hass.services.async_call.await_count, 2)
 
+    async def test_natural_acknowledgement_of_actual_question(self):
+        for phrase in ("Igen!", "Rendben.", "Köszönöm!"):
+            with self.subTest(phrase=phrase):
+                self.task.update(allow_shared_voice=True, start_conversation=True,
+                                 trigger={"type":"time"}, delivery_started_at="dispatch")
+                registry = SimpleNamespace(respond=AsyncMock(return_value=True))
+                self.hass.services.async_call.reset_mock()
+                self.hass.services.async_call.side_effect = [{"sentence":phrase}, None]
+                await delivery.deliver(self.hass, self.entry, self.task, registry)
+                question = self.hass.services.async_call.await_args_list[0].args[2]["question"]
+                self.assertIn("Rendben?", question)
+                self.assertNotIn("mondd, hogy", question)
+                registry.respond.assert_awaited_once_with("test","dispatch","acknowledge",None)
+
     def test_exact_reply_parser(self):
-        for phrase in ("Rendben", "Megcsináltam", "Nyugtázom"):
+        for phrase in ("Rendben", "Igen", "Persze!", "Köszönöm.", "Értem.", "Megcsináltam", "Nyugtázom"):
             self.assertEqual(delivery.parse_reply(phrase), ("acknowledge", None))
         for phrase in ("Szólj újra húsz perc múlva!", "Szólj újra 20 perc múlva"):
             self.assertEqual(delivery.parse_reply(phrase), ("snooze", 20))
-        for phrase in ("Igen", "Rendben, de mégsem", "Szólj újra 0 perc múlva",
+        self.assertEqual(delivery.parse_reply("Szólj újra tizenhét perc múlva!"), ("snooze", 17))
+        self.assertEqual(delivery.parse_reply("Szólj újra tizenkét perc múlva!"), ("snooze", 12))
+        for phrase in ("Igen?", "Rendben?", "Rendben, de mégsem", "Szólj újra 0 perc múlva",
                        "Szólj újra 121 perc múlva", "Indíts 20 perces időzítőt"):
             self.assertIsNone(delivery.parse_reply(phrase))
 
