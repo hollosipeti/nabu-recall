@@ -18,7 +18,7 @@ from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
 from intent_plan import plan_request, plan_memory_edit
-from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import BULK, DELETE, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -458,6 +458,82 @@ async def intent_preview(request):
         return web.json_response({"status": "invalid", "authorization": False}, status=502)
 
 
+@measure("semantic_turn_total")
+async def semantic_turn(request):
+    """Opt-in, isolated memory routing pilot; one provider call, no client plan.
+
+    The server owns candidate selection, validation and the atomic memory write.
+    Non-memory and mixed plans are advisory and cannot enter any write path.
+    """
+    if not semantic_memory:
+        return web.json_response({"status": "disabled"}, status=503)
+    try:
+        data = await request.json()
+        if type(data) is not dict or set(data) != {"utterance", "conversation_id"}:
+            raise ValueError("Invalid request")
+        utterance, conversation_id = data["utterance"], data["conversation_id"]
+        if (not isinstance(utterance, str) or not utterance.strip() or len(utterance) > 4000
+                or not isinstance(conversation_id, str) or len(conversation_id) > 160):
+            raise ValueError("Invalid request")
+    except (ValueError, TypeError):
+        raise web.HTTPBadRequest(text="Invalid semantic turn request")
+    if ai is None:
+        return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
+    # Retain conservative destructive-operation vetoes, even if a model would
+    # reduce a bulk request to one record.
+    if operation_kind(utterance) == "blocked" or (DELETE.search(utterance) and BULK.search(utterance)):
+        return web.json_response({"status": "blocked", "message": "A tömeges törlés ebben a tesztüzemben tiltott."})
+    try:
+        async with measured_lock("semantic_turn_lock"):
+            relevant = store.memory_search(store.memory_query_terms(utterance), limit=120)
+            memories = list({m["id"]: m for m in relevant + store.memory_list(40)}.values())[:160]
+            candidates = [{"id": m["id"], "fact": m["fact"]} for m in memories]
+            result = await plan_request(ai, utterance, candidates, memory_pilot=True)
+            plan = result["plan"]
+            if plan["decision"] == "clarify":
+                return web.json_response({"status": "not_found", "message": plan["question"]})
+            if plan["decision"] == "no_action":
+                return web.json_response({"status": "no_action", "message": "Rendben, nem hajtottam végre műveletet."})
+            ops = plan["operations"]
+            if any(o["domain"] != "memory" or o["action"] not in ("remember", "update", "delete") for o in ops):
+                return web.json_response({"status": "advisory", "route": result["route"], "authorization": False})
+            checked = result["memory_proposals"]
+            # Keep the existing explicit destructive gate; semantic deletion
+            # alone cannot bypass it. Add/update use the existing record validator.
+            if any(o["action"] == "delete" for o in checked) and operation_kind(utterance) != "delete":
+                return web.json_response({"status": "blocked", "message": "A törléshez egy konkrét emléket kell egyértelműen megjelölni."})
+            if not checked or len(checked) != len(ops):
+                return web.json_response({"status": "not_found", "message": "A memóriaművelet nem egyértelmű."})
+            prior = {m["id"]: m["fact"] for m in memories}
+            changed = store.apply_confirmed_batch(checked)
+            effects = []
+            if changed:
+                for op in checked:
+                    if op["action"] in ("update", "delete"):
+                        before = prior[op["id"]]
+                        after = op["fact"].strip() if op["action"] == "update" else None
+                        if before != after:
+                            effects.append({"action": op["action"], "before": before, "after": after})
+            if not changed:
+                spoken = "Ez az információ már szerepel a memóriában."
+            elif len(checked) == 1:
+                spoken = {"add": "A kért információt megjegyeztem.",
+                          "update": "A kért tartós emléket módosítottam.",
+                          "delete": "A kért tartós emléket töröltem."}[checked[0]["action"]]
+            else:
+                spoken = "A kért emlékeket módosítottam."
+            # Do not let the background learner replay an already committed turn.
+            # The journal insert itself is marked processed atomically.
+            try:
+                store.add_turn(utterance, spoken, conversation_id, processed=True)
+            except Exception:
+                LOG.warning("Semantic memory journal write unavailable")
+            return web.json_response({"status": "confirmed", "message": spoken, "effects": effects})
+    except Exception as exc:
+        LOG.warning("Semantic turn unavailable: %s", type(exc).__name__)
+        return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
+
+
 async def proactive_snapshot(request):
     try:
         accept_snapshot(state.setdefault("proactive_snapshots", {}), await request.json())
@@ -499,6 +575,7 @@ app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)
 app.router.add_post("/bridge/intent_preview", intent_preview)
+app.router.add_post("/bridge/semantic_turn", semantic_turn)
 app.router.add_post("/bridge/proactive_snapshot", proactive_snapshot)
 app.router.add_get("/bridge/proactive_config_channel", config_channels.connect)
 
