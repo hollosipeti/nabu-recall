@@ -154,3 +154,12 @@ python qa/run_intent_experiment.py --allow-cloud --model gpt-6-luna --case B16 -
 ```
 
 Egyetlen új API-kísérlet. Ha reprodukálódik, a `validation_reason` megmutatja az ismert helyi elutasítási okot. Ha sikerül, az eredeti elutasítás oka továbbra is ismeretlen, és további változatokkal vizsgálandó. Az éles integráció nem változott.
+
+
+## B16 ismétlés és tényleges APP-integráció első lépcsője
+
+B16 célzott ismétlése `gpt-6-luna`: PASS, 2934.305 ms, egy API-kísérlet, 1359 bemeneti és 341 kimeneti token. Mindkét művelet helyes (memory/update ID 8, ha/read dolgozó hőmérséklete). Az eredeti ValueError nem reprodukálódott, oka ismeretlen. Első mérés 39/40, ismétlés 1/1; nem állítunk garantált 100%-os pontosságot.
+
+A `dev-semantic-integration` ág a kísérleti ágból készült. A mért prompt és validátor közös `nabu_recall/intent_plan.py` modulba került, a korábbi QA szkriptek ezt importálják; a Dockerfile csomagolja. A meglévő APP JSON-transport külön intent_plan teljesítmény- és tokenstatisztikát gyűjt. Az új autentikált POST /bridge/intent_preview kizárólag explicit hívásra, a meglévő memóriakeresésből összegyűjtött legfeljebb 160 jelölttel ad vissza validált, nem végrehajtható javaslatot. A lock csak a jelöltgyűjtés alatt él. A HA Bridge.intent_preview metódus a tényleges HTTP-útvonalat hívja. A ConversationEntity még nem hívja ezt; nincs automatikus többlet API-hívás, nincs változás a meglévő végrehajtásban. A preview nem commit API, nem helyettesíti a domain-specifikus jogosultságellenőrzést. A tényleges használat adatküldéssel és API-díjjal járhat, ezért egyelőre nem aktiváltuk a normál forgalomban.
+
+A tests/test_intent_preview_http.py az éles handler regisztrációját, a bridge HTTP-kapcsolatot, tokenellenőrzést, ideiglenes titkosított adatbázist, jelöltkeresést, egy mockolt AI-hívást, valamint az írásmentességet vizsgálja. A dashboard és periodikus tanuló worker nincs elindítva. Nincs VM-követelmény: a meglévő GitHub CI futtatja a teszteket és csomagolási ellenőrzéseket. A valódi HA ConversationEntity végrehajtás, a munkamenet integráció és a commit határok további fejlesztési lépések. A main és az élő rendszer érintetlen.
