@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"qa"))
-from run_semantic_pilot import load_cases, evaluate, run_cases, main, select_cases
+from run_semantic_pilot import load_cases, evaluate, run_cases, main, select_cases, response_shape
 from intent_plan import ACTIONS
 
 class PilotRunnerTests(unittest.IsolatedAsyncioTestCase):
@@ -61,6 +61,27 @@ class PilotRunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["provider_errors"],2)
         self.assertTrue(report["aborted"])
         ai.close.assert_awaited_once()
+
+    def test_response_shape_never_includes_arbitrary_keys_or_text(self):
+        raw={"plan":{"decision":"plan","operations":[
+            {"domain":"memory","action":"update","evidence":"untrusted data","target":"secret"}]},
+            "memory_changes":[{"fact":"secret"}],"secret_key":"secret"}
+        shape=response_shape(raw,"Test")
+        self.assertEqual(shape["unknown_field_count"],1)
+        self.assertEqual(shape["operations"],[{"domain":"memory","action":"update","evidence_matches":False}])
+        self.assertNotIn("secret",str(shape))
+        self.assertNotIn("untrusted data",str(shape))
+
+    async def test_invalid_reply_shape_and_attempt_timings(self):
+        ai=SimpleNamespace(json_answer=AsyncMock(return_value={"bad":"untrusted"}),
+                           close=AsyncMock(),usage={})
+        report=await run_cases(ai,load_cases()[:1])
+        self.assertEqual(report["exact_pass"],0)
+        self.assertEqual(report["provider_errors"],0)
+        self.assertEqual(report["results"][0]["response_shape"]["unknown_field_count"],1)
+        self.assertIsNone(report["max_ms"])
+        self.assertIsNotNone(report["all_attempt_max_ms"])
+        self.assertNotIn("untrusted",str(report))
 
     def test_multiple_cases_selection_unique_in_fixture_order(self):
         cases=load_cases()
