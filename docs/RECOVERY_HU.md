@@ -30,3 +30,7 @@ A 4.1.1-alpha.3 univerzális semantic_turn útvonal fejlesztését felfüggesztj
 - A külső projektek architektúrája nem bizonyít magyar, Waze vagy teljes Nabu Recall funkcionális kompatibilitást; ezek nem átemelendő új projektek.
 
 A recovery ág első commitja csak ezt a döntést rögzíti, futtatókód változtatása nélkül. A tényleges telepítés és következő funkció integrálása külön elfogadási lépés; nem várunk automatikus háttérmunkára.
+
+## 2026-12-16 — 3.3.0 helyreállítási élő próba, B01
+
+Tulajdonosi eredmény: B01.01–B01.10 mind PASS (10/10). Mentés, hely és szín visszakeresése, explicit és implicit helyváltozás, összetett visszakeresés, történeti kérdés, törlés és utóellenőrzés. A tulajdonos külön jelezte: „Töröld a próbadobozomról tárolt emléket!” egy lépésben nem kivitelezhető; ezért a B01.09 nem bizonyít egyetlen kéréssel végrehajtott teljes objektumtörlést. A 3.3.0 management.validate_batch egy konkrét emlék törlését engedi műveletenként. A teljes objektumhoz tartozó több rekord egyutasításos törlése nem elfogadási követelmény. A konkrét tényleges törlési párbeszéd és tárolóellenőrzés nincs mellékelve; nem állítjuk, hogy a szélesebb törlési képesség igazolt. A következő tesztekben a konkrét tény törlését kérjük, illetve a történeti és aktív adatok különválasztását értékeljük. A futtatókód változatlan.
