@@ -32,7 +32,7 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         with patch.dict(os.environ,{"DB_PATH":str(Path(self.temp.name)/"test.sqlite3"),
-                                   "BRIDGE_TOKEN":"synthetic-token","OPENAI_API_KEY":""}):
+                                   "BRIDGE_TOKEN":"synthetic-token","OPENAI_API_KEY":"","NR_SEMANTIC_MEMORY":"false"}):
             self.server=load("intent_preview_test_server",ROOT/"nabu_recall/server.py")
         self.addCleanup(self.server.store.db.close)
         self.server.store.apply_confirmed_batch([{"action":"add","fact":OLD}])
@@ -42,14 +42,15 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
              "value":"garázs","time_expression":None,"recipient":None,"condition":None}],
             "question":None},"memory_changes":[{"operation_index":0,"action":"update",
                 "id":self.record["id"],"fact":NEW}]}
-        self.ai=SimpleNamespace(json_answer=AsyncMock(return_value=self.raw))
+        self.ai=SimpleNamespace(json_answer=AsyncMock(return_value=self.raw), manage=AsyncMock(return_value=[]))
         self.server.ai=self.ai
         # Use the actual registered route and middleware without starting the
         # unrelated dashboard server or periodic learning worker.
-        registered=next(r for r in self.server.app.router.routes()
-                        if r.method=="POST" and r.resource.canonical=="/bridge/intent_preview")
         app=web.Application(middlewares=[self.server.authorization])
-        app.router.add_post("/bridge/intent_preview",registered.handler)
+        for route_path in ("/bridge/intent_preview","/bridge/manage"):
+            registered=next(r for r in self.server.app.router.routes()
+                            if r.method=="POST" and r.resource.canonical==route_path)
+            app.router.add_post(route_path,registered.handler)
         self.http=TestServer(app)
         await self.http.start_server()
         self.addAsyncCleanup(self.http.close)
@@ -106,6 +107,72 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["route"],"clarify")
         self.assertFalse(result["authorization"])
         self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_semantic_manage_actual_commit_one_call(self):
+        self.server.semantic_memory=True
+        text="Javítsd ki: a próbamérőm a garázsban van!"
+        self.raw["plan"]["operations"][0]["evidence"]=text
+        result=await self.bridge.manage(text)
+        self.assertEqual(result["status"],"confirmed")
+        self.assertEqual(result["effects"],[{"action":"update","before":OLD,"after":NEW}])
+        self.assertEqual(self.server.store.memory_list()[0]["fact"],NEW)
+        self.ai.json_answer.assert_awaited_once()
+        self.ai.manage.assert_not_awaited()
+
+    async def test_default_preserves_old_parser(self):
+        self.ai.manage.return_value=[{"action":"update","id":self.record["id"],"fact":NEW}]
+        result=await self.bridge.manage("Javítsd ki: a próbamérőm a garázsban van!")
+        self.assertEqual(result["status"],"confirmed")
+        self.ai.manage.assert_awaited_once()
+        self.ai.json_answer.assert_not_awaited()
+
+    async def test_semantic_manage_no_other_domain(self):
+        self.server.semantic_memory=True
+        text="Javítsd ki: a próbamérőm a garázsban van!"
+        self.raw["plan"]["operations"][0]["evidence"]=text
+        self.raw["plan"]["operations"].append(
+            {"domain":"ha","action":"read","evidence":text,"target":"garázs",
+             "value":None,"time_expression":None,"recipient":None,"condition":None})
+        result=await self.bridge.manage(text)
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.ai.manage.assert_not_awaited()
+
+    async def test_semantic_manage_no_action_conflict(self):
+        self.server.semantic_memory=True
+        text="Javítsd ki: a próbamérőm a garázsban van!"
+        self.raw["plan"]["operations"][0].update(action="delete",evidence=text)
+        self.raw["memory_changes"][0].update(action="delete",fact=None)
+        result=await self.bridge.manage(text)
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.ai.manage.assert_not_awaited()
+
+    async def test_semantic_manage_error_never_retries_old_parser(self):
+        self.server.semantic_memory=True
+        self.ai.json_answer.side_effect=ValueError("Invalid response")
+        result=await self.bridge.manage("Javítsd ki: a próbamérőm a garázsban van!")
+        self.assertEqual(result["status"],"error")
+        self.ai.json_answer.assert_awaited_once()
+        self.ai.manage.assert_not_awaited()
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_semantic_manage_bulk_policy_before_ai(self):
+        self.server.semantic_memory=True
+        result=await self.bridge.manage("Töröld az összes emléket!")
+        self.assertEqual(result["status"],"blocked")
+        self.ai.json_answer.assert_not_awaited()
+        self.ai.manage.assert_not_awaited()
+
+    async def test_semantic_manage_clarifies_without_write(self):
+        self.server.semantic_memory=True
+        self.ai.json_answer.return_value={"plan":{"decision":"clarify","operations":[],
+            "question":"Hová került a próbamérő?"},"memory_changes":[]}
+        result=await self.bridge.manage("Javítsd ki a próbamérőm helyét!")
+        self.assertEqual(result["status"],"not_found")
+        self.assertEqual(result["message"],"Hová került a próbamérő?")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.ai.manage.assert_not_awaited()
 
 if __name__=="__main__":
     unittest.main()
