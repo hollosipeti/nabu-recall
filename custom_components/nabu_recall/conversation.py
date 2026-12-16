@@ -634,6 +634,10 @@ class RecallAgent(ConversationEntity):
                 chat._nabu_semantic_pending = None
             if status == "confirmed":
                 remember_invalidated_facts(chat, outcome)
+            if status == "dispatch" and pending is not None:
+                # A fragment from a semantic clarification may never be sent
+                # to a different subsystem, even on a malformed bridge reply.
+                return self._reminder_reply(user_input, "A korábbi pontosítást lezártam. Mondd el újra a teljes kérést.", result_id)
             if status == "dispatch" and outcome.get("authorization") is False:
                 domain, action = outcome.get("domain"), outcome.get("action")
                 if upstream and domain == "other" and action == "answer":
