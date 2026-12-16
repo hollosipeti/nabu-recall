@@ -175,3 +175,76 @@ def semantic_timer_scope(chat, action):
             del chat.async_provide_llm_data
         else:
             chat.async_provide_llm_data = own
+
+
+_SEMANTIC_CALENDAR_TOOLS = {
+    "read": {_QUERY},
+    "create": {_QUERY, "nabu_recall__calendar_create"},
+    "update": {_QUERY, "nabu_recall__calendar_edit"},
+    "delete": {_QUERY, "nabu_recall__calendar_edit"},
+}
+_CALENDAR_SUCCESS = {
+    "create": {"created", "service_call_succeeded"},
+    "update": {"updated"},
+    "delete": {"deleted"},
+}
+
+
+@contextmanager
+def semantic_calendar_scope(chat, action):
+    """Expose only the chosen calendar capability, using fresh Assist tools.
+
+    Update and delete share one tool name; calendar_mutation independently
+    checks the selected action before any backend write.
+    """
+    if chat is None or action not in _SEMANTIC_CALENDAR_TOOLS:
+        raise RuntimeError("Calendar scope unavailable")
+    original = chat.async_provide_llm_data
+    own = chat.__dict__.get("async_provide_llm_data")
+    old_extra = getattr(chat, "extra_system_prompt", None)
+    old_system = chat.content[0] if getattr(chat, "content", None) else None
+    chat.llm_api = None
+
+    async def provide(*args, **kwargs):
+        chat.llm_api = None
+        await original(*args, **kwargs)
+        api = chat.llm_api
+        if api is None:
+            raise RuntimeError("Calendar API unavailable")
+        api.tools = [tool for tool in api.tools if tool.name in _SEMANTIC_CALENDAR_TOOLS[action]]
+        names = [tool.name for tool in api.tools]
+        if set(names) != _SEMANTIC_CALENDAR_TOOLS[action] or len(names) != len(set(names)):
+            chat.llm_api = None
+            raise RuntimeError("Required calendar tools unavailable")
+
+    chat.async_provide_llm_data = provide
+    try:
+        yield
+    finally:
+        chat.llm_api = None
+        if hasattr(chat, "extra_system_prompt"):
+            chat.extra_system_prompt = old_extra
+        if old_system is not None and chat.content:
+            chat.content[0] = old_system
+        if own is None:
+            del chat.async_provide_llm_data
+        else:
+            chat.async_provide_llm_data = own
+
+
+def semantic_calendar_result(contents, action):
+    """Check actual current-turn tool output, not the upstream speech."""
+    if action == "read":
+        return fresh_calendar_result(contents)
+    if action not in _CALENDAR_SUCCESS:
+        return False
+    expected_tool = "nabu_recall__calendar_create" if action == "create" else "nabu_recall__calendar_edit"
+    writes = [item for item in contents if getattr(item, "role", None) == "tool_result"
+              and getattr(item, "tool_name", None) in _WRITES]
+    if not writes or calendar_write_error(contents) is not None:
+        return False
+    successful = [item for item in writes if not getattr(getattr(item, "result", None), "error", True)]
+    if len(successful) != 1 or successful[0].tool_name != expected_tool:
+        return False
+    data = getattr(successful[0].result, "data", None)
+    return isinstance(data, dict) and data.get("status") in _CALENDAR_SUCCESS[action] and not data.get("error")
