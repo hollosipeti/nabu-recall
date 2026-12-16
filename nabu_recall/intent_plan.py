@@ -221,6 +221,13 @@ HA_CONTROL_INTENTS = frozenset({
 })
 
 
+MUSIC_MODES = {
+    "read": {"library", "state"},
+    "play": {"artist", "track", "album", "playlist"},
+    "control": {"pause", "resume", "next", "previous", "volume", "volume_relative", "mute", "unmute"},
+}
+
+
 def checked_recall_terms(value):
     """Bounded search hints, never evidence or executable instructions."""
     if type(value) is not list or not 1 <= len(value) <= 6:
@@ -269,6 +276,15 @@ For unsupported or ambiguous control choose clarify, never substitute a
 different action. Media, scripts, locks, security, and lists are not supported
 by this pilot; do not convert them into a generic power action.
 For ha/read and other plans omit ha_intent.
+For exactly one music operation also return music_mode:
+read: library (personal playlists or count), state (currently playing/status);
+play: artist (continuous artist context, not one track), track, album, playlist
+(personal library, not public search); control: pause, resume, next, previous,
+volume, volume_relative, mute, unmute. Choose based on actual intent.
+Do not invent a song, artist, playlist or player when unspecified. Clarify
+when needed. An artist-context request with a non-default player must clarify
+because the existing artist script has no target parameter. Other plans omit
+music_mode. Do not select generic HA power or source switching for music.
 """
     if memory_kind is not None:
         if memory_kind not in ("add", "update", "delete"):
@@ -285,6 +301,11 @@ not as independent authorization. For an equivalent existing fact, preserve
 its exact stored wording. Do not invent a match or a missing replacement.
 """
     raw = await ai.json_answer(prompt, payload, timeout=16)
+    music = None
+    supplied_music = memory_pilot and type(raw) is dict and "music_mode" in raw
+    if supplied_music:
+        raw = dict(raw)
+        music = raw.pop("music_mode")
     native = None
     supplied_native = memory_pilot and type(raw) is dict and "ha_intent" in raw
     if supplied_native:
@@ -307,6 +328,12 @@ its exact stored wording. Do not invent a match or a missing replacement.
         raise ValueError("Invalid native HA action")
     if memory_pilot and is_control:
         result["ha_intent"] = native
+    is_music = len(ops) == 1 and ops[0]["domain"] == "music"
+    if supplied_music and (not is_music or type(music) is not str
+                           or music not in MUSIC_MODES.get(ops[0]["action"], ())):
+        raise ValueError("Invalid music mode")
+    if memory_pilot and is_music:
+        result["music_mode"] = music
     result["latency_ms"] = round((perf_counter()-start)*1000,3)
     return result
 
