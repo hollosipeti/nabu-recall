@@ -17,7 +17,7 @@ config_channels = ConfigChannels()
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
 from journal_time import journal_window, in_window
-from intent_plan import plan_request
+from intent_plan import plan_request, plan_memory_edit
 from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts, IDENTIFIER
 from current_facts import authoritative_preferences, current_ownership_question
@@ -30,6 +30,7 @@ store = Store(os.getenv("DB_PATH", "/data/recall.sqlite3"))
 key = os.getenv("OPENAI_API_KEY", "")
 ai = AI(key, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")) if key else None
 token = os.getenv("BRIDGE_TOKEN", "")
+semantic_memory = os.getenv("NR_SEMANTIC_MEMORY", "false").lower() == "true"
 lock = asyncio.Lock()
 _learning_task = None
 
@@ -138,7 +139,13 @@ async def manage(request):
                 if kind == "add" and identical_existing_fact(context, memories):
                     return web.json_response({"status": "confirmed", "action": "add",
                                               "message": "Ezt már korábban megjegyeztem."})
-            operations = await ai.manage(utterance, kind, memories, context)
+            if semantic_memory:
+                operations, question = await plan_memory_edit(ai, utterance, kind, memories, context)
+                if operations is None:
+                    return web.json_response({"status": "not_found",
+                                              "message": question or "Pontosítsd a memóriaműveletet."})
+            else:
+                operations = await ai.manage(utterance, kind, memories, context)
             checked = validate_batch(kind, operations, memories)
             if checked is None:
                 # Only non-sensitive diagnostics: never log utterances, fact
