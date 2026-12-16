@@ -47,7 +47,7 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         # Use the actual registered route and middleware without starting the
         # unrelated dashboard server or periodic learning worker.
         app=web.Application(middlewares=[self.server.authorization])
-        for route_path in ("/bridge/intent_preview","/bridge/manage","/bridge/semantic_turn"):
+        for route_path in ("/bridge/intent_preview","/bridge/manage","/bridge/semantic_turn","/bridge/recall"):
             registered=next(r for r in self.server.app.router.routes()
                             if r.method=="POST" and r.resource.canonical==route_path)
             app.router.add_post(route_path,registered.handler)
@@ -312,6 +312,84 @@ class IntentPreviewHTTPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ai.json_answer.await_count,4)
         self.assertEqual(self.server.store.memory_list(),[self.record])
         self.assertEqual(self.server.store.pending(),[])
+
+    def prepare_memory_read(self, query, terms):
+        self.server.semantic_memory=True
+        self.raw["memory_changes"]=[]
+        self.raw["plan"]["operations"][0].update(domain="memory",action="read",evidence=query)
+        if terms is not None:
+            self.raw["recall_terms"]=terms
+        self.ai.search_terms=AsyncMock(return_value=["próbamérő"])
+        self.ai.recall=AsyncMock(return_value={"memory_ids":[self.record["id"]],"turn_ids":[]})
+
+    async def test_semantic_read_reuses_search_terms_no_extra_call(self):
+        query="Hol van a próbamérőm?"
+        self.prepare_memory_read(query,["próbamérő","műszer"])
+        route=await self.bridge.semantic_turn(query,"session")
+        self.assertEqual(route,{"status":"dispatch","domain":"memory","action":"read",
+                                "authorization":False,"search_terms":["próbamérő","műszer"]})
+        result=await self.bridge.semantic_recall(query,search_terms=route["search_terms"])
+        self.assertIn("Fact: "+OLD,result["context"])
+        self.ai.json_answer.assert_awaited_once()
+        self.ai.search_terms.assert_not_awaited()
+        self.ai.recall.assert_awaited_once()
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+        self.assertEqual(self.server.store.pending(),[])
+
+    async def test_bad_semantic_terms_fall_back_to_existing_search(self):
+        query="Hol van a próbamérőm?"
+        self.prepare_memory_read(query,[""])
+        route=await self.bridge.semantic_turn(query,"session")
+        self.assertIsNone(route["search_terms"])
+        result=await self.bridge.semantic_recall(query,search_terms=route["search_terms"])
+        self.assertIn(OLD,result["context"])
+        self.ai.search_terms.assert_awaited_once_with(query)
+        self.ai.recall.assert_awaited_once()
+
+    async def test_disabled_flag_does_not_use_prepared_terms(self):
+        query="Hol van a próbamérőm?"
+        self.prepare_memory_read(query,None)
+        self.server.semantic_memory=False
+        result=await self.bridge.semantic_recall(query,search_terms=["unrelated"])
+        self.assertIn(OLD,result["context"])
+        self.ai.search_terms.assert_awaited_once_with(query)
+
+    async def test_semantic_read_history_mask_keeps_only_allowed_ids(self):
+        query="Hol van a próbamérőm?"
+        self.prepare_memory_read(query,["próbamérő"])
+        history=[{"id":1,"role":"user","text":"Korábbi kérdés"},
+                 {"id":2,"role":"assistant","text":"Régi hely"}]
+        self.ai.recall.return_value["obsolete_history_ids"]=[1,2,999]
+        result=await self.bridge.semantic_recall(query,history,["próbamérő"])
+        self.assertEqual(result["obsolete_history_ids"],[2])
+        self.assertEqual(self.ai.recall.await_args.kwargs["active_history"],history)
+        self.ai.search_terms.assert_not_awaited()
+
+    async def test_semantic_read_explicit_history_not_current_fact(self):
+        from datetime import datetime, timedelta, timezone
+        query="Mit mondtam tegnap a próbamérőmről?"
+        self.prepare_memory_read(query,["próbamérő"])
+        yesterday=int((datetime.now(timezone.utc)-timedelta(days=1)).timestamp())
+        old_turn=self.server.store.add_turn("A próbamérő a padláson volt.","Rendben.",created=yesterday,processed=True)
+        self.ai.recall.return_value={"memory_ids":[self.record["id"]],"turn_ids":[old_turn]}
+        result=await self.bridge.semantic_recall(query,search_terms=["próbamérő"])
+        self.assertIn("TIME-SCOPED JOURNAL ONLY",result["context"])
+        self.assertIn("A próbamérő a padláson volt.",result["context"])
+        self.assertNotIn("Fact: "+OLD,result["context"])
+        self.assertEqual(self.ai.recall.await_args.args[2],[])
+
+    async def test_recall_terms_not_allowed_on_memory_mutation(self):
+        self.server.semantic_memory=True
+        self.raw["recall_terms"]=["próbamérő"]
+        result=await self.bridge.semantic_turn(TEXT,"session")
+        self.assertEqual(result["status"],"error")
+        self.assertEqual(self.server.store.memory_list(),[self.record])
+
+    async def test_recall_unavailable_distinct_from_no_match(self):
+        self.server.ai=None
+        result=await self.bridge.semantic_recall("Hol van a próbamérőm?",search_terms=["próbamérő"])
+        self.assertIs(result["ai_ready"],False)
+
 
 if __name__=="__main__":
     unittest.main()
