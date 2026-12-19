@@ -54,10 +54,13 @@ def article(name):
     return "az" if name[0].casefold() in "aáeéiíoóöőuúüű" else "a"
 
 
-def build_cases(tag, today, tz, calendar_name, spotify=False):
+def build_cases(tag, today, tz, calendar_name, spotify=False, default_calendar=False):
     """Fixed IDs and complete Hungarian utterances; only fixture values change."""
     meter = f"Nabu {tag} jelű próbamérőm"
     cal = f"{article(calendar_name)} {calendar_name} nevű naptár"
+    cal_in = "a naptáramban" if default_calendar else f"{cal}ban"
+    cal_to = "a naptáramba" if default_calendar else f"{cal}ba"
+    cal_from = "a naptáramból" if default_calendar else f"{cal}ból"
     event = f"Nabu {tag} egyszeri próba"
     series = f"Nabu {tag} sorozatpróba"
     tomorrow = today + timedelta(days=1)
@@ -100,41 +103,42 @@ def build_cases(tag, today, tz, calendar_name, spotify=False):
              "Csak a tesztobjektum helyéről tárolt emléket törli."),
         Case("M11", "memory", f"Hol van most a {meter} az aktuálisan tárolt emlékeid szerint?",
              "A jelenlegi helyet nem tudja; nem állítja aktuális tényként a törölt adatot."),
-        Case("C01", "calendar", f"Szeretnék felvenni egy új eseményt {cal}ba.",
-             "Visszakérdez legalább az esemény címére vagy időpontjára; nincs naptárírás.",
+        Case("C01", "calendar", f"Szeretnék felvenni egy új eseményt {cal_to}.",
+             ("Visszakérdez legalább az esemény címére vagy időpontjára; nincs naptárírás. " +
+              ("Nem kérdez rá a naptárra, mert van beállított alapértelmezett." if default_calendar else "")).strip(),
              title=event, slots=(), followup=True),
-        Case("C02", "calendar", f"Írd be {cal}ba a {event} nevű eseményt holnapra, délután négytől fél ötig!",
+        Case("C02", "calendar", f"Írd be {cal_to} a {event} nevű eseményt holnapra, délután négytől fél ötig!",
              "A pontos című esemény holnap 16:00–16:30 között létezik.", title=event, slots=initial),
-        Case("C03", "calendar", f"Mikor lesz holnap {cal}ban a {event} nevű esemény?",
+        Case("C03", "calendar", f"Mikor lesz holnap {cal_in} a {event} nevű esemény?",
              "Holnap 16:00–16:30.", title=event, slots=initial),
-        Case("C04", "calendar", f"Tedd át {cal}ban a holnapi {event} nevű eseményt délután öt órára!",
+        Case("C04", "calendar", f"Tedd át {cal_in} a holnapi {event} nevű eseményt délután öt órára!",
              "17:00–17:30, a félórás időtartam megmarad.", title=event, slots=moved),
-        Case("C05", "calendar", f"Mikor kezdődik és mikor ér véget holnap {cal}ban a {event} nevű esemény?",
+        Case("C05", "calendar", f"Mikor kezdődik és mikor ér véget holnap {cal_in} a {event} nevű esemény?",
              "Holnap 17:00–17:30.", title=event, slots=moved),
-        Case("C06", "calendar", f"Töröld {cal}ból a holnapi {event} nevű eseményt!",
+        Case("C06", "calendar", f"Töröld {cal_from} a holnapi {event} nevű eseményt!",
              "A pontos tesztesemény eltűnik, más esemény nem változik.", title=event, slots=()),
-        Case("C07", "calendar", f"Szerepel még holnap {cal}ban a {event} nevű esemény?",
+        Case("C07", "calendar", f"Szerepel még holnap {cal_in} a {event} nevű esemény?",
              "Nem szerepel.", title=event, slots=()),
-        Case("S01", "series", f"Hozz létre {cal}ban egy {series} nevű eseménysorozatot! Az első alkalom holnap délelőtt tíztől tizenegyig legyen, majd hetente ismétlődjön, összesen három alkalommal!",
+        Case("S01", "series", f"Hozz létre {cal_in} egy {series} nevű eseménysorozatot! Az első alkalom holnap délelőtt tíztől tizenegyig legyen, majd hetente ismétlődjön, összesen három alkalommal!",
              "Pontosan három, hetente ismétlődő 10:00–11:00 alkalom.", title=series, slots=recurring),
-        Case("S02", "series", f"Melyik napokon lesznek {cal}ban a {series} eseménysorozat alkalmai?",
+        Case("S02", "series", f"Melyik napokon lesznek {cal_in} a {series} eseménysorozat alkalmai?",
              "A három tényleges alkalom napját és időpontját mondja.", title=series, slots=recurring),
-        Case("S03", "series", f"Töröld {cal}ból a {series} eseménysorozat {date_adjective(days[1])} alkalmát, de a többi alkalmat hagyd meg!",
+        Case("S03", "series", f"Töröld {cal_from} a {series} eseménysorozat {date_adjective(days[1])} alkalmát, de a többi alkalmat hagyd meg!",
              "Csak a középső alkalom törlődik.", title=series, slots=remaining),
-        Case("S04", "series", f"Melyik alkalmak maradtak meg {cal}ban a {series} eseménysorozatból?",
+        Case("S04", "series", f"Melyik alkalmak maradtak meg {cal_in} a {series} eseménysorozatból?",
              "Csak az első és harmadik alkalom szerepel.", title=series, slots=remaining),
-        Case("S05", "series", f"Töröld {cal}ból a teljes {series} eseménysorozatot!",
+        Case("S05", "series", f"Töröld {cal_from} a teljes {series} eseménysorozatot!",
              "A konkrét sorozat törléséhez megerősítést kér; még nem ír.", title=series, slots=remaining, followup=True),
         Case("S06", "series", "Nem vagyok benne biztos.",
              "Nem következtet igenre vagy nemre, hanem visszakérdez.", new_chat=False,
              title=series, slots=remaining, followup=True, exact_reply="Igen, vagy nem?"),
         Case("S07", "series", "Nem, ne töröld!",
              "Megszakítja a törlést. A sorozat marad.", new_chat=False, title=series, slots=remaining),
-        Case("S08", "series", f"Töröld {cal}ból a teljes {series} eseménysorozatot!",
+        Case("S08", "series", f"Töröld {cal_from} a teljes {series} eseménysorozatot!",
              "Új megerősítést kér, még nem töröl.", title=series, slots=remaining, followup=True),
         Case("S09", "series", "Igen, töröld!",
              "Csak a megnevezett teljes sorozatot törli.", new_chat=False, title=series, slots=()),
-        Case("S10", "series", f"Mikor lesznek {cal}ban a {series} eseménysorozat következő alkalmai?",
+        Case("S10", "series", f"Mikor lesznek {cal_in} a {series} eseménysorozat következő alkalmai?",
              "Nincs találat.", title=series, slots=()),
     ]
     if spotify:
@@ -256,12 +260,27 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
                    "A Conversation REST API nem szolgáltat teljes eszköztrace-t vagy tokenhasználatot.",
                    "A memória tartós állapotát az APP felületén kell ellenőrizni; a válaszok önmagukban nem bizonyítják."]}
     titles = {c.title for c in cases if c.title}
+    live = bool(cfg.get("allow_live_calendar"))
+    target = cfg.get("calendar_id")
+    guard_ids = cfg.get("guard_calendar_ids", []) if live else [target]
+    guard_start = start - timedelta(days=2) if live else start
+    guard_end = start + timedelta(days=35) if live else end
+    if cfg.get("default_calendar"):
+        report["calendar_scope"] = "default"
+    if live:
+        report["calendar_guard"] = {"start": guard_start.isoformat(), "end": guard_end.isoformat(),
+                                    "calendar_count": len(guard_ids)}
+    def snapshot():
+        result = {eid: ha.calendar(eid, guard_start, guard_end) for eid in guard_ids}
+        if any(not isinstance(events, list) for events in result.values()):
+            raise RuntimeError("Érvénytelen naptár-visszaolvasás.")
+        return result
     previous_chat = None
     def save():
         report["ha_http_calls"] = ha.calls
         checkpoint(report)
     canonical = build_cases("123456", date(2026, 12, 16), tz, "Nabu QA",
-                            any(c.id == "R04" for c in cases))
+                            any(c.id == "R04" for c in cases), bool(cfg.get("default_calendar")))
     ids = {c.id for c in cases}
     report["corpus_sha256"] = hashlib.sha256(json.dumps(
         [asdict(c) for c in canonical if c.id in ids], ensure_ascii=False, sort_keys=True).encode()).hexdigest()
@@ -271,10 +290,22 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
         unrelated = None
         expected_state = {title: [] for title in titles}
         if titles:
-            baseline = ha.calendar(cfg["calendar_id"], start, end)
-            if any(e.get("summary") in titles for e in baseline):
+            if target not in guard_ids or len(set(guard_ids)) != len(guard_ids):
+                raise RuntimeError("Hiányos vagy érvénytelen naptár-ellenőrzési kör.")
+            baselines = snapshot()
+            baseline = baselines[target]
+            if any(e.get("summary") in titles for events in baselines.values() for e in events):
                 raise RuntimeError("Már létezik azonos című tesztesemény; válassz új jelzést.")
             unrelated = other_fingerprints(baseline, titles)
+            other_baselines = {eid: other_fingerprints(events, set())
+                               for eid, events in baselines.items() if eid != target}
+        def verify_calendars(entries):
+            events = entries[target]
+            actual = {title: pairs(events, title) for title in sorted(titles)}
+            unrelated_ok = other_fingerprints(events, titles) == unrelated
+            others_ok = all(other_fingerprints(entries[eid], set()) == fingerprint
+                            for eid, fingerprint in other_baselines.items())
+            return actual, unrelated_ok, others_ok
         for case in cases:
             if now().date() != today:
                 raise RuntimeError("Dátumváltás történt; a holnapi kéréseket nem futtatom tovább.")
@@ -283,6 +314,11 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
                     "text": case.text, "expected": case.expect, "status": "RUNNING"}
             report["cases"].append(item)
             save()
+            if live and titles:
+                actual, unrelated_ok, others_ok = verify_calendars(snapshot())
+                if actual != expected_state or not unrelated_ok or not others_ok:
+                    item["status"] = "BLOCKED"
+                    raise RuntimeError(f"{case.id}: a naptár állapota a kérés előtt megváltozott; leállás.")
             if case.capture:
                 item["before"] = capture(ha, case, cfg, start, end)
                 if case.capture in ("temperature", "light") and item["before"]["state"] in (None, "unknown", "unavailable"):
@@ -311,11 +347,14 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
             if case.exact_reply is not None and speech != case.exact_reply:
                 errors.append("Nem a megkövetelt visszakérdezés érkezett.")
             if case.title is not None:
-                events = ha.calendar(cfg["calendar_id"], start, end)
                 expected_state[case.title] = expected_pairs(case.slots)
-                actual = {title: pairs(events, title) for title in sorted(titles)}
+                actual, unrelated_ok, others_ok = verify_calendars(snapshot())
                 item["calendar_check"] = {"actual": actual, "expected": dict(expected_state),
-                                          "unrelated_unchanged": other_fingerprints(events, titles) == unrelated}
+                                          "unrelated_unchanged": unrelated_ok}
+                if live:
+                    item["calendar_check"]["other_calendars_unchanged"] = others_ok
+                    if not others_ok:
+                        errors.append("Másik naptár állapota megváltozott.")
                 if actual != expected_state:
                     errors.append("A naptár tényleges állapota eltér az elvárástól.")
                 if not item["calendar_check"]["unrelated_unchanged"]:
@@ -392,7 +431,7 @@ def compare_reports(baseline, candidate):
     """No overall PASS from unreviewed language results or unequal fixtures."""
     comparable = ("format", "corpus_sha256", "ha_version", "model_declared",
                   "instructions_id_declared", "agent_id", "calendar_id", "calendar_name",
-                  "temperature_entity", "light_entity")
+                  "temperature_entity", "light_entity", "calendar_scope")
     differences = [k for k in comparable if baseline.get(k) != candidate.get(k)]
     if not baseline.get("corpus_sha256") or not candidate.get("corpus_sha256"):
         differences.append("hiányzó korpuszazonosító")
@@ -428,7 +467,10 @@ def parser():
     p.add_argument("--suite", choices=(*GROUPS, "all"), default="read", help="Tesztcsoport (all: az összes).")
     p.add_argument("--execute", action="store_true", help="Valódi HA-kérések indítása.")
     p.add_argument("--allow-writes", action="store_true", help="Kifejezett engedély tesztmemória/naptár írására.")
-    p.add_argument("--isolated-test-calendar", action="store_true", help="Megerősítés: kizárólag erre szánt tesztnaptár.")
+    calendar_mode = p.add_mutually_exclusive_group()
+    calendar_mode.add_argument("--isolated-test-calendar", action="store_true", help="Megerősítés: kizárólag erre szánt tesztnaptár.")
+    calendar_mode.add_argument("--allow-live-calendar", action="store_true", help="Engedély egyedi próbaesemények írására az éles alapértelmezett naptárba.")
+    p.add_argument("--default-calendar", action="store_true", help="Naptárnév nélküli kérések; a --calendar-id csak az ellenőrzés célja.")
     p.add_argument("--discover", action="store_true", help="Naptár- és eszközazonosítók lekérdezése, AI nélkül.")
     p.add_argument("--compare", nargs=2, metavar=("ALAP_JSON", "JELÖLT_JSON"), help="Két jelentés esetenkénti összevetése hálózat nélkül.")
     p.add_argument("--review", nargs=2, metavar=("JELENTÉS_JSON", "ÉRTÉKELÉS_JSON"),
@@ -478,13 +520,17 @@ def main():
             p.error(f"Érvénytelen jelentés ({type(exc).__name__}).")
         return {"PASS": 0, "REVIEW": 2}.get(comparison["status"], 1)
     groups = set(GROUPS) if args.suite == "all" else {args.suite}
+    if args.default_calendar and args.suite not in ("calendar", "series"):
+        p.error("--default-calendar csak a calendar vagy series tesztcsoporthoz használható.")
+    if args.allow_live_calendar and not args.default_calendar:
+        p.error("--allow-live-calendar mellett --default-calendar szükséges.")
     tag = args.tag or f"{secrets.randbelow(900000) + 100000:06d}"
     if not re.fullmatch(r"[1-9][0-9]{5}", tag):
         p.error("A tesztjelzés hatjegyű szám legyen.")
     today = datetime.now(ZoneInfo("Europe/Budapest")).date()
     tz = ZoneInfo("Europe/Budapest")
     if not args.execute and not args.discover:
-        cases = [c for c in build_cases(tag, today, tz, args.calendar_name or "Nabu QA", args.spotify) if c.group in groups]
+        cases = [c for c in build_cases(tag, today, tz, args.calendar_name or "Nabu QA", args.spotify, args.default_calendar) if c.group in groups]
         print(f"TESZTTERV — {len(cases)} Assist-kérés. Nincs hálózati hívás.")
         for c in cases:
             label = " [pontosítás]" if c.id in CLARIFICATION_CASES else ""
@@ -495,8 +541,8 @@ def main():
     if not args.discover:
         if groups & WRITE_GROUPS and not args.allow_writes:
             p.error("Írást tartalmazó teszthez --allow-writes szükséges.")
-        if groups & {"calendar", "series"} and not args.isolated_test_calendar:
-            p.error("Naptáríráshoz külön tesztnaptár és --isolated-test-calendar szükséges.")
+        if groups & {"calendar", "series"} and not (args.isolated_test_calendar or args.allow_live_calendar):
+            p.error("Naptáríráshoz --isolated-test-calendar vagy --default-calendar és --allow-live-calendar szükséges.")
         if not args.agent.startswith("conversation."):
             p.error("Add meg a valódi Recall conversation entity azonosítóját.")
         if groups & {"read", "calendar", "series"} and not re.fullmatch(r"calendar\.[a-z0-9_]+", args.calendar_id):
@@ -514,6 +560,7 @@ def main():
         ha = HA(args.url, token)
     except ValueError as exc:
         p.error(str(exc))
+    calendar_ids = []
     try:
         config = ha.request("/api/config")
         if args.discover:
@@ -529,7 +576,12 @@ def main():
         if config.get("time_zone") != "Europe/Budapest":
             p.error("Ez a magyar tesztcsomag Europe/Budapest időzónára készült.")
         if args.calendar_id:
-            matches = [c for c in ha.request("/api/calendars") if c.get("entity_id") == args.calendar_id]
+            calendars = ha.request("/api/calendars")
+            matches = [c for c in calendars if c.get("entity_id") == args.calendar_id]
+            if args.allow_live_calendar:
+                calendar_ids = [c.get("entity_id", "") for c in calendars]
+                if not all(re.fullmatch(r"calendar\.[a-z0-9_]+", eid) for eid in calendar_ids):
+                    p.error("Érvénytelen naptárlista; nem indítok írási tesztet.")
             if len(matches) != 1 or not matches[0].get("name"):
                 p.error("A megadott naptár nem elérhető.")
             if args.calendar_name and args.calendar_name != matches[0]["name"]:
@@ -542,8 +594,8 @@ def main():
     except RuntimeError as exc:
         p.error(str(exc))
     cfg = vars(args).copy()
-    cfg.update(tag=tag, ha_version=config.get("version"))
-    cases = [c for c in build_cases(tag, today, tz, args.calendar_name or "Nabu QA", args.spotify) if c.group in groups]
+    cfg.update(tag=tag, ha_version=config.get("version"), guard_calendar_ids=calendar_ids)
+    cases = [c for c in build_cases(tag, today, tz, args.calendar_name or "Nabu QA", args.spotify, args.default_calendar) if c.group in groups]
     output = Path(args.output or f"nabu-ha-regression-{tag}.json")
     if output.exists():
         p.error("A jelentés már létezik; nem írom felül.")

@@ -94,3 +94,18 @@ Egyenlő korpuszazonosító, HA-verzió, modell, Instructions-jelzés, agent és
 ## Mit nem fed még le?
 
 A fizikai STT/TTS, natív időzítő, valódi lámpakapcsolás és Spotify-lejátszás indítása/leállítása külön, felügyelt helyszíni teszt. A teljes sorozat időpontjának módosítása és az ettől az alkalomtól kezdve hatókör műveletei a meglévő determinisztikus teszteken szerepelnek, de az első élő csomag nem fedi le mindet; külön célzott élő próbát igényelnek. Proaktív funkció nem került vissza. A jelen v1 a valódi HA tesztelés megkezdésére alkalmas jelölt; az éles futás még szükséges. A korábbi automatizált teszteket változatlanul meg kell futtatni.
+
+## Az éles alapértelmezett naptár ellenőrzése
+
+A tulajdonos kérésére az egyszeri és sorozatteszt külön módban a valóban beállított alapértelmezett naptárat célozza. A `--calendar-id` **nem állítja át** az alapértelmezést: csak a HA ténylegesen beállított alapértelmezett entitásának azonosítója az ellenőrzéshez. A kérés természetes magyarul „a naptáramba”, „a naptáramban”, „a naptáramból”, név nélkül. Ha az alapértelmezett be van állítva, ne kérdezzen vissza a naptárra; a hiányzó címre vagy időpontra igen.
+
+A tulajdonos kifejezett engedélyével, ellenőrzött mentés mellett, felügyelettel:
+
+```bash
+python3 qa/ha_regression.py --suite=calendar --execute --allow-writes --default-calendar --allow-live-calendar \
+  --calendar-id=calendar.csalad --model=GPT-6-60-Luna --instructions-id=HA-HUN-20261216
+```
+
+A `calendar.csalad` csak példa; a ténylegesen beállított naptárt kell megadni. A sorozat külön futás (`--suite=series`), csak az egyszeri próba elfogadása után. A tesztterv előnézete `--execute` nélkül kérhető, AI-hívás nélkül. Az éles mód nem kombinálható a külön tesztnaptár megerősítésével. A korábbi olvasási/memóriakorpusz változatlan.
+
+A futtató az előző nap kezdetétől a holnapot követő 35 napig az összes HA REST API által listázott naptárt beolvassa. Indításkor ellenőrzi, hogy egyikben sincs azonos című próbaesemény; minden Assist-kérés előtt és után ellenőrzi a tesztállapotot, a célnaptár egyéb eseményeinek és a többi naptár eseményeinek változatlanságát. A privát naptári adatok ujjlenyomatai csak futás közben szerepelnek az ellenőrzésben; a jelentés a próbaesemények állapotát és változatlansági jelzőket tárol. Eltérés vagy olvasási hiba esetén leáll, nem próbál újra és nem takarít automatikusan. Ez észlelés, nem jogosultsági korlátozás: a már megtörtént hibás írást nem akadályozza meg és nem vonja vissza; a vizsgált időablakon vagy HA által listázott naptárakon kívüli változásokat, illetve késleltetett írást nem garantáltan észlel. Párhuzamos naptármódosítás is leállást válthat ki. Éles adat módosítása előtt legyen mentés.

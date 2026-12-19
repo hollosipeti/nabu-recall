@@ -22,6 +22,7 @@ class FakeHA:
         self.calls = 0
         self.requests = []
         self.events = []
+        self.other_events = []
         self.replies = []
 
     def ask(self, agent_id, text, conversation_id=None):
@@ -34,7 +35,7 @@ class FakeHA:
 
     def calendar(self, entity_id, start, end):
         self.calls += 1
-        return self.events
+        return self.events if entity_id == "calendar.qa" else self.other_events
 
     def state(self, entity_id):
         self.calls += 1
@@ -85,6 +86,86 @@ class LiveRunnerTests(unittest.TestCase):
         self.assertIn("--allow-writes",refused.stderr)
         refused=subprocess.run(cmd+["--suite","series","--execute","--allow-writes"],capture_output=True,text=True)
         self.assertIn("--isolated-test-calendar",refused.stderr)
+
+    def test_default_calendar_utterances_and_existing_read_memory_corpus(self):
+        default = runner.build_cases("123456", DAY, TZ, "Nabu QA", True, True)
+        for old, new in zip(self.cases, default):
+            if old.group in ("read", "memory"):
+                self.assertEqual(old, new)
+            else:
+                self.assertNotIn("Nabu QA", new.text)
+                self.assertEqual(old.slots, new.slots)
+        self.assertIn("a naptáramba", next(c.text for c in default if c.id == "C02"))
+        self.assertIn("alapértelmezett", next(c.expect for c in default if c.id == "C01"))
+
+    def test_live_calendar_requires_distinct_explicit_consent(self):
+        cmd = [sys.executable, str(ROOT/"qa/ha_regression.py"), "--suite=calendar", "--execute"]
+        for flags, message in [
+            (["--allow-writes", "--allow-live-calendar"], "--default-calendar"),
+            (["--default-calendar", "--allow-live-calendar"], "--allow-writes"),
+            (["--allow-writes", "--default-calendar"], "--allow-live-calendar"),
+            (["--allow-writes", "--default-calendar", "--allow-live-calendar", "--isolated-test-calendar"], "not allowed"),
+        ]:
+            with self.subTest(flags=flags):
+                result = subprocess.run(cmd+flags, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+
+    def enable_live(self):
+        self.by_id = {c.id:c for c in runner.build_cases("123456", DAY, TZ, "Nabu QA", True, True)}
+        self.cfg.update(default_calendar=True, allow_live_calendar=True,
+                        guard_calendar_ids=["calendar.qa", "calendar.other"])
+
+    def test_live_calendar_preserves_unrelated_events_and_verifies_default(self):
+        self.enable_live()
+        c = self.by_id["C02"]
+        unchanged = event("Más esemény", c.slots[0])
+        self.ha.events = [unchanged]
+        self.ha.other_events = [unchanged]
+        self.ha.replies = [(reply(), [unchanged, event(c.title, c.slots[0])]),
+                           (reply(), [unchanged])]
+        result = self.run_cases(["C02", "C06"])
+        self.assertEqual(result["status"], "REVIEW")
+        self.assertEqual(result["calendar_scope"], "default")
+        self.assertTrue(all(x["calendar_check"]["other_calendars_unchanged"] for x in result["cases"]))
+        self.assertEqual(self.ha.events, [unchanged])
+
+    def test_live_calendar_wrong_calendar_write_stops(self):
+        self.enable_live()
+        c = self.by_id["C02"]
+        original = self.ha.ask
+        self.ha.replies = [(reply(), [event(c.title, c.slots[0])])]
+        def wrong_write(*args):
+            result = original(*args)
+            self.ha.other_events = [event(c.title, c.slots[0])]
+            return result
+        self.ha.ask = wrong_write
+        result = self.run_cases(["C02", "C06"])
+        self.assertEqual(result["status"], "ABORTED")
+        self.assertFalse(result["cases"][0]["calendar_check"]["other_calendars_unchanged"])
+        self.assertEqual(result["assist_attempts"], 1)
+
+    def test_existing_title_in_another_calendar_prevents_write(self):
+        self.enable_live()
+        c = self.by_id["C02"]
+        self.ha.other_events = [event(c.title, c.slots[0])]
+        result = self.run_cases(["C02"])
+        self.assertEqual(result["status"], "ABORTED")
+        self.assertEqual(self.ha.requests, [])
+
+    def test_live_calendar_changed_before_request_prevents_write(self):
+        self.enable_live()
+        original = self.ha.calendar
+        c = self.by_id["C02"]
+        def changed(entity_id, start, end):
+            if entity_id == "calendar.other" and self.ha.calls >= 3:
+                return [event("Egy közben megjelent esemény", c.slots[0])]
+            return original(entity_id, start, end)
+        self.ha.calendar = changed
+        result = self.run_cases(["C02"])
+        self.assertEqual(result["status"], "ABORTED")
+        self.assertEqual(result["cases"][0]["status"], "BLOCKED")
+        self.assertEqual(self.ha.requests, [])
 
     def test_semantic_review_not_false_pass_new_chats_and_sensor_snapshot(self):
         self.ha.replies=[(reply("20,2 °C."),None),(reply("A műszer kék.",cid="other"),None)]
