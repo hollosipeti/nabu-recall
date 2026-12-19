@@ -905,6 +905,22 @@ class BetaNineAgendaTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(agenda.agenda_args(text,NOW),{"period":"search","title":"próba"})
 
+    def test_named_event_qualifiers_are_not_literal_titles(self):
+        for question in (
+            "Mikor lesz holnap a naptáramban a Nabu 869644 egyszeri próba nevű esemény?",
+            "Mikor lesz holnap a családi ebéd esemény?",
+            "Mikor lesz a naptáramban a fogorvos esemény?",
+            "Mikor lesz a holnapi szerviz esemény?",
+            "Mikor lesz január 20-án a próba esemény?",
+            "Mikor lesz szerdán a próba esemény?",
+            "Van még holnap a próba nevű esemény a naptárban?",
+            "Mikor lesznek holnap a próba események a következő két hónapban?",
+        ):
+            with self.subTest(question=question):
+                self.assertIsNone(agenda.agenda_args(question,NOW))
+        self.assertEqual(agenda.agenda_args("Mikor lesz a családi ebéd nevű esemény?", NOW),
+                         {"period":"search", "title":"családi ebéd"})
+
     def test_does_not_intercept_mixed_noncalendar_or_memory_requests(self):
         for text in ("Milyen programjaink vannak januárban, és hány fok van a nappaliban?",
             "Milyen programok lesznek januárban a tévében?", "Milyen idő lesz januárban?",

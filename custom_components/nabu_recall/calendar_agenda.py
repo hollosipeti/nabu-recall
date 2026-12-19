@@ -11,6 +11,34 @@ _PERIODS = {"ma":"today", "mára":"today", "holnap":"tomorrow", "holnapra":"tomo
 _MONTHS = dict(zip(("januárban","februárban","márciusban","áprilisban","májusban","júniusban","júliusban","augusztusban","szeptemberben","októberben","novemberben","decemberben"), range(1,13)))
 
 
+# Date/calendar qualifiers are not literal title text. If a standalone name
+# cannot be separated confidently, let the existing semantic tool path handle
+# the whole utterance (including any requested date/window).
+_TITLE_CONTEXT = re.compile(
+    r"\b(?:naptár\w*|nevű|ma|mai|mára|holnap\w*|tegnap\w*|jövő|múlt|"
+    r"hétfő\w*|kedd\w*|szerd\w*|csütörtök\w*|péntek\w*|szombat\w*|vasárnap\w*|"
+    + "|".join(month + r"\w*" for month in MONTHS)
+    + r")\b|\b\d{4}[.-]\s*\d{1,2}|\b\d{1,2}-(?:án|én|ján|jén|i|ai|ei)\b"
+)
+
+
+def literal_event_title(value):
+    """Recognize only simple, unqualified literal names on the fast path."""
+    value = value.strip()
+    value = re.sub(r"\s+nevű$", "", value).strip()
+    # Quoted title is explicit; time words within it are part of the name.
+    quoted = re.fullmatch(r'(?:"([^"]+)"|„([^”]+)”)', value)
+    if quoted:
+        title = next(group for group in quoted.groups() if group is not None).strip()
+    else:
+        title = value.strip(' "„”')
+        if _TITLE_CONTEXT.search(title):
+            return None
+    if not title or re.search(r"\b(?:következő|összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b", title):
+        return None
+    return title
+
+
 def agenda_args(text, now):
     if not isinstance(text, str):
         return None
@@ -22,19 +50,22 @@ def agenda_args(text, now):
     # Standalone named-event queries require the full title-search window.
     named = re.fullmatch(r'mikor (?:lesznek|lesz|van) (?:a |az )?(.+?) esemény(?:ek)?(?: (?:a )?naptár(?:amban|ban))?(?:,? és mi a helyszínük)?', text)
     if named:
-        title = named.group(1).strip(' "„”')
-        if title and not re.search(r'\b(?:következő|összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b', title):
+        title = literal_event_title(named.group(1))
+        if title:
             return {"period":"search", "title":title}
+        return None
     exists = re.fullmatch(r'van(?:-e)? (?:még )?(?:a |az )?(.+?) nevű esemény (?:a )?naptár(?:amban|ban)', text)
     if exists:
-        title = exists.group(1).strip(' "„”')
-        if title and not re.search(r'\b(?:összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b', title):
+        title = literal_event_title(exists.group(1))
+        if title:
             return {"period":"search", "title":title}
+        return None
     # Explicit bounded named-event search, independent of previous turns.
     bounded = re.fullmatch(r'mikor lesznek (?:a |az )?(.+?) események (?:a )?következő (egy|két|kettő|három|négy|[1-9]|1[0-2]) hónapban', text)
     if bounded:
-        title, word = bounded.groups()
-        if not re.search(r'\b(?:következő|összes|minden|egyéb|vagy|és|illetve|milyen|melyik)\b', title):
+        value, word = bounded.groups()
+        title = literal_event_title(value)
+        if title:
             count = {"egy":1,"két":2,"kettő":2,"három":3,"négy":4}.get(word)
             if count is None:
                 count = int(word)
@@ -43,7 +74,7 @@ def agenda_args(text, now):
             year, month = first.year + index // 12, index % 12 + 1
             after = date(year, month, min(first.day, monthrange(year, month)[1]))
             return {"period":"range","start_date":first.isoformat(),
-                    "last_day_inclusive":(after-timedelta(days=1)).isoformat(),"title":title.strip(' "„”')}
+                    "last_day_inclusive":(after-timedelta(days=1)).isoformat(),"title":title}
     # A bare "mi van/lesz a következő N hétben/napban" is an agenda
     # idiom. Keep the match anchored so unrelated questions are not intercepted.
     relative = re.fullmatch(

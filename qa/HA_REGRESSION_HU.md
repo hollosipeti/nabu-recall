@@ -1,6 +1,6 @@
 # Valódi HA-regresszió — magyar nyelvű első tesztcsomag
 
-**Csak minőségbiztosítási segédprogram.** Nem APP, nem HA-integráció, nem új beszélgetési router. A telepített APP 3.3.1-alpha.2 és integráció 3.3.1-alpha.4 kódja változatlan. Python 3.10+ szükséges, csak a standard könyvtárat használja. A futtató a valódi HA Conversation REST API-n a megadott Nabu Recall ügynökhöz küld egy szöveges kérést esetenként (nem közvetlen OpenAI API-ra). A naptári állapotot külön HA REST-lekérdezésből ellenőrzi. Nem ad hozzá újabb fizetős AI-értékelő hívást.
+**Csak minőségbiztosítási segédprogram.** Nem APP, nem HA-integráció, nem új beszélgetési router. Az aktuális recovery-vonal APP 3.3.1-alpha.2; a HA-integráció változata a futáskor megadott deklarált verzió. Python 3.10+ szükséges, csak a standard könyvtárat használja. A futtató a valódi HA Conversation REST API-n a megadott Nabu Recall ügynökhöz küld egy szöveges kérést esetenként (nem közvetlen OpenAI API-ra). A naptári állapotot külön HA REST-lekérdezésből ellenőrzi. Nem ad hozzá újabb fizetős AI-értékelő hívást.
 
 Források: [HA Conversation API](https://contributors.home-assistant.io/core/internals/conversation-api/), [HA REST API](https://contributors.home-assistant.io/core/internals/rest-api/). A szöveges végpont nem adja vissza a teljes Assist pipeline/STT/TTS trace-t, eszközhíváslistát vagy tokenstatisztikát. Ezek nem állíthatók igazoltnak. A szöveges kérésen túli fizikai hangpróba és natív timer külön kapu.
 

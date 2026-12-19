@@ -675,6 +675,29 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("0 találat",result)
         self.assertEqual(read.await_count,2)
 
+    async def test_qualified_named_query_defers_to_semantic_calendar_tool(self):
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from _nabu_test_package.calendar_guard import calendar_read_question
+        from unittest.mock import AsyncMock
+        title = "Családi ebéd"
+        read = AsyncMock(return_value={"calendar.test":{"events":[
+            {"summary":title,"start":"2026-12-20T16:00:00+01:00","end":"2026-12-20T16:30:00+01:00"}]}})
+        self.services.async_call = read
+        question = "Mikor lesz holnap a naptáramban a családi ebéd nevű esemény?"
+        now = datetime(2026,12,19,11,0,tzinfo=TZ)
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            self.assertTrue(calendar_read_question(question))
+            self.assertIsNone(await direct_agenda(self.hass,self.entry,SimpleNamespace(text=question,context=None)))
+            read.assert_not_awaited()
+            # Simulate the correct semantic tool arguments, not an actual LLM.
+            result = await self.get_tools().tools[0].async_call(
+                self.hass, SimpleNamespace(tool_args={"period":"tomorrow","title":title}), self.ctx)
+            self.assertFalse(result.error)
+            self.assertEqual(result.data["event_count"],1)
+            self.assertEqual(result.data["events"][0]["summary"],title)
+            self.assertEqual(read.call_args.args[2]["start_date_time"],"2026-12-20T00:00:00+01:00")
+        read.assert_awaited_once()
+
     async def test_beta9_bad_month_result_rejected_not_paraphrased(self):
         from _nabu_test_package.calendar_agenda import direct_agenda
         from unittest.mock import AsyncMock
