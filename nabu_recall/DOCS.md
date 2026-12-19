@@ -1,8 +1,8 @@
-# Nabu Recall 4.2.0 – kiadási jelölt
+# Nabu Recall 4.2.0
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-**Jelölt:** 4.2.0 APP + 4.2.0 integráció, külön fejlesztési ágon, az éles frissítés jóváhagyásáig. A 3.3.1-alpha.2 / alpha.6 jóváhagyott páros működése változatlan. 42/42 elfogadott élő próba és 453/453 programteszt.
+**MAIN kiadás:** 4.2.0 APP + 4.2.0 integráció. A 3.3.1-alpha.2 / alpha.6 jóváhagyott páros működése változatlan. 42/42 elfogadott élő próba és 453/453 programteszt.
 
 ## Mire használható?
 - Tartós emlék mentése, visszakeresése, javítása, egyenkénti törlése; 45 napos kereshető napló.
@@ -20,7 +20,7 @@ Az APP konfigurációjában: `openai_api_key`, `openai_model` (alapérték `gpt-
 
 A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az elfogadott alfa páros újratelepítés nélkül is használható.
 
-A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt és a konfigurációt. A 4.1.0 → 4.2.0 normál verziófrissítéshez külön adatmegőrzési teszt készült; a jelölt éles használata még jóváhagyást és ellenőrzött mentést igényel. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A proaktív feladatok nem futnak a jelöltben.
+A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt és a konfigurációt. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A proaktív feladatok nem futnak a 4.2.0-ban.
 
 Az integráció külön frissítendő HA Terminalból a [README pontos utasításai](https://github.com/hollosipeti/nabu-recall#32-ha-integráció) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
 

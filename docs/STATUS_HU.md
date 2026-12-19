@@ -1,6 +1,6 @@
-# 3.3.1 — elfogadott alap és 4.2.0 kiadási terv
+# 4.2.0 MAIN — aktuális állapot
 
-A 4.2.0 külön kiadási jelölt a változatlan 3.3.1 futási logikával. A 4.1.0-ra a kisebb 3.3.1 verzió nem telepíthető szabályos APP-frissítésként. Külön [adatmegőrzési kiadási kapu](UPGRADE_410_HU.md) szükséges; a main és a recovery csatorna jóváhagyásig változatlan.
+A 4.2.0 a változatlan 3.3.1 futási logika tulajdonos által jóváhagyott MAIN kiadása. A 4.1.0-ra a kisebb 3.3.1 verzió nem telepíthető szabályos APP-frissítésként. A külön [adatmegőrzési kapu](UPGRADE_410_HU.md) sikeres (CI 50502168412 és 50502321694, két adatbázisban 252/252 tartós sor); az éles telepítés utáni saját adatok ellenőrzése még szükséges. A recovery 3.3.1 változatlan.
 
 A 3.3.1 a tulajdonos által jóváhagyott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 HA-integráció futtatási logikája. Nem a 4.x sorozat további változata: tudatos helyreállítás az ellenőrzött 3.3.x működésre.
 
@@ -41,7 +41,7 @@ A verzióegységesítés után a [453/453 automatizált teszt, HAOS Docker build
 
 ## Fejlesztési terv
 
-1. A main és a recovery használati csatorna a bevált 3.3.1; valódi használatban észlelt hibához előbb pontos reprodukció és teszt.
+1. A main 4.2.0 és a recovery 3.3.1 azonos bevált futtatási alapú; valódi használatban észlelt hibához előbb pontos reprodukció és teszt.
 2. A proaktív emlékeztető külön fejlesztési ágon, a natív HA-időzítéstől elválasztva. Sem a core memória-, sem a naptárművelet nem változhat regresszió nélkül. Először izolált, eseményvezérelt folyamatot kell igazolni.
 3. Csak azután építhető be a címzettek/presence, értesítési csatornák, nyugtázás/halasztás, utazási idő, Agenda; minden lépés külön mérföldkő. A 4.x archívum referenciakód és történeti fejlesztési terv, nem kész működő modulgyűjtemény.
 4. A változtatásokhoz a 32 REST-eset, felügyelt fizikai próbák, automatizált programtesztek és mért teljesítmény szolgálnak alapul. [Minőségi kapu](QUALITY_GATE_HU.md). A családi vagy naptáradatokat tartalmazó nyers jelentések nem kerülnek nyilvános GitHubra.

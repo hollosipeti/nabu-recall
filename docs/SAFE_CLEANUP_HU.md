@@ -1,6 +1,6 @@
 # Nabu Recall — biztonsági mentés és naplókarbantartás
 
-**Állapot:** a 3.3.1 alkalmazás biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A főverzió előtti állapot a `stable-2026-11-24-before-v2` ágon visszakereshető.
+**Állapot:** a 4.2.0 alkalmazás (3.3.1 működési alap) biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A főverzió előtti állapot a `stable-2026-11-24-before-v2` ágon visszakereshető.
 
 ## Forgó memória kézzel kijelölt, VÉGLEGES törlése
 
@@ -46,7 +46,7 @@ beszélgetésrészleteket nyilvános GitHub-repóba vagy hibajegybe.
 
 ## Visszaállítás — hiba esetén
 
-A 4.1.0-ról 3.3.1-re az APP eltávolítása vagy kényszerített downgrade tilos. A 4.2.0 jelölt normál verziófrissítést és külön adatmegőrzési kaput készít elő; lásd [4.1.0 → 4.2.0](UPGRADE_410_HU.md). A proaktív funkciók nem működnek ebben a jelöltben; az ehhez tartozó Core-adatokat is mentsd. A régi main archívuma nem telepítési utasítás.
+A 4.1.0-ról 3.3.1-re az APP eltávolítása vagy kényszerített downgrade tilos. A 4.2.0 MAIN normál verziófrissítés, a külön adatmegőrzési kapu sikeres; lásd [4.1.0 → 4.2.0](UPGRADE_410_HU.md). A proaktív funkciók nem működnek ebben a kiadásban; az ehhez tartozó Core-adatokat is mentsd. A régi main archívuma nem telepítési utasítás.
 
 - Előbb állítsd le a hibás folyamatot; ne futtass további naplótisztítást.
 - A Home Assistant támogatott biztonsági mentés-visszaállító felületén

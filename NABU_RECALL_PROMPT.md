@@ -11,7 +11,7 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 | Explicit emlékmentés/-javítás/-törlés OpenAI-utasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.manage` | `/app/ai.py` |
 | Memóriavisszakeresés, keresőkifejezések, optimalizálási javaslatok OpenAI-utasításai | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.recall`, `AI.search_terms`, `AI.optimize_memories` | `/app/ai.py` |
 
-**A 3.3.1 HA-integráció és APP aktív forrásai.** A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
+**A 4.2.0 HA-integráció és APP aktív forrásai (3.3.1 futási alap).** A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
 
 ## Mit szerkeszthet a felhasználó?
 

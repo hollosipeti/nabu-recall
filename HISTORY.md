@@ -1,6 +1,6 @@
 # Nabu Recall — korábbi fejlesztési történet / Previous development history
 
-Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. A 3.3.1 aktív kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható; a korábbi 4.1.0 main [elkülönített archívuma](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) a proaktív fejlesztést megőrzi.
+Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. A 4.2.0 aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható; a korábbi 4.1.0 main [elkülönített archívuma](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) a proaktív fejlesztést megőrzi.
 
 # Nabu Recall – változások
 

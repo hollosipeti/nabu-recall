@@ -1,8 +1,8 @@
-## 4.2.0 — kiadási jelölt, 2026-12-19
+## 4.2.0 — 2026-12-19 (MAIN kiadás)
 
-- A jóváhagyott 3.3.1 működési alap változatlan; verziószám nagyobb a korábbi 4.1.0 main-nél, így a jóváhagyott végső kiadás normál APP-frissítésként telepíthető, eltávolítás nélkül.
+- A jóváhagyott 3.3.1 működési alap változatlan; verziószám nagyobb a korábbi 4.1.0 main-nél, így a kiadás normál APP-frissítésként telepíthető, eltávolítás nélkül.
 - Kötelező 4.1.0 → 4.2.0 adatmegőrzési kiadási kapu a tényleges archív kód és új konténer között: teljes tartós memória, napló, archívum, karbantartási előzmény, titkosítási kulcs, APP-beállítások, WAL és újraindítás ellenőrzése.
-- A proaktív emlékeztető, Waze és Agenda továbbra sem része a 3.3.1 alapnak. Az APP és HA-integráció külön frissítendő. Éles frissítés csak CI, ellenőrzött mentés és tulajdonosi jóváhagyás után.
+- A proaktív emlékeztető, Waze és Agenda továbbra sem része a 3.3.1 alapnak. Az APP és HA-integráció külön frissítendő. Adatmegőrzési kapu: PASS (252/252 tartós sor mindkét tesztadatbázisban), 453/453 korábbi teszt, Docker/import PASS. Tulajdonosi jóváhagyás a MAIN-re; a recovery ág 3.3.1 marad. Éles frissítés előtt külön APP- és Core-mentés, utána tényleges emlékellenőrzés szükséges.
 
 ## 3.3.1 — 2026-12-19 (fő kiadás)
 

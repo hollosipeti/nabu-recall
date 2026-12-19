@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**4.2.0 kiadási jelölt (APP és HA-integráció) — csak ezen a fejlesztési ágon.** A main továbbra is 3.3.1; éles frissítéshez előbb szükséges a kiadási jóváhagyás. Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
+**Aktuális MAIN kiadás: 4.2.0 (APP és HA-integráció).** A 3.3.1 elfogadott futtatási logikája változatlan, a korábbi 4.1.0-ról előre haladó, adatmegőrzéssel ellenőrzött normál frissítéshez. A külön recovery csatorna marad 3.3.1. Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
 
 ## Mit tud a jelenlegi kiadás?
 
@@ -20,7 +20,7 @@
 | Teljes sorozat módosítása, „ettől az alkalomtól kezdve” átütemezés/törlés, ritkább naptári esetek | A kódban megtalálható, de ebben a kiadási körben nem teljes körűen élőben igazolt |
 | Spotify tényleges lejátszás indítása/leállítása | A HA meglévő integrációjától/automatizálásától függ; a 3.3.1 elfogadási körében nem tesztelt |
 
-### Ami nincs a 4.2.0 jelöltben
+### Ami nincs a 4.2.0-ban
 
 A **proaktív emlékeztető, a Waze-alapú indulási emlékeztető, a címzett- és jelenlétfüggő telefonos/hangos kézbesítés, a nyugtázás és halasztás, valamint a proaktív Lovelace Agenda kártya** nem része ennek a kiadásnak. A 4.x fejlesztési változatban ezek megvalósításán dolgoztunk, de az alapfunkciók megbízhatósága miatt visszatértünk az ellenőrzött 3.3.x működéshez. A korábbi kód és dokumentáció [külön archív ágon](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) megmarad. Az egyszerű natív HA-időzítő ettől függetlenül működik. A naptári esemény létrehozása önmagában nem jelent Nabu Recall által ütemezett értesítést.
 
@@ -43,7 +43,7 @@ Az APP saját modellbeállítása alapértelmezetten `gpt-4.1-mini`; a HA OpenAI
 
 ## 3. Telepítés
 
-**A következő telepítési parancsok a stabil main csatornát célozzák; a 4.2.0 jelöltet ne telepítsd éles rendszerre a kiadási kapu teljesítése előtt.**
+**A következő telepítési parancsok a stabil MAIN csatornát célozzák.** A meglévő 4.1.0 APP-ot ne telepítsd újra; az eredeti repositoryban frissítsd, ellenőrzött mentés után.
 
 **Ha a Nabu Recall már fut:** ne töröld a meglévő APP-ot, ne telepítsd új instance-ként és ne adj hozzá másik repositoryt csak a verziószám miatt. A [frissítési útmutató](#4-frissítés-és-visszaállítás) szerint járj el.
 
@@ -77,7 +77,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a tényleges kiadási verziót, majd:
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a 4.2.0 verziót, majd:
 
 ```sh
 ha core restart
@@ -101,14 +101,14 @@ ha core restart
 
 ## 4. Frissítés és visszaállítás
 
-**Jelenlegi 3.3.1-alpha.2 APP / 3.3.1-alpha.6 integráció használói:** a 3.3.1 a jóváhagyott futtatási logika változatlan kiadása. A frissítés nem szükséges a mindennapi működéshez, csak az egységes verziójelölés miatt. A már telepített `recovery-3.3.0-baseline` APP-csatorna megmarad; a stabil 3.3.1 kiadás erről is elérhető. Nem kell a recovery APP-ot eltávolítani vagy a main repository URL-t pluszban felvenni.
+**3.3.1 / korábbi 3.3.1-alfa használói:** a recovery APP-csatorna (`recovery-3.3.0-baseline`) továbbra is 3.3.1. Nincs szükség a recovery APP eltávolítására vagy cseréjére. A 4.2.0 kizárólag a MAIN repository frissítése; a két APP saját adatbázisa nem egyesül.
 
 1. Készíts ellenőrzött HA-mentést az APP adataival, konfigurációjával és a HA-integrációval. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd az **ugyanazon repositoryhoz tartozó meglévő** APP-ot a HA alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az alkalmazásbolt adatait (`ha store reload`). Ne válts APP-ot automatikusan.
 3. A HA integrációt külön frissítsd a 3.2. pont parancsával, majd Core restart.
-4. A 4.2.0 jóváhagyott kiadása után ellenőrizd mindkét komponens 4.2.0-s verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
+4. A MAIN frissítése után ellenőrizd mindkét komponens 4.2.0-s verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
 
-**4.1.0-ról 4.2.0-ra:** a Home Assistant a kisebb 3.3.1-es verziót nem kínálja normál frissítésként egy telepített 4.1.0-ra. A 4.2.0 verziószáma ezért nagyobb, futtatókódja a bevált 3.3.1-é. A meglévő APP repositoryja, slugja, adatbázisa, kulcsa és beállításai megmaradnak. A [kötelező adatmegőrzési kapu](docs/UPGRADE_410_HU.md) a tényleges 4.1.0 kóddal létrehozott SQLCipher adatbázist ellenőrzi a jelölt konténerben, tiszta és WAL-os állapotban. Ez nem igazolja előre minden egyedi élő adatbázis állapotát: a frissítés előtt ellenőrzött mentés és utána tulajdonosi ellenőrzés szükséges. **Ne távolítsd el az APP-ot és ne töröld az adatait.** A korábbi proaktív feladatok nem futnak a 4.2.0-ban; a HA-beli proaktív konfigurációt nem töröljük és megőrzéséhez a Core mentése is szükséges.
+**4.1.0-ról 4.2.0-ra:** a Home Assistant a kisebb 3.3.1-es verziót nem kínálja normál frissítésként egy telepített 4.1.0-ra. A 4.2.0 verziószáma ezért nagyobb, futtatókódja a bevált 3.3.1-é. A meglévő APP repositoryja, slugja, adatbázisa, kulcsa és beállításai megmaradnak. A [kötelező adatmegőrzési kapu](docs/UPGRADE_410_HU.md) a tényleges 4.1.0 kóddal létrehozott SQLCipher adatbázist ellenőrzi a 4.2.0 konténerben, tiszta és WAL-os állapotban (mindkét esetben 252/252 tartós sor változatlan; minden kapcsolódó ellenőrzés PASS). Ez nem igazolja előre minden egyedi élő adatbázis állapotát: a frissítés előtt ellenőrzött mentés és utána tulajdonosi ellenőrzés szükséges. **Ne távolítsd el az APP-ot és ne töröld az adatait.** A korábbi proaktív feladatok nem futnak a 4.2.0-ban; a HA-beli proaktív konfigurációt nem töröljük és megőrzéséhez a Core mentése is szükséges.
 
 **Visszaállítás:** a telepítő menti az integráció korábbi mappáját. A sikeresen tesztelt alpha.6 integráció pontos forrása továbbra is a `recovery-3.3.1-alpha.6` ág. Az APP 3.3.1-alpha.2 pontos forrása külön megőrzött; az APP adatainak visszaállítása HA-mentést igényelhet. Naptárban már végrehajtott módosítást egy kód-visszaállítás nem von vissza. A régi 4.x main csak a [megőrzött archívumban](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) található; nem ajánlott éles használatra.
 
@@ -185,7 +185,7 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 
 ## 9. Ellenőrzések és fejlesztés
 
-A 3.3.1 a 2026. december 19-én elfogadott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 integráció futtatási logikája, új funkciók hozzáadása nélkül. **42/42 élő elfogadott próba** (32 REST, 4 garázs, 6 fizikai hangpróba), **453/453 automatizált teszt**, HAOS konténerépítés és szerverimport PASS. A 32 REST-kérés átlaga 6,24 másodperc, a medián 6,93 másodperc, STT/TTS nélkül. Nem általános pontossági vagy sebességgarancia: ismételt teljesítmény-, token- és háttértanulásmérés még nyitott.
+A 4.2.0 a 2026. december 19-én elfogadott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 integráció futtatási logikája, új funkciók hozzáadása nélkül. **42/42 élő elfogadott próba** (32 REST, 4 garázs, 6 fizikai hangpróba), **453/453 automatizált teszt**, HAOS konténerépítés és szerverimport PASS. A 32 REST-kérés átlaga 6,24 másodperc, a medián 6,93 másodperc, STT/TTS nélkül. A 4.2.0 adatmegőrzési kapuja is sikeres ([CI 50502168412](https://github.com/hollosipeti/nabu-recall/actions/runs/50502168412)); a 4.1.0-val létrehozott két titkosított tesztadatbázis minden tartós emléke megmaradt. Az éles 4.1.0 → 4.2.0 frissítés utáni tulajdonosi adatellenőrzés és élő újramérés még szükséges. Nem általános pontossági vagy sebességgarancia: ismételt teljesítmény-, token- és háttértanulásmérés még nyitott.
 
 - [Aktuális státusz és ismert korlátok](docs/STATUS_HU.md)
 - [Helyreállítási napló](docs/RECOVERY_HU.md)
