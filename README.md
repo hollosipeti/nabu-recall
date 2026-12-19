@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális kiadás: 3.3.1 (APP és HA-integráció).** Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
+**4.2.0 kiadási jelölt (APP és HA-integráció) — csak ezen a fejlesztési ágon.** A main továbbra is 3.3.1; éles frissítéshez előbb szükséges a kiadási jóváhagyás. Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
 
 ## Mit tud a jelenlegi kiadás?
 
@@ -20,7 +20,7 @@
 | Teljes sorozat módosítása, „ettől az alkalomtól kezdve” átütemezés/törlés, ritkább naptári esetek | A kódban megtalálható, de ebben a kiadási körben nem teljes körűen élőben igazolt |
 | Spotify tényleges lejátszás indítása/leállítása | A HA meglévő integrációjától/automatizálásától függ; a 3.3.1 elfogadási körében nem tesztelt |
 
-### Ami nincs a 3.3.1-ben
+### Ami nincs a 4.2.0 jelöltben
 
 A **proaktív emlékeztető, a Waze-alapú indulási emlékeztető, a címzett- és jelenlétfüggő telefonos/hangos kézbesítés, a nyugtázás és halasztás, valamint a proaktív Lovelace Agenda kártya** nem része ennek a kiadásnak. A 4.x fejlesztési változatban ezek megvalósításán dolgoztunk, de az alapfunkciók megbízhatósága miatt visszatértünk az ellenőrzött 3.3.x működéshez. A korábbi kód és dokumentáció [külön archív ágon](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) megmarad. Az egyszerű natív HA-időzítő ettől függetlenül működik. A naptári esemény létrehozása önmagában nem jelent Nabu Recall által ütemezett értesítést.
 
@@ -42,6 +42,8 @@ A további fejlesztés célja a proaktív funkciók fokozatos, külön ágon tö
 Az APP saját modellbeállítása alapértelmezetten `gpt-4.1-mini`; a HA OpenAI Conversation válaszadó modelljét a felhasználó a HA-ban választja ki. A Nabu Recall meglévő OpenAI Instructions mezőjét nem írjuk át. A ChatGPT-előfizetés nem helyettesíti az API-használat díjazását.
 
 ## 3. Telepítés
+
+**A következő telepítési parancsok a stabil main csatornát célozzák; a 4.2.0 jelöltet ne telepítsd éles rendszerre a kiadási kapu teljesítése előtt.**
 
 **Ha a Nabu Recall már fut:** ne töröld a meglévő APP-ot, ne telepítsd új instance-ként és ne adj hozzá másik repositoryt csak a verziószám miatt. A [frissítési útmutató](#4-frissítés-és-visszaállítás) szerint járj el.
 
@@ -75,7 +77,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a 3.3.1 verziót, majd:
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a tényleges kiadási verziót, majd:
 
 ```sh
 ha core restart
@@ -104,9 +106,9 @@ ha core restart
 1. Készíts ellenőrzött HA-mentést az APP adataival, konfigurációjával és a HA-integrációval. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd az **ugyanazon repositoryhoz tartozó meglévő** APP-ot a HA alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az alkalmazásbolt adatait (`ha store reload`). Ne válts APP-ot automatikusan.
 3. A HA integrációt külön frissítsd a 3.2. pont parancsával, majd Core restart.
-4. Ellenőrizd mindkét komponens 3.3.1-es verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
+4. A 4.2.0 jóváhagyott kiadása után ellenőrizd mindkét komponens 4.2.0-s verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
 
-**4.x-ről visszatérés:** a 3.3.1 alacsonyabb verziószám, ezért a felületen nem feltétlenül jelenik meg frissítésként. A 4.x adatbázisának és konfigurációjának visszafelé kompatibilitását nem igazoltuk. Ne nyisd meg ellenőrizetlenül régebbi kóddal, ne törölj adatot, és ne erőltesd a downgrade-et. Külön, ellenőrzött 3.x mentés vagy tesztelt migráció szükséges. A 4.x proaktív adatok nem migrálódnak automatikusan a 3.3.1-be.
+**4.1.0-ról 4.2.0-ra:** a Home Assistant a kisebb 3.3.1-es verziót nem kínálja normál frissítésként egy telepített 4.1.0-ra. A 4.2.0 verziószáma ezért nagyobb, futtatókódja a bevált 3.3.1-é. A meglévő APP repositoryja, slugja, adatbázisa, kulcsa és beállításai megmaradnak. A [kötelező adatmegőrzési kapu](docs/UPGRADE_410_HU.md) a tényleges 4.1.0 kóddal létrehozott SQLCipher adatbázist ellenőrzi a jelölt konténerben, tiszta és WAL-os állapotban. Ez nem igazolja előre minden egyedi élő adatbázis állapotát: a frissítés előtt ellenőrzött mentés és utána tulajdonosi ellenőrzés szükséges. **Ne távolítsd el az APP-ot és ne töröld az adatait.** A korábbi proaktív feladatok nem futnak a 4.2.0-ban; a HA-beli proaktív konfigurációt nem töröljük és megőrzéséhez a Core mentése is szükséges.
 
 **Visszaállítás:** a telepítő menti az integráció korábbi mappáját. A sikeresen tesztelt alpha.6 integráció pontos forrása továbbra is a `recovery-3.3.1-alpha.6` ág. Az APP 3.3.1-alpha.2 pontos forrása külön megőrzött; az APP adatainak visszaállítása HA-mentést igényelhet. Naptárban már végrehajtott módosítást egy kód-visszaállítás nem von vissza. A régi 4.x main csak a [megőrzött archívumban](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) található; nem ajánlott éles használatra.
 
@@ -176,7 +178,7 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 | Az asszisztens nem emlékszik | A pipeline Nabu Recall ügynököt használ-e, a Web UI-n ténylegesen megjelent-e az emlék, van-e API-hiba? |
 | A Web UI nem enged be | Az APP konfigurációs `dashboard_password` mezőjét használod-e? A munkamenet nem járt-e le? |
 | Nem működik a naptárírás | Alapértelmezett írható naptár, Assist API, provider képességei, Google-bővítés a sorozatokhoz. |
-| Nem működik a Waze-emlékeztető vagy az Agenda | Ezek nem részei a 3.3.1-nek. Nem konfigurációs hiba. |
+| Nem működik a Waze-emlékeztető vagy az Agenda | Ezek nem részei a 3.3.1/4.2.0 működésnek. Nem konfigurációs hiba. |
 | Nem található vagy nem igazolt eseménymódosítás | A tényleges naptárállapotot ellenőrizd; ne adj ki azonnal ismételt írást. |
 | A régi verzió látszik HA-ban | APP és integráció külön verzió; a Core restart és a megfelelő APP-repository szükséges. |
 | Hangon más eszközt ért meg | Ellenőrizd a Trace-ben a felismert szöveget, a HA terület/alias neveket és a HA Instructions eszközazonosítási szabályait. |

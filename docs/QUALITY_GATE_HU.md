@@ -8,6 +8,7 @@
 - Azonos kiinduló adatokkal, modellbeállításokkal és kérdésekkel összehasonlított funkciónkénti eredmények; a korábbi kiadásnál rosszabb funkcionális eredmény NEM elfogadott; igazolt romlás esetén nincs stabil kiadás.
 - A feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Válaszidő (medián, p95), tanulási áteresztőképesség, tokenek és API-hívások mérése azonos feltételekkel; igazolt romlás esetén javítás vagy visszavonás. Mérési zajt ismétléssel különíts el.
 - Stabil main ág védelme, változtatások külön fejlesztési ágon, verziózva.
+- Monoton, a telepített előző éles kiadásnál nagyobb kiadási verzió. Kötelező, sikeres adatmegőrzési upgrade-teszt a tényleges korábbi APP forrásával és az új konténerrel; teljes tartós sorok, naplóablak, archívum, kulcs, beállítások, WAL és újraindítás ellenőrzése. Tulajdonosi ellenőrzés és független mentés az éles frissítés előtt. [4.1.0 → 4.2.0 kapu](UPGRADE_410_HU.md).
 
 ## Javasolt AI-minőségi célok
 

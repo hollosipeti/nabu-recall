@@ -1,8 +1,8 @@
-# Nabu Recall 3.3.1
+# Nabu Recall 4.2.0 – kiadási jelölt
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-**Kiadás:** 3.3.1 APP + 3.3.1 integráció. A 3.3.1-alpha.2 / alpha.6 jóváhagyott páros működése változatlan. 42/42 elfogadott élő próba és 453/453 programteszt.
+**Jelölt:** 4.2.0 APP + 4.2.0 integráció, külön fejlesztési ágon, az éles frissítés jóváhagyásáig. A 3.3.1-alpha.2 / alpha.6 jóváhagyott páros működése változatlan. 42/42 elfogadott élő próba és 453/453 programteszt.
 
 ## Mire használható?
 - Tartós emlék mentése, visszakeresése, javítása, egyenkénti törlése; 45 napos kereshető napló.
@@ -20,7 +20,7 @@ Az APP konfigurációjában: `openai_api_key`, `openai_model` (alapérték `gpt-
 
 A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az elfogadott alfa páros újratelepítés nélkül is használható.
 
-A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt és a konfigurációt. A 4.x-ről való visszaállás nem automatikus frissítés: a visszafelé kompatibilitás nincs igazolva, ezért csak ellenőrzött 3.x mentéssel vagy külön tesztelt migrációval történjen.
+A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt és a konfigurációt. A 4.1.0 → 4.2.0 normál verziófrissítéshez külön adatmegőrzési teszt készült; a jelölt éles használata még jóváhagyást és ellenőrzött mentést igényel. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A proaktív feladatok nem futnak a jelöltben.
 
 Az integráció külön frissítendő HA Terminalból a [README pontos utasításai](https://github.com/hollosipeti/nabu-recall#32-ha-integráció) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
 

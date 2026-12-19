@@ -46,7 +46,7 @@ beszélgetésrészleteket nyilvános GitHub-repóba vagy hibajegybe.
 
 ## Visszaállítás — hiba esetén
 
-A 4.x proaktív adatbázis és konfiguráció visszafelé kompatibilitása 3.3.1-gyel nincs igazolva; ne nyisd meg ellenőrizetlenül régebbi kóddal. A régi main archívuma nem telepítési utasítás.
+A 4.1.0-ról 3.3.1-re az APP eltávolítása vagy kényszerített downgrade tilos. A 4.2.0 jelölt normál verziófrissítést és külön adatmegőrzési kaput készít elő; lásd [4.1.0 → 4.2.0](UPGRADE_410_HU.md). A proaktív funkciók nem működnek ebben a jelöltben; az ehhez tartozó Core-adatokat is mentsd. A régi main archívuma nem telepítési utasítás.
 
 - Előbb állítsd le a hibás folyamatot; ne futtass további naplótisztítást.
 - A Home Assistant támogatott biztonsági mentés-visszaállító felületén

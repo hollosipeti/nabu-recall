@@ -1,4 +1,6 @@
-# 3.3.1 — aktuális állapot és fejlesztési terv
+# 3.3.1 — elfogadott alap és 4.2.0 kiadási terv
+
+A 4.2.0 külön kiadási jelölt a változatlan 3.3.1 futási logikával. A 4.1.0-ra a kisebb 3.3.1 verzió nem telepíthető szabályos APP-frissítésként. Külön [adatmegőrzési kiadási kapu](UPGRADE_410_HU.md) szükséges; a main és a recovery csatorna jóváhagyásig változatlan.
 
 A 3.3.1 a tulajdonos által jóváhagyott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 HA-integráció futtatási logikája. Nem a 4.x sorozat további változata: tudatos helyreállítás az ellenőrzött 3.3.x működésre.
 
