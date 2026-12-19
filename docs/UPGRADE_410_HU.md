@@ -25,3 +25,9 @@ Minden teszt mesterséges, privát emlékek és titkos kulcsok nem kerülnek a r
 5. Hiba esetén állítsd le az APP-ot; ne inicializálj üres adatbázist, ne távolítsd el az APP-ot. Őrizd meg az új állapotról is a mentést; a régi ellenőrzött APP/konfiguráció mentés célzott visszaállítása külön egyeztetendő. Ne állítsd vissza vakon az egész HA-t.
 
 A proaktív emlékeztetők, Waze, kézbesítés és Agenda nem aktívak a 4.2.0-ban. A külön Core-ban tárolt proaktív állapot nem része a fenti APP adatbázistesztnek; azt nem alakítjuk át vagy töröljük, működését nem állítjuk helyre. A 45 napos napló- és hét napos memória-karbantartási előzményretenció természetes lejárata nem adatvesztési regresszió. A tartós tényeknek nincs lejáratuk.
+
+## 2026-12-19 — a jelölt CI-eredménye
+
+Futtatókód és adatmegőrzési teszt: `007372f92f03a62566839bb82197882bc707821c`, [CI 50502168412](https://github.com/hollosipeti/nabu-recall/actions/runs/50502168412). A GitHub Actions job és minden lépése SUCCESS, a naplóban 453/453 korábbi unit teszt, `ADDON_IMPORT_OK`, `LEGACY_410_SEED_OK` és kétszer `UPGRADE_410_OK` szerepel. Mindkét független mesterséges SQLCipher példányban 252/252 tartós sor azonos maradt, beleértve a régi metaadatokat, aktív és archivált naplót, függő feldolgozást, karbantartási előzményt, eredeti kulcsot és options fájlt. A leállított és WAL-os példányban az új emlék és a restart is sikeres. A 45 napnál régebbi próbanapló a szabály szerint lejárt, a hozzá kötődő tartós tény nem veszett el. A jelölt APP/HA futási kódja a 3.3.1-é, csak a csomagverzió változott.
+
+A valódi HA Supervisor-frissítés, a tulajdonos mentett régi emlékeinek felületén történő ellenőrzése és a jelölt élő végponti mérés **még nem történt meg**. A main és a recovery használati csatornát nem mozdítottuk el. A jóváhagyásig tilos az éles frissítés.
