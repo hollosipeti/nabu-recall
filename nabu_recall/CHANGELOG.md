@@ -1,3 +1,10 @@
+## 3.3.1 — 2026-12-19 (kiadási jelölt)
+
+- Az élőben elfogadott APP 3.3.1-alpha.2 és HA-integráció 3.3.1-alpha.6 futtatási logikája változatlan; verziójelölés és kiadási dokumentáció egységesítve.
+- 32/32 szemantikai REST QA, 4/4 garázsvezérlési és 6/6 fizikai hangasszisztens-próba PASS.
+- Egyedi/ismétlődő naptár, természetes törlési megerősítés, tartós memória és HA-vezérlés ellenőrizve. Proaktív emlékeztető és Waze nem részei ennek a helyreállítási kiadásnak.
+- A telepített alfa páros használható. A kiadási ág elkülönített, az éles és recovery csatorna nem változott; CI és kiadási döntés szükséges. A teljes ismételt teljesítmény-, token- és háttértanulásmérés nyitott.
+
 ## 3.3.1-alpha.2 — 2026-12-16 (helyreállítási APP és HA-integráció)
 
 - A03.05: a ragos „alkalmát/alkalmait/alkalmat/alkalmakat” naptári objektum a naptári útra kerül. A korábbi R30-javításból az eseménysorozatát/eseménysorozatait alakok célzott visszaemelése.

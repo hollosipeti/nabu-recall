@@ -1,13 +1,13 @@
-# Nabu Recall 3.3.1-alpha.2 — helyreállítási tesztjelölt
+# Nabu Recall 3.3.1 — kiadási jelölt
 
-**Ebben az alfában az APP és a HA-integráció is frissítendő** a már telepített recovery-3.3.0-baseline csatornáról, sikeres CI után. Az adatbázis séma és a beállítások változatlanok. Az új integráció telepítése a recovery ág telepítőjével történik, majd Core újraindítás szükséges; ne a main ágat telepítsd. Az alábbi 3.3.0 telepítési útmutató történeti.
+A 3.3.1 kiadási jelölt az elfogadott APP 3.3.1-alpha.2 és HA-integráció 3.3.1-alpha.6 működését tartja meg. A kiadási döntésig a telepített recovery csatornán ne változtass; nincs szükség újratelepítésre. A 3.3.0-ra vonatkozó alábbi telepítési útmutató történeti, a main parancs nem a jelenlegi recovery rendszerre vonatkozik.
 
 A 3.3.0 kiadás az APP-ot és a HA-integrációt egyaránt érinti. A meglévő APP frissítendő, nem új APP telepítendő.
 
-- [Teljes magyar telepítési és használati útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
-- [OpenAI-utasítások forrástérképe](https://github.com/hollosipeti/nabu-recall/blob/main/NABU_RECALL_PROMPT.md)
-- [Biztonsági mentés és karbantartás](https://github.com/hollosipeti/nabu-recall/blob/main/docs/SAFE_CLEANUP_HU.md)
-- [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
+- [Teljes magyar telepítési és használati útmutató](https://github.com/hollosipeti/nabu-recall/blob/release-3.3.1/README.md)
+- [OpenAI-utasítások forrástérképe](https://github.com/hollosipeti/nabu-recall/blob/release-3.3.1/NABU_RECALL_PROMPT.md)
+- [Biztonsági mentés és karbantartás](https://github.com/hollosipeti/nabu-recall/blob/release-3.3.1/docs/SAFE_CLEANUP_HU.md)
+- [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/release-3.3.1/nabu_recall/CHANGELOG.md)
 
 ## Képességek
 
@@ -18,7 +18,7 @@ A 3.3.0 kiadás az APP-ot és a HA-integrációt egyaránt érinti. A meglévő 
 - Integrált naptárlekérdezés és létrehozás, opcionális Google Calendar API-val egyedi eseménymódosítás, törlés és támogatott ismétlődő sorozatok kezelése. Nem minden RRULE vagy eseménytípus támogatott.
 - Az eredeti OpenAI Conversation ügynök eszközvezérlése megmarad.
 
-## Biztonságos frissítés
+## Biztonságos frissítés (korábbi 3.3.0 main, történeti)
 
 1. Készíts ellenőrzött HA-mentést az APP adataival és beállításaival, valamint az integráció konfigurációjával.
 2. A meglévő stabil APP-ot frissítsd 3.3.0-ra. Ha nem látszik az új verzió, `ha store reload`.

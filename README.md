@@ -3,16 +3,16 @@
   Nabu Recall — HAOS alkalmazás és HA integráció
 </h1>
 
-| Komponens | Aktuális fő kiadás |
+| Komponens | Kiadási jelölt |
 | --- | --- |
-| Nabu Recall HAOS alkalmazás (APP) | **3.3.0** |
-| Nabu Recall HA-integráció | **3.3.0** |
+| Nabu Recall HAOS alkalmazás (APP) | **3.3.1** |
+| Nabu Recall HA-integráció | **3.3.1** |
 
 **Magyar nyelvű, AI-alapú kettős memória és intelligens naptárkezelés a Home Assistant Assist hangasszisztenshez.** A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki: megőrzi az eszközvezérlést, 45 napos kereshető beszélgetési naplót és tartós emlékeket biztosít, valamint saját naptári végrehajtómotort használ.
 
-## Helyreállítási alfa jelölt — 3.3.1-alpha.6 HA-integráció
+## 3.3.1 — kiadási jelölt, elfogadott helyreállítási alap
 
-APP: 3.3.1-alpha.2 (változatlan); HA-integráció: 3.3.1-alpha.6. Az alpha.1 élő tesztje elfogadva; az alpha.2 sorozatalkalom-javítása élő PASS. Az alpha.3 a teljes sorozat törlésének természetes „Igen!” / „Nem!” megerősítését kezeli azonos beszélgetésben, két percen belül. Az alpha.4 ismeretlen vagy kétértelmű válasznál visszakérdez: „Igen, vagy nem?”; a határidő nem hosszabbodik meg. Az alpha.5 megakadályozza, hogy a gyors eseménykereső az időpontot vagy a naptárra vonatkozó nyelvi elemeket a cím részeként kezelje; az összetett kérdés a meglévő szemantikai útvonalon fut. Az alpha.6 a háttérben ellenőrzött sorozattörlési megerősítő kérdést közvetlenül közli, nem függ annak modell általi szó szerinti visszaadásától; a teljes sorozat törlésének első eszközhívása csak előkészítés. A konkrét sorozat, jogosultság és ETag ellenőrzése megmarad. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. Csak sikeres CI után elérhető a telepített recovery-3.3.0-baseline csatornán. Kizárólag az integráció frissítése és HA Core restart szükséges; az APP, adatbázis, slug és bridge beállítások változatlanok.
+A kiadási jelölt a tulajdonos által élőben elfogadott APP 3.3.1-alpha.2 / HA-integráció 3.3.1-alpha.6 futtatási kódját tartalmazza változatlanul, mindkét komponens 3.3.1 verziójelölésével. 32/32 szöveges, 4/4 garázs- és 6/6 fizikai hangpróba PASS. A jelen kiadási ág nem az éles frissítési csatorna; a CI és a kiadási döntés előtt ne telepítsd. A már működő alfa páros használható újratelepítés nélkül. Az alpha.1 élő tesztje elfogadva; az alpha.2 sorozatalkalom-javítása élő PASS. Az alpha.3 a teljes sorozat törlésének természetes „Igen!” / „Nem!” megerősítését kezeli azonos beszélgetésben, két percen belül. Az alpha.4 ismeretlen vagy kétértelmű válasznál visszakérdez: „Igen, vagy nem?”; a határidő nem hosszabbodik meg. Az alpha.5 megakadályozza, hogy a gyors eseménykereső az időpontot vagy a naptárra vonatkozó nyelvi elemeket a cím részeként kezelje; az összetett kérdés a meglévő szemantikai útvonalon fut. Az alpha.6 a háttérben ellenőrzött sorozattörlési megerősítő kérdést közvetlenül közli, nem függ annak modell általi szó szerinti visszaadásától; a teljes sorozat törlésének első eszközhívása csak előkészítés. A konkrét sorozat, jogosultság és ETag ellenőrzése megmarad. A [helyreállítási napló](docs/RECOVERY_HU.md) tartalmazza a teszteket és nyitott tételeket. Nem a 4.x main vagy régi tesztág folytatása. A telepített recovery-3.3.0-baseline és a main ág a kiadási előkészítés során változatlan marad. A 3.3.1-re áttérés később külön jóváhagyással, a meglévő APP megőrzésével történhet.
 
 ## Újdonságok a 3.3.0 fő kiadásban
 
@@ -20,7 +20,7 @@ APP: 3.3.1-alpha.2 (változatlan); HA-integráció: 3.3.1-alpha.6. Az alpha.1 é
 - **Szemantikai kontextusvizsgálat:** a már meglévő AI-visszakeresési hívás legfeljebb 12 rövid korábbi szöveges üzenetet is vizsgálhat; a modell maszkolási javaslatait az integráció ellenőrzi. Nem szükséges külön AI-hívás; a tokenigény változhat.
 - **Tanulási és visszakeresési javítások:** pontosabb forrásazonosítás, aktuális tulajdonlási kérdések védelme, ténylegesen megerősített közvetlen válaszok rögzítése a HA-beszélgetésben.
 - **Naptár:** relatív dátumparaméterek javítása, naptár/memória útvonalak pontosítása; a 3.2.0 naptári funkciói megmaradtak.
-- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. Mindkét komponenst frissítsd 3.3.0-ra.
+- **Kompatibilitás:** változatlan APP slug, SQLCipher-adatbázis, kulcs, 45 napos forgó napló és HA-integrációs domain. A 3.3.0 kiadás mindkét komponenst érintette.
 - **Ellenőrzés:** a kiadás alapjául szolgáló alpha.4 CI-je 414/414 PASS, Docker-build és import PASS; a tulajdonos két élő HA tesztkörében 29/29 PASS. Észlelt gyorsulás, de azonos feltételű páros késleltetés- és tokenmérés még nincs. Az eredmény nem általános 100%-os AI-pontossági garancia.
 
 ## Megmaradt 3.2.0 naptári képességek
@@ -71,7 +71,7 @@ Két külön telepítendő része van:
 1. **Nabu Recall alkalmazás:** tárolja a beszélgetéseket és a tartós emlékeket, valamint megnyitja a Web UI kezelőfelületet.
 2. **Nabu Recall-integráció:** összekapcsolja a Nabu Recall memóriáját a már működő OpenAI Conversation beszélgetési ügynökkel.
 
-Az alkalmazás és az integráció frissítése külön történik; a 3.3.0 kiadásban mindkettő verziója 3.3.0.
+Az alkalmazás és az integráció frissítése külön történik; a 3.3.1 kiadási jelöltben mindkettő verziója 3.3.1.
 
 ## 2. Amire szükség lesz
 
@@ -81,6 +81,8 @@ Az alkalmazás és az integráció frissítése külön történik; a 3.3.0 kiad
 - Opcionálisan Google Calendar integráció
 
 ## 3. Telepítés
+
+**Az alábbi main- és régi tesztág-parancsok történeti telepítési útmutatók, nem a 3.3.1 kiadási jelölt telepítési utasításai.**
 
 ### 3.1 A Nabu Recall alkalmazás telepítése
 
@@ -173,13 +175,15 @@ Válaszd ki az új események alapértelmezett naptárát. Az Assist számára e
 
 ## 4. Frissítés
 
+A 3.3.1 véglegesítéséig a már telepített, elfogadott recovery ág maradjon a helyén; az alábbi main-utasításokat ne alkalmazd erre a rendszerre.
+
 Az APP és a HA-integráció egymástól függetlenül frissíthető. Nem kell mindkettőt újratelepíteni, ha csak az egyik változott.
 
 1. Ha az **APP** kapott új verziót, frissítsd a meglévő alkalmazást az alkalmazásboltból.
 2. Ha a **HA-integráció** kapott új, a GitHub `main` ágán ténylegesen elérhető verziót, futtasd újra a 3.2. pont telepítőparancsát, majd indítsd újra a HA Core-t.
 3. Ellenőrizd a két verziószámot, a memóriaadatokat, az eszközvezérlést és (ha be van állítva) a naptárt.
 
-A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni. A 3.3.0 mindkét komponensét frissítsd. Előtte ellenőrzött HA-mentés szükséges, az APP adatbázisával, kulcsával és konfigurációjával együtt.
+A frissítéshez nem szükséges új adatbázist létrehozni vagy a meglévő memóriát törölni. A 3.3.1 kiadási jelöltet ne telepítsd a jelenlegi működő alfa helyett a kiadási döntés előtt. Előtte ellenőrzött HA-mentés szükséges, az APP adatbázisával, kulcsával és konfigurációjával együtt.
 
 **Áttérés a fejlesztői APP-ról az élesre:** állítsd le a fejlesztői APP-ot, frissítsd a meglévő stabil APP-ot, indítsd el, telepítsd a main integrációt és állítsd vissza a stabil APP saját Hostname és bridge token beállításait (az integráció konfigurációjában). Core újraindítása után ellenőrizd az éles emlékeket. A teszt APP-ot és adatait hagyd meg. Ha a frissítés nem jelenik meg, futtasd: `ha store reload`, majd `ha apps list`.
 
