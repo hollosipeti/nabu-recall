@@ -66,6 +66,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.chat_context = ContextVar('test_chat', default=None)
         self.fresh = False
         self.series_prompt = None
+        self.undeliverable = False
+        self.upstream_answer = "Az eredeti asszisztens válasza."
         self.manage_outcome = {"status": "confirmed", "message": "Rendben."}
         self.upstream_history = []
         self.history_candidates = []
@@ -80,7 +82,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "TAJ száma 123456789.\n"
             "Fact: Apa személyi igazolvány száma: 111222AB.\n"
         )
-        self.fail = False
+        self.bridge_fail = False
         parent = self
 
         class IntentResponse:
@@ -112,9 +114,23 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                         parent.mutation.require_series_delete_confirmation(hass,"cal",
                             {"id":"master","etag":"v1","summary":"Test","iCalUID":"uid"},"calendar.test")
                     except ValueError as exc:
-                        r.async_set_speech(str(exc) if parent.series_prompt else "Töröltem.")
+                        if isinstance(parent.series_prompt, str):
+                            r.async_set_speech(parent.series_prompt)
+                        else:
+                            r.async_set_speech(str(exc) if parent.series_prompt else "Töröltem.")
                 else:
-                    r.async_set_speech("Az eredeti asszisztens válasza.")
+                    r.async_set_speech(parent.upstream_answer)
+                if chat is not None and parent.series_prompt is not None:
+                    from dataclasses import dataclass
+                    @dataclass(frozen=True)
+                    class AssistantMessage:
+                        role: str
+                        content: str
+                    chat.content.append(AssistantMessage("assistant", r.speech["plain"]["speech"]))
+                if parent.undeliverable:
+                    def failed_delivery(value):
+                        raise RuntimeError("simulated delivery failure")
+                    r.async_set_speech = failed_delivery
                 return Result(r, kwargs["conversation_id"])
 
         class FakeBridge:
@@ -123,7 +139,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             async def recall(self, text, active_history=None):
                 parent.history_candidates = active_history or []
                 self.obsolete_history_ids = parent.mask_ids
-                if parent.fail:
+                if parent.bridge_fail:
                     raise ConnectionError("simulated outage")
                 return parent.context
             async def manage(self, utterance, conversation_id):
@@ -235,11 +251,65 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask("Igen!")
         self.confirm_series_delete.assert_awaited_once()
         self.confirm_series_delete.reset_mock()
+        # A backend-prepared question replaces even a false success claim.
         self.series_prompt=False
-        await self.ask("Töröld a teljes Test eseménysorozatot!")
+        result=await self.ask("Töröld a teljes Test eseménysorozatot!")
+        self.assertIn("Igen vagy nem",extract_spoken_answer(result))
+        self.assertTrue(result.continue_conversation)
+        self.series_prompt=None
+        await self.ask("Nem!")
+        self.confirm_series_delete.assert_not_awaited()
+        # If publishing the verified question fails, never arm a later yes.
+        self.series_prompt=True
+        self.undeliverable=True
+        with self.assertRaisesRegex(RuntimeError,"delivery failure"):
+            await self.ask("Töröld a teljes Test eseménysorozatot!")
+        self.undeliverable=False
         self.series_prompt=None
         await self.ask("Igen!")
         self.confirm_series_delete.assert_not_awaited()
+
+    async def test_series_paraphrased_confirmation_cannot_lose_pending_state(self):
+        # The live assistant surrounded the backend's title with quotes.
+        self.series_prompt="Biztosan töröljem a teljes „Test” eseménysorozatot? Igen vagy nem?"
+        result=await self.ask("Töröld a naptáramból a teljes Test eseménysorozatot!")
+        self.assertEqual(extract_spoken_answer(result),"Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?")
+        self.assertTrue(result.continue_conversation)
+        self.series_prompt=None
+        result=await self.ask("Nem vagyok benne biztos.")
+        self.assertEqual(extract_spoken_answer(result),"Igen, vagy nem?")
+        self.assertTrue(result.continue_conversation)
+        self.confirm_series_delete.assert_not_awaited()
+        self.assertEqual(len(self.calls),1)
+        result=await self.ask("Nem, ne töröld!")
+        self.assertIn("nem törlöm",extract_spoken_answer(result))
+        self.confirm_series_delete.assert_not_awaited()
+        self.assertEqual(len(self.calls),1)
+
+    async def test_prepared_confirmation_corrects_chat_history_and_transcript(self):
+        chat=self.active_chat()
+        deltas=[]
+        chat.delta_listener=lambda log, delta: deltas.append(delta)
+        self.series_prompt="Biztosan töröljem a teljes „Test” eseménysorozatot? Igen vagy nem?"
+        question="Töröld a teljes Test eseménysorozatot!"
+        result=await self.ask(question)
+        canonical="Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?"
+        self.assertEqual(extract_spoken_answer(result),canonical)
+        self.assertEqual(chat.content[-1].content,canonical)
+        self.assertEqual(deltas[-1]["content"],canonical)
+        self.assertTrue(result.continue_conversation)
+        import asyncio
+        await asyncio.gather(*self.tasks)
+        self.assertEqual(self.logged[-1][1],canonical)
+
+    async def test_model_only_confirmation_never_arms_backend_delete(self):
+        self.upstream_answer="Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?"
+        await self.ask("Töröld a teljes Test eseménysorozatot!")
+        self.assertFalse(self.agent.hass.data.get("nabu_recall_series_confirmation"))
+        self.upstream_answer="Nincs igazolt törlés."
+        await self.ask("Igen!")
+        self.confirm_series_delete.assert_not_awaited()
+        self.assertEqual(len(self.calls),2)
 
     async def test_series_yes_bypasses_memory_and_upstream(self):
         self.seed_series_confirmation()
@@ -321,7 +391,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls, [])
 
     async def test_bridge_error_preserves_original_agent(self):
-        self.fail = True
+        self.bridge_fail = True
         result = await self.ask("Mi apa TAJ száma?")
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(extract_spoken_answer(result),

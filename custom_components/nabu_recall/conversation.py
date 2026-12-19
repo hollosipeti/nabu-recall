@@ -407,6 +407,14 @@ class RecallAgent(ConversationEntity):
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
         answer = extract_spoken_answer(result)
+        # A series confirmation exists only after the backend has verified and
+        # bound the exact parent. Publish that question ourselves, even without
+        # a HA ChatLog or when the upstream model paraphrases it. Never infer a
+        # pending operation from model-generated speech.
+        prepared_prompt = calendar_turn.get().get("series_confirmation_prompt")
+        if prepared_prompt and chat is None:
+            answer = prepared_prompt
+            result.response.async_set_speech(answer)
         if chat is not None:
             # Only explicit history-only questions; mixed requests and live
             # tool calls must not be classified as historical answers.
@@ -420,7 +428,7 @@ class RecallAgent(ConversationEntity):
                              and not any(getattr(item, key, None) for key in ("tool_calls", "native", "thinking_content")))
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
-            correction = write_error(contents)
+            correction = prepared_prompt or write_error(contents)
             if correction is None and verify:
                 if not fresh_calendar_result(contents) and not has_write(contents):
                     correction = "A naptárból most nem kaptam ellenőrzött, friss választ."
