@@ -373,10 +373,53 @@ async def split_google_series(request, url, entity, parent, instance, event, val
             "original_series_id":parent["id"], "new_series_id":new_id}
 
 
-async def patch_google_event(hass, target, event, values, start, end, summary, now):
-    from .calendar_mutation import reserve_calendar_write
+def _google_request(hass, auth):
     from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    session = async_get_clientsession(hass)
+    async def request(method, address, **kwargs):
+        headers = {"Authorization": "Bearer " + await auth.async_get_access_token(),
+                   **kwargs.pop("headers", {})}
+        async with session.request(method, address, headers=headers,
+                                   timeout=ClientTimeout(total=20), allow_redirects=False, **kwargs) as response:
+            if response.status == 412:
+                _LOGGER.warning("Calendar Google %s: HTTP 412", method)
+                raise ValueError("Az esemény időközben megváltozott; kérdezd le újra")
+            if method == "DELETE":
+                if response.status == 204:
+                    return None
+                raise ValueError(f"A Google Naptár nem igazolta a törlést (HTTP {response.status})")
+            if response.status != 200 and not (method == "POST" and response.status == 201):
+                _LOGGER.warning("Calendar Google %s: HTTP %s", method, response.status)
+                raise ValueError(f"A Google Naptár nem igazolta a műveletet (HTTP {response.status})")
+            return await response.json()
+    return request
+
+
+async def delete_confirmed_series(hass, target, pending):
+    """Re-read the exact parent and use the original ETag for one conditional delete."""
+    from .calendar_mutation import reserve_calendar_write, ensure_calendar_write_allowed
+    entity, auth, calendar_id = target
+    ensure_calendar_write_allowed("delete")
+    if calendar_id != pending["calendar_id"]:
+        raise ValueError("A naptár időközben megváltozott; kérd újra a törlést.")
+    request = _google_request(hass, auth)
+    url = _BASE + quote(calendar_id, safe="") + "/events/" + quote(pending["parent_id"], safe="")
+    item = await request("GET", url)
+    if (item.get("id") != pending["parent_id"] or item.get("etag") != pending["etag"]
+            or item.get("iCalUID") != pending["uid"] or item.get("summary") != pending["summary"]
+            or not item.get("recurrence") or item.get("recurringEventId")
+            or item.get("status") == "cancelled" or item.get("locked")
+            or item.get("eventType", "default") != "default"):
+        raise ValueError("A sorozat időközben megváltozott; kérd újra a törlést.")
+    reserve_calendar_write()
+    await request("DELETE", url, headers={"If-Match": pending["etag"]})
+    return {"status": "deleted", "scope": "series", "title": item["summary"],
+            "provider": "google", "ha_sync_confirmed": await refresh_result(entity)}
+
+
+async def patch_google_event(hass, target, event, values, start, end, summary, now):
+    from .calendar_mutation import reserve_calendar_write
     entity, auth, calendar_id = target
     recurring = bool(event.recurrence_id)
     if event.rrule and not recurring:
@@ -387,21 +430,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if scope in ("series", "following") and not recurring:
         raise ValueError("A kiválasztott esemény nem ismétlődő sorozat")
     url = _BASE + quote(calendar_id, safe="") + "/events"
-    session = async_get_clientsession(hass)
-    async def request(method, address, **kwargs):
-        headers = {"Authorization": "Bearer " + await auth.async_get_access_token(),
-                   **kwargs.pop("headers", {})}
-        async with session.request(method, address, headers=headers,
-                                   timeout=ClientTimeout(total=20), allow_redirects=False, **kwargs) as response:
-            if response.status == 412:
-                _LOGGER.warning("Calendar Google %s: HTTP 412", method)
-                raise ValueError("Az esemény időközben megváltozott; kérdezd le újra")
-            if method == "DELETE" and response.status == 204:
-                return None
-            if response.status != 200 and not (method == "POST" and response.status == 201):
-                _LOGGER.warning("Calendar Google %s: HTTP %s", method, response.status)
-                raise ValueError(f"A Google Naptár nem igazolta a műveletet (HTTP {response.status})")
-            return await response.json()
+    request = _google_request(hass, auth)
     if recurring:
         # HA Google calendar maps CalendarEvent.recurrence_id to Google event.id,
         # not to a timestamp (HA core 2026.11.0 google/calendar.py).
@@ -471,7 +500,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if values.get("action") == "delete":
         if scope == "series":
             from .calendar_mutation import require_series_delete_confirmation
-            require_series_delete_confirmation(hass, calendar_id, item)
+            require_series_delete_confirmation(hass, calendar_id, item, getattr(entity, "entity_id", None))
         reserve_calendar_write()
         await request("DELETE", url + "/" + quote(item["id"], safe=""),
                       headers={"If-Match": item["etag"]})
@@ -512,7 +541,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             "ha_sync_confirmed": synced}
 
 
-async def create_google_event(hass, target, title, start, end, location=None):
+async def create_google_event(hass, target, title, start, end):
     """One single-event insert, with exact-ID readback on uncertain outcome."""
     from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -523,8 +552,6 @@ async def create_google_event(hass, target, title, start, end, location=None):
     def bound(value):
         return {"dateTime": value.isoformat()} if isinstance(value, datetime) else {"date": value.isoformat()}
     body = {"id": event_id, "summary": title, "start": bound(start), "end": bound(end)}
-    if location is not None:
-        body["location"] = location
     session = async_get_clientsession(hass)
     async def request(method, address, **kwargs):
         headers = {"Authorization": "Bearer " + await auth.async_get_access_token()}
@@ -537,8 +564,7 @@ async def create_google_event(hass, target, title, start, end, location=None):
         if (item.get("id") != event_id or item.get("summary") != title
                 or item.get("status") != "confirmed" or item.get("recurrence")
                 or item.get("recurringEventId") or item.get("eventType", "default") != "default"
-                or _bound(item["start"]) != start or _bound(item["end"]) != end
-                or (location is not None and item.get("location") != location)):
+                or _bound(item["start"]) != start or _bound(item["end"]) != end):
             raise ValueError("A létrehozás visszaigazolása eltér")
     reserve_calendar_write()
     recovered = False
@@ -553,5 +579,4 @@ async def create_google_event(hass, target, title, start, end, location=None):
             raise ValueError("A létrehozás nem igazolt; ellenőrizd a naptárt, ne ismételd meg automatikusan.") from None
     synced = await refresh_result(entity)
     return {"status": "created", "provider": "google", "event_id": event_id,
-            "recovered_by_readback": recovered, "ha_sync_confirmed": synced,
-            **({"location_verified": True} if location is not None else {})}
+            "recovered_by_readback": recovered, "ha_sync_confirmed": synced}

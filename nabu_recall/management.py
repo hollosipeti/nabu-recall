@@ -17,11 +17,25 @@ def calendar_action(text):
         return False
     if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
         return False
+    # Explicit memory destination or a memory object at the end of the
+    # command is distinct from a calendar event whose title contains "memória".
     if re.search(r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből)\b", text, re.I):
         return False
     if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", text, re.I):
         return False
-    return bool(CALENDAR_DESTINATION.search(text) or (re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait)\b", text, re.I) and (DELETE.search(text) or EDIT.search(text))))
+    if CALENDAR_DESTINATION.search(text):
+        return True
+    # Explicit event objects belong to the calendar, even without the word 'naptár'.
+    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait|alkalmat|alkalmát|alkalmait|alkalmakat)\b", text, re.I):
+        if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
+            return True
+    return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
+                and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|mai|holnap|holnapi|holnapután|holnaputáni|tegnap|tegnapi|következő|sorozat\w*)\b", text, re.I))
+
+
+def calendar_mutation_command(text):
+    """A calendar write must not become a durable memory write on replay."""
+    return calendar_action(text) and bool(DELETE.search(text) or EDIT.search(text))
 
 
 def operation_kind(text):

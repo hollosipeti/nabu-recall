@@ -1,0 +1,45 @@
+# 3.3.1 — aktuális állapot és fejlesztési terv
+
+A 3.3.1 a tulajdonos által jóváhagyott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 HA-integráció futtatási logikája. Nem a 4.x sorozat további változata: tudatos helyreállítás az ellenőrzött 3.3.x működésre.
+
+## Mi van ténylegesen ellenőrizve?
+
+| Kör | Elfogadott esetek |
+| --- | ---: |
+| M01–M11 tartós memória (öt független APP-állapotellenőrzéssel) | 11/11 |
+| C01–C07 egyszeri események az alapértelmezett naptárban | 7/7 |
+| S01–S10 heti eseménysorozat és biztonságos törlési párbeszéd | 10/10 |
+| R01–R04 HA-állapot, naptár, Spotify-listák | 4/4 |
+| Garázs tényleges vezérlése és vegyes érzékelőlekérdezés | 4/4 |
+| Földszinti és emeleti fizikai hangasszisztens, időzítő, közös memória, pontosítás és megszakítás | 6/6 |
+| Összes élő eset | **42/42** |
+
+A tesztelt HA 2026.12.2, HA válaszadó modell deklaráltan GPT-6-60-Luna, azonos HA Instructions-jelzés. A szemantikai REST QA emberi felülvizsgálattal, a fizikai próba tulajdonosi jóváhagyással véglegesült. Az egyszeri és sorozatteszt öt naptár állapotát ellenőrizte a 2026-12-18–2027-01-24 tartományban; a jelen kör mesterséges eseményei eltűntek, az egyéb események nem változtak a vizsgált tartományban. Ez nem igazolja a teljes naptáradatbázis minden eseményének változatlanságát.
+
+A verzióegységesítés után a [453/453 automatizált teszt, HAOS Docker build és APP import](https://github.com/hollosipeti/nabu-recall/actions/runs/50494554953) is sikeres. A kiadási jelölt commitja `a755ae0c02e67ec19116dd31339595a3eb01a576`. A teljes futtatási forrás előzményei és a jóváhagyások: [helyreállítási napló](RECOVERY_HU.md).
+
+## Nyitott tételek és korlátok
+
+**Nem része a 3.3.1-nek:** proaktív emlékeztető/adatkezelés, Waze-alapú indulási és felkészülési emlékeztető, címzett/jelenlét/hangos vagy telefonos kézbesítés, csendes időszakos szabályok és emeletválasztás a proaktív kézbesítéshez, halasztás/nyugtázás és Agenda UI/Lovelace. Az egyszerű natív HA-időzítő nem ezeket a szolgáltatásokat jelenti. A 4.x funkciók visszaépítéséhez külön fejlesztés szükséges. A 4.x main nem törlődött: [archív ág](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) (`d12d2d9d81fe95358a5cc3fd5e43083583831965`). A régi kód nem kerül automatikusan bele az új alapba. A 4.1.1 alpha külön változatai az eredeti ágakon maradnak.
+
+**Van implementáció, de nem teljes az élő bizonyíték:** teljes sorozat módosítása, kivételeket tartalmazó sorozat és adott időponttól kezdve végzett műveletek (a motor korlátozza az összetett eseteket); további egész napos, többnapos és szokatlan ismétlődési szabályok; háttértanulás és karbantartás összes kombinációja; Spotify lejátszás indítás/leállítás a HA külső konfigurációján keresztül. Nem nevezünk egy teszteletlen esetet biztosan hibásnak vagy sikeresnek.
+
+**Ismert észrevételek:** M01 új mentésnél „módosítottam” hangzott el, de a tényleges mentés helyes. S06 érthető bizonytalanságnál a biztonságos megszakítás is elfogadható, egyébként „Igen, vagy nem?” pontosítás. A jelenlegi QA-futtató szigorú S06-elvárása később külön QA-tételként korrigálandó; a futtatási kódot e dokumentálás nem módosítja. A korábbi alpha.5 próbasorozat két megmaradt alkalma külön kézi ellenőrzést igényelhet, a 3.3.1 teszt nem távolította el. Nem törlünk automatikusan régi próbaadatot.
+
+## Teljesítmény-referencia
+
+| Funkció | Korábbi átlag | 3.3.1 elfogadott alfa átlag | Medián (új) | p95 (új) |
+| --- | ---: | ---: | ---: | ---: |
+| Memória (11) | 6,02 s (alpha.4) | 4,77 s | 5,05 s | 10,93 s |
+| Egyedi naptár (7) | 8,61 s (alpha.5) | 8,05 s | 8,45 s | 10,20 s |
+| Sorozat (10) | nem összevethető teljes kör | 6,42 s | 7,76 s | 12,99 s |
+| Olvasás/Spotify (4) | 8,28 s (alpha.4) | 6,70 s | 6,82 s | 7,26 s |
+
+32 REST: átlag 6,24 s; medián 6,93 s; a teljes kérés-válasz ideje 199,69 s összesítve. STT/TTS, emberi ellenőrzés és külön referencia-lekérdezés nincs benne. A három összehasonlítható csoport átlaga javult, az egyedi naptár mediánja 7,8%-kal nőtt, a memória kis mintás p95-je 0,7%-kal nőtt. Verziónként egy futásból nem bizonyítható tartós teljesítményváltozás; háttértanulási áteresztőképesség, tokenadat, fizikai hangidő és ismételt teljesítménymérés még hiányzik. A 2026-12-19-i tulajdonosi döntés a funkcionálisan elfogadott 3.3.1 main használati alapra vonatkozik. A jövőbeli kiadások kötelező teljesítmény- és regressziós kapuja változatlan.
+
+## Fejlesztési terv
+
+1. A main és a recovery használati csatorna a bevált 3.3.1; valódi használatban észlelt hibához előbb pontos reprodukció és teszt.
+2. A proaktív emlékeztető külön fejlesztési ágon, a natív HA-időzítéstől elválasztva. Sem a core memória-, sem a naptárművelet nem változhat regresszió nélkül. Először izolált, eseményvezérelt folyamatot kell igazolni.
+3. Csak azután építhető be a címzettek/presence, értesítési csatornák, nyugtázás/halasztás, utazási idő, Agenda; minden lépés külön mérföldkő. A 4.x archívum referenciakód és történeti fejlesztési terv, nem kész működő modulgyűjtemény.
+4. A változtatásokhoz a 32 REST-eset, felügyelt fizikai próbák, automatizált programtesztek és mért teljesítmény szolgálnak alapul. [Minőségi kapu](QUALITY_GATE_HU.md). A családi vagy naptáradatokat tartalmazó nyers jelentések nem kerülnek nyilvános GitHubra.

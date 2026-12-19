@@ -137,6 +137,28 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.get_tools().tools), 2)
 
 
+    async def test_series_confirmation_rechecks_calendar_visibility_and_google_access(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package import calendar_engine as engine
+        pending={"entity_id":"calendar.test","assistant":"conversation"}
+        with patch.object(engine,"google_target",return_value=("entity","auth","cal")) as target, \
+                patch.object(engine,"delete_confirmed_series",AsyncMock(return_value={"status":"deleted"})) as delete:
+            self.entry.options["google_calendar_edit"]=True
+            result=await engine.confirm_series_delete(self.hass,self.entry,SimpleNamespace(user_id=None),pending)
+            self.assertEqual(result["status"],"deleted")
+            target.assert_called_once_with(self.hass,"calendar.test",True)
+            delete.assert_awaited_once_with(self.hass,("entity","auth","cal"),pending)
+            delete.reset_mock()
+            self.entry.options["calendar_entity"]="calendar.other"
+            with self.assertRaises(ValueError):
+                await engine.confirm_series_delete(self.hass,self.entry,SimpleNamespace(user_id=None),pending)
+            delete.assert_not_awaited()
+            self.hass.exposed.add("calendar.test")
+            target.return_value=None
+            with self.assertRaises(ValueError):
+                await engine.confirm_series_delete(self.hass,self.entry,SimpleNamespace(user_id=None),pending)
+            delete.assert_not_awaited()
+
     async def test_creation_validation_does_not_consume_write_slot(self):
         from _nabu_test_package.calendar_mutation import calendar_turn
         token = calendar_turn.set({})
@@ -653,6 +675,29 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("0 találat",result)
         self.assertEqual(read.await_count,2)
 
+    async def test_qualified_named_query_defers_to_semantic_calendar_tool(self):
+        from _nabu_test_package.calendar_agenda import direct_agenda
+        from _nabu_test_package.calendar_guard import calendar_read_question
+        from unittest.mock import AsyncMock
+        title = "Családi ebéd"
+        read = AsyncMock(return_value={"calendar.test":{"events":[
+            {"summary":title,"start":"2026-12-20T16:00:00+01:00","end":"2026-12-20T16:30:00+01:00"}]}})
+        self.services.async_call = read
+        question = "Mikor lesz holnap a naptáramban a családi ebéd nevű esemény?"
+        now = datetime(2026,12,19,11,0,tzinfo=TZ)
+        with patch.object(self.library.dt_util,"now",return_value=now):
+            self.assertTrue(calendar_read_question(question))
+            self.assertIsNone(await direct_agenda(self.hass,self.entry,SimpleNamespace(text=question,context=None)))
+            read.assert_not_awaited()
+            # Simulate the correct semantic tool arguments, not an actual LLM.
+            result = await self.get_tools().tools[0].async_call(
+                self.hass, SimpleNamespace(tool_args={"period":"tomorrow","title":title}), self.ctx)
+            self.assertFalse(result.error)
+            self.assertEqual(result.data["event_count"],1)
+            self.assertEqual(result.data["events"][0]["summary"],title)
+            self.assertEqual(read.call_args.args[2]["start_date_time"],"2026-12-20T00:00:00+01:00")
+        read.assert_awaited_once()
+
     async def test_beta9_bad_month_result_rejected_not_paraphrased(self):
         from _nabu_test_package.calendar_agenda import direct_agenda
         from unittest.mock import AsyncMock
@@ -886,100 +931,6 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         finally:
             calendar_user_text.reset(utterance)
             calendar_turn.reset(turn)
-
-    async def test_creation_location_default_and_explicit_calendar(self):
-        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
-        from unittest.mock import AsyncMock
-        self.add_calendar("calendar.other", "Other")
-        tool = self.get_tools().tools[1]
-        args = {"title":"Place test","date":"holnap","start_hour":10,"duration_minutes":30,"location":"Test station"}
-        self.assertIn("location", tool.parameters.fields)
-        for text, extra, target in (
-            ("Hozz létre egy Place test eseményt a naptárban", {}, "calendar.test"),
-            ("Hozz létre egy Place test eseményt az Other naptárban", {"calendar":"Other"}, "calendar.other"),
-        ):
-            stored = {}
-            async def service(domain, action, data, **kwargs):
-                if action == "create_event":
-                    stored.update(data)
-                    return None
-                return {target: {"events":[{"summary":stored["summary"],"location":stored["location"],
-                    "start":stored["start_date_time"],"end":stored["end_date_time"]}]}}
-            self.services.async_call = AsyncMock(side_effect=service)
-            turn, utterance = calendar_turn.set({}), calendar_user_text.set(text)
-            try:
-                result = await tool.async_call(self.hass, SimpleNamespace(tool_args={**args, **extra}), self.ctx)
-                self.assertFalse(result.error, result.data)
-                self.assertEqual(stored["entity_id"],target)
-                self.assertEqual(stored["location"],args["location"])
-                self.assertTrue(result.data["location_verified"])
-                self.assertEqual([c.args[1] for c in self.services.async_call.call_args_list],["create_event","get_events"])
-            finally:
-                calendar_user_text.reset(utterance)
-                calendar_turn.reset(turn)
-
-    async def test_unmentioned_nondefault_calendar_rejected_before_write(self):
-        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
-        self.add_calendar("calendar.other", "Other")
-        turn = calendar_turn.set({})
-        utterance = calendar_user_text.set("Hozz létre a naptárban holnap egy Place test eseményt!")
-        try:
-            tool = self.get_tools().tools[1]
-            args = {"title":"Place test","date":"holnap","start_hour":10}
-            wrong = await tool.async_call(self.hass,SimpleNamespace(tool_args={**args,"calendar":"Other"}),self.ctx)
-            self.assertTrue(wrong.error)
-            self.assertEqual(self.services.calls, [])
-            good = await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
-            self.assertFalse(good.error,good.data)
-            self.assertEqual(self.services.calls[0][2]["entity_id"],"calendar.test")
-        finally:
-            calendar_user_text.reset(utterance)
-            calendar_turn.reset(turn)
-
-    async def test_native_location_missing_in_readback_blocks_retry(self):
-        from _nabu_test_package.calendar_mutation import calendar_turn
-        from unittest.mock import AsyncMock
-        args = {"title":"Place test","date":"holnap","start_hour":10,"location":"Test station"}
-        self.services.async_call=AsyncMock(side_effect=[None,{"calendar.test":{"events":[]}}])
-        token=calendar_turn.set({})
-        try:
-            tool=self.get_tools().tools[1]
-            result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
-            self.assertTrue(result.error)
-            self.assertIn("helyszín mentése nem igazolt",result.data["error"])
-            second=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
-            self.assertTrue(second.error)
-            self.assertEqual(self.services.async_call.await_count,2)
-        finally:
-            calendar_turn.reset(token)
-
-    async def test_google_create_tool_passes_location(self):
-        from _nabu_test_package import calendar_engine
-        from unittest.mock import AsyncMock
-        tool = self.library.CreateCalendarTool("calendar.test", True)
-        args={"title":"Place test","date":"holnap","start_hour":10,"location":"Test station"}
-        with patch.object(self.library,"google_target",return_value=(object(),object(),"g")), patch.object(calendar_engine,"create_google_event",new_callable=AsyncMock,return_value={"status":"created","provider":"google","location_verified":True}) as backend:
-            result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
-            self.assertFalse(result.error,result.data)
-            self.assertEqual(backend.call_args.kwargs["location"],args["location"])
-            self.assertEqual(result.data["location"],args["location"])
-            self.assertEqual(self.services.calls,[])
-
-    async def test_reminder_intent_never_creates_calendar_event(self):
-        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
-        for request in ("EmlékeztesdTesztet, hogy húsz perc múlva érjen a pályaudvarra!",
-                        "Emlékeztesd Tesztet, hogy húsz perc múlva érjen a pályaudvarra!"):
-            turn=calendar_turn.set({})
-            utterance=calendar_user_text.set(request)
-            try:
-                tool=self.get_tools().tools[1]
-                result=await tool.async_call(self.hass,SimpleNamespace(tool_args={"title":"Test","date":"holnap","start_hour":10}),self.ctx)
-                self.assertTrue(result.error,result.data)
-                self.assertIn("emlékeztető kérés",result.data["error"])
-                self.assertEqual(self.services.calls,[])
-            finally:
-                calendar_user_text.reset(utterance)
-                calendar_turn.reset(turn)
 
 if __name__ == "__main__":
     unittest.main()

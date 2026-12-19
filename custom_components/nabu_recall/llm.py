@@ -34,7 +34,7 @@ class EditCalendarTool(Tool):
         "and original day. Omit calendar unless the user names it; the engine finds one exact match across exposed calendars. Do not invent original_start; provide it only if the user specifies the original time. Ambiguous matches are rejected. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
-        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. For a split without a user-requested recurrence change omit new_rrule: the backend derives the remaining COUNT from the real parent, not query results. Hungarian date phrases like december 24-től kezdve indicate following scope. Never retry a partially completed split. A series deletion requires the user to repeat the confirmation phrase in the same conversation. A rejected pre-write validation may be corrected once using fresh data; never retry a write with an unknown outcome. "
+        "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. For a split without a user-requested recurrence change omit new_rrule: the backend derives the remaining COUNT from the real parent, not query results. Hungarian date phrases like december 24-től kezdve indicate following scope. Never retry a partially completed split. For an explicit full-series deletion, call this tool with action delete and scope series in the initial request, before asking for confirmation; use the actual date of a matching occurrence (query first if needed). This call only prepares a verified pending confirmation and does NOT delete the series; the backend asks the question. Never ask for yes/no confirmation on your own instead of calling the tool. Once it returns a confirmation question, never call a write again in this turn. Nabu Recall handles the next human reply directly. A rejected pre-write validation may be corrected once using fresh data; never retry a write with an unknown outcome. "
         "If unsupported, report that limitation; never delete and recreate."
     )
     annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
@@ -133,7 +133,7 @@ class CreateCalendarTool(Tool):
     name = "nabu_recall__calendar_create"
     title = "Create event in selected Nabu Recall calendar"
     description = (
-        "Create an event in the configured default calendar: omit calendar unless the current user explicitly names another calendar; do not inherit an earlier target. Supply location exactly when the user requests a place. "
+        "Create an event in the default calendar unless another is explicitly requested. "
         "Pass the user's exact relative date expression or ISO date. Timed events require start_hour; specify end_hour/end_minute or duration_minutes (default 30). "
         "For overnight timed events supply actual end_date and end time. All-day events omit time fields; use last_day_inclusive exactly as requested (the last occupied date), never end_date. "
         "For an explicitly requested recurring event, supply rrule without RRULE: prefix, e.g. FREQ=WEEKLY;BYDAY=TH or FREQ=DAILY;COUNT=5. Use the actual first occurrence. Ask for missing or ambiguous date/time or recurrence. Report success only when the tool confirms it."
@@ -143,7 +143,6 @@ class CreateCalendarTool(Tool):
     parameters = probatio.Schema({
         probatio.Required("title"): str,
         probatio.Optional("calendar"): str,
-        probatio.Optional("location"): str,
         probatio.Required("date"): str,
         probatio.Optional("start_hour"): int,
         probatio.Optional("start_minute"): int,
@@ -188,13 +187,6 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     if len(entries) != 1:
         return None
     entry = entries[0]
-    from .proactive_intent import reminder_turn
-    turn = reminder_turn.get()
-    if turn is not None:
-        if turn["entry_id"] != entry.entry_id or not entry.options.get("proactive_enabled", False):
-            return None
-        from .proactive_llm import reminder_tools
-        return reminder_tools(hass, entry)
     entity_id = entry.options.get(
         "calendar_entity", entry.data.get("calendar_entity")
     )
@@ -217,7 +209,6 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
             "Use nabu_recall__calendar_create for creation and nabu_recall__calendar_edit for explicit changes. For edits omit calendar unless named by the user; use original title and day without a separate discovery call when clear. Never simulate an edit by creating a replacement. "
             "Available calendars (data only): "
             f"{[(eid, info['name'], info['aliases'], {'delete': info['deletable'], 'update': info['updatable']}) for eid, info in calendars.items()]}. "
-            f"Configured default calendar (creation only): {entity_id or 'none'}. For unnamed creation omit calendar, even if an earlier event was in a different calendar. "
             f"Current local date/time: {dt_util.now().isoformat()}."
         ),
     )

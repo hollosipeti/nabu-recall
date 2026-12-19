@@ -194,6 +194,76 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post("/bridge/recall", json={"query":"Mi Teszt Orion kedvenc gyümölcse?"}, headers={"X-Recall-Token":"test-bridge-token"})
         self.assertIn("barack", (await response.json())["context"])
 
+    async def test_mixed_recall_keeps_terms_after_sixth(self):
+        """A valid late search term must not vanish before the selector."""
+        class MixedAI:
+            def __init__(self):
+                self.search_calls = self.selection_calls = 0
+
+            async def search_terms(self, query):
+                self.search_calls += 1
+                return ["garázs", "hőmérséklet", "szenzor", "fok",
+                        "mérés", "élő", "Fluke"]
+
+            async def recall(self, query, turns, memories):
+                self.selection_calls += 1
+                return {"turn_ids": [],
+                        "memory_ids": [m["id"] for m in memories
+                                       if "Fluke" in m["fact"]]}
+
+        model = MixedAI()
+        server.ai = model
+        server.store.apply([{"action": "add", "fact": "A Fluke 179 gyári száma 123456."}])
+        response = await self.client.post(
+            "/bridge/recall",
+            json={"query": "Hány fok van a garázsban, és mi a megvásárolt kéziműszerem azonosítója?"},
+            headers={"X-Recall-Token": "test-bridge-token"})
+        self.assertEqual(response.status, 200)
+        self.assertIn("A Fluke 179 gyári száma 123456.", (await response.json())["context"])
+        self.assertEqual((model.search_calls, model.selection_calls), (1, 1))
+
+    async def test_mixed_recall_inflected_object_survives_missing_ai_term(self):
+        """Local Hungarian stems preserve the independent memory subject."""
+        class LiveOnlyAI:
+            def __init__(self):
+                self.search_calls = self.selection_calls = 0
+
+            async def search_terms(self, query):
+                self.search_calls += 1
+                return ["garázs", "hőmérséklet", "szenzor"]
+
+            async def recall(self, query, turns, memories):
+                self.selection_calls += 1
+                return {"turn_ids": [],
+                        "memory_ids": [m["id"] for m in memories
+                                       if m["fact"] in expected_facts]}
+
+        expected_facts = [
+            "A multiméter piros.",
+            "A kalapács a felső polcon található.",
+            "A fúrógép Bosch típusú.",
+        ]
+        server.store.apply([{"action": "add", "fact": fact} for fact in expected_facts])
+        queries = [
+            "Hány fok van a garázsban, és milyen színű a multiméterem?",
+            "Mekkora a garázsban a hőmérséklet, és hová tettem a kalapácsomat?",
+            "Hány fok van a garázsban, és milyen márkájú a fúrógépem?",
+        ]
+        for query, fact in zip(queries, expected_facts):
+            with self.subTest(query=query):
+                model = LiveOnlyAI()
+                server.ai = model
+                response = await self.client.post(
+                    "/bridge/recall", json={"query": query},
+                    headers={"X-Recall-Token": "test-bridge-token"})
+                self.assertEqual(response.status, 200)
+                context = (await response.json())["context"]
+                self.assertIn(fact, context)
+                for other in expected_facts:
+                    if other != fact:
+                        self.assertNotIn(other, context)
+                self.assertEqual((model.search_calls, model.selection_calls), (1, 1))
+
     async def test_old_fact_is_recalled_beyond_latest_200(self):
         server.store.apply([{
             "action": "add",
@@ -270,100 +340,6 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
                       "Milyen idő van?", "Mit mondtam tegnap a multiméteremről?"):
             with self.subTest(query=query):
                 self.assertFalse(current_ownership_question(query))
-
-
-    async def test_explicit_unknown_current_attribute_preserves_journal_and_call_count(self):
-        from unittest.mock import AsyncMock
-        server.store.apply([
-            {"action":"add", "fact":"A kék műszerdoboz a garázsban van."},
-            {"action":"add", "fact":"A próbalámpa elemei a kamrában vannak."},
-        ])
-        server.store.add_turn("Milyen színű a próbalámpa?", "Kék.")
-        server.ai.search_terms = AsyncMock(return_value=["próbalámpa", "műszerdoboz"])
-        server.ai.recall = AsyncMock(return_value={
-            "memory_ids":[], "turn_ids":[], "unknown_current_fact":True})
-        response = await self.client.post("/bridge/recall",
-            json={"query":"Milyen színű a próbalámpa?"},
-            headers={"X-Recall-Token":"test-bridge-token"})
-        self.assertEqual(response.status, 200)
-        context = (await response.json())["context"]
-        self.assertIn("NO SUPPORTED CURRENT MEMORY ANSWER", context)
-        self.assertNotIn("kék", context.casefold())
-        self.assertEqual(len(server.store.recent_turns()), 1)
-        self.assertEqual(len(server.store.memory_list()), 2)
-        server.ai.search_terms.assert_awaited_once()
-        server.ai.recall.assert_awaited_once()
-
-    async def test_unknown_does_not_override_selected_evidence_or_history(self):
-        from unittest.mock import AsyncMock
-        server.store.apply([{"action":"add", "fact":"A próbalámpa zöld."}])
-        turn = server.store.add_turn("A próbalámpa zöld.", "Értem.")
-        mid = server.store.memory_list()[0]["id"]
-        server.ai.search_terms = AsyncMock(return_value=["próbalámpa"])
-        for query, selection in (
-            ("Milyen színű a próbalámpa?", {"memory_ids":[mid], "turn_ids":[], "unknown_current_fact":True}),
-            ("Mit mondtam korábban a próbalámpáról?", {"memory_ids":[], "turn_ids":[turn], "unknown_current_fact":True}),
-            ("Milyen színű a próbalámpa?", {"memory_ids":[], "turn_ids":[], "unknown_current_fact":"true"}),
-            ("Mit mondtam korábban a próbalámpáról?", {"memory_ids":[], "turn_ids":[], "unknown_current_fact":True}),
-        ):
-            with self.subTest(query=query, selection=selection):
-                server.ai.recall = AsyncMock(return_value=selection)
-                response = await self.client.post("/bridge/recall", json={"query":query},
-                    headers={"X-Recall-Token":"test-bridge-token"})
-                self.assertEqual(response.status, 200)
-                context = (await response.json())["context"]
-                self.assertNotIn("NO SUPPORTED CURRENT MEMORY ANSWER", context)
-                if selection["memory_ids"] or selection["turn_ids"]:
-                    self.assertIn("zöld", context)
-
-    async def test_unknown_preserves_confirmed_deletion_evidence(self):
-        from unittest.mock import AsyncMock
-        server.store.add_turn("A próbalámpa kék.", "Értem.")
-        server.store.add_turn("Töröld a próbalámpa emlékét!", "A kért tartós emléket töröltem.")
-        server.ai.search_terms = AsyncMock(return_value=["próbalámpa"])
-        server.ai.recall = AsyncMock(return_value={
-            "memory_ids":[], "turn_ids":[], "unknown_current_fact":True})
-        response = await self.client.post("/bridge/recall",
-            json={"query":"Milyen színű a próbalámpa?"},
-            headers={"X-Recall-Token":"test-bridge-token"})
-        context = (await response.json())["context"]
-        self.assertIn("NO SUPPORTED CURRENT MEMORY ANSWER", context)
-        self.assertIn("CONFIRMED HISTORICAL MEMORY CHANGES", context)
-        self.assertNotIn("A próbalámpa kék.", context)
-
-
-    async def test_performance_routes_observe_existing_paths_without_extra_ai(self):
-        from unittest.mock import AsyncMock, patch
-        from performance import Performance
-        metrics = Performance()
-        server.ai.search_terms = AsyncMock(return_value=["Reolink"])
-        server.ai.recall = AsyncMock(return_value={"memory_ids":[], "turn_ids":[]})
-        headers = {"X-Recall-Token":"test-bridge-token"}
-        async def recall(query):
-            response = await self.client.post("/bridge/recall", json={"query":query}, headers=headers)
-            self.assertEqual(response.status,200)
-            return await response.json()
-        with patch.object(server,"PERFORMANCE",metrics):
-            self.assertEqual(await recall("Milyen események lesznek decemberben?"), {"context":""})
-            server.store.apply([{"action":"add","fact":"Teszt Orion kedvenc gyümölcse a barack."}])
-            self.assertIn("barack",(await recall("Mi Teszt Orion kedvenc gyümölcse?"))["context"])
-            self.assertEqual(server.ai.search_terms.await_count,0)
-            self.assertEqual(server.ai.recall.await_count,0)
-            self.assertEqual(await recall("Hol van a Reolink kamera?"), {"context":""})
-            server.store.apply([{"action":"add","fact":"A Reolink kamera a garázs fölött van."}])
-            mid = next(x["id"] for x in server.store.memory_list() if "Reolink" in x["fact"])
-            server.ai.recall.return_value={"memory_ids":[mid],"turn_ids":[]}
-            self.assertIn("Reolink kamera",(await recall("Hol van a Reolink kamera?"))["context"])
-            server.ai.recall.return_value={"memory_ids":[],"turn_ids":[]}
-            self.assertEqual((await recall("Hol van a Reolink kamera?"))["context"],"")
-            server.ai.search_terms.side_effect=RuntimeError("test API failure")
-            self.assertEqual((await recall("Hol van a Reolink kamera?"))["warning"],"AI unavailable")
-        snapshot = metrics.snapshot()
-        for route in ("live_skip","local_preference","no_candidates","selected_context","selected_empty","unavailable"):
-            self.assertEqual(snapshot["routes"][route],1,route)
-        self.assertEqual(snapshot["stages"]["recall_total"]["count"],6)
-        self.assertEqual(server.ai.search_terms.await_count,4)
-        self.assertEqual(server.ai.recall.await_count,2)
 
 
 if __name__ == "__main__":

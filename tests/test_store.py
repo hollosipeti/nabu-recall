@@ -126,6 +126,14 @@ class StoreTests(unittest.TestCase):
             "Miért nem működik az áramszünet után?")[:2],
             ["nem", "működik"])
 
+    def test_supplemental_terms_match_word_start_not_internal_substrings(self):
+        self.store.apply([{"action": "add", "fact": "A műhelyben egy polc található."},
+                          {"action": "add", "fact": "A helyszín Kelenföld."}])
+        rows = self.store.memory_search([], supplemental=["hely"])
+        self.assertEqual([row["fact"] for row in rows], ["A helyszín Kelenföld."])
+        # The existing lexical route retains its original substring semantics.
+        self.assertEqual(len(self.store.memory_search(["hely"])), 2)
+
     def test_accent_tolerant_memory_search(self):
         self.store.apply([{"action": "add", "fact": "A műhelyben kék csavarbehajtó van."}])
         self.store.apply([{"action": "add", "fact": "A fűtés áramszünet után újraindul."}])

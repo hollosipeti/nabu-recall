@@ -11,44 +11,64 @@ calendar_user_text = ContextVar('calendar_user_text', default=None)
 calendar_turn = ContextVar('calendar_turn', default=None)
 
 
-def require_series_delete_confirmation(hass, calendar_id, item):
-    """Two explicit requests in the same HA conversation, same parent and ETag.
+def _confirmation_key(turn):
+    if not turn or not turn.get("conversation_id"):
+        return None
+    return (turn["conversation_id"], turn.get("user_id"), turn.get("device_id"))
 
-    Never accept confirmation from an LLM argument or a generic yes.
-    No durable storage; expire pending confirmations after two minutes.
-    """
+
+def require_series_delete_confirmation(hass, calendar_id, item, entity_id):
+    """Bind the next human reply to the verified parent; no LLM confirmation."""
     turn = calendar_turn.get()
-    if not turn or not turn.get('conversation_id') or hass is None:
-        raise ValueError('A sorozat törléséhez azonos beszélgetésben megerősítés szükséges')
-    ensure_calendar_write_allowed()
-    text = normalize_title(calendar_user_text.get() or '')
-    title = normalize_title(item.get('summary', ''))
-    key = (turn['conversation_id'], turn.get('user_id'), turn.get('device_id'))
-    pending = hass.data.setdefault('nabu_recall_series_confirmation', {})
+    key = _confirmation_key(turn)
+    if key is None or hass is None:
+        raise ValueError("A sorozat törléséhez azonos beszélgetésben megerősítés szükséges")
+    ensure_calendar_write_allowed("delete")
+    title = item.get("summary", "")
+    if not normalize_title(title):
+        raise ValueError("A sorozat címe hiányzik")
+    pending = hass.data.setdefault("nabu_recall_series_confirmation", {})
     now = monotonic()
     for k, value in list(pending.items()):
-        if value[0] <= now:
+        if value["expires"] <= now:
             pending.pop(k, None)
-    expected = (calendar_id, item['id'], item['etag'], title)
-    previous = pending.pop(key, None)
-    confirmed = text.rstrip('!.?') == f'megerositem, torold a teljes {title} sorozatot a naptarbol' or text.rstrip('!.?') == f'megerositem torold a teljes {title} sorozatot a naptarbol'
-    if previous and previous[1] == expected and confirmed:
-        return
-    if not title:
-        raise ValueError('A sorozat címe hiányzik')
-    pending[key] = (now + 120, expected)
+    pending[key] = {"expires": now + 120, "entity_id": entity_id,
+                    "calendar_id": calendar_id, "parent_id": item["id"],
+                    "etag": item["etag"], "summary": title, "uid": item["iCalUID"],
+                    "assistant": turn.get("calendar_assistant")}
+    prompt = f"Biztosan töröljem a teljes {title} eseménysorozatot? Igen vagy nem?"
+    turn["series_confirmation_prompt"] = prompt
     block_calendar_write()
-    raise ValueError(f'A teljes {item["summary"]} sorozat törléséhez két percen belül mondd: Megerősítem, töröld a teljes {item["summary"]} sorozatot a naptárból!')
+    raise ValueError(prompt)
+
+
+def take_series_delete_confirmation(hass):
+    """Resolve one pending confirmation in the same conversation/device/user."""
+    key = _confirmation_key(calendar_turn.get())
+    pending = hass.data.get("nabu_recall_series_confirmation", {})
+    previous = pending.pop(key, None) if key else None
+    if not previous or previous["expires"] <= monotonic():
+        return None
+    text = normalize_title(calendar_user_text.get() or "").rstrip("!?., ")
+    title = normalize_title(previous["summary"])
+    if text in ("igen", "igen, torold", "igen torold", "rendben", "megerositem",
+                f"megerositem, torold a teljes {title} sorozatot a naptarbol",
+                f"megerositem torold a teljes {title} sorozatot a naptarbol"):
+        return previous, True
+    if text in ("nem", "megsem", "ne torold", "nem, ne torold", "nem ne torold"):
+        return previous, False
+    # Ask again without changing the original target or extending its deadline.
+    pending[key] = previous
+    return previous, None
+
+
+def discard_series_delete_confirmation(hass):
+    pending = hass.data.get("nabu_recall_series_confirmation", {})
+    pending.pop(_confirmation_key(calendar_turn.get()), None)
 
 
 def ensure_calendar_write_allowed(operation=None):
     """Keep one logical operation per turn; allow only pre-write corrections."""
-    # Independent guard: never turn a reminder into a calendar event,
-    # even if routing was disabled or upstream misinterpreted the utterance.
-    if operation == "create":
-        from .proactive_intent import reminder_operation
-        if reminder_operation(calendar_user_text.get()) == "create":
-            raise ValueError("Ez emlékeztető kérés, nem naptáresemény létrehozása.")
     turn = calendar_turn.get()
     if turn is None:
         return

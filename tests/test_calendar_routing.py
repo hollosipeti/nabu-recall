@@ -45,9 +45,41 @@ class CalendarRoutingTests(unittest.TestCase):
                 self.assertEqual(calendar_action(phrase),expected)
                 self.assertEqual(ha_calendar_action(phrase),expected)
                 if expected: self.assertIsNone(operation_kind(phrase))
+    def test_recurring_occurrence_inflections_route_to_calendar(self):
+        action = get_agent_calendar_action()
+        phrases = (
+            "Töröld kizárólag a Nabu sorozatpróba január 20-i alkalmát!",
+            "Töröld a Nabu sorozatpróba január 20-i alkalmát!",
+            "Módosítsd a heti műhelypróba következő alkalmát!",
+            "Töröld a Nabu sorozatpróba január 20-tól kezdődő alkalmait!",
+            "Töröld a találkozó januárban esedékes alkalmait!",
+            "Töröld a Nabu sorozatpróba teljes eseménysorozatát!",
+            "Töröld a heti próba eseménysorozatait!",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertTrue(action(phrase))
+                self.assertTrue(calendar_action(phrase))
+                self.assertIsNone(operation_kind(phrase))
+
+    def test_occurrence_routing_preserves_actual_memory_commands(self):
+        action = get_agent_calendar_action()
+        phrases = (
+            ("Töröld a január 20-i alkalomról tárolt emléket!", "delete"),
+            ("Töröld a memóriából a január 20-i alkalom adatait!", "delete"),
+            ("Töröld a januárban használt alkalmazásom nevét!", "delete"),
+            ("Módosítsd a január 20-i alkalmi munkám helyét!", "update"),
+            ("Jegyezd meg, hogy január 20-án lesz a következő alkalmam!", "add"),
+        )
+        for phrase, kind in phrases:
+            with self.subTest(phrase=phrase):
+                self.assertFalse(action(phrase))
+                self.assertFalse(calendar_action(phrase))
+                self.assertEqual(operation_kind(phrase), kind)
+
     def test_calendar_not_intercepted_by_ha_memory_branch(self):
         source=(ROOT/"custom_components/nabu_recall/conversation.py").read_text()
-        self.assertIn("if memory_command and not calendar_action(user_input.text) and not timer_control_request(user_input.text):",source)
+        self.assertIn("if memory_command and not calendar_action(user_input.text):",source)
     def test_not_reclassified_as_durable_learning(self):
         source=(ROOT/"nabu_recall/ai.py").read_text()
         self.assertIn("calendar event creation requests are not durable memories",source)

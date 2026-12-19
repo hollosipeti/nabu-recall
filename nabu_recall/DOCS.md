@@ -1,37 +1,34 @@
-# Nabu Recall 4.1.0 — APP
+# Nabu Recall 3.3.1
 
-A Home Assistant meglévő OpenAI Conversation asszisztensének kettős memóriával, ellenőrzött naptárkezeléssel és opcionális proaktív feladatokkal bővített rendszere. Az APP és a HA-integráció külön telepített komponensek; mindkettő aktuális verziója 4.1.0.
+A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-## Beállítás és frissítés
+**Kiadás:** 3.3.1 APP + 3.3.1 integráció. A 3.3.1-alpha.2 / alpha.6 jóváhagyott páros működése változatlan. 42/42 elfogadott élő próba és 453/453 programteszt.
 
-- [Részletes telepítés és integráció összes beállítása](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
-- [4.1.0 frissítés, éles/teszt elkülönítés és visszaállítás](https://github.com/hollosipeti/nabu-recall/blob/main/docs/RELEASE_41_HU.md)
-- [Lovelace Agenda](https://github.com/hollosipeti/nabu-recall/blob/main/docs/LOVELACE_HU.md)
+## Mire használható?
+- Tartós emlék mentése, visszakeresése, javítása, egyenkénti törlése; 45 napos kereshető napló.
+- Jelszóval védett Web UI a memória és a napló megtekintéséhez, külön jóváhagyott karbantartási műveletekkel.
+- Naptári lekérdezés, egyedi eseményműveletek és opcionálisan Google heti sorozatok kezelése. Nem minden sorozatmódosítás vagy különleges Google-esemény igazolt.
+- A HA meglévő eszközvezérlése, natív időzítője és konfigurált Spotify-listázása továbbra is használható.
 
-Az APP konfigurációjában OpenAI Platform API-kulcs, modell, legalább 32 karakteres véletlen bridge token és Web UI jelszó szükséges. A HA-integráció ugyanazt a tokent és a tényleges belső APP Hostname:8765 címet használja. A 8765 és 8766 host portokat ne publikáld. Az eredeti OpenAI Conversation agentet tartsd meg; az Assist pipeline a Nabu Recall ügynököt válassza.
+**Nem része ennek a kiadásnak:** proaktív emlékeztető, Waze indulási feladat, telefonos/hangos kézbesítés, halasztás/nyugtázás, proaktív Agenda/Lovelace. Ezek a 4.x fejlesztési ágban maradtak.
 
-Frissítés előtt ellenőrzött HA- és APP-mentés, `/data/recall.sqlite3` és `/data/recall.key` együtt. A meglévő stabil APP frissíthető, nem kell új példány vagy memóriaadatbázis. A külön teszt APP nem azonos az éles APP-pal; ne másold át az adatokat. Egy Core egy integrációkódot tölt be.
+## Beállítás
 
-A stabil integráció frissítése a HA Terminalból:
+Az APP konfigurációjában: `openai_api_key`, `openai_model` (alapérték `gpt-4.1-mini`), legalább 32 karakteres `bridge_token`, `dashboard_password`. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra. Az OPEN WEB UI gombbal ellenőrizd az APP-ot (10 percig érvényes bejelentkezés).
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
-```
+## Frissítés és mentés
 
-Sikeres telepítés után `ha core restart`. Az APP önálló frissítése nem helyettesíti az integrációt. Ellenőrizd a két verziót, az eredeti memóriát és a HA-vezérlést.
+A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az elfogadott alfa páros újratelepítés nélkül is használható.
 
-## Képességek és kezelés
+A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt és a konfigurációt. A 4.x-ről való visszaállás nem automatikus frissítés: a visszafelé kompatibilitás nincs igazolva, ezért csak ellenőrzött 3.x mentéssel vagy külön tesztelt migrációval történjen.
 
-- Titkosított tartós memória és 45 napos szó szerinti napló; automatikus tanulás, ellenőrzött egyedi javítás/törlés. A megosztott hangasszisztens nem hitelesíti a beszélőt.
-- Jelszóval védett Web UI: emlékek, napló, karbantartási előnézet és jóváhagyás. Kézi naplótörlés legfeljebb 40 nem védett bejegyzésenként, végleges; feldolgozatlan és aktív tartós emlékhez kötött sor védett.
-- Proactive Intelligence: HA-oldali feladatok, jóváhagyás, aktív/lezárt/összes nézet, 14 nap alapértelmezett előzmény; idő- és állapotvezérelt emlékeztetők, Waze, jelenlétfüggő telefon és elsődleges hang, külön interaktív nyugtázás. A száraz próba és élő kézbesítés külön engedélyezés.
-- Dinamikus tájékoztatás: jóváhagyott naptár/szenzor friss értéke a jelzéskor; nincs új AI-hívás a kézbesítéshez. Függő élő feladat külön megerősítéssel visszavonható.
-- Teljesítmény: APP indítása óta mért, korlátos mintákból számolt idők, hívások/tokenek, útvonalak és TXT-export. Restartkor nullázódik, nem teljes Assist válaszidő.
+Az integráció külön frissítendő HA Terminalból a [README pontos utasításai](https://github.com/hollosipeti/nabu-recall#32-ha-integráció) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
 
-Az OpenAI API külön díjazású; az általános HA Instructions megmarad. Ne tárolj jelszavakat, hozzáférési kulcsokat, pénzügyi vagy érzékeny személyes adatokat. A HA proaktív feladattároló nem titkosított memóriavault.
-
-- [Adatmentés és karbantartás](https://github.com/hollosipeti/nabu-recall/blob/main/docs/SAFE_CLEANUP_HU.md)
+## További információ
+- [Teljes magyar telepítési és használati útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
+- [Aktuális státusz és korlátok](https://github.com/hollosipeti/nabu-recall/blob/main/docs/STATUS_HU.md)
+- [Biztonsági mentés és karbantartás](https://github.com/hollosipeti/nabu-recall/blob/main/docs/SAFE_CLEANUP_HU.md)
+- [OpenAI-utasítások helye](https://github.com/hollosipeti/nabu-recall/blob/main/NABU_RECALL_PROMPT.md)
 - [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
-- [Élő tesztállapot és történet](https://github.com/hollosipeti/nabu-recall/blob/main/HISTORY.md)
 
-4.1.0 kiadási CI 779/779 Python, JS, amd64/aarch64 build/import PASS. A H08–H10 éles ellenőrzése és páros teljesítménymérés nyitott.
+Az emlékezet a háztartásban közös, nincs hiteles beszélőazonosítás; ne tárolj jelszót, hozzáférési kulcsot, banki vagy érzékeny személyazonosító adatot. Az OpenAI API külön díjazású.

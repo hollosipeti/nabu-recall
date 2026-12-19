@@ -33,9 +33,3 @@ class ManagementTests(unittest.TestCase):
         self.assertIsNone(validate_change("add", [dict(update, id=True)], old))
         self.assertIsNone(validate_change("update", [{"action": "add", "fact": "új"}], old))
         self.assertIsNone(validate_change("add", [update, update], old))
-
-    def test_calendar_series_not_memory_reset(self):
-        for phrase in ("Töröld az R30 ismétlődő teszt teljes eseménysorozatát!",
-                       "Töröld a natárból az R30 ismétlődő teszt teljes eseménysorozatát!"):
-            self.assertIsNone(operation_kind(phrase))
-        self.assertEqual(operation_kind("Töröld a teljes memóriát!"), "blocked")

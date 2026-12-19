@@ -4,6 +4,8 @@ from encryption import encrypted_connect
 import time
 import re
 import unicodedata
+from functools import lru_cache
+import snowballstemmer
 from pathlib import Path
 
 def _search_fold(value):
@@ -21,8 +23,13 @@ class Store:
         self.db = encrypted_connect(path)
         self.db.row_factory = sqlite3.Row
         # SQLite LIKE does not case-fold Hungarian accented letters itself.
+        # Multiple LIKE alternatives examine the same fact consecutively.
+        # Cache only the most recent fold per connection, not the database.
         self.db.create_function("unicode_fold", 1,
-                                _search_fold,
+                                lru_cache(maxsize=1)(_search_fold),
+                                deterministic=True)
+        self.db.create_function("word_prefix_match", 2,
+                                lambda value, pattern: bool(re.search(pattern, value)),
                                 deterministic=True)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
@@ -136,43 +143,85 @@ class Store:
         words = re.findall(r"[^\W_]{3,}", text.casefold(), flags=re.UNICODE)
         return list(dict.fromkeys(w for w in words if w not in stopwords))[:12]
 
-    def memory_search(self, terms, limit=160):
+    @classmethod
+    def recall_search_terms(cls, query, ai_terms):
+        """Keep semantic and lexical evidence, including Hungarian stems.
+
+        Stemming is retrieval-only: never rewrite a fact, a name in a response,
+        or the text used by identity checks.
+        """
+        local = cls.memory_query_terms(query)
+        semantic = list(ai_terms[:10])
+        stemmer = snowballstemmer.stemmer("hungarian")
+        stems = [stemmer.stemWord(word) for word in local if len(word) >= 5
+                 and word.isalpha()]
+        primary = semantic[:6] + local[:6]
+        supplemental = semantic[6:] + local[6:]
+        supplemental += [stem for stem in stems if len(stem) >= 4]
+        return primary, supplemental
+
+    def memory_search(self, terms, limit=160, *, supplemental=()):
         """Rank matches across the FULL memory table; bounded output for AI.
 
-        LIKE is deliberately used rather than relying on optional SQLCipher FTS5
-        compile flags. Escaping treats all query text as data. No newest-first
-        window is applied before matching.
+        Preserve the original substring search for primary terms. Supplemental
+        terms match at word starts, so e.g. "hely" does not retrieve every
+        "műhely" fact. The relevance selector still receives the original query.
         """
         if not isinstance(terms, (list, tuple)):
             return []
-        clean = []
-        for term in terms[:12]:
-            if not isinstance(term, str):
-                continue
-            term = term.strip()
-            if not 2 <= len(term) <= 80 or term in clean:
-                continue
-            clean.append(term)
-        if not clean:
+
+        def normalize(values, cap):
+            result = []
+            for term in values[:cap]:
+                if not isinstance(term, str):
+                    continue
+                term = term.strip()
+                if 2 <= len(term) <= 80 and term not in result:
+                    result.append(term)
+            return result
+
+        clean = normalize(terms, 12)
+        folded = [_search_fold(s) for s in clean]
+        exact = [s.casefold() for s in clean]
+        extra = []
+        seen = set(folded)
+        for term in normalize(supplemental, 22):
+            folded_term = _search_fold(term)
+            if folded_term and folded_term not in seen:
+                extra.append(term)
+                seen.add(folded_term)
+        if not clean and not extra:
             return []
         limit = min(max(int(limit), 1), 200)
-        # A single OR query includes matching old memories regardless of updated
-        # time; score with all terms, then deterministic updated/id tie-breaks.
+        # One full-table search; no newest-first window before matching.
         conditions = ["unicode_fold(fact) LIKE ? ESCAPE '\\'" for term in clean]
-        patterns = ["%" + _search_fold(term).replace("\\", "\\\\")
+        patterns = ["%" + term.replace("\\", "\\\\")
                     .replace("%", "\\%").replace("_", "\\_") + "%"
-                    for term in clean]
+                    for term in folded]
+
+        def prefix_expression(terms):
+            return r"(?<!\w)(?:" + "|".join(re.escape(term) for term in terms) + ")"
+
+        extra_exact = [re.compile(prefix_expression([term.casefold()])) for term in extra]
+        extra_folded = [re.compile(prefix_expression([_search_fold(term)])) for term in extra]
+        if extra:
+            conditions.append("word_prefix_match(unicode_fold(fact), ?)")
+            patterns.append(prefix_expression([_search_fold(term) for term in extra]))
         rows = [dict(r) for r in self.db.execute(
             "SELECT id, created, updated, fact, source_turn FROM memories "
             "WHERE " + " OR ".join(conditions), patterns
         )]
-        folded = [_search_fold(s) for s in clean]
-        exact = [s.casefold() for s in clean]
-        rows.sort(key=lambda r: (
-            -sum(1 for s in exact if s in r["fact"].casefold()),
-            -sum(1 for s in folded if s in _search_fold(r["fact"])),
-            -r["updated"], -r["id"]
-        ))
+
+        def rank(row):
+            fact = row["fact"].casefold()
+            folded_fact = _search_fold(row["fact"])
+            return (-sum(1 for term in exact if term in fact)
+                    -sum(1 for term in extra_exact if term.search(fact)),
+                    -sum(1 for term in folded if term in folded_fact)
+                    -sum(1 for term in extra_folded if term.search(folded_fact)),
+                    -row["updated"], -row["id"])
+
+        rows.sort(key=rank)
         return rows[:limit]
 
     def memory_duplicate_page(self, after_id=0, max_memories=120):

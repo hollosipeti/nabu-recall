@@ -4,25 +4,18 @@ import hmac
 import logging
 import os
 import time
-from contextlib import asynccontextmanager
-from functools import wraps
 from aiohttp import web
 from store import Store
-from ai import AI, OpenAIRequestError, LearningResponseError
-from performance import PERFORMANCE
+from ai import AI, OpenAIRequestError
 from dashboard import create_dashboard
-from proactive_ui import accept_snapshot
-from proactive_config_channel import ConfigChannels
-config_channels = ConfigChannels()
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
-from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query, live_temperature_only
+from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
-from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
-from structured_context import enrich_selected_facts, IDENTIFIER
+from management import calendar_mutation_command, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
-from journal_evidence import relevant_confirmed_changes
 
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
@@ -32,39 +25,6 @@ ai = AI(key, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")) if key else None
 token = os.getenv("BRIDGE_TOKEN", "")
 lock = asyncio.Lock()
 _learning_task = None
-
-def measure(stage):
-    """Fixed labels and monotonic durations; no payload or identifiers."""
-    def decorate(fn):
-        @wraps(fn)
-        async def measured(*args, **kwargs):
-            start = time.perf_counter()
-            status = "error"
-            try:
-                result = await fn(*args, **kwargs)
-                status = "returned"
-                return result
-            finally:
-                elapsed = (time.perf_counter() - start) * 1000
-                PERFORMANCE.record(stage, elapsed, status)
-                LOG.info("NR_PERF stage=%s status=%s ms=%.3f", stage, status, elapsed)
-        return measured
-    return decorate
-
-@asynccontextmanager
-async def measured_lock(stage):
-    start = time.perf_counter()
-    async with lock:
-        acquired = time.perf_counter()
-        elapsed = (acquired-start)*1000
-        PERFORMANCE.record(stage + "_wait", elapsed, "acquired")
-        LOG.info("NR_PERF stage=%s_wait status=acquired ms=%.3f", stage, elapsed)
-        try:
-            yield
-        finally:
-            elapsed = (time.perf_counter()-acquired)*1000
-            PERFORMANCE.record(stage + "_hold", elapsed, "released")
-            LOG.info("NR_PERF stage=%s_hold status=released ms=%.3f", stage, elapsed)
 
 
 def schedule_learning():
@@ -78,7 +38,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'performance': PERFORMANCE, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.1.0'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '3.3.1'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -87,7 +47,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.1.0"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "3.3.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -98,13 +58,12 @@ async def log_turn(request):
     if not user.strip() or len(user) > 12000 or len(assistant) > 16000:
         raise web.HTTPBadRequest()
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160])
-    if operation_kind(user) is not None:
-        store.processed([turn_id])  # Explicit command handled synchronously; never run it twice.
+    if operation_kind(user) is not None or calendar_mutation_command(user):
+        store.processed([turn_id])  # Explicit memory/calendar writes are not durable learning.
     else:
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})
 
-@measure("manage_total")
 async def manage(request):
     """Single-command operation: no bulk reset and no optimistic confirmations."""
     data = await request.json()
@@ -119,7 +78,7 @@ async def manage(request):
         return web.json_response({"status": "not_command"})
     if ai is None:
         return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
-    async with measured_lock("manage_lock"):
+    async with lock:
         try:
             relevant = store.memory_search(
                 store.memory_query_terms(utterance), limit=120)
@@ -182,15 +141,13 @@ async def manage(request):
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
 
-@measure("learning_total")
 async def process_pending():
     if not ai:
         return
-    # Release the shared lock between batches. asyncio.Lock serves queued
-    # waiters in FIFO order, while each batch remains atomic with respect
-    # to explicit management and dashboard maintenance.
-    while True:
-        async with measured_lock("learning_lock"):
+    # Queue behind an active memory operation instead of dropping this trigger.
+    # The lock serializes workers, and the first worker drains all pending turns.
+    async with lock:
+        while True:
             pending = store.pending(12)
             if not pending:
                 break
@@ -200,6 +157,7 @@ async def process_pending():
                 learnable = [row for row in pending if assertion_turn(row["user_text"]) and
                              not live_agenda_only(row["user_text"]) and
                              not routine_control_only(row["user_text"]) and
+                             not calendar_mutation_command(row["user_text"]) and
                              not is_shopping_list_action(
                                  row["user_text"], row["assistant_text"])]
                 if learnable:
@@ -245,10 +203,6 @@ async def process_pending():
                     f"{len(pending)} párbeszéd feldolgozva, {len(safe)} memória-művelet, "
                     f"{skipped} nem tanulható párbeszéd kihagyva.")
                 LOG.info("AI extraction OK: %d turns, %d operations", len(pending), len(safe))
-            except LearningResponseError:
-                state["last_learn"] = "Hibás AI-válasz; a napló megmaradt, újrapróbálás később."
-                LOG.warning("Invalid learning response; pending retained")
-                break
             except OpenAIRequestError as exc:
                 state["last_learn"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}; újrapróbálás később."
                 LOG.warning("AI memory extraction failed; pending retained: %s", exc)
@@ -258,7 +212,6 @@ async def process_pending():
                 LOG.warning("AI memory extraction failed; pending retained: %s", type(exc).__name__)
                 break
 
-@measure("recall_total")
 async def recall(request):
     data = await request.json()
     query = data.get("query", "")
@@ -276,13 +229,11 @@ async def recall(request):
     if not isinstance(query, str) or len(query) > 4000:
         raise web.HTTPBadRequest()
     if ai is None:
-        PERFORMANCE.route("unavailable")
         return web.json_response({"context": "", "ai_ready": False})
     try:
         # Clear standalone agenda requests need live calendar data, not memory.
         # Mixed, historical and ambiguous requests retain the full recall path.
-        if live_agenda_only(query) or routine_control_only(query) or live_temperature_only(query):
-            PERFORMANCE.route("live_skip")
+        if live_agenda_only(query) or routine_control_only(query):
             state["last_recall"] = "Egyértelmű élő művelet: memória-AI kihagyva."
             return web.json_response({"context": ""})
         # A local exact named preference can be answered without model-generated
@@ -291,13 +242,13 @@ async def recall(request):
         if journal_window(query) is None and simple_preference_query(query):
             local_current = authoritative_preferences(query, store.memory_search(local_terms, limit=160))
             if local_current and len(local_current) == 1:
-                PERFORMANCE.route("local_preference")
                 state["last_recall"] = "Egyértelmű helyi tartós emlék; AI-keresés kihagyva."
                 return web.json_response({"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"]})
         terms = await ai.search_terms(query)
         # Search ALL durable facts before passing a bounded relevance shortlist.
         # Do not accidentally treat the newest 200 as the whole memory.
-        memories = store.memory_search(terms[:6] + store.memory_query_terms(query)[:6], limit=160)
+        primary, supplemental = store.recall_search_terms(query, terms)
+        memories = store.memory_search(primary, limit=160, supplemental=supplemental)
         time_range = journal_window(query)
         ownership = time_range is None and current_ownership_question(query)
         turns = [] if ownership else store.candidates(terms)
@@ -311,7 +262,6 @@ async def recall(request):
         # retrievable when explicitly asking what was said earlier.
         current = authoritative_preferences(query, memories)
         if current is not None:
-            PERFORMANCE.route("searched_preference")
             lines = ["CURRENT CONFIRMED DURABLE FACTS ONLY. Historical "
                      "conversation text is not evidence of current preferences. "
                      "Do not use older conversation messages to override these facts."]
@@ -327,20 +277,12 @@ async def recall(request):
         LOG.info("Recall candidates: durable_ids=%s, journal_ids=%s",
                  [m["id"] for m in memories], [t["id"] for t in turns])
         if not turns and not memories and time_range is None and not ownership:
-            PERFORMANCE.route("no_candidates")
             state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
             return web.json_response({"context": ""})
         if active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
             selection = await ai.recall(query, turns, memories, active_history=active_history)
         else:
             selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
-        # Explicit semantic judgement, not a local absence test.
-        # Contradictory or missing metadata retains the old path.
-        unknown = (selection.get("unknown_current_fact") is True
-                   and selection.get("memory_ids") == []
-                   and selection.get("turn_ids") == []
-                   and time_range is None and not ownership and not HISTORY.search(query)
-                   and not IDENTIFIER.search(query))
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
@@ -365,31 +307,15 @@ async def recall(request):
                          "Do not attribute facts from another day to this day.")
             if not selected_turns:
                 lines.append("NO MATCHING JOURNAL ENTRIES IN REQUESTED DATE RANGE.")
-        # A selector may return an old assertion but omit its later confirmed
-        # deletion. Keep matching management evidence alongside the selection.
-        # Do not suppress unrelated facts or infer deletion from no match.
-        changes = relevant_confirmed_changes(turns, terms[:6] + local_terms[:6]) if time_range is None and not ownership and not HISTORY.search(query) else []
-        if unknown:
-            lines.append("NO SUPPORTED CURRENT MEMORY ANSWER. Retrieved evidence does not establish the requested subject and attribute. Do not guess from similar objects or prior assistant answers. Current user assertions and independently verified live results remain valid.")
-            LOG.info("NR_EVIDENCE status=unknown")
-        if changes:
-            lines.append("CONFIRMED HISTORICAL MEMORY CHANGES: Treat matching earlier values as obsolete. A later explicit user assertion or current durable fact may establish a new value. The change is not evidence that the object itself ceased to exist.")
-            lines.extend(f"Memory change ({x['created']}, journal ID {x['id']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}" for x in changes)
-            change_ids = {x["id"] for x in changes}
-            selected_turns = [x for x in selected_turns if x["id"] not in change_ids]
         lines += ["Fact: " + x["fact"] for x in selected_memories]
         lines += [f"Previous conversation ({x['created']}): USER: {x['user_text']} ASSISTANT: {x['assistant_text']}"
                   for x in selected_turns]
-        context = "\n".join(lines)[:10000] if len(lines) > 1 or ownership else ""
-        PERFORMANCE.route("selected_context" if context else "selected_empty")
-        return web.json_response({"context": context, "obsolete_history_ids": mask})
+        return web.json_response({"context": "\n".join(lines)[:10000] if len(lines) > 1 or ownership else "", "obsolete_history_ids": mask})
     except OpenAIRequestError as exc:
-        PERFORMANCE.route("unavailable")
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"
         LOG.warning("Recall failed: %s", exc)
         return web.json_response({"context": "", "warning": "AI unavailable"})
     except Exception as exc:
-        PERFORMANCE.route("unavailable")
         state["last_recall"] = f"Hiba: {type(exc).__name__}"
         LOG.warning("Recall failed: %s", type(exc).__name__)
         return web.json_response({"context": "", "warning": "AI unavailable"})
@@ -402,17 +328,9 @@ async def cleanup_task(app):
             LOG.info("45-day journal cleanup: %d expired turns deleted", removed)
         await asyncio.sleep(900)
 
-async def proactive_snapshot(request):
-    try:
-        accept_snapshot(state.setdefault("proactive_snapshots", {}), await request.json())
-    except (ValueError, TypeError, KeyError):
-        raise web.HTTPBadRequest(text="Invalid proactive snapshot")
-    return web.json_response({"ok": True})
-
-
 async def startup(app):
     # The read-only dashboard is on a separate ingress-only HTTP port.
-    app["dash_runner"] = web.AppRunner(create_dashboard(store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock, config_channels))
+    app["dash_runner"] = web.AppRunner(create_dashboard(store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock))
     await app["dash_runner"].setup()
     app["dash_site"] = web.TCPSite(app["dash_runner"], host="0.0.0.0", port=8766)
     await app["dash_site"].start()
@@ -424,31 +342,13 @@ async def cleanup(app):
         await app["worker"]
     except asyncio.CancelledError:
         pass
-    try:
-        # The coalesced learning task is separate from the periodic worker.
-        if _learning_task is not None and not _learning_task.done():
-            _learning_task.cancel()
-            try:
-                await _learning_task
-            except asyncio.CancelledError:
-                pass
-        await app["dash_runner"].cleanup()
-    finally:
-        if ai is not None:
-            await ai.close()
+    await app["dash_runner"].cleanup()
 
 app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)
 app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)
-app.router.add_post("/bridge/proactive_snapshot", proactive_snapshot)
-app.router.add_get("/bridge/proactive_config_channel", config_channels.connect)
-
-async def close_config_channels(app):
-    await config_channels.close()
-
-app.on_shutdown.append(close_config_channels)
 app.on_startup.append(startup)
 app.on_cleanup.append(cleanup)
 

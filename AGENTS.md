@@ -1,20 +1,5 @@
 # Nabu Recall – kötelező fejlesztői útmutató (ember és AI)
 
-## Aktuális fejlesztési állapot
-
-A [ROADMAP.md](ROADMAP.md) a központi aktuális fejlesztési ütemterv és nyitott feladatlista. Új fejlesztési munkamenet elején olvasd el a ROADMAP.md-t és ellenőrizd az aktuális main állapotot. Frissítsd a ROADMAP.md-t igazolt előrelépéskor; a nem ellenőrzött eset ne legyen PASS. A 4.1.0 aktuális kiadási összefoglalója és nyitott kapui: [docs/RELEASE_41_HU.md](docs/RELEASE_41_HU.md). A korábbi átadások, döntések és kudarcok: [HISTORY.md](HISTORY.md), [archívum](docs/ARCHIVE.md).
-
-## Elsődleges fejlesztési mandátum — 2026-12-14
-
-**Funkcióstop. A legfontosabb cél a stabil, hibamentes, gördülékeny magyar nyelvű működés.** A meglévő funkciók megbízhatóságát kell javítani, nem új képességet hozzáadni. Új funkció, autonóm intelligencia vagy új memóriafunkció fejlesztése szünetel, amíg a stabilizálási elfogadási kapuk teljesülését a tulajdonos nem igazolja. A korábbi távlati ötletek megmaradnak a ROADMAP-ban, de nem aktív fejlesztési feladatok.
-
-- Jelentés alapján azonosítsd a kérést, ne konkrét tesztmondatokra szabott kulcsszavak alapján. Természetes magyar, teljesen értelmes mondatokkal, eltérő szórenddel, ragozással, szinonimákkal és többfordulós párbeszédekkel tesztelj. Azonos jelentéshez azonos végrehajtási út tartozzon.
-- Egyértelmű kérés: helyes művelet a megfelelő rendszeren, felesleges visszakérdezés nélkül; hiányos vagy kétértelmű kérés: célzott, rövid magyar pontosítás; hibás vagy ellentmondásos kérés: hiba felismerése, érdemi pontosítás vagy elutasítás. Nincs találgatás, hamis siker, téves mellékhatás.
-- Személynek szóló jövőbeli emlékeztető, jelzés vagy tájékoztatás a Nabu Recall proaktív registry felelőssége; a natív HA schedule_command csak az időzített eszközművelethez marad, a natív timer külön. A Recallra tartozó feladat nem kerülhet át némán a natív ütemezőbe, naptárba vagy memóriába. A meglévő jóváhagyási és kézbesítési policy nem lazítható.
-- Minden javítás előtt reprodukciós eset, utána több független magyar megfogalmazás, közeli negatív példa, többfordulós pontosítás, hibás és hiányos kérés. A teszt ellenőrizze a tényleges tool/route, paraméter, tárolt állapot és mellékhatás eredményét, ne pusztán a válasz szövegét. Ne tesztelj mesterséges, értelmetlen mondatokat a nyelvi változatosság látszatáért.
-- A fejlesztő feladata a lehető legtöbb automatizálható próba futtatása: teljes CI, nyelvi korpusz, valódi modellel izolált ellenőrzés, amennyiben a hozzáférés és költségengedély adott. A tulajdonost ne terheld ismétlődő tesztelésekkel vagy indokolatlan újraindításokkal. Az élő HA-próbákat összevont, célzott elfogadási körre tartogasd.
-- A nulla ismert hiba és igazolt regresszió, az összes determinisztikus teszt sikere és a független nyelvi/élő ellenőrzés a cél. A 100%-os véges teszteredmény nem garantál minden lehetséges jövőbeli magyar megfogalmazást. Sem mock, sem offline CI nem nevezhető valódi AI/HA élő tesztnek.
-
 ## Nem alku tárgya
 1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
 2. Feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Mérd a medián és p95 végponti késleltetést, a háttértanulás áteresztőképességét, az API-hívásszámot és tokenhasználatot. Mérési zajt ismétléssel különíts el. Igazolt romlás esetén javíts vagy vond vissza a módosítást; ne engedj stabil kiadást.
@@ -24,9 +9,9 @@ A [ROADMAP.md](ROADMAP.md) a központi aktuális fejlesztési ütemterv és nyit
 6. Ne állj meg szükségtelen részjóváhagyásokért egy már egyeztetett fejlesztés során. A ténylegesen végrehajtott munkát, commitokat, CI-naplót és nyitott hibákat dokumentáld; függő tesztet ne nevezd PASS-nak. Éles adatot és eszközt engedély nélkül ne módosíts.
 7. Természetes magyar nyelvű, tömör hangválasz; sikert csak ellenőrzött végrehajtás után jelezz. A tervek és szándékok hasznos tartós emlékek lehetnek, nem tekintendők önmagukban hibának. A tervezett változás nem azonos a végrehajtott változással.
 
-8. A magyar nyelv önálló minőségi kapu. Természetes, ragozott, ellipszises, szabad szórendű és önjavító többfordulós beszéd, ékezet- és STT-eltérések, magyar-angol HA nevek kötelező tesztterületek. A nyelvi normalizálás nem változtathatja meg a jelentést vagy a személyazonosságot. Ne követelj pontos szövegegyezést általános szemantikai tanulásnál; a determinisztikus szűk útvonalak és strukturált invariánsok maradjanak egzaktak.
+8. A magyar nyelv önálló minőségi kapu. Természetes, ragozott, ellipszises, szabad szórendű és önjavító többfordulós beszéd, ékezet- és STT-eltérések, magyar-angol HA nevek kötelező tesztterületek. **A normál élő tesztkérések önmagukban érthető, teljes, természetes magyar mondatok legyenek, egyértelmű tárggyal és szükség esetén naptárral, dátummal, hatókörrel.** A hiányos, ellipszises vagy többértelmű információ külön, név szerint jelölt párbeszéd-/pontosítási tesztként szerepeljen: az asszisztens kérdezzen vissza, ha a szükséges információ nem azonosítható. A szemantikai minőséget nem igazolja önmagában a kulcsszóegyezés vagy a modell sikert állító szövege. A nyelvi normalizálás nem változtathatja meg a jelentést vagy a személyazonosságot. Ne követelj pontos szövegegyezést általános szemantikai tanulásnál; a determinisztikus szűk útvonalak és strukturált invariánsok maradjanak egzaktak.
 
-9. Állandó HA tesztcsatorna: alpha-3.3.0-3, repository URL https://github.com/hollosipeti/nabu-recall#alpha-3.3.0-3. A stabil main és a teszt APP adatbázisa, kulcsa, beállításai külön maradnak. A teszt APP slug és repository URL soha ne változzon a verzióemeléseknél; HA felületéről frissíthető maradjon. A fejlesztés történhet ideiglenes jelölt ágon, de a HA tesztcsatornára csak igazolt CI után kerüljön fast-forward frissítés; régi ágak és commitok megőrzendők. Új jelölt ne igényeljen új APP telepítést. Az integrációt külön kell frissíteni. Éles main csak jóváhagyás után.
+9. A stabil main 3.3.1 használati alap. A tulajdonos telepített recovery APP-csatornája: recovery-3.3.0-baseline, repository URL https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline. Ez a stabil használati csatorna megőrzendő; a meglévő APP slug, URL, adatbázis, kulcs és beállítások nem változhatnak. A történeti alpha-3.3.0-3 csatorna külön megőrzött, nem az aktuális fejlesztési ág. Új funkció külön jelölt/tesztágon, elkülönített teszt-APP-pal; ne használjuk a működő recovery csatornát kísérleti telepítésekre. Csak igazolt CI és tulajdonosi jóváhagyás után fast-forward a használati csatornákra, régi ágak és commitok megőrzendők. A HA-integráció külön frissítendő. Éles main csak jóváhagyás után.
 
 ## Architektúra és határok
 - HA-integráció: custom_components/nabu_recall; APP: nabu_recall. Két külön telepített komponens. Az eredeti HA OpenAI Conversation upstream ügynök és natív eszközvezérlés megmarad.
@@ -43,10 +28,16 @@ A [ROADMAP.md](ROADMAP.md) a központi aktuális fejlesztési ütemterv és nyit
 - .github/workflows/tests.yml: Python 3.12, függőségek, compileall, teljes unittest, HAOS Docker build és import. A helyi parancs: PYTHONPATH=nabu_recall python -m unittest discover -s tests -v. Valódi SQLCipher szükséges. A tesztadat mesterséges, API-titok és éles adat tilos a repóban.
 - APP config.yaml, run.sh, Dockerfile, requirements.txt; HA manifest.json; install_integration.sh kizárólag a HA-integrációt cseréli, mentés /config/nabu_recall_backups alatt. APP külön frissítendő. Lásd docs/SAFE_CLEANUP_HU.md.
 
-## Dokumentáció rendje
-- README: telepítés, aktuális működés és konfiguráció. ROADMAP: csak ténylegesen nyitott célok, döntési határok és aktuális státusz. HISTORY: lezárt mérföldkövek, hibák, elvetett kísérletek, eredmények és tanulságok.
-- CHANGELOG: verziók, kiadási változások. A részletes történeti forrásokat commitra mutató archív linkkel őrizzük, nem másoljuk több aktív dokumentumba.
-- Proaktív modulok: proactive_intent.py / proactive_llm.py (routing, izolált eszközkészlet), proactive_confirmation.py / proactive_draft.py (jóváhagyás, revízió), proactive_store.py / proactive_events.py (HA tároló és események), proactive_delivery.py / proactive_context.py (kézbesítés és friss briefing), proactive_travel*.py (Waze). Ne hozz létre párhuzamos ütemezőt.
-- A tesztkód és a reprodukciós esetek nem szemét: megőrzendők. Dokumentációs konszolidáció önmagában nem futási verzióemelés. A régi ág csak akkor vonható ki, ha teljes commitja tartós referencián elérhető, nyitott PR és telepítési/visszaállítási függőség nincs. Force push és Git-történet átírása tilos.
+## Aktuális átadás — 2026-12-19
 
-A korábbi részletes átadások: [teljes eredeti dokumentum](https://github.com/hollosipeti/nabu-recall/blob/71276528439953de1a7a4af55ab832a4e8e22b24/AGENTS.md).
+- Stabil használati alap: 3.3.1 APP + integráció, a bizonyított alpha.2 APP / alpha.6 integráció működési logikája változatlan. Tulajdonosi döntés alapján main; régi 4.1.0 main megőrizve az archive-main-4.1.0-before-3.3.1 ágon.
+- 32/32 REST, 4/4 garázs és 6/6 hangpróba PASS; 453/453 CI (50494554953), Docker/import PASS. Teljesítménymérés korlátai, nyitott esetek, proaktív hatókör: docs/STATUS_HU.md. A jelenlegi kiadás tulajdonosi jóváhagyása nem enyhíti a következő fejlesztések minőségi kapuját.
+- További fejlesztés külön ágon. Proaktív emlékeztető, Waze és Agenda nem része a 3.3.1-nek.
+
+## Történeti átadás — 2026-12-05
+
+- Fő kiadás: 3.3.0 APP + integráció, a tesztelt alpha.4 logikája változatlan.
+- Tesztcsatorna: alpha-3.3.0-3, Supervisor ID f4e5f567; a fejlesztői APP és adatai megőrzendők. Az alpha-3.3.0 ág nem a telepített csatorna.
+- Alpha.4 runtime commit 9d3a0601b03b8de7020ef6b6ecd8afb70513a070; CI 47527616178: 414/414, Docker/import PASS. Tulajdonosi élő teszt A1–B6 és C1–E4: 29/29 PASS (a négy jelöletlen esetet a tulajdonos külön megerősítette). Észlelt gyorsulás. Objektív páros teljesítménymérés és nagy mintás AI-mérés még nyitott; a 3.3.0 kiadást a tulajdonos ennek ismeretében kérte. A minőségi kapu elvei változatlanok.
+- Korábbi stabil mentőág: stable-3.2.0-before-3.3.0, commit 550198d80bbafe58c4d8f5a53b263ba1b9cc1cdf; APP 3.0.1, integráció 3.2.0. Az APP visszaállítása HA-mentést igényelhet.
+- További fejlesztés kizárólag indokolt mérési vagy reprodukciós eredményből; egyenkénti hangos tartósemlék-törlés kötelező. További nyitott vizsgálat: a source_turn azonosítók esetleges újrahasználata és explicit módosítások provenienciája, élő szemantikai és teljesítményteszt. Ne indíts nagy refaktort mért indok nélkül.

@@ -1,17 +1,14 @@
-"""Release keeps the existing HAOS app identity and stored data location."""
-import json
+"""The release keeps the existing HAOS app identity and stored data location."""
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 class MainlineReleaseTests(unittest.TestCase):
-    def test_same_stable_addon_slug(self):
+    def test_same_addon_slug_and_stable_stage(self):
         config=(ROOT/"nabu_recall"/"config.yaml").read_text(encoding="utf-8")
         self.assertIn("slug: nabu_recall\n",config)
-        version=json.loads((ROOT/"custom_components/nabu_recall/manifest.json").read_text())["version"]
-        self.assertEqual(version, "4.1.0")
-        self.assertIn(f'version: "{version}"',config)
+        self.assertIn('version: "3.3.1"',config)
         self.assertIn("stage: stable",config)
         self.assertNotIn("slug: nabu_recall_beta",config)
 
@@ -19,13 +16,12 @@ class MainlineReleaseTests(unittest.TestCase):
         script=(ROOT/"nabu_recall"/"run.sh").read_text(encoding="utf-8")
         self.assertIn("DB_PATH=/data/recall.sqlite3",script)
         manifest=(ROOT/"custom_components"/"nabu_recall"/"manifest.json").read_text(encoding="utf-8")
-        self.assertEqual(json.loads(manifest)["version"], "4.1.0")
+        self.assertIn('"version":"3.3.1"',manifest)
         self.assertIn('"domain":"nabu_recall"',manifest)
 
     def test_server_version(self):
         server=(ROOT/"nabu_recall"/"server.py").read_text(encoding="utf-8")
-        version=json.loads((ROOT/"custom_components/nabu_recall/manifest.json").read_text())["version"]
-        self.assertIn(f"'version': '{version}'",server)
+        self.assertIn("'version': '3.3.1'",server)
 
     def test_container_includes_every_local_server_import(self):
         """Catch imports that pass host tests but crash the packaged add-on."""
@@ -44,16 +40,3 @@ class MainlineReleaseTests(unittest.TestCase):
                     with self.subTest(module=node.module):
                         self.assertIn(local_file.name, copied)
         self.assertIn("structured_context.py", copied)
-
-    def test_multiarchitecture_dockerfile_without_deprecated_build_yaml(self):
-        addon = ROOT / "nabu_recall"
-        self.assertFalse((addon / "build.yaml").exists())
-        dockerfile=(addon/"Dockerfile").read_text()
-        self.assertIn("FROM ghcr.io/home-assistant/base:3.22",dockerfile)
-        self.assertNotIn("BUILD_FROM",dockerfile)
-        config=(addon/"config.yaml").read_text()
-        for arch in ("amd64","aarch64"):
-            self.assertIn(f"  - {arch}",config)
-        workflow=(ROOT/".github/workflows/tests.yml").read_text()
-        for platform in ("linux/amd64","linux/arm64"):
-            self.assertIn(platform,workflow)

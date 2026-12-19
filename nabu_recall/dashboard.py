@@ -6,13 +6,9 @@ import secrets
 import shutil
 import time
 from aiohttp import web
-from proactive_ui import render_proactive
-from proactive_config_ui import render_editor, parse_form
-from proactive_tasks_ui import render_tasks, parse_task_form, page_link, LABELS
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
-from performance import STAGES, ROUTES, SAMPLE_LIMIT
 
 SESSION_AGE = 10 * 60  # Absolute lifetime since successful login, not idle timeout.
 
@@ -59,26 +55,6 @@ input{background:#101722;color:#fff;border:1px solid #536171;padding:12px;
 button{background:#59d9db;color:#10202b;padding:10px 18px;border:0;
  border-radius:8px;font-weight:bold;cursor:pointer}
 form{max-width:380px} form.approvals{max-width:none} .warn{color:#ffb2a8}
-
-.performance .perf-export{display:inline-block;padding:8px 12px;border:1px solid #59d9db;border-radius:8px;text-decoration:none;font-weight:600}
-.performance .perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.performance .metric{padding:10px;min-width:0}
-.performance .metric strong{font-size:clamp(18px,2.7vw,25px);font-variant-numeric:tabular-nums}
-.performance .metric span{font-size:12px}
-.performance h2{margin:12px 0 8px}.performance h3{margin:14px 0 6px;font-size:15px}
-.performance .perf-note{font-size:12px;color:#b3bdc9;line-height:1.45;margin:8px 0}
-.performance .perf-scroll{overflow-x:auto;border:1px solid #304052;border-radius:8px}
-.performance table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
-.performance th,.performance td{padding:7px 9px;border-bottom:1px solid #304052;text-align:right;white-space:nowrap}
-.performance th:first-child,.performance td:first-child{text-align:left;white-space:normal}
-.performance thead{background:#1c2837;color:#b3bdc9}
-.performance tr:last-child td{border-bottom:0}
-.performance details{margin:8px 0;border:1px solid #304052;border-radius:8px;padding:8px 10px}
-.performance summary{cursor:pointer;font-weight:600;line-height:1.6}
-.performance .perf-routes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:13px}
-.performance .perf-routes dt,.performance .perf-routes dd{margin:0}
-.performance .perf-routes dd{text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:600px){.performance .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.performance th,.performance td{padding:6px}.performance table{font-size:12px}}
 """
 
 def _page(body, version, header="Nabu Recall — állapot"):
@@ -107,125 +83,13 @@ def login_page(version, configured=True, failed=False):
                    "<button type='submit'>Belépés</button></form></article>" % message)
     return _page(content, version)
 
-def performance_report(state):
-    """Read-only UTF-8 snapshot; never include transcript, identity or credentials."""
-    source = state.get("performance")
-    snapshot = source.snapshot() if source is not None else {"stages": {}, "routes": {}}
-    stages, routes = snapshot["stages"], snapshot["routes"]
-    usage = state.get("token_usage", {})
-    lines = [
-        "Nabu Recall – teljes APP teljesítményjelentés",
-        "Verzió: " + str(state.get("version", "ismeretlen")),
-        "Export UTC: " + datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        f"Indítás óta; idők ms-ban, műveletenként az utolsó {SAMPLE_LIMIT} mintából.",
-        "Nincs HA upstream, STT/TTS vagy teljes Assist idő; átfedő idők nem összegezhetők.",
-        "Újraindításkor nullázódik. Üres kontextus nem bizonyít felesleges keresést.",
-        "Hiba: a mérőből kiszökő kivétel; kezelt recall hibák az útvonalaknál.",
-        "",
-        "stage\tcount\terrors\tsamples\tmean_ms\tmedian_ms\tp95_ms\tmax_ms",
-    ]
-    def fmt(value):
-        return "—" if value is None else "%.3f" % value
-    for stage in STAGES:
-        row = stages.get(stage, {})
-        lines.append("\t".join([stage, *(str(row.get(k, 0)) for k in ("count", "errors", "samples")),
-                               *(fmt(row.get(k)) for k in ("mean", "median", "p95", "max"))]))
-    total_routes = sum(routes.get(key, 0) for key in ROUTES)
-    skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
-    ratio = f"{100 * skipped / total_routes:.1f}%" if total_routes else "—"
-    lines += ["", f"Memória-AI kihagyása: {ratio} ({skipped}/{total_routes})", "route\tcount"]
-    for key in ROUTES:
-        lines.append(f"{key}\t{routes.get(key, 0)}")
-    lines += ["", "APP tokenek: provider által jelentett, HA upstream és sikertelen HTTP nélkül.",
-              "operation\tresponses\tinput\toutput\tunreported"]
-    operations = [stage[4:] for stage in STAGES if stage.startswith("api_")]
-    for op in operations:
-        row = usage.get(op, {})
-        lines.append("\t".join([op, *(str(row.get(k, 0)) for k in ("calls", "input", "output", "unreported"))]))
-    attempts = sum(stages.get("api_" + op, {}).get("count", 0) for op in operations)
-    errors = sum(stages.get("api_" + op, {}).get("errors", 0) for op in operations)
-    tokens = sum(usage.get(op, {}).get("input", 0) + usage.get(op, {}).get("output", 0) for op in operations)
-    lines += ["", f"APP AI-hívások: {attempts}", f"AI-hibák: {errors}", f"Jelentett tokenek: {tokens}"]
-    return "\n".join(lines) + "\n"
-
-
-def render_performance(state):
-    source = state.get("performance")
-    snapshot = source.snapshot() if source is not None else {"stages": {}, "routes": {}}
-    stages, routes = snapshot["stages"], snapshot["routes"]
-    usage = state.get("token_usage", {})
-
-    def fmt(value):
-        return "—" if value is None else "%.3f" % (value / 1000)
-
-    def number(value):
-        return f"{value:,}".replace(",", " ")
-
-    def table(headers, rows, label):
-        return ('<div class="perf-scroll" role="region" tabindex="0" aria-label="%s">'
-                '<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>'
-                % (escape(label), "".join('<th scope="col">%s</th>' % escape(h) for h in headers),
-                   "".join("<tr>" + "".join(
-                       ('<th scope="row">%s</th>' if i == 0 else "<td>%s</td>") % escape(str(v))
-                       for i, v in enumerate(row)) + "</tr>" for row in rows)))
-
-    def timing_rows(keys):
-        for key in keys:
-            row = stages.get(key, {})
-            yield (STAGES[key], row.get("count", 0), fmt(row.get("mean")),
-                   fmt(row.get("median")), fmt(row.get("p95")), fmt(row.get("max")),
-                   row.get("samples", 0), row.get("errors", 0))
-
-    def details(title, content):
-        return "<details><summary>%s</summary>%s</details>" % (escape(title), content)
-
-    recall = stages.get("recall_total", {})
-    api_attempts = sum(row.get("count", 0) for key, row in stages.items() if key.startswith("api_"))
-    api_errors = sum(row.get("errors", 0) for key, row in stages.items() if key.startswith("api_"))
-    tokens = sum(row["input"] + row["output"] for row in usage.values())
-    route_count = sum(routes.values())
-    skipped = routes.get("live_skip", 0) + routes.get("local_preference", 0)
-    skip_label = f"{100 * skipped / route_count:.1f}%" if route_count else "—"
-    body = ('<section class="performance"><h2>Teljesítmény – APP</h2>'
-            '<p><a class="perf-export" href="./?tab=performance&amp;format=txt" download="nabu_recall_performance.txt">Teljes jelentés letöltése (.txt)</a></p>'
-            '<div class="perf-summary">')
-    for value, label in ((fmt(recall.get("mean")) + " s" if recall.get("mean") is not None else "—",
-                          "Recall átlag"),
-                         (number(api_attempts), "APP AI-hívások"),
-                         (number(api_errors), "AI-hibák"),
-                         (number(tokens), "Jelentett tokenek")):
-        body += '<div class="metric"><strong>%s</strong><span>%s</span></div>' % (escape(value), escape(label))
-    body += ('</div><p class="perf-note">Memória-AI kihagyása: <strong>%s</strong> (%d/%d APP recall útvonal). '
-             'Indítás óta; idők az utolsó %d mintából műveletenként. Frissítés: oldal újratöltése.</p>'
-             % (skip_label, skipped, route_count, SAMPLE_LIMIT))
-    headers = ("Művelet", "Db", "Átlag", "Medián", "p95", "Max.", "Minta", "Hiba")
-    primary = ("recall_total", "api_search_terms", "api_recall", "api_learn")
-    body += "<h3>Feldolgozási idők (s)</h3>" + table(headers, timing_rows(primary), "Fő mérési adatok")
-    body += details("További idők és zárolások",
-                    table(headers, timing_rows(key for key in STAGES if key not in primary), "További mérések"))
-    route_body = '<dl class="perf-routes">'
-    for key, label in ROUTES.items():
-        route_body += "<dt>%s</dt><dd>%d</dd>" % (escape(label), routes.get(key, 0))
-    route_body += '</dl><p class="perf-note">Az üres kontextus nem bizonyít felesleges keresést. A kontextus lehet negatív vagy történeti is; ez nem pontossági mérés.</p>'
-    body += details("Memóriakeresési útvonalak", route_body)
-    token_rows = [(operation, row["calls"], number(row["input"]), number(row["output"]), row["unreported"])
-                  for operation, row in sorted(usage.items())]
-    token_body = table(("Művelet", "Válasz", "Bemenet", "Kimenet", "Usage nélkül"), token_rows,
-                       "APP tokenfogyasztás") if token_rows else "<p>Még nincs jelentett API-válasz.</p>"
-    body += details("APP tokenfogyasztás", token_body +
-                    '<p class="perf-note">Provider által jelentett APP tokenek; HA upstream és sikertelen HTTP-hívások nélkül. Az AI-hívásszám a mért API-műveleteket tartalmazza, a sikerteleneket is.</p>')
-    body += details("Mérési tudnivalók",
-                    '<p class="perf-note">Az adatok újraindításkor nullázódnak. Nincs automatikus frissítés, tartós mentés vagy új API-hívás. A HA upstream, STT/TTS és teljes Assist válaszidő nem része ennek a nézetnek. Az átfedő időket nem szabad összeadni. A Hiba oszlop a mérőből kiszökő kivételeket jelzi; a kezelt recall hibák az útvonalaknál láthatók. Nulla minta esetén nincs időadat.</p>')
-    return body + "</section>"
-
-
 def render(store, state, tab="memories"):
     stats = store.statistics()
     title = "Nabu Recall — állapot"
     nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
            '<a href="./?tab=turns">45 napos napló</a> · '
-           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./?tab=performance">Teljesítmény</a> · <a href="./maintenance">Memóriakezelés</a> · '
-           '<a href="./proactive">Proactive Intelligence</a> · <a href="./">Állapot</a></nav>'
+           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./maintenance">Memóriakezelés</a> · '
+           '<a href="./">Állapot</a></nav>'
            '<form action="./logout" method="post">'
            '<button type="submit">Kijelentkezés</button></form>')
     body = ""
@@ -290,8 +154,6 @@ def render(store, state, tab="memories"):
                ", ".join("#%d" % x for x in preview["unlinked"]["sample_ids"]) or "—",
                ", ".join("#%d" % x for x in audit["sample_referenced_ids"]) or "—")
         )
-    elif tab == "performance":
-        body = render_performance(state)
     elif tab == "storage":
         disk = storage_metrics(store)
         body = ("<h2>Memória és tárhely</h2><div class='metrics'>"
@@ -348,7 +210,7 @@ def _valid_session(value, key, now=None):
     except (TypeError, ValueError, AttributeError):
         return False
 
-def create_dashboard(store, state, password=None, ai=None, lock=None, config_channels=None):
+def create_dashboard(store, state, password=None, ai=None, lock=None):
     """HA ingress restriction plus independent fail-closed password session."""
     password = password if password is not None else os.getenv("DASHBOARD_PASSWORD", "")
     key = secrets.token_bytes(32)  # Restart revokes all web sessions.
@@ -381,112 +243,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
                 text=login_page(state.get("version"), bool(password)),
                 content_type="text/html"))
         tab = request.query.get("tab", "")
-        if tab == "performance" and request.query.get("format") == "txt":
-            return headers(web.Response(
-                text=performance_report(state), content_type="text/plain", charset="utf-8",
-                headers={"Content-Disposition": 'attachment; filename="nabu_recall_performance.txt"'}))
         return headers(web.Response(
             text=render(store, state, tab), content_type="text/html"))
-
-    async def proactive(request):
-        if not authorized(request):
-            return headers(web.Response(text=login_page(state.get("version"), bool(password)), content_type="text/html", status=401))
-        body = render_proactive(state.get("proactive_snapshots", {}))
-        if config_channels:
-            for entry in config_channels.entries():
-                body += '<article><a href="./proactive-settings?entry=' + escape(entry, quote=True) + '">Beállítások szerkesztése (' + escape(entry) + ')</a> · <a href="' + escape(page_link(entry, "active"), quote=True) + '">Feladatok kezelése</a></article>'
-        if not config_channels or not config_channels.entries():
-            body += '<article><p>A szerkesztéshez engedélyezd az APP konfigurációs kapcsolatot a HA integráció beállításaiban.</p></article>'
-        return headers(web.Response(text=_page(body, state.get("version"), "Nabu Recall — Proactive Intelligence"), content_type="text/html"))
-
-    def config_csrf(request):
-        return hmac.new(key, ("proactive-config:" + request.cookies.get("recall_ui", "")).encode(), "sha256").hexdigest()
-
-    def config_page(body, status=200):
-        return headers(web.Response(text=_page(body, state.get("version"), "Nabu Recall — Proactive Intelligence"),
-                                    content_type="text/html", status=status))
-
-    async def proactive_settings(request):
-        if not authorized(request):
-            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
-        entry = request.query.get("entry", "")
-        try:
-            if config_channels is None:
-                raise ConnectionError()
-            result = await config_channels.request(entry, "read")
-            if "config" not in result:
-                raise ConnectionError()
-            return config_page(render_editor(entry, result["config"], config_csrf(request)))
-        except Exception:
-            return config_page('<p class="warn">A HA beállításai most nem érhetők el.</p><a href="./proactive">Vissza</a>', 503)
-
-    async def proactive_save(request):
-        if not authorized(request):
-            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
-        try:
-            form = await request.post()
-            supplied = form.get("csrf", "")
-            if not isinstance(supplied, str) or not hmac.compare_digest(supplied, config_csrf(request)):
-                return config_page('<p>Érvénytelen munkamenet.</p><a href="./proactive">Vissza</a>', 403)
-            entry, revision, values = parse_form(form)
-        except (ValueError, KeyError, TypeError, web.HTTPException):
-            return config_page('<p class="warn">Érvénytelen vagy túl nagy űrlap; nincs mentés.</p><a href="./proactive">Vissza</a>', 400)
-        try:
-            if config_channels is None:
-                raise ConnectionError()
-            result = await config_channels.request(entry, "save", revision=revision, values=values)
-        except Exception:
-            return config_page('<p class="warn">A mentés eredménye nem igazolt. Újrapróbálás előtt olvasd be újra a HA beállításait.</p><a href="./proactive">Vissza</a>', 503)
-        if "config" in result:
-            return config_page('<article><p>A HA visszaigazolta a beállítások módosítását.</p></article>' +
-                               render_editor(entry, result["config"], config_csrf(request)))
-        message = {"conflict": "A HA beállításai időközben változtak. Nyisd meg újra a szerkesztőt.",
-                   "disabled": "Az APP szerkesztés nincs engedélyezve.",
-                   "invalid": "Érvénytelen beállítás vagy célpont. Célpontmódosítás előtt kapcsold ki a kézbesítést."}.get(result.get("error"), "A mentés eredménye nem igazolt.")
-        return config_page('<p class="warn">' + escape(message) + '</p><a href="./proactive">Vissza</a>', 409)
-
-    async def proactive_tasks(request):
-        if not authorized(request):
-            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
-        entry = request.query.get("entry", "")
-        try:
-            status = request.query.get("status", "active")
-            offset = int(request.query.get("offset", "0"))
-            if status not in LABELS or not 0 <= offset < 500 or offset % 10:
-                raise ValueError()
-        except (ValueError, TypeError):
-            return config_page('<p>Érvénytelen szűrés.</p><a href="./proactive">Vissza</a>', 400)
-        try:
-            if config_channels is None:
-                raise ConnectionError()
-            result = await config_channels.request(entry, "tasks", status=status, offset=offset)
-            if "page" not in result:
-                raise ConnectionError()
-            return config_page(render_tasks(entry, result["page"], config_csrf(request)))
-        except Exception:
-            return config_page('<p class="warn">A HA feladatlistája most nem elérhető.</p><a href="./proactive">Vissza</a>', 503)
-
-    async def proactive_task_change(request):
-        if not authorized(request):
-            return config_page('<p>Jelentkezz be újra.</p><a href="./">Belépés</a>', 401)
-        try:
-            form = await request.post()
-            supplied = form.get("csrf", "")
-            if not isinstance(supplied, str) or not hmac.compare_digest(supplied, config_csrf(request)):
-                return config_page('<p>Érvénytelen munkamenet.</p><a href="./proactive">Vissza</a>', 403)
-            entry, payload = parse_task_form(form)
-        except (ValueError, KeyError, TypeError, web.HTTPException):
-            return config_page('<p>Érvénytelen feladatművelet.</p><a href="./proactive">Vissza</a>', 400)
-        back = '<p><a href="' + escape(page_link(entry, "active"), quote=True) + '">Feladatlista újraolvasása</a></p>'
-        try:
-            if config_channels is None:
-                raise ConnectionError()
-            result = await config_channels.request(entry, "task_change", **payload)
-        except Exception:
-            return config_page('<p class="warn">A művelet eredménye nem igazolt. Ismétlés előtt olvasd újra a listát.</p>' + back, 503)
-        if isinstance(result.get("changed"), dict) and result["changed"].get("id") == payload["task_id"]:
-            return config_page('<p>A HA visszaigazolta a feladatműveletet.</p>' + back)
-        return config_page('<p class="warn">A feladat megváltozott, vagy a művelet nem engedélyezett. Olvasd újra a listát.</p>' + back, 409)
 
     async def login(request):
         if not password:
@@ -526,11 +284,6 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, config_cha
 
     app = web.Application(middlewares=[ingress_only], client_max_size=4096)
     app.router.add_get("/", home)
-    app.router.add_get("/proactive", proactive)
-    app.router.add_get("/proactive-settings", proactive_settings)
-    app.router.add_post("/proactive-save", proactive_save)
-    app.router.add_get("/proactive-tasks", proactive_tasks)
-    app.router.add_post("/proactive-task-change", proactive_task_change)
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     from maintenance_ui import setup_maintenance

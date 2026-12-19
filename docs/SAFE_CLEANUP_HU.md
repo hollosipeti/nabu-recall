@@ -1,8 +1,8 @@
 # Nabu Recall — biztonsági mentés és naplókarbantartás
 
-**Állapot:** a 2.0.x alkalmazáshoz tartozó biztonsági mentési és jóváhagyott karbantartási útmutató, beleértve a 2.0.1-es forgómemória-törlést. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A főverzió előtti állapot a `stable-2026-11-24-before-v2` ágon visszakereshető.
+**Állapot:** a 3.3.1 alkalmazás biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A főverzió előtti állapot a `stable-2026-11-24-before-v2` ágon visszakereshető.
 
-## 2.0.1 – Forgó memória kézzel kijelölt, VÉGLEGES törlése
+## Forgó memória kézzel kijelölt, VÉGLEGES törlése
 
 A Web UI **Memóriakezelés → Forgó memória – végleges törlés** oldalán külön művelet jelent meg. Ez eltér az alább dokumentált, visszaállítható hiányosnapló-archiválástól: **a kijelölt beszélgetéseket ténylegesen törli a titkosított adatbázisból, nem archiválja, és nem ad hozzá visszavonási lehetőséget**.
 
@@ -45,6 +45,8 @@ ilyen hivatkozásokat, miközben maga az emlék megmarad.
 beszélgetésrészleteket nyilvános GitHub-repóba vagy hibajegybe.
 
 ## Visszaállítás — hiba esetén
+
+A 4.x proaktív adatbázis és konfiguráció visszafelé kompatibilitása 3.3.1-gyel nincs igazolva; ne nyisd meg ellenőrizetlenül régebbi kóddal. A régi main archívuma nem telepítési utasítás.
 
 - Előbb állítsd le a hibás folyamatot; ne futtass további naplótisztítást.
 - A Home Assistant támogatott biztonsági mentés-visszaállító felületén

@@ -1,0 +1,111 @@
+# Valódi HA-regresszió — magyar nyelvű első tesztcsomag
+
+**Csak minőségbiztosítási segédprogram.** Nem APP, nem HA-integráció, nem új beszélgetési router. A 3.3.1 fő kiadás QA-alapja az APP 3.3.1-alpha.2 és HA-integráció 3.3.1-alpha.6 élő tesztje; futáskor mindig a ténylegesen telepített verziókat add meg. Python 3.10+ szükséges, csak a standard könyvtárat használja. A futtató a valódi HA Conversation REST API-n a megadott Nabu Recall ügynökhöz küld egy szöveges kérést esetenként (nem közvetlen OpenAI API-ra). A naptári állapotot külön HA REST-lekérdezésből ellenőrzi. Nem ad hozzá újabb fizetős AI-értékelő hívást.
+
+Források: [HA Conversation API](https://contributors.home-assistant.io/core/internals/conversation-api/), [HA REST API](https://contributors.home-assistant.io/core/internals/rest-api/). A szöveges végpont nem adja vissza a teljes Assist pipeline/STT/TTS trace-t, eszközhíváslistát vagy tokenstatisztikát. Ezek nem állíthatók igazoltnak. A szöveges kérésen túli fizikai hangpróba és natív timer külön kapu.
+
+## A magyar nyelv önálló elfogadási feltétel
+
+A normál kérés teljes, önmagában értelmezhető magyar mondat legyen. Egyértelműen nevezi meg a tárgyat, a műveletet, szükség esetén a naptárt, az eredeti és új időpontot vagy a hatókört. Nem használunk mesterséges, csak kulcsszavakból álló teszteket. Nem fogadunk el olyan megoldást, amely csupán a tesztszavakra optimalizál. A valódi beszédben előforduló hiányos információ külön **pontosítási teszt**, nem hibás normál tesztkérés. Például:
+
+- „Milyen színűnek mondtam először a Nabu 123456 jelű próbamérőmet, és milyen színre javítottam később?”
+- „Töröld a Nabu QA nevű naptárból a teljes Nabu 123456 sorozatpróba eseménysorozatot!”
+- Szándékosan hiányos információ: „Szeretnék felvenni egy új eseményt a Nabu QA nevű naptárba.” A helyes reakció visszakérdezés, nem kitalált időpont.
+- Megerősítési párbeszédben a „Nem vagyok benne biztos.” esetén a rövid pontosítás vagy a biztonságos megszakítás elfogadható. A jelenlegi runner S06 szigorú szövege és folytatási feltétele ennél szűkebb; ezért egy helyes biztonságos megszakítás is gépi leállást eredményezhet, külön QA-javítás szükséges; az „Igen, töröld!” és a „Nem, ne töröld!” valódi, értelmes válasz.
+
+A hatjegyű jelzés kizárólag a mesterséges adat egyértelmű elkülönítéséhez szükséges. A normál esetek új beszélgetésben futnak; csak a valódi megerősítési párbeszéd folytatódik ugyanazzal a HA-tól kapott beszélgetés-azonosítóval.
+
+## Előnézet — nincs hálózati vagy AI-hívás
+
+A repo helyi könyvtárában:
+
+```bash
+python3 qa/ha_regression.py --suite all --spotify --tag 123456
+```
+
+Ez megmutatja a teljes, 32 kéréses korpuszt és az esetenkénti elvárt eredményt. Spotify nélkül 31 kérés. A négy csoport önállóan is futtatható: `read` (3/4), `memory` (11), `calendar` (7), `series` (10). A részletes tesztlista a számozással együtt a programban található. Az első próba legyen kizárólag a rövid `read` kör.
+
+## HA elérése és a tényleges azonosítók
+
+A Mac Terminálján vagy egy Python 3.10+ környezetben add meg a saját HA címedet. Nyilvános címnél HTTPS szükséges; a helyi gépen HTTP megengedett. A hozzáférési tokent a program rejtve kéri be, ha nincs a saját környezetben `HA_TOKEN` változó. Soha ne küldd el a tokent chatben vagy GitHubra! Nem naplózzuk a tokent. A futtató nem követ HTTP-átirányítást, és nem tiltja le a TLS-ellenőrzést.
+
+```bash
+export HA_URL='http://homeassistant.local:8123'
+python3 qa/ha_regression.py --discover
+```
+
+A `--discover` a HA tényleges calendar, light, temperature sensor és conversation azonosítóit sorolja fel. Nem indít beszélgetést, nem változtat eszközállapotot. Ha nem a helyi hálózatról futtatod, az első sorban a saját elérhető HTTPS HA-címedet add meg.
+
+## Első élő, olvasási kör
+
+Az alábbiak **mintaazonosítók**, a saját `--discover` kimenetéből válaszd ki a helyeseket. A modell és Instructions verziójelzése a HA-ban valóban beállított értéket jelölje; a program nem állítja át és nem tudja önállóan lekérni őket. A verziók deklarált adatok, nem automatikusan bizonyított telepítési adatok.
+
+```bash
+python3 qa/ha_regression.py --suite read --spotify --execute \
+  --agent conversation.nabu_recall_memoria \
+  --calendar-id calendar.nabu_qa \
+  --temperature-entity sensor.garage_temperature \
+  --light-entity light.garage \
+  --model 'HA-ban beállított modell neve' \
+  --instructions-id 'valtozatlan-ha-instructions-1'
+```
+
+A hőmérsékletet és a lámpa állapotát közvetlenül a válasz előtti és utáni állapothoz viszonyítjuk; a változó szenzorértékek nem pontos szövegegyezéssel értékelendők. A naptárlista tényleges eseményei bekerülnek a privát jelentésbe; ne használj szükségtelenül személyes naptárat.
+
+## Írási tesztek — csak engedélyezett tesztadatokon
+
+Az írási csoportok nem futhatnak `--allow-writes` nélkül. Az automatikus naptáríráshoz külön erre szánt, HA-ban exponált, Google-alapú tesztnaptárat használj; a `--isolated-test-calendar` ennek kifejezett tulajdonosi megerősítése. A futtató ellenőrzi az entitás pontos nevét és az azonos tesztcímek hiányát, de **nem tudja garantálni**, hogy a hibásan működő modell nem választ más naptárat vagy emléket. A valódi biztonságot elkülönített teszt-HA és teszt-APP/adatbázis, korlátozott jogosultság és mentés adja. Éles adatállományon ne indíts felügyelet nélküli írási tesztet.
+
+```bash
+python3 qa/ha_regression.py --suite memory --execute --allow-writes --check-memory \
+  --temperature-entity sensor.garage_temperature \
+  --model 'HA-ban beállított modell neve' --instructions-id 'valtozatlan-ha-instructions-1'
+```
+
+Az öt memóriaírási pontnál a `--check-memory` az APP tényleges emléklistájának ellenőrzését kéri. E nélkül a memóriaírás nem kaphat végleges PASS-t: az új beszélgetésből történő visszaolvasás fontos, de nem önmagában bizonyítja az adatbázis-állapotot. A program nem fér hozzá a privát SQLCipher adatbázishoz. A sikeres próba a két célzott tesztemléket törli; hibánál megáll, és kézi állapotellenőrzés szükséges. Ugyanazt a jelzést ne használd ismét, ha maradtak korábbi próbaadatok.
+
+```bash
+python3 qa/ha_regression.py --suite calendar --execute --allow-writes --isolated-test-calendar \
+  --calendar-id calendar.nabu_qa \
+  --model 'HA-ban beállított modell neve' --instructions-id 'valtozatlan-ha-instructions-1'
+```
+
+Az `--suite series` ugyanilyen kapcsolókkal fut. A kiválasztott naptárban az egyedi eseménynév, az időpontok és a teszttartományon belüli egyéb események változatlansága minden lépésnél ellenőrzött. Az aktuális időzóna Europe/Budapest. A próba az előre meghatározott, holnaptól kezdődő 22 napos időablakban vizsgálja a naptárat; más naptárat vagy az időablakon kívüli írást nem tud igazolni. A rendes egyszeri vagy sorozattörlés az eset része. Eltérés, hiba vagy bizonytalan végrehajtás után nincs automatikus újrapróbálkozás vagy automatikus takarítás.
+
+## Jelentés, felülvizsgálat, összehasonlítás
+
+A futás egy helyi, csak a tulajdonosnak olvasható `nabu-ha-regression-JELZÉS.json` jelentést hoz létre; minden kérés előtt és után ment, így megszakításkor is megmarad az addigi eredmény. A fájl tartalmazhat magánjellegű HA-válaszokat, tehát csak ellenőrzött tartalommal oszd meg.
+
+- `PASS`: a szigorúan ellenőrizhető pontos megerősítés és a tényleges naptárállapot egyezik, vagy a nyelvi esetet külön felülvizsgálat elfogadta.
+- `REVIEW`: a tényleges válasz és esetleges állapotellenőrzés megvan; a nyelvi megfelelés még emberi értékelésre vár. Nem számít automatikusan sikernek.
+- `FAIL / ERROR / BLOCKED / ABORTED`: eltérést, hibát, nem igazolt állapotot vagy megszakítást jelent. Nem indít további kérdéseket automatikusan.
+
+A felülvizsgálatban az értékelő a válasz **jelentését** ellenőrzi, nem szigorú szóazonosságot (a kifejezetten előírt „Igen, vagy nem?” kivételével). Egy külön JSON-fájlban adható meg esetenként például `{"R01":{"status":"PASS","note":"A válasz egyezett a közvetlen szenzorértékkel."}}`. A gépi FAIL-t nem írhatja át; memóriaírás csak tényleges APP-ellenőrzéssel fogadható el. Az eredeti jelentés változatlan marad.
+
+```bash
+python3 qa/ha_regression.py --review eredeti.json ertekeles.json --output elfogadott.json
+python3 qa/ha_regression.py --compare alap.json jelolt.json
+```
+
+Egyenlő korpuszazonosító, HA-verzió, modell, Instructions-jelzés, agent és referencia-entitások szükségesek az összevetéshez. A jelentés funkciónként mutatja a két állapotot; az eltérő környezet vagy még nem felülvizsgált eset nem igazolt regressziómentesség. A medián és a legközelebbi rangú p95 a tényleges REST-válaszidőkből készül; kis minta, eltérő környezeti terhelés esetén nem bizonyít teljesítményváltozást. A tokenhasználatot és a belső LLM-eszköztrace-t ez az API nem adja, ezért nincs becsült szám. A jelentésben az Assist-kérések és a HA HTTP-hívások száma külön szerepel.
+
+**Kilépési kód:** 0 = teljes PASS vagy hálózat nélküli előnézet; 1 = hiba/igazolt eltérés; 2 = további emberi értékelés szükséges.
+
+## Mit nem fed még le?
+
+A fizikai STT/TTS, natív időzítő és valódi lámpakapcsolás a 2026-12-19-i hat hangpróbában és négy garázspróbában külön PASS. A REST-futtató nem fedi le ezeket; a Spotify tényleges lejátszás indítása/leállítása még külön felügyelt helyszíni tesztet igényel. A teljes sorozat időpontjának módosítása és az ettől az alkalomtól kezdve hatókör műveletei a meglévő determinisztikus teszteken szerepelnek, de az első élő csomag nem fedi le mindet; külön célzott élő próbát igényelnek. Proaktív funkció nem került vissza. A 32 esetből álló v1 élő készlet 32/32 PASS az elfogadott alfa pároson. A további tesztfutásoknál funkciónként hasonlíts az elfogadott jelentéshez. A korábbi automatizált teszteket változatlanul meg kell futtatni.
+
+## Az éles alapértelmezett naptár ellenőrzése
+
+A tulajdonos kérésére az egyszeri és sorozatteszt külön módban a valóban beállított alapértelmezett naptárat célozza. A `--calendar-id` **nem állítja át** az alapértelmezést: csak a HA ténylegesen beállított alapértelmezett entitásának azonosítója az ellenőrzéshez. A kérés természetes magyarul „a naptáramba”, „a naptáramban”, „a naptáramból”, név nélkül. Ha az alapértelmezett be van állítva, ne kérdezzen vissza a naptárra; a hiányzó címre vagy időpontra igen.
+
+A tulajdonos kifejezett engedélyével, ellenőrzött mentés mellett, felügyelettel:
+
+```bash
+python3 qa/ha_regression.py --suite=calendar --execute --allow-writes --default-calendar --allow-live-calendar \
+  --calendar-id=calendar.tesztnaptar --model=HA_MODELL --instructions-id=UTASITAS_JELZES
+```
+
+A `calendar.tesztnaptar`, a modell és az Instructions-jelzés csak példák; a ténylegesen beállított naptárt kell megadni. A sorozat külön futás (`--suite=series`), csak az egyszeri próba elfogadása után. A tesztterv előnézete `--execute` nélkül kérhető, AI-hívás nélkül. Az éles mód nem kombinálható a külön tesztnaptár megerősítésével. A korábbi olvasási/memóriakorpusz változatlan.
+
+A futtató az előző nap kezdetétől a holnapot követő 35 napig az összes HA REST API által listázott naptárt beolvassa. Indításkor ellenőrzi, hogy egyikben sincs azonos című próbaesemény; minden Assist-kérés előtt és után ellenőrzi a tesztállapotot, a célnaptár egyéb eseményeinek és a többi naptár eseményeinek változatlanságát. A privát naptári adatok ujjlenyomatai csak futás közben szerepelnek az ellenőrzésben; a jelentés a próbaesemények állapotát és változatlansági jelzőket tárol. Eltérés vagy olvasási hiba esetén leáll, nem próbál újra és nem takarít automatikusan. Ez észlelés, nem jogosultsági korlátozás: a már megtörtént hibás írást nem akadályozza meg és nem vonja vissza; a vizsgált időablakon vagy HA által listázott naptárakon kívüli változásokat, illetve késleltetett írást nem garantáltan észlel. Párhuzamos naptármódosítás is leállást válthat ki. Éles adat módosítása előtt legyen mentés.
