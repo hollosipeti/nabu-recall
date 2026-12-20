@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN kiadás: APP 4.2.0, HA-integráció 4.2.1.** A telepítő csak a main ágat fogadja el. A külön recovery csatorna marad 3.3.1. Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
+**Aktuális MAIN kiadás: APP 4.2.0, HA-integráció 4.2.1.** Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
 
 ## Mit tud a jelenlegi kiadás?
 
