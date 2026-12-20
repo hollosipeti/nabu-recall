@@ -6,7 +6,7 @@ from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.components.calendar.const import CalendarEntityFeature, DATA_COMPONENT
 from homeassistant.helpers import entity_registry as er, intent
 from homeassistant.util import dt as dt_util
-from .calendar_logic import event_bounds, event_overlaps, present_event, query_window, resolve_day
+from .calendar_logic import creation_day, event_bounds, event_overlaps, present_event, query_window, resolve_day
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
 from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text,
@@ -254,6 +254,7 @@ class CalendarEngine:
         if not title:
             raise ValueError("Hiányzó eseménynév")
         now = dt_util.now()
+        values = dict(values, date=creation_day(values["date"], now))
         all_day = values.get("all_day", False)
         calendars = self.calendars()
         target = select_calendar(calendars, values["calendar"]) if "calendar" in values else self.default_id

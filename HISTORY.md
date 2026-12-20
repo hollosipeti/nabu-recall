@@ -2,6 +2,23 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. A 4.2.0 aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható; a korábbi 4.1.0 main [elkülönített archívuma](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) a proaktív fejlesztést megőrzi.
 
+## 2026. december 20. – Sikertelen Proactive-kísérlet, alpha.1–11
+
+A kísérletet lezártuk. Az eseményenkénti párbeszédet a főágból kihagytuk. Az alábbi hibákat a felhasználó valós beszélgetésekben tapasztalta.
+
+| Tapasztalat | Ok és következtetés |
+| --- | --- |
+| A „23-án” egyszer hibát adott, máskor működött. | Az AI hol ragozott napot, hol ISO-dátumot adott. Mindkét bemenetet külön kell próbálni. |
+| A „nem egész napos” sorozatkérést váltott ki. Az átállítás Google HTTP 400 hibát is adott. | A hatókört és az esemény típusát külön kell kezelni. A Google módosításakor mindkét dátummezőt törölni kell. Az eredeti HTTP-hiba pontos oka a válaszból nem bizonyítható. |
+| A szokásos cím elveszett az időpont bekérésekor. A „máshol” címmé vált. | A házszám nélküli cím, az elutasítás és az ismeretlen helyszín külön esetek. A felajánlott cím csak megerősítés után használható. |
+| „Nem kell hozzá helyszín” és „Még nem tudjuk, hol lesz” után ismétlődött a kérdés. Dátum nélkül órát kért. | A kötelező és a kihagyható adatok összekeveredtek. Az ismételt azonos kérdés sikertelen teszt. |
+| A 14 óráról 15 órára javított eseményt 14 órára mentette. | A helyszínre váró állapot figyelmen kívül hagyta a javítást. Bizonytalan módosítás után a korábbi állapotot tilos menteni. A tesztnek a ténylegesen írt adatot is vizsgálnia kell. |
+| Az alpha.11 a helyes cím végére tett pont miatt elutasította a címet. Új létrehozás indult a régi időponttal. | A szó szerinti összehasonlítás törékeny. A párbeszéd megszakadásának oka ismeretlen, az időkorlát csak feltételezés. A második írást az ellenőrzés megállította. |
+| A megszakítás új hívást és kettős hibaüzenetet okozott. | A tesztben ellenőrizni kell a lezárást, az írások számát és a kimondott választ is. |
+| 559 sikeres automatikus teszt mellett az élő próba megbukott. | Az előre megadott modellválasz elfedte a valódi eszközválasztást. A korábbi verziók funkcióit tévesen aktuálisnak neveztem. Az ismételt telepítések időt és tokeneket emésztettek fel. |
+
+Új munka előtt olvasd el ezt a bejegyzést. Ellenőrizd az aktuális ág forrását, a valós bemenetet és az eszköz eredményét. Külön közöld a szimuláció, az élő modell és a telepített HA eredményét. Azonos hiba után előbb gépi reprodukció szükséges. A családdal végzett próba ne helyettesítse a fejlesztői ellenőrzést.
+
 # Nabu Recall – változások
 
 ## 1.0.2 — 2026-11-19 (csak custom integration)

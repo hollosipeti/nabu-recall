@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN kiadás: 4.2.0 (APP és HA-integráció).** A 3.3.1 elfogadott futtatási logikája változatlan, a korábbi 4.1.0-ról előre haladó, adatmegőrzéssel ellenőrzött normál frissítéshez. A külön recovery csatorna marad 3.3.1. Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
+**Aktuális MAIN kiadás: APP 4.2.0, HA-integráció 4.2.1.** A telepítő csak a main ágat fogadja el. A külön recovery csatorna marad 3.3.1. Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
 
 ## Mit tud a jelenlegi kiadás?
 
@@ -77,7 +77,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a 4.2.0 verziót, majd:
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a 4.2.1 verziót, majd:
 
 ```sh
 ha core restart
@@ -106,7 +106,7 @@ ha core restart
 1. Készíts ellenőrzött HA-mentést az APP adataival, konfigurációjával és a HA-integrációval. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd az **ugyanazon repositoryhoz tartozó meglévő** APP-ot a HA alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az alkalmazásbolt adatait (`ha store reload`). Ne válts APP-ot automatikusan.
 3. A HA integrációt külön frissítsd a 3.2. pont parancsával, majd Core restart.
-4. A MAIN frissítése után ellenőrizd mindkét komponens 4.2.0-s verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
+4. A MAIN frissítése után ellenőrizd az APP 4.2.0 és az integráció 4.2.1 verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
 
 **4.1.0-ról 4.2.0-ra:** a Home Assistant a kisebb 3.3.1-es verziót nem kínálja normál frissítésként egy telepített 4.1.0-ra. A 4.2.0 verziószáma ezért nagyobb, futtatókódja a bevált 3.3.1-é. A meglévő APP repositoryja, slugja, adatbázisa, kulcsa és beállításai megmaradnak. A [kötelező adatmegőrzési kapu](docs/UPGRADE_410_HU.md) a tényleges 4.1.0 kóddal létrehozott SQLCipher adatbázist ellenőrzi a 4.2.0 konténerben, tiszta és WAL-os állapotban (mindkét esetben 252/252 tartós sor változatlan; minden kapcsolódó ellenőrzés PASS). Ez nem igazolja előre minden egyedi élő adatbázis állapotát: a frissítés előtt ellenőrzött mentés és utána tulajdonosi ellenőrzés szükséges. **Ne távolítsd el az APP-ot és ne töröld az adatait.** A korábbi proaktív feladatok nem futnak a 4.2.0-ban; a HA-beli proaktív konfigurációt nem töröljük és megőrzéséhez a Core mentése is szükséges.
 

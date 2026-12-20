@@ -1,5 +1,8 @@
 # Nabu Recall – kötelező fejlesztői útmutató (ember és AI)
 
+## Munkakezdés
+Olvasd el a HISTORY.md 2026. december 20-i kudarcelemzését és a docs/STATUS_HU.md aktuális állapotát. A Proactive-kísérlet lezárult. A régi kísérleti ágakat ne használd fejlesztési alapnak. Az aktuális főág telepítője kizárólag a main ágat fogadja el.
+
 ## Nem alku tárgya
 1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
 2. Feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Mérd a medián és p95 végponti késleltetést, a háttértanulás áteresztőképességét, az API-hívásszámot és tokenhasználatot. Mérési zajt ismétléssel különíts el. Igazolt romlás esetén javíts vagy vond vissza a módosítást; ne engedj stabil kiadást.

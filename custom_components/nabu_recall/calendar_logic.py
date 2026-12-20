@@ -5,7 +5,7 @@ No HA imports, no persistence, no guessing missing event times.
 from datetime import date, datetime, time, timedelta, timezone
 import re
 
-from .calendar_ranges import hungarian_month_day, range_window
+from .calendar_ranges import hungarian_month_day, range_window, normalize_title
 
 WEEKDAYS = {
     "hétfő": 0, "hétfőn": 0, "kedd": 1, "kedden": 1,
@@ -13,6 +13,26 @@ WEEKDAYS = {
     "péntek": 4, "pénteken": 4, "szombat": 5, "szombaton": 5,
     "vasárnap": 6, "vasárnapon": 6,
 }
+
+
+def creation_day(value, now):
+    """Accept an inflected day number only on create, never to identify an edit."""
+    match = re.fullmatch(r"(\d{1,2})\s*[-–‑]?\s*(?:an|en|jen|je|ara|ere|jere)", normalize_title(value))
+    if not match:
+        return value
+    day = int(match[1])
+    if not 1 <= day <= 31:
+        raise ValueError("Melyik napra írjam be?")
+    today = now.date()
+    for offset in range(3):
+        year, month = divmod(today.month - 1 + offset, 12)
+        try:
+            candidate = today.replace(year=today.year + year, month=month+1, day=day)
+        except ValueError:
+            continue
+        if candidate >= today:
+            return candidate.isoformat()
+    raise ValueError("Melyik hónapra gondoltál?")
 
 
 def resolve_day(value: str, now: datetime, hour: int = 0, minute: int = 0) -> date:

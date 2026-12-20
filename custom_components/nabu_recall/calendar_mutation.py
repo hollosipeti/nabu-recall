@@ -250,7 +250,7 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
     ensure_calendar_write_allowed(values.get('action'))
     scope = values.get('scope', 'single')
     text = normalize_title(calendar_user_text.get() or '')
-    series_requested = bool(re.search(r'\b(?:osszes|teljes|egesz|minden alkalom|valamennyi)\b', text))
+    series_requested = bool(re.search(r'\b(?:osszes|teljes|egesz(?!\s+nap\w*\b)|minden alkalom|valamennyi)\b', text))
     split_day = following_date(text, now)
     following = split_day is not None or bool(re.search(r'\b(?:mostantol|ettol kezdve|ettol az alkalomtol|ettol az idoponttol|innentol|ezentul|jovoben)\b', text))
     if following:
@@ -312,9 +312,24 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
             raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
     new_start = parse_bound(values["new_start"], day, now.tzinfo) if "new_start" in values else event.start
-    if isinstance(new_start, datetime) != isinstance(event.start, datetime):
-        raise ValueError("Az egész napos és időzített típus közötti átalakítás nem támogatott")
-    if "new_start" in values and "new_end" in values and calendar_user_text.get() is not None and not explicit_duration_change(calendar_user_text.get()):
+    if not isinstance(event.start, datetime) and isinstance(new_start, datetime):
+        # Only convert a named, one-day, non-recurring Google event in place.
+        local = new_start.astimezone(now.tzinfo)
+        name = normalize_title(event.summary)
+        clocks = re.findall(r"(?<![\d:])(\d{1,2})(?::(\d{2})\b|\s*ora(?:ra|kor)\b|-(?:ra|re)\b)", text)
+        if (google is None or scope != "single" or event.rrule or event.recurrence_id
+                or event.end != event.start + timedelta(days=1) or local.date() != event.start
+                or local <= now or local.second or local.microsecond
+                or not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
+                or not re.search(r"\bnem egesz nap\w*", intent_text)
+                or [(int(h), int(m or 0)) for h,m in clocks] != [(local.hour,local.minute)]
+                or any(k in values for k in ("new_title", "new_location", "new_rrule"))
+                or explicit_duration_change(text)):
+            raise ValueError("Pontosítsd az egynapos esemény nevét és az új kezdési időpontot.")
+        values["new_end"] = (local.astimezone(timezone.utc) + timedelta(minutes=30)).astimezone(now.tzinfo).isoformat()
+    elif isinstance(new_start, datetime) != isinstance(event.start, datetime):
+        raise ValueError("Az időzített esemény egész napossá alakítása nem támogatott")
+    elif "new_start" in values and "new_end" in values and calendar_user_text.get() is not None and not explicit_duration_change(calendar_user_text.get()):
         values.pop("new_end")
     if "new_end" in values:
         new_end = parse_bound(values["new_end"], new_start.astimezone(now.tzinfo).date() if isinstance(new_start, datetime) else new_start, now.tzinfo)

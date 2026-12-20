@@ -1,4 +1,10 @@
-# 4.2.0 MAIN — aktuális állapot
+# MAIN — APP 4.2.0 és HA-integráció 4.2.1
+
+2026. december 20. A [kudarcelemzés](../HISTORY.md) a lezárt Proactive-kísérlet tapasztalatait rögzíti. A főág nem tartalmazza a kiegészítőt, az indulásfigyelést, a Waze-alapú értesítéseket vagy a helyszínpontosító párbeszédet.
+
+A 4.2.1 integráció létrehozáskor a hónap nélküli ragozott napot a mai vagy következő érvényes ilyen napra oldja fel. Az „egész napos” önmagában nem jelöl sorozatot. Google szerkesztésnél egy név szerint megadott, egyszeri, egynapos esemény ugyanazon a napon félórás időpontra állítható, ha a kérésben a „nem egész napos” és az egyértelmű számmal megadott kezdés is szerepel. Példa „A holnapi Kontroll eseményt tedd át 19 órára, nem egész napos!” A módosítás az eredeti eseményt érinti. A tesztben a Google válaszait szimuláltuk. Az új integráció éles működése még nincs igazolva.
+
+## Korábbi 4.2.0 alapállapot
 
 A 4.2.0 a változatlan 3.3.1 futási logika tulajdonos által jóváhagyott MAIN kiadása. A 4.1.0-ra a kisebb 3.3.1 verzió nem telepíthető szabályos APP-frissítésként. A külön [adatmegőrzési kapu](UPGRADE_410_HU.md) sikeres (CI 50502168412 és 50502321694, két adatbázisban 252/252 tartós sor); az éles telepítés utáni saját adatok ellenőrzése még szükséges. A recovery 3.3.1 változatlan.
 

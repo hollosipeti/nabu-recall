@@ -515,6 +515,8 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if scope == "series" and expected_recurrence != item.get("recurrence"):
         body["recurrence"] = expected_recurrence
     for key in ("start", "end"):
+        if key in body and "dateTime" in body[key] and item[key].get("date"):
+            body[key]["date"] = None
         if key in body and "dateTime" in body[key] and item[key].get("timeZone"):
             body[key]["timeZone"] = item[key]["timeZone"]
     if not body:
@@ -523,6 +525,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     updated = await request("PATCH", url + "/" + quote(item["id"], safe=""),
                             headers={"If-Match": item["etag"]}, json=body)
     if (updated.get("id") != item["id"] or updated.get("status") == "cancelled"
+            or any(updated[k].get("date") and updated[k].get("dateTime") for k in ("start", "end"))
             or _bound(updated["start"]) != start or _bound(updated["end"]) != end
             or updated.get("summary", "") != summary
             or (scope == "series" and not same_recurrence(updated.get("recurrence"), expected_recurrence, start))

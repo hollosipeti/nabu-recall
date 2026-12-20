@@ -169,6 +169,20 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class HTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_conversion_clears_dates(self):
+        self.event.start=NOW.date()
+        self.event.end=NOW.date()+timedelta(days=1)
+        self.item.update(start={"date":self.event.start.isoformat()},end={"date":self.event.end.isoformat()})
+        end=NOW+timedelta(minutes=30)
+        self.plan(self.reply(200,{"items":[self.item]}),self.reply(200,{**self.item,
+                  "start":{"dateTime":NOW.isoformat()},"end":{"dateTime":end.isoformat()}}))
+        result=await self.execute({"new_start":NOW.isoformat()},NOW,end,"Test")
+        self.assertEqual(result["status"],"updated")
+        body=self.session.request.call_args.kwargs["json"]
+        for key in ("start","end"):
+            self.assertIsNone(body[key]["date"])
+            self.assertIn("dateTime",body[key])
+
     async def test_timezone_preserved(self):
         start=self.event.start+timedelta(days=1)
         end=self.event.end+timedelta(days=1)
@@ -1031,3 +1045,38 @@ class Alpha32GoogleCreateTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class MainCalendarRegression(unittest.IsolatedAsyncioTestCase):
+    def test_create_date(self):
+        for raw, expected in (("23-án","2026-12-23"),("1-jén","2027-01-01"),("holnap","holnap")):
+            self.assertEqual(logic.creation_day(raw,NOW.replace(day=20)),expected)
+        with self.assertRaises(ValueError):
+            logic.creation_day("32-én",NOW)
+        with self.assertRaises(ValueError):
+            logic.event_bounds(logic.creation_day("1-jén",NOW),7,0,NOW)
+
+    async def test_only_explicit_same_day_conversion(self):
+        event,_=fixture()
+        event.start=date(2026,12,2)
+        event.end=date(2026,12,3)
+        entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        args=dict(action="update",scope="single",title="Test",date="2026-12-02",
+                  new_start="2026-12-02T19:00:00+01:00")
+        for phrase in ("A Test eseményt tedd át 19 órára, nem egész napos!",
+                       "A Test eseményt tedd át 18 órára, nem egész napos!",
+                       "A Test eseményt tedd át 19 órára!",
+                       "A másik eseményt tedd át 19 órára, nem egész napos!"):
+            token=mutation.calendar_user_text.set(phrase)
+            try:
+                with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+                    if phrase.startswith("A Test eseményt tedd át 19 órára,"):
+                        await mutation.edit_event(None,entity,args,NOW,google=object())
+                        start,end=backend.await_args.args[4:6]
+                        self.assertEqual(end-start,timedelta(minutes=30))
+                        self.assertEqual(start.isoformat(),args["new_start"])
+                    else:
+                        with self.assertRaises(ValueError):
+                            await mutation.edit_event(None,entity,args,NOW,google=object())
+                        backend.assert_not_awaited()
+            finally:
+                mutation.calendar_user_text.reset(token)
