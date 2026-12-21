@@ -41,3 +41,19 @@ jobs:
               -v "$PWD/qa/verify_upgrade_410.py:/verify_upgrade_410.py:ro" \
               nabu-recall-qa:local /verify_upgrade_410.py verify /fixture /app
           done
+      - name: Checkout exact previous 4.2.0 MAIN APP for data preservation
+        uses: actions/checkout@v4
+        with:
+          ref: 02f9e7d8a8fac44a6d6cfdf739499d6b916ab2be
+          path: .legacy-420
+          persist-credentials: false
+      - name: Seed two encrypted databases with actual previous 4.2.0 store
+        run: python qa/verify_upgrade_410.py seed "$RUNNER_TEMP/nabu-upgrade-420" .legacy-420/nabu_recall nabu_recall --legacy-version 4.2.0
+      - name: Verify previous MAIN in-place upgrade with actual new APP image
+        run: |
+          for fixture in clean wal; do
+            docker run --rm --network none --entrypoint /venv/bin/python \
+              -v "$RUNNER_TEMP/nabu-upgrade-420/$fixture:/fixture" \
+              -v "$PWD/qa/verify_upgrade_410.py:/verify_upgrade_410.py:ro" \
+              nabu-recall-qa:local /verify_upgrade_410.py verify /fixture /app
+          done

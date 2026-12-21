@@ -33,11 +33,11 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def seed(root, legacy, candidate):
+def seed(root, legacy, candidate, legacy_version="4.1.0"):
     import yaml
     old_config = yaml.safe_load((legacy / "config.yaml").read_text())
     new_config = yaml.safe_load((candidate / "config.yaml").read_text())
-    require(old_config["version"] == "4.1.0", "Unexpected legacy APP version")
+    require(old_config["version"] == legacy_version, "Unexpected legacy APP version")
     require(new_config["version"] == VERSION, "Unexpected candidate APP version")
     for field in ("slug", "name", "arch", "options", "schema", "ports", "ingress", "ingress_port"):
         require(old_config[field] == new_config[field], f"APP identity/options changed: {field}")
@@ -85,6 +85,7 @@ def seed(root, legacy, candidate):
         # pending state, audit records, and archived transcripts.
         expected = {
             "now": now, "expired": expired, "pending": pending,
+            "legacy_version": legacy_version,
             "rows": snapshot(store), "key_sha256": sha(path.with_suffix(".key")),
             "options_sha256": sha(options),
         }
@@ -101,7 +102,8 @@ def seed(root, legacy, candidate):
             (directory / "expected.json").write_text(json.dumps(expected, ensure_ascii=False))
     finally:
         store.db.close()
-    print("LEGACY_410_SEED_OK: 252 memories; active, archived, pending and expired journal; clean and WAL fixtures")
+    code = legacy_version.replace(".", "")
+    print(f"LEGACY_{code}_SEED_OK: 252 memories; active, archived, pending and expired journal; clean and WAL fixtures")
 
 
 def verify(root, source):
@@ -157,7 +159,8 @@ def verify(root, source):
         require(path.read_bytes()[:16] != HEADER, "Database no longer encrypted")
     finally:
         reopened.db.close()
-    print(f"UPGRADE_410_OK ({root.name}): 252/252 durable rows, journal, archive, history, key and options; restart/writes OK")
+    code = expected.get("legacy_version", "4.1.0").replace(".", "")
+    print(f"UPGRADE_{code}_OK ({root.name}): 252/252 durable rows, journal, archive, history, key and options; restart/writes OK")
 
 
 def main():
@@ -167,12 +170,13 @@ def main():
     make.add_argument("root", type=Path)
     make.add_argument("legacy", type=Path)
     make.add_argument("candidate", type=Path)
+    make.add_argument("--legacy-version", default="4.1.0")
     check = sub.add_parser("verify")
     check.add_argument("root", type=Path)
     check.add_argument("source", type=Path)
     args = parser.parse_args()
     if args.command == "seed":
-        seed(args.root.resolve(), args.legacy.resolve(), args.candidate.resolve())
+        seed(args.root.resolve(), args.legacy.resolve(), args.candidate.resolve(), args.legacy_version)
     else:
         verify(args.root.resolve(), args.source.resolve())
 
