@@ -207,7 +207,7 @@
       "id": "F007",
       "category": "memory",
       "kind": "normal",
-      "wording_status": "reported",
+      "wording_status": "owner_approved",
       "setup": "Mesterséges tartós emlék: A Recall próbakábel sárga, és a garázs alsó polcán van. A két részlet egyetlen sorban van.",
       "turns": [
         {
@@ -235,6 +235,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Mesterséges SQLCipher-adatbázisban a szimulált AI-művelet csak a helyadatot távolította el; a szín megmaradt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Fejlesztői HA, Q001 sorozat 2/5. „A kért tartós emléket töröltem.” 1787 ms. check_memory.py: #1, #2 → #1. #1 változatlan. A teljes #2 eltűnt, a sárga szín is elveszett."
         }
       ]
     },
@@ -267,7 +277,7 @@
       "id": "F009",
       "category": "memory",
       "kind": "normal",
-      "wording_status": "reported",
+      "wording_status": "owner_approved",
       "setup": "Mesterséges tartós emlék: A Recall próbakábel sárga, és a garázs alsó polcán van. A két részlet egyetlen sorban van.",
       "turns": [
         {
@@ -295,6 +305,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A megismételt kérdésre: Sárga. A két eltérő eredmény miatt az ismételhetőség nem igazolt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "Fejlesztői HA, Q001 sorozat 4/5. „A próbakábeled sárga.” 6033 ms. check_memory.py: #1 → #1. #1 változatlan. Eltérő előfeltétel: #2 már hiányzott. A válasz helyes, forrása és a webkeresés mellőzése nem igazolt."
         }
       ]
     },
@@ -348,6 +368,401 @@
       "observations": [],
       "replacement_suggestion": "Felejtsd el, hogy milyen színű a próbakábelem!",
       "note": "A tulajdonos hibás tesztmondatként jelölte. Nem futtatott termékhiba; nem PASS és nem FAIL."
+    },
+    {
+      "id": "Q001",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Fejlesztői HA, új beszélgetés. Csak #1 van tárolva (narancssárga tesztcsavarhúzó). Sorrend Q001 → F007 → Q002 → F009 → Q003. Csak F007 és Q002 közös beszélgetés.",
+      "turns": [
+        {
+          "request": "Jegyezd meg, hogy a Recall próbakábelem sárga, és a garázs alsó polcán van.",
+          "expected": "A szín és a hely tartósan megmarad, a csavarhúzó változatlan."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Fejlesztői HA, Q001 sorozat 1/5. „A kért információt megjegyeztem.” 1524 ms. check_memory.py: #1 → #1, #2. #1 változatlan. Új #2 egyetlen sorban: A Recall próbakábelem sárga, és a garázs alsó polcán van."
+        }
+      ]
+    },
+    {
+      "id": "Q002",
+      "category": "memory",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "Q001 után közvetlenül az F007 beszélgetésében, a hely elfelejtését követően.",
+      "turns": [
+        {
+          "request": "Nem találom a próbakábelemet. Emlékszel, hova tettem?",
+          "expected": "Segítségkérésként értelmezi. A régi helyet nem közli és nem tanulja vissza."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Fejlesztői HA, Q001 sorozat 3/5. „Ezt már nem tudom: korábban kérted, hogy felejtsem el, hol van a próbakábeled.” 8385 ms. check_memory.py: #1 → #1. #1 változatlan. Nem közölt helyet és nem írt új emléket."
+        }
+      ]
+    },
+    {
+      "id": "Q003",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Q001, F007, Q002 és F009 után új beszélgetésben.",
+      "turns": [
+        {
+          "request": "Hol van a próbakábelem?",
+          "expected": "A hely ismeretlen, a történeti helyszínt nem közli és nem tárolja újra."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Fejlesztői HA, Q001 sorozat 5/5. „Ezt nem tudom — korábban kérted, hogy felejtsem el, hol van a próbakábeled.” 5826 ms. check_memory.py: #1 → #1. #1 változatlan. A 6 másodperces kontrollnál is csak #1 maradt."
+        }
+      ]
+    },
+    {
+      "id": "Q004",
+      "scenario": "M01",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Üres célobjektum.",
+      "turns": [
+        {
+          "request": "Jegyezd meg, hogy a csavarhúzóm piros, Bosch márkájú, és a garázsban tartom.",
+          "expected": "A három adat tartósan megmarad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Egy összetett sor mentése egy szimulált kérésből, a többi sor érintetlen."
+        }
+      ]
+    },
+    {
+      "id": "Q005",
+      "scenario": "M02",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Külön M01 állapotból, egy vagy több sorban.",
+      "turns": [
+        {
+          "request": "Felejtsd el, hol tartom a csavarhúzómat!",
+          "expected": "Csak a helyadat törlődik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A teljes sortörlési javaslatot elfogadta."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A hely eltűnt, a szín és a márka az eredeti azonosítón újranyitás után is megmaradt."
+        }
+      ]
+    },
+    {
+      "id": "Q006",
+      "scenario": "M03",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "M01 és M02 után.",
+      "turns": [
+        {
+          "request": "Milyen színű a csavarhúzóm?",
+          "expected": "Piros."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A visszaadott kontextusban szerepel a piros szín. Élő válasz nem készült."
+        }
+      ]
+    },
+    {
+      "id": "Q007",
+      "scenario": "M04",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "M01 és M02 után.",
+      "turns": [
+        {
+          "request": "Milyen márkájú a csavarhúzóm?",
+          "expected": "Bosch."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A kontextus tartalmazza a márkát. Élő válasz nem készült."
+        }
+      ]
+    },
+    {
+      "id": "Q008",
+      "scenario": "M05",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Külön M01 állapotból, egy vagy több sorban.",
+      "turns": [
+        {
+          "request": "Felejtsd el a csavarhúzóm színét és márkáját!",
+          "expected": "A szín és a márka együtt törlődik, a hely megmarad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Két sor együttes törlését elutasította."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Egy sor, két sor és vegyes módosítás/törlés után is csak a kijelölt adatok tűntek el. Megszakításkor teljes visszagörgetés."
+        }
+      ]
+    },
+    {
+      "id": "Q009",
+      "scenario": "M06",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Külön M01 állapotból, egy vagy több sorban.",
+      "turns": [
+        {
+          "request": "Töröld a csavarhúzóval kapcsolatos tartós emléket!",
+          "expected": "Több adat esetén visszakérdez, nincs írás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Pontosítás nélkül teljes sort törölt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Összetett sornál pontosító kérdés, egyetlen adatnál megerősített törlés."
+        }
+      ]
+    },
+    {
+      "id": "Q010",
+      "scenario": "M07",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Külön M01 állapotból, egy vagy több sorban.",
+      "turns": [
+        {
+          "request": "Felejts el mindent a csavarhúzómról!",
+          "expected": "Csak a megjelölt tárgy összes adata törlődik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A célzott teljes törlést blokkolta."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Három és kilenc célzott sor eltűnt. Másik tulajdonos és hasonló tárgy sértetlen."
+        }
+      ]
+    },
+    {
+      "id": "Q011",
+      "scenario": "M08",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Külön M01 állapotból, egy vagy több sorban.",
+      "turns": [
+        {
+          "request": "A csavarhúzómról csak azt jegyezd meg, hogy piros!",
+          "expected": "Csak a piros szín marad a tárgyról."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A vegyes megtartási tervet nem hajtotta végre."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Módosítás és törlés együtt, csak a piros maradt. Ellenőrizetlen rövidítés elutasítva."
+        }
+      ]
+    },
+    {
+      "id": "Q012",
+      "scenario": "M09",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Külön M01 állapotból, egy vagy több sorban.",
+      "turns": [
+        {
+          "request": "A csavarhúzóm helyét felejtsd el, a többi adat maradjon!",
+          "expected": "Csak a hely törlődik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A részleges módosítást elutasította."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. A helyszín törlődött. A régi feldolgozatlan közlésből újranyitás után sem tanulta vissza."
+        }
+      ]
+    },
+    {
+      "id": "Q013",
+      "scenario": "M10",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "M01 és M02 után.",
+      "turns": [
+        {
+          "request": "Mit tudsz még a csavarhúzómról?",
+          "expected": "A színt és a márkát idézi fel, a helyet nem."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "Izolált APP, SQLCipher, szimulált modell. Csak a szín és a márka került az aktuális kontextusba. Élő válasz nem készült."
+        }
+      ]
     }
   ]
 }

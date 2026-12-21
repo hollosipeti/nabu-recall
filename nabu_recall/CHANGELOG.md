@@ -1,3 +1,8 @@
+## 4.2.3-alpha.1 — 2026-12-21 (helyi fejlesztés, fix-memory-scope)
+
+- Az APP ellenőrzi a részleges és objektumra korlátozott törlések hatókörét. A jóváhagyott műveleteket együtt hajtja végre.
+- A visszavont tényhez kapcsolt régi naplófordulókat külön jelöli történeti használatra. A meglévő sorokat, beállításokat és kulcsot megőrzi. Az élő modell ellenőrzése függőben van.
+
 ## 4.2.0 — 2026-12-19 (MAIN kiadás)
 
 - A jóváhagyott 3.3.1 működési alap változatlan; verziószám nagyobb a korábbi 4.1.0 main-nél, így a kiadás normál APP-frissítésként telepíthető, eltávolítás nélkül.

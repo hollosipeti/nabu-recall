@@ -15,6 +15,13 @@ _GLOBAL_DB = _tmpmod.TemporaryDirectory()
 os.environ['DB_PATH'] = os.path.join(_GLOBAL_DB.name, 'server-import.sqlite3')
 import server
 
+def reviewed_delete(mid, target):
+    return server.Plan(
+        {"scope": "single", "object_ids": [mid], "removed": 1, "target": target, "operations": [{"action": "delete", "id": mid}]},
+        {"scope": "single", "object_ids": [mid], "removed": 1, "target": target, "attributes": 1,
+         "rows": [{"id": mid, "anchor": target, "after": None}]})
+
+
 class FakeAI:
     def __init__(self, operations=None, error=None):
         self.operations=operations or []
@@ -236,7 +243,7 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["status"], "confirmed")
         self.assertEqual(body["effects"], [{"action":"update","before":before,"after":after}])
         self.assertEqual(server.store.memory_list()[0]["fact"], after)
-        server.ai = FakeAI([{"action":"delete","id":mid}])
+        server.ai = FakeAI(reviewed_delete(mid, "próbakulcs"))
         _, body = await self.post("manage", {"utterance":"Töröld a próbakulcs emlékét!"})
         self.assertEqual(body["status"], "confirmed")
         self.assertEqual(body["effects"], [{"action":"delete","before":after,"after":None}])

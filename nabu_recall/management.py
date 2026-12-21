@@ -44,8 +44,14 @@ def operation_kind(text):
     if calendar_action(text):
         return None
     if DELETE.search(text) or EDIT.search(text):
+        # A quantified request with an explicit object still needs a scoped
+        # interpretation. Bare resets and memory-wide quantifiers stay blocked.
         if BULK.search(text):
-            return "blocked"
+            residual = BULK.sub("", DELETE.sub("", text))
+            if (not DELETE.search(text) or
+                    not any(len(w) >= 3 and not w.startswith(("emlék", "memóri"))
+                            for w in re.findall(r"\w+", residual.casefold()))):
+                return "blocked"
         return "delete" if DELETE.search(text) else "update"
     if SAVE.search(text):
         return "add"
@@ -71,7 +77,7 @@ def validate_batch(kind, operations, memories):
     """Bounded non-destructive batch; every target validated before writing."""
     if not isinstance(operations, list) or not 1 <= len(operations) <= 8:
         return None
-    if kind == "delete" and len(operations) != 1:
+    if kind == "delete":  # requires a reviewed scope.Plan
         return None
     checked = [validate_change(kind, [op], memories) for op in operations]
     if any(op is None for op in checked):
@@ -82,7 +88,8 @@ def validate_batch(kind, operations, memories):
     facts = [op["fact"].strip() for op in checked if op["action"] != "delete"]
     if len(facts) != len(set(facts)):
         return None
-    return checked
+    return [{key: value for key, value in op.items() if key in ("id", "action", "fact")}
+            for op in checked]
 
 
 def context_needed(text):

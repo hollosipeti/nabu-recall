@@ -6,13 +6,14 @@ import os
 import time
 from aiohttp import web
 from store import Store
+from scope import Plan, removal_only, validate_plan
 from ai import AI, OpenAIRequestError
 from dashboard import create_dashboard
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
 from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
-from management import calendar_mutation_command, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import DELETE, calendar_mutation_command, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -38,7 +39,7 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.2.0'}
+state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.2.3-alpha.1'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -47,7 +48,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.2.0"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.2.3-alpha.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -80,13 +81,19 @@ async def manage(request):
         return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
     async with lock:
         try:
-            relevant = store.memory_search(
-                store.memory_query_terms(utterance), limit=120)
-            # Keep recent facts available for corrections phrased without an
-            # exact lexical match, while searching ALL historical facts.
-            memories = list({m["id"]: m for m in
-                             (relevant + store.memory_list(40))}.values())[:160]
-            context = previous_context(store.recent_turns(30), conversation_id, int(time.time())) if kind in ("add", "update") else None
+            # Present the complete small store. In larger stores include
+            # inflected matches even when the target predates the recent window.
+            memories = store.memory_list(41)
+            truncated = False
+            if len(memories) > 40:
+                primary, extra = store.recall_search_terms(utterance, [])
+                relevant = store.memory_search(primary, limit=121, supplemental=extra)
+                truncated = len(relevant) > 120
+                memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
+            context = None
+            if kind in ("add", "update"):
+                context = previous_context(store.current_turns(store.recent_turns(30)),
+                                           conversation_id, int(time.time()))
             if context_needed(utterance):
                 if context is not None:
                     context_matches = store.memory_search(store.memory_query_terms(context), limit=120)
@@ -97,8 +104,23 @@ async def manage(request):
                 if kind == "add" and identical_existing_fact(context, memories):
                     return web.json_response({"status": "confirmed", "action": "add",
                                               "message": "Ezt már korábban megjegyeztem."})
+            if truncated and kind == "delete":
+                return web.json_response({"status": "not_found",
+                    "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?"})
             operations = await ai.manage(utterance, kind, memories, context)
-            checked = validate_batch(kind, operations, memories)
+            scoped = isinstance(operations, Plan)
+            if scoped:
+                checked = None if truncated else validate_plan(operations, kind, utterance, memories)
+                operations = operations.proposal.get("operations", [])
+            else:
+                checked = validate_batch(kind, operations, memories)
+                # A save that merely strips details must use the retain protocol.
+                if kind == "add" and checked:
+                    original = {m["id"]: m["fact"] for m in memories}
+                    if any(op["action"] == "update" and
+                           removal_only(original[op["id"]], op["fact"]) for op in checked):
+                        return web.json_response({"status": "not_found",
+                            "message": "Mely adatokat tartsam meg, és mit felejtsek el?"})
             if checked is None:
                 # Only non-sensitive diagnostics: never log utterances, fact
                 # bodies, identifiers, or raw model JSON.
@@ -109,17 +131,21 @@ async def manage(request):
                          [o.get("action") for o in operations[:2]
                           if isinstance(o, dict)] if isinstance(operations, list) else [])
                 message = "Nem sikerült egyértelműen azonosítani az emléket."
+                if scoped or kind == "delete":
+                    message = "Melyik adatot felejtsem el, és mi maradjon meg?"
                 if kind == "update":
                     message = "Melyik emléket mire módosítsam? Add meg a pontos új értéket."
                 elif context_needed(utterance):
                     message = "Mit szeretnél elmenteni? Mondd el a tényt is."
                 return web.json_response({"status": "not_found", "message": message})
             changed = store.apply_confirmed_batch(checked)
-            action = checked[0]["action"] if len(checked) == 1 else kind
+            action = checked[0]["action"] if len(checked) == 1 else ("delete" if scoped else kind)
             LOG.info("Confirmed memory operations: %d, changed=%d", len(checked), changed)
             message = {"delete": "A kért tartós emléket töröltem.",
                        "update": "A kért tartós emléket módosítottam.",
                        "add": "A kért információt megjegyeztem."}[action]
+            if scoped and len(checked) > 1:
+                message = "A kért adatokat elfelejtettem."
             if not changed and kind == "update":
                 return web.json_response({"status": "not_found", "message": "Mire módosítsam az emléket? Add meg az új értéket."})
             if not changed:
@@ -154,9 +180,10 @@ async def process_pending():
             try:
                 # A shopping-list task is an action, not durable user knowledge.
                 # Keep the complete original transcript in the 45-day journal.
-                learnable = [row for row in pending if assertion_turn(row["user_text"]) and
+                learnable = [row for row in store.current_turns(pending) if assertion_turn(row["user_text"]) and
                              not live_agenda_only(row["user_text"]) and
                              not routine_control_only(row["user_text"]) and
+                             not DELETE.search(row["user_text"]) and
                              not calendar_mutation_command(row["user_text"]) and
                              not is_shopping_list_action(
                                  row["user_text"], row["assistant_text"])]
@@ -179,7 +206,7 @@ async def process_pending():
                     operations = await ai.learn(learnable, candidates)
                     safe = [op for op in filter_memory_operations(
                         operations, [x["user_text"] for x in learnable])
-                            if op.get("action") not in ("add", "update") or
+                            if op.get("action") in ("add", "update") and
                             credible_extracted_fact(op.get("fact"))]
                 else:
                     operations = []
@@ -252,6 +279,8 @@ async def recall(request):
         time_range = journal_window(query)
         ownership = time_range is None and current_ownership_question(query)
         turns = [] if ownership else store.candidates(terms)
+        if time_range is None and not getattr(terms, "historical", False):
+            turns = store.current_turns(turns)
         if time_range is not None:
             turns = [turn for turn in turns if in_window(turn, time_range)]
             # A timeless durable fact does not establish what was discussed

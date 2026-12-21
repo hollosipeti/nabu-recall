@@ -1,0 +1,299 @@
+"""Offline semantic proposals, real bridge handler and encrypted transactions."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from ai import AI
+from store import Store
+
+_IMPORT = tempfile.TemporaryDirectory()
+with patch.dict(os.environ, DB_PATH=str(Path(_IMPORT.name)/"import.db")):
+    import server
+
+CASES = json.loads((Path(__file__).parents[1]/"qa/validated_requests.json").read_text())
+M = {c["scenario"]: c["turns"][0]["request"] for c in CASES["cases"] if "scenario" in c}
+BASE = "A csavarhúzóm "
+COLOR = BASE + "piros."
+BRAND = BASE + "Bosch márkájú."
+PLACE = BASE + "a garázsban van."
+FULL = BASE + "piros, Bosch márkájú, és a garázsban van."
+KEEP = BASE + "piros, Bosch márkájú."
+OTHER = {10: "A csavarhúzókészletem kék.", 11: "Anna csavarhúzója zöld."}
+
+
+class Scope(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)/"scope.sqlite3"
+        self.model = AI("offline")
+        self.model.json_answer = AsyncMock(side_effect=AssertionError("unexpected call"))
+        self.enterContext(patch.multiple(server, store=Store(self.path), ai=self.model,
+                                         lock=asyncio.Lock()))
+        self.addCleanup(lambda: server.store.db.close())
+        self.assertTrue(server.store.db.execute("PRAGMA cipher_version").fetchone()[0])
+
+    def seed(self, *facts):
+        with server.store.db:
+            server.store.db.executemany("INSERT INTO memories(id,created,updated,fact) VALUES(?,1,1,?)",
+                                        {**dict(enumerate(facts, 1)), **OTHER}.items())
+
+    def check(self, rows):
+        self.assertEqual({m["id"]: m["fact"] for m in server.store.memory_list()}, {**rows, **OTHER})
+
+    async def ask(self, case, changes, mode="fields", *, expected=None, count=3,
+                  target="csavarhúzó", anchor="csavarhúzóm"):
+        ops = [dict(action="delete", id=i) if v is None else dict(action="update", id=i, fact=v)
+               for i, v in changes.items()]
+        removed = count if mode in ("all", "single") else (2 if case in ("M05", "M08") else 1)
+        ids = [r["id"] for r in server.store.memory_list() if r["id"] not in OTHER]
+        plan = dict(object_ids=ids, scope=mode, target=target, operations=ops, removed=removed)
+        review = dict(scope=mode, target=target, attributes=count, removed=removed, object_ids=ids,
+                      rows=[dict(id=i, anchor=anchor, after=v) for i, v in
+                            (changes if expected is None else expected).items()])
+        self.model.json_answer = AsyncMock(side_effect=[plan, review])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M.get(case, case)}
+        result = json.loads((await server.manage(request)).text)
+        self.assertLessEqual(self.model.json_answer.await_count, 2)
+        return result
+
+    async def test_partial_restart(self):
+        self.seed(FULL)
+        result = await self.ask("M02", {1: KEEP})
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: KEEP})
+        server.store.db.close()
+        server.store = Store(self.path)
+        self.check({1: KEEP})
+
+    async def test_cable(self):
+        self.seed("A Recall próbakábelem sárga, és a garázs alsó polcán van.")
+        change = {1: "A Recall próbakábelem sárga."}
+        await self.ask("Felejtsd el, hogy hol van a próbakábelem!", change,
+                       count=2, target="próbakábelem", anchor="próbakábelem")
+        self.check(change)
+
+    async def test_multiple_attributes(self):
+        self.seed(FULL)
+        await self.ask("M05", {1: PLACE})
+        self.check({1: PLACE})
+
+    async def test_separate_rows(self):
+        self.seed(COLOR, BRAND, PLACE)
+        await self.ask("M05", {1: None, 2: None})
+        self.check({3: PLACE})
+
+    async def test_mixed(self):
+        self.seed(BASE+"piros, és a garázsban van.", BRAND)
+        await self.ask("M05", {1: PLACE, 2: None})
+        self.check({1: PLACE})
+
+    async def test_all_one_object(self):
+        self.seed(COLOR, BRAND, PLACE)
+        await self.ask("M07", {1: None, 2: None, 3: None}, "all")
+        self.check({})
+
+    async def test_only(self):
+        self.seed(KEEP, PLACE)
+        await self.ask("M08", {1: COLOR, 2: None}, "retain")
+        self.check({1: COLOR})
+
+    async def test_singular_ambiguous(self):
+        self.seed(FULL)
+        result = await self.ask("M06", {1: None}, "single")
+        self.check({1: FULL})
+        self.assertIn("?", result["message"])
+
+    async def test_wrong_full(self):
+        self.seed(FULL)
+        await self.ask("M02", {1: None}, expected={1: KEEP})
+        self.check({1: FULL})
+
+    async def test_wrong_attribute(self):
+        self.seed(FULL)
+        await self.ask("M09", {1: PLACE}, expected={1: KEEP})
+        self.check({1: FULL})
+
+    async def test_invented(self):
+        self.seed(FULL)
+        await self.ask("M02", {1: BASE+"lila."})
+        self.check({1: FULL})
+
+    async def test_wrong_ids(self):
+        self.seed(FULL)
+        for key in (999, 10, 11, True):
+            with self.subTest(key=key):
+                server.store.db.execute("DELETE FROM memories")
+                self.seed(FULL)
+                await self.ask("M02", {key: None})
+                self.check({1: FULL})
+
+    async def test_rollback(self):
+        self.seed(COLOR, BRAND, PLACE)
+        server.store.db.execute("""CREATE TRIGGER stop BEFORE DELETE ON memories WHEN OLD.id=2
+            BEGIN SELECT RAISE(ABORT,'interrupt'); END""")
+        result = await self.ask("M05", {1: None, 2: None})
+        self.assertEqual(result["status"], "error")
+        self.check({1: COLOR, 2: BRAND, 3: PLACE})
+
+    async def test_pending_replay(self):
+        self.seed(FULL)
+        old = server.store.add_turn(FULL, "Rendben.")
+        await self.ask("M09", {1: KEEP})
+        server.store.db.close()
+        server.store = Store(self.path)
+        self.model.learn = AsyncMock(return_value=[dict(action="add", fact=PLACE, source_turn=old)])
+        await server.process_pending()
+        self.assertEqual(server.store.recent_turns()[0]["user_text"], FULL)
+        self.check({1: KEEP})
+
+    async def test_unscoped_delete_is_never_an_authorization(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(return_value={"operations": [{"action": "delete", "id": 1}]})
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M02"]}
+        response = json.loads((await server.manage(request)).text)
+        self.assertIn("?", response["message"])
+        self.assertEqual(self.model.json_answer.await_count, 1)
+        self.check({1: FULL})
+
+    async def test_two_updates(self):
+        self.seed(BASE+"piros, és a garázsban van.", BASE+"Bosch márkájú, és könnyű.")
+        changes = {1: PLACE, 2: BASE+"könnyű."}
+        await self.ask("M05", changes, count=4)
+        self.check(changes)
+
+    async def test_no_whole_row_when_an_attribute_must_survive(self):
+        self.seed(FULL)
+        await self.ask("M02", {1: None})
+        self.check({1: FULL})
+
+    async def test_no_partial_object_wipe(self):
+        self.seed(COLOR, BRAND, PLACE)
+        await self.ask("M07", {1: None, 2: None}, "all")
+        self.check({1: COLOR, 2: BRAND, 3: PLACE})
+
+    async def test_explicit_restatement(self):
+        self.seed(FULL)
+        await self.ask("M02", {1: KEEP})
+        self.check({1: KEEP})
+        turn = server.store.add_turn(PLACE, "Rendben.")
+        self.model.learn = AsyncMock(return_value=[dict(action="add", fact=PLACE, source_turn=turn)])
+        await server.process_pending()
+        self.assertIn(PLACE, [m["fact"] for m in server.store.memory_list()])
+
+    async def test_recall_and_history(self):
+        self.seed(FULL)
+        old = server.store.add_turn(M["M01"], "Rendben.")
+        await self.ask("M02", {1: KEEP})
+        for case in ("M03", "M04", "M10", "history"):
+            self.model.json_answer = AsyncMock(side_effect=[
+                {"terms": ["csavarhúzó"], "historical": case == "history"},
+                {"turn_ids": [old], "memory_ids": [1]}])
+            request = AsyncMock()
+            request.json.return_value = {"query": M.get(case, "Mit mondtam eredetileg?")}
+            context = json.loads((await server.recall(request)).text)["context"]
+            self.assertIn(KEEP, context)
+            self.assertEqual("garázsban" in context, case == "history")
+
+    async def test_save_three_attributes_one_call(self):
+        self.seed()
+        self.model.json_answer = AsyncMock(return_value={"operations": [dict(action="add", fact=FULL)]})
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M01"]}
+        await server.manage(request)
+        self.assertEqual(self.model.json_answer.await_count, 1)
+        self.check({12: FULL})
+
+    async def test_unrelated_pending_assertion_survives(self):
+        self.seed(FULL)
+        server.store.add_turn(FULL, "Ok")
+        new = server.store.add_turn("A sálam lila.", "Ok")
+        await self.ask("M02", {1: KEEP})
+        self.model.learn = AsyncMock(return_value=[dict(action="add", fact="A sálam lila.", source_turn=new)])
+        await server.process_pending()
+        self.assertEqual([r["id"] for r in self.model.learn.await_args.args[0]], [new])
+        self.assertIn("A sálam lila.", [m["fact"] for m in server.store.memory_list()])
+
+    async def test_owner_disagreement(self):
+        self.seed(FULL)
+        await self.ask("M02", {11: None}, expected={1: KEEP})
+        self.check({1: FULL})
+
+    async def test_stale_plan_rollback(self):
+        self.seed(COLOR, BRAND)
+        with self.assertRaises(ValueError):
+            server.store.apply_confirmed_batch([
+                dict(action="delete", id=1, before=COLOR, anchor="csavarhúzóm"),
+                dict(action="delete", id=2, before=PLACE, anchor="csavarhúzóm")])
+        self.check({1: COLOR, 2: BRAND})
+
+    async def test_unique_conflict_rolls_back_history(self):
+        self.seed(COLOR, FULL, KEEP)
+        old = server.store.add_turn(FULL, "Ok")
+        result = await self.ask("M05", {1: None, 2: KEEP}, count=4)
+        self.assertEqual(result["status"], "error")
+        self.check({1: COLOR, 2: FULL, 3: KEEP})
+        self.assertEqual([t["id"] for t in server.store.current_turns(server.store.pending())], [old])
+
+    async def test_more_than_eight_rows(self):
+        self.seed(*(BASE+f"adata {i}." for i in range(9)))
+        await self.ask("M07", dict.fromkeys(range(1, 10)), "all", count=9)
+        self.check({})
+
+    async def test_truncated_candidates_no_writes(self):
+        self.seed()
+        server.store.apply([dict(action="add", fact=BASE+f"adata {i}.") for i in range(130)])
+        before = server.store.memory_list()
+        result = await self.ask("M07", dict.fromkeys(range(12, 142)), "all", count=130)
+        self.assertIn("?", result["message"])
+        self.assertEqual(before, server.store.memory_list())
+
+    async def test_unrelated_compound_not_suppressed(self):
+        self.seed(FULL)
+        server.store.add_turn(OTHER[10], "Rendben")
+        await self.ask("M02", {1: KEEP})
+        self.assertEqual(len(server.store.current_turns(server.store.pending())), 1)
+
+    async def test_valid_single(self):
+        self.seed(COLOR)
+        result = await self.ask("M06", {1: None}, "single", count=1)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({})
+
+    async def test_disagreeing_object_set(self):
+        self.seed(COLOR, BRAND)
+        self.model.json_answer = AsyncMock(side_effect=[
+            dict(scope="all", removed=2, target="csavarhúzómról", object_ids=[1, 2, 11],
+                 operations=[dict(action="delete", id=i) for i in [1, 2, 11]]),
+            dict(scope="all", removed=2, attributes=2, target="csavarhúzómról", object_ids=[1, 2],
+                 rows=[dict(id=i, anchor="csavarhúzóm", after=None) for i in [1, 2]])])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M07"]}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "not_found")
+        self.check({1: COLOR, 2: BRAND})
+        self.assertNotIn("operations", self.model.json_answer.await_args.args[1])
+
+    async def test_unreviewed_retain_cannot_shorten_row(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(return_value={
+            "operations": [dict(action="update", id=1, fact=COLOR)]})
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M08"]}
+        result = json.loads((await server.manage(request)).text)
+        self.assertIn("?", result["message"])
+        self.check({1: FULL})
+
+    async def test_pending_explicit_deletion_not_replayed(self):
+        self.seed(FULL)
+        server.store.add_turn(M["M02"], "Nem sikerült.")
+        self.model.learn = AsyncMock(return_value=[dict(action="delete", id=1)])
+        await server.process_pending()
+        self.check({1: FULL})
+        self.model.learn.assert_not_awaited()

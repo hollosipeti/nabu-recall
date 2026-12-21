@@ -1,6 +1,7 @@
 """OpenAI selects long-term facts, search expressions, and relevant search hits."""
 import aiohttp
 import json
+from scope import Plan, REVIEW, RULES
 
 class OpenAIRequestError(Exception):
     """Safe, sanitized HTTP diagnostics: status and API error code only."""
@@ -9,6 +10,11 @@ class OpenAIRequestError(Exception):
         self.status = int(status)
         self.code = str(code)[:80]
         super().__init__(f"OpenAI HTTP {self.status}, code={self.code}")
+
+
+class SearchTerms(list):
+    """Preserve list consumers while carrying the existing planner's time intent."""
+    historical = False
 
 
 class AI:
@@ -44,7 +50,8 @@ class AI:
                     raise OpenAIRequestError(response.status, error_code)
                 result = await response.json()
         # Record only aggregate provider-reported usage, never prompt contents.
-        operation = ("search_terms" if "terms array only" in instruction else
+        operation = ("scope_review" if instruction == REVIEW else
+                     "search_terms" if "terms array" in instruction else
                      "recall" if "turn_ids" in instruction else
                      "manage" if "exact memory-editing parser" in instruction else
                      "learn" if "long-term memory for a Hungarian" in instruction else "maintenance")
@@ -103,24 +110,22 @@ class AI:
             "Use Hungarian."
         )
         # The model needs content and stable IDs, not SQL bookkeeping fields.
-        output = await self.json_answer(instruction, {"turns": [{k: t[k] for k in ("id", "user_text", "assistant_text") if k in t} for t in turns], "memories": [{"id": m["id"], "fact": m["fact"]} for m in memories]})
+        output = await self.json_answer(instruction, {"turns": [{k: t[k] for k in ("id", "user_text") if k in t} for t in turns], "memories": [{"id": m["id"], "fact": m["fact"]} for m in memories]})
         return output.get("operations", []) if isinstance(output.get("operations"), list) else []
 
     async def manage(self, utterance, kind, memories, recent_user_statement=None):
         prompt = (
             "You are an exact memory-editing parser. Return JSON with an operations array. "
             "Only the user's CURRENT utterance authorizes an operation. "
-            "Use one operation per independent explicitly requested fact, at most eight. "
-            "For deletion use exactly one operation. If any requested memory change is "
+            "For ordinary saves/edits use one operation per independent fact, at most eight. "
+            "For forgetting use one operation per affected row. If any requested memory change is "
             "ambiguous or incomplete, return an empty array. "
             "Use recent_user_statement only to resolve an unambiguous reference, never "
             "as authorization for unrelated changes. "
             "Never invent missing dates, identifiers, "
             "people or facts. Existing memory IDs are authoritative. "
-            "For delete: emit action delete and integer id only if one matching existing "
-            "fact is clearly identified. For update: action update with exact existing "
-            "memory id and replacement fact retaining the correct person. "
-             "For add: action add with fact when explicitly requested; if an equivalent existing fact already exists, return add with its EXACT stored fact verbatim for an idempotent acknowledgement. Never invent a match. "
+            "Use action delete with id only, or action update with id and fact. "
+            "For add: action add with fact when explicitly requested; if an equivalent existing fact already exists, return add with its EXACT stored fact verbatim for an idempotent acknowledgement. Never invent a match. "
             "For an existing fact being corrected, use update instead of add, even "
             "when requested_action is add. For a genuinely additional object use add "
             "and preserve existing objects. An update requires an actual new value or "
@@ -131,21 +136,29 @@ class AI:
             "Example: existing 'Próba Áron kedvenc itala körtejuice', utterance "
             "'Javítsd ki: Próba Áron kedvenc itala almalé' -> return update "
             "for that exact memory id, NOT add, NOT a history record. "
-            "For a clear delete request, find the ONE matching fact by person "
-            "and attribute, then delete its ID; do not keep the fact because "
-            "the remembered statement is otherwise factually plausible. "
             "When user says 'name not needed', remove the person name from THAT fact, "
             "not from unrelated memories. Household occupants and shopping list owners "
             "are different relationships: do not infer residence from a shopping list. "
-            "Do not act on hypothetical, quoted or bulk-delete instructions. "
+            "Do not act on hypothetical, quoted or global reset instructions. "
             "Never store financial/banking/crypto secrets or passwords. "
-            "Return JSON object with operations array only.")
-        result = await self.json_answer(
-            prompt, {"utterance": utterance, "requested_action": kind,
-                     "recent_user_statement": recent_user_statement,
-                     "existing_memories": memories}, timeout=16)
+            "For ordinary saves/corrections return operations only. Exclusive retention "
+            "is forgetting even when requested_action is add. " + RULES)
+        payload = {"utterance": utterance, "requested_action": kind,
+                   "recent_user_statement": recent_user_statement,
+                   "existing_memories": memories}
+        result = await self.json_answer(prompt, payload, timeout=16)
+        if not isinstance(result, dict):
+            return []
+        if kind == "delete" or "scope" in result:
+            # Do not let the first proposal bias the review. The bridge has a 25s budget.
+            if not result.get("operations") or not result.get("scope"):
+                return []
+            review = await self.json_answer(REVIEW, {
+                "utterance": utterance,
+                "facts": [{"id": m["id"], "fact": m["fact"]} for m in memories]
+            }, timeout=7)
+            return Plan(result, review)
         return result.get("operations", [])
-
 
     async def optimize_memories(self, memories):
         """Advisory only: AI cannot modify memory; its JSON is validated by server."""
@@ -174,9 +187,13 @@ class AI:
         output = await self.json_answer(
             'Plan keyword and phrase search across Hungarian durable memories and ' 
             '45-day conversation transcripts. '
-            'Include synonyms and Hungarian stems. Output JSON object with terms array only.',
+            'Include synonyms and Hungarian stems. Output JSON object with terms array '
+            'and historical=true ONLY for explicit questions about past statements, '
+            'never for current facts, help remembering or finding something.',
             {"query": query}, timeout=7)
-        return [x for x in output.get("terms", []) if isinstance(x, str)][:10]
+        terms = SearchTerms([x for x in output.get("terms", []) if isinstance(x, str)][:10])
+        terms.historical = output.get("historical") is True
+        return terms
 
     async def recall(self, query, turns, memories, active_history=None):
         history = active_history or []

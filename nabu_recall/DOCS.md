@@ -1,11 +1,11 @@
-# Nabu Recall 4.2.0
+# Nabu Recall 4.2.3-alpha.1 (helyi fejlesztői változat)
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-**MAIN kiadás:** 4.2.0 APP + 4.2.0 integráció. A 3.3.1-alpha.2 / alpha.6 jóváhagyott páros működése változatlan. 42/42 elfogadott élő próba és 453/453 programteszt.
+Az APP a 4.2.1-es integrációval tesztelendő. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Két külön modellértékelés eltérésekor pontosítás szükséges. A napló továbbra is kereshető.
 
 ## Mire használható?
-- Tartós emlék mentése, visszakeresése, javítása, egyenkénti törlése; 45 napos kereshető napló.
+- Tartós emlék mentése, visszakeresése, javítása, célzott részleges és többsoros törlése; 45 napos kereshető napló.
 - Jelszóval védett Web UI a memória és a napló megtekintéséhez, külön jóváhagyott karbantartási műveletekkel.
 - Naptári lekérdezés, egyedi eseményműveletek és opcionálisan Google heti sorozatok kezelése. Nem minden sorozatmódosítás vagy különleges Google-esemény igazolt.
 - A HA meglévő eszközvezérlése, natív időzítője és konfigurált Spotify-listázása továbbra is használható.

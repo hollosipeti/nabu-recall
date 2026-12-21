@@ -1,6 +1,7 @@
 """SQLite journal and durable memories. Verbatim transcript retention: 45 days."""
 import sqlcipher3 as sqlite3
 from encryption import encrypted_connect
+import hashlib
 import time
 import re
 import unicodedata
@@ -38,6 +39,8 @@ class Store:
             conversation_id TEXT, user_text TEXT NOT NULL,
             assistant_text TEXT NOT NULL, processed INTEGER NOT NULL DEFAULT 0);
         CREATE INDEX IF NOT EXISTS turns_created ON turns(created);
+        CREATE TABLE IF NOT EXISTS historical_only(
+            turn_id INTEGER PRIMARY KEY, created INTEGER NOT NULL, digest BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS memories(
             id INTEGER PRIMARY KEY, created INTEGER NOT NULL,
             updated INTEGER NOT NULL, fact TEXT NOT NULL,
@@ -83,6 +86,7 @@ class Store:
         cutoff = (int(time.time()) if now is None else int(now)) - RETENTION_DAYS * 86400
         with self.db:
             deleted = self.db.execute("DELETE FROM turns WHERE created < ?", (cutoff,)).rowcount
+            self.db.execute("DELETE FROM historical_only WHERE created < ?", (cutoff,))
             # Archived transcripts have exactly the same 45-day retention.
             self.db.execute("DELETE FROM journal_archive WHERE created < ?", (cutoff,))
             # Reversible old memory edits expire after seven days, so deleted facts
@@ -324,10 +328,53 @@ class Store:
                 return cursor.rowcount == 1
         return False
 
+    @staticmethod
+    def _fingerprint(turn):
+        # IDs can be reused after purge. Never suppress a different new turn.
+        content = (turn["created"], turn["user_text"], turn["assistant_text"])
+        return hashlib.sha256(repr(content).encode()).digest()
+
+    def current_turns(self, turns):
+        if not turns:
+            return []
+        if not self.db.execute("SELECT 1 FROM historical_only LIMIT 1").fetchone():
+            return turns
+        marks = ",".join("?" for _ in turns)
+        suppressed = dict(self.db.execute(
+            f"SELECT turn_id,digest FROM historical_only WHERE turn_id IN ({marks})",
+            [t["id"] for t in turns]))
+        return [t for t in turns if t["id"] not in suppressed
+                or self._fingerprint(t) != suppressed[t["id"]]]
+
+    def _retire_sources(self, operations):
+        """Keep transcripts readable as history, including after archive restore."""
+        stemmer = snowballstemmer.stemmer("hungarian")
+        anchors = {op["anchor"].casefold() for op in operations}
+        stems = {stemmer.stemWord(a) or a for a in anchors}
+        sources = set()
+        for op in operations:
+            row = self.db.execute("SELECT fact,source_turn FROM memories WHERE id=?",
+                                  (op["id"],)).fetchone()
+            if row is None or row["fact"] != op["before"]:
+                raise ValueError("Stale memory plan")
+            sources.add(row["source_turn"])
+        pattern = re.compile(r"\b(?:" + "|".join(map(re.escape, stems)) + r")\w*")
+        for table in ("turns", "journal_archive"):
+            for turn in self.db.execute(
+                    f"SELECT id,created,user_text,assistant_text FROM {table}"):
+                text = (turn["user_text"] + " " + turn["assistant_text"]).casefold()
+                if turn["id"] in sources or any(
+                        stemmer.stemWord(word) in stems for word in pattern.findall(text)):
+                    self.db.execute("INSERT OR REPLACE INTO historical_only VALUES(?,?,?)",
+                                    (turn["id"], turn["created"], self._fingerprint(turn)))
+
     def apply_confirmed_batch(self, operations):
         """All-or-nothing explicit writes; exact repeats are successful no-ops."""
         changed = 0
         with self.db:
+            if operations and "anchor" in operations[0]:
+                self.db.execute("BEGIN IMMEDIATE")
+                self._retire_sources(operations)
             for op in operations:
                 action = op["action"]
                 if action == "delete":

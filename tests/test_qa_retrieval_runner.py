@@ -10,7 +10,7 @@ from unittest.mock import patch
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"qa"))
 from retrieval_runner import run_case, cases, main
-from test_bridge_http import server, Store
+from test_bridge_http import server, Store, reviewed_delete
 
 
 class AllAI:
@@ -64,7 +64,7 @@ class RetrievalRunnerTests(unittest.IsolatedAsyncioTestCase):
                 self.kind = kind
                 if kind == "update":
                     return [{"action":"update","id":memories[0]["id"],"fact":"A próbakulcs a kamrában van."}]
-                return [{"action":"delete","id":memories[0]["id"]}]
+                return reviewed_delete(memories[0]["id"], "próbakulcs")
         old_ai = server.ai
         old_store = server.store
         server.ai = MutationAI()
@@ -109,7 +109,7 @@ class RetrievalRunnerTests(unittest.IsolatedAsyncioTestCase):
                 self.source = memories[0]["source_turn"]
                 if kind == "update":
                     return [{"action":"update","id":memories[0]["id"],"fact":"A próbakulcs a kamrában van."}]
-                return [{"action":"delete","id":memories[0]["id"]}]
+                return reviewed_delete(memories[0]["id"], "próbakulcs")
         old_ai, old_store = server.ai, server.store
         server.ai=LearningAI()
         try:
