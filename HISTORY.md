@@ -2,6 +2,21 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 21. – MAIN élő elfogadási kör: nyitott hibák
+
+APP 4.2.0, HA-integráció 4.2.1 főági tesztkorpusz (75 tétel), tulajdonosi visszajelzés: a nem megjelölt, ténylegesen végrehajtott esetek PASS. Az ismétlődő tesztek az első létrehozásnál megakadtak, S02–S13 nem igazolt. Nem adunk összesített PASS-százalékot.
+
+| Eset | Élő tapasztalat | Ok / tanulság |
+| --- | --- | --- |
+| E01 | „A holnapi Recall leltárpróbát tedd át 19 órára, nem egész napos!” és egésznapos változata: a helyes title, date, new_start, scope paraméterek ellenére elutasítás. | A magyar tárgyrag miatt az utólagos címellenőrzés nem találta meg a valódi címet. Az AI értelmezése helyes; a hibát a Python ellenőrzés reprodukálja. |
+| E08 | „Töröld a január 8-i Recall karbantartást!” → téves memóriaművelet kétszer; a naptárból kifejezett változat sikeres. | A korai memóriaútvonal az egyértelmű domain hiányát memóriakérésként fogta fel. Sikertelen memóriakeresés után a normál szemantikai feloldás elmaradt. |
+| S01 | „Január 4-től három egymást követő hétfőn 10-től 11-ig lesz a Recall sorozatpróba. Írd be!” → helyes FREQ=WEEKLY;BYDAY=MO;COUNT=3, mégis elutasítás. A „sorozat” megerősítés és a teljes naptári mondat megismétlése sem segített. | A helyi ismétlődés-szólista hiányát tévesen egyszeri szándékként kezelte az ellenőrzés. A további sorozatpróbák blokkoltak, nem önálló FAIL/PASS esetek. |
+| T01 | „Felejtsd el, hogy hol van a próbakábelem!” → nem azonosítható emlék. Az APP-ban a szín és a hely egyetlen összetett sor: „A Recall próbakábel sárga, és a garázs alsó polcán van.” | A delete ág csak teljes sor törlését engedte. A megfelelő művelet a kért részlet eltávolítása, a másik tény megőrzésével. Az élő modell nyers műveleti javaslata nem áll rendelkezésre; a részleges update elutasítása determinisztikusan reprodukálható. |
+| T02/T03 | „Nem tudom, hogy hol van a próbakábelem!” → internetes keresés és alaptalan elfelejtési visszaigazolás; szín első lekérdezése webkeresés és ismeretlen, megismételve helyes sárga. | A természetes segítségkérés nem felejtési parancs. Magán háztartási adatokat nem szabad a weben keresni; csak a tényleges tárolás igazolhat törlést. A kiválasztott visszakeresési kontextus és nyers modellválasz nem ismert. |
+| T04 | Hibás tesztmondat: „Törölj minden tartós emléket a Recall próbakábelemről!” | A technikai szóhasználat természetellenes, továbbá ütközik a korábbi egyenkénti hangos törlés biztonsági szabályával. Helyes folytatás a hely törlése után: „Felejtsd el, hogy milyen színű a próbakábelem!” T05 csak ennek ellenőrzött sikere után értékelhető. |
+
+A tesztszövegekben a naptárhoz tartozó törlésnél a cél és a sorozat hatóköre egyértelmű legyen; a természetes, rövidebb változat külön megértési tesztként maradjon meg. A hosszú, felépített tesztsor nem helyettesíti a valós hibák reprodukcióját. Új funkció, Proactive, új helyi nyelvi motor és éles automatikus adatmódosítás továbbra sincs engedélyezve.
+
 ## 2026. december 21. – A fejlesztési ágak takarításának lezárása
 
 A tulajdonos kérésére 133 távoli ágból 131-et töröltünk, köztük a teljes Proactive fejlesztési ágat. A GitHub visszaellenőrzése szerint két ág maradt (`main` és a meglévő APP számára szükséges `recovery-3.3.0-baseline`). A régi nyitott pull requestek száma nulla. A recovery fejét és a főág futtatókódját változatlanul hagytuk. Az aktuális telepítési és fejlesztési útmutatókból kikerültek a megszűnt ágakra mutató aktív hivatkozások. Külön archív ág vagy tag nem készült. A Git commitelőzmények törlésére nem került sor, így a főág történeti adatmegőrzési regressziótesztje továbbra is futtatható.

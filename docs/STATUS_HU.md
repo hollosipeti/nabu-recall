@@ -6,6 +6,10 @@ A 4.2.1 integráció létrehozáskor a hónap nélküli ragozott napot a mai vag
 
 2026. december 21. Az ágak takarítása lezárult. A GitHubon csak a `main` és a meglévő recovery APP-hoz szükséges `recovery-3.3.0-baseline` maradt. A 131 eltávolított ág helyett a [HISTORY.md](../HISTORY.md) őrzi a fejlesztési tapasztalatokat.
 
+## 2026. december 21. – MAIN élő elfogadás: nem teljesült
+
+A tulajdonos minden elvégzett, külön nem jelzett esetet sikeresnek jelölt. A [HISTORY.md](../HISTORY.md) rögzíti az E01 egész napos átalakítás, E08 téves törlési útvonal, S01 sorozatlétrehozás, T01 részleges emléktörlés, valamint a T02/T03 hangválasz és illetéktelen webes forrásválasztás hibáját. A S02–S13 sorozatpróbák blokkoltak; a T04 tömeges törlési tesztmondat hibás, T05 előfeltétele így nem igazolt. Az élő főág **nem 100%-os**, új funkciófejlesztés nem indul. A korábbi automatizált PASS és a korábbi verziók élő elfogadása nem igazolja ezt a futást.
+
 ## Korábbi 4.2.0 alapállapot
 
 A 4.2.0 a változatlan 3.3.1 futási logika tulajdonos által jóváhagyott MAIN kiadása. A 4.1.0-ra a kisebb 3.3.1 verzió nem telepíthető szabályos APP-frissítésként. A külön [adatmegőrzési kapu](UPGRADE_410_HU.md) sikeres (CI 50502168412 és 50502321694, két adatbázisban 252/252 tartós sor); az éles telepítés utáni saját adatok ellenőrzése még szükséges. A recovery 3.3.1 változatlan.
