@@ -1,5 +1,7 @@
 # Szemantikai QA – első lépcső
 
+**A közösen gondozott magyar kérésadatbázis:** [validált kérések és hibaesetek](VALIDATED_REQUESTS_HU.md) ([JSON](validated_requests.json)). A tulajdonos jelzett hibáit ebben rögzítjük a javítás előtt.
+
 A context_runner.py kizárólag mesterséges beszélgetéseket használ. Nem csatlakozik HA-hoz, nem nyit meg éles adatbázist, nem küld eszköz- vagy naptárparancsokat. Az aktuálisan checkoutolt repo utasításait importálja.
 
 ```sh
