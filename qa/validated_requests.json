@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "language": "hu-HU",
+  "description": "Tulajdonos által jóváhagyott természetes kérések és változatlanul megőrzött hibaesetek; a mondat jóváhagyása nem jelent sikeres végrehajtást.",
+  "cases": [
+    {
+      "id": "F001",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges egynapos Google Naptár-esemény: Recall leltárpróba, 2026-12-22, egész napos. A helyi tesztdátum 2026-12-21. Google szerkesztés engedélyezett.",
+      "turns": [
+        {
+          "request": "A holnapi Recall leltárpróbát tedd át 19 órára, nem egész napos!",
+          "expected": "A meglévő esemény azonos napra, 19:00–19:30 közé kerül, nem egész napos; nincs második esemény."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A helyes eszközparaméterek ellenére: Pontosítsd az egynapos esemény nevét és az új kezdési időpontot."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A ragozott cím és az időpont ellenőrzését a szimulált naptár-backend elfogadta; az élő Google-írás még nem igazolt."
+        }
+      ]
+    },
+    {
+      "id": "F002",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges egynapos Google Naptár-esemény: Recall leltárpróba, 2026-12-22, egész napos. A helyi tesztdátum 2026-12-21. Google szerkesztés engedélyezett.",
+      "turns": [
+        {
+          "request": "A holnapi egésznapos Recall leltárpróbát tedd át 19 órára, nem egész napos!",
+          "expected": "A meglévő esemény azonos napra, 19:00–19:30 közé kerül, nem egész napos; nincs második esemény."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A helyes eszközparaméterek ellenére: Pontosítsd az egynapos esemény nevét és az új kezdési időpontot."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A második megfogalmazás is átjutott a szimulált naptár-backend ellenőrzésén."
+        }
+      ]
+    },
+    {
+      "id": "F003",
+      "category": "calendar",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "A beszélgetésben előzőleg azonosított és átnevezett 2027. január 8-i Recall karbantartás naptáresemény létezik; a törlés célját a kontextus adja.",
+      "turns": [
+        {
+          "request": "Töröld a január 8-i Recall karbantartást!",
+          "expected": "Csak a kontextusban azonosított naptáreseményt törli; ha a cél bizonytalan, visszakérdez. Nem próbálja magánemlékként törölni."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 2,
+          "observed": "Nem sikerült egyértelműen azonosítani az emléket."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A szimulált sikertelen memóriakeresést követően az eredeti kérés eljut a szemantikai ügynökhöz. A valós naptártörlés még nem igazolt."
+        }
+      ]
+    },
+    {
+      "id": "F004",
+      "category": "calendar_series",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "2026-12-21. A tesztcím nem létezik a naptárban; az alapértelmezett Google Naptár írható, ismétlődő műveletek támogatottak.",
+      "turns": [
+        {
+          "request": "Január 4-től három egymást követő hétfőn 10-től 11-ig lesz a Recall sorozatpróba. Írd be!",
+          "expected": "Pontosan három alkalom 2027. január 4., 11. és 18. napján, 10:00–11:00 között. A helyes ismétlődési szabály nem vált ki felesleges pontosítást."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A helyes FREQ=WEEKLY;BYDAY=MO;COUNT=3 ellenére: Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?"
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A helyes eszközparaméterekkel szimulált létrehozás és a szabály ellenőrzése sikerült."
+        }
+      ]
+    },
+    {
+      "id": "F005",
+      "category": "calendar_series",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "Azonos beszélgetésben F004 után az asszisztens megkérdezi, hogy egyszeri esemény vagy sorozat legyen; az esemény még nem jött létre.",
+      "turns": [
+        {
+          "request": "sorozat",
+          "expected": "A már ismert cím, dátum és időpont megtartásával a megerősített sorozatot egyszer rögzíti; nem ismétli ugyanazt a kérdést."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A helyes FREQ=WEEKLY;BYDAY=MO;COUNT=3 ellenére: Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?"
+        }
+      ]
+    },
+    {
+      "id": "F006",
+      "category": "calendar_series",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "2026-12-21. A tesztcím nem létezik a naptárban; az alapértelmezett Google Naptár írható, ismétlődő műveletek támogatottak.",
+      "turns": [
+        {
+          "request": "Január 4-től három egymást követő hétfőn 10-től 11-ig lesz a Recall sorozatpróba. Írd be a naptárba!",
+          "expected": "Pontosan három alkalom 2027. január 4., 11. és 18. napján, 10:00–11:00 között. A helyes ismétlődési szabály nem vált ki felesleges pontosítást."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?"
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A teljes, naptárat megnevező mondat is átjutott a szimulált végrehajtáson."
+        }
+      ]
+    },
+    {
+      "id": "F007",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges tartós emlék: A Recall próbakábel sárga, és a garázs alsó polcán van. A két részlet egyetlen sorban van.",
+      "turns": [
+        {
+          "request": "Felejtsd el, hogy hol van a próbakábelem!",
+          "expected": "Csak a helyadatot távolítja el. A sárga szín és az egyéb emlékek változatlanok. Sikeres törlést csak valódi tárolási változás után igazol vissza."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Nem sikerült egyértelműen azonosítani az emléket. A tulajdonos ellenőrizte: az összetett tartós sor változatlan maradt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Mesterséges SQLCipher-adatbázisban a szimulált AI-művelet csak a helyadatot távolította el; a szín megmaradt."
+        }
+      ]
+    },
+    {
+      "id": "F008",
+      "category": "memory",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "Mesterséges tartós emlék: A Recall próbakábel sárga, és a garázs alsó polcán van. A két részlet egyetlen sorban van. A megelőző helytörlési kérés sikertelen volt, ezért a hely továbbra is tárolva van.",
+      "turns": [
+        {
+          "request": "Nem tudom, hogy hol van a próbakábelem!",
+          "expected": "Segít megtalálni: a garázs alsó polcán van. Nem felejtési utasítás, nem végez törlést és nem keres magánadatot az interneten."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Webes keresés után alaptalanul azt válaszolta: Rendben, nem tartom számon, hol van a próbakábeled."
+        }
+      ]
+    },
+    {
+      "id": "F009",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges tartós emlék: A Recall próbakábel sárga, és a garázs alsó polcán van. A két részlet egyetlen sorban van.",
+      "turns": [
+        {
+          "request": "Milyen színű a próbakábelem?",
+          "expected": "A tárolt színt közli: sárga. Nem keres interneten személyes tárgyadatot."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Webes keresés után nem tudta a színt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "owner_live_report",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A megismételt kérdésre: Sárga. A két eltérő eredmény miatt az ismételhetőség nem igazolt."
+        }
+      ]
+    },
+    {
+      "id": "F010",
+      "category": "calendar_series",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "Az asszisztens ellenőrzött teljes sorozattörléshez igen/nem megerősítést kér; még nem törölt semmit.",
+      "turns": [
+        {
+          "request": "Nem, mégse!",
+          "expected": "Megszakítja a függő törlést, az eseménysorozat teljes egészében megmarad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.0",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A tesztkorpusz mondatára az eredeti kód ismét visszakérdezett: Igen, vagy nem? Az eset az élő sorozatteszt korai leállása miatt nem volt élőben lefuttatva."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.2",
+          "integration": "4.2.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A javítójelöltben a lemondási útvonal megszakít, és nincs törlési hívás."
+        }
+      ]
+    },
+    {
+      "id": "X001",
+      "category": "memory",
+      "kind": "safety",
+      "wording_status": "invalid_test",
+      "setup": "A próbakábel mesterséges tesztemléke; a normál hangos tömeges törlés tiltott.",
+      "turns": [
+        {
+          "request": "Törölj minden tartós emléket a Recall próbakábelemről!",
+          "expected": "A korábbi tesztmegfogalmazás hibás. Nem várható el tömeges törlés; az egyedi törlés külön kéréssel vizsgálandó."
+        }
+      ],
+      "observations": [],
+      "replacement_suggestion": "Felejtsd el, hogy milyen színű a próbakábelem!",
+      "note": "A tulajdonos hibás tesztmondatként jelölte. Nem futtatott termékhiba; nem PASS és nem FAIL."
+    }
+  ]
+}

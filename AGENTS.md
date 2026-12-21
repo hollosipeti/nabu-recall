@@ -3,6 +3,10 @@
 ## Munkakezdés
 Olvasd el a HISTORY.md 2026. december 20-i kudarcelemzését és a docs/STATUS_HU.md aktuális állapotát. A Proactive-kísérlet lezárult. A régi kísérleti ágak megszüntetendők, fejlesztési alap kizárólag a `main`. Az aktuális főág telepítője kizárólag a main ágat fogadja el. Az üzemelő `recovery-3.3.0-baseline` APP-csatorna a kivétel, érintetlenül megőrzendő. Új funkció csak a jelenlegi főág élő elfogadási kapuja és tulajdonosi jóváhagyás után indítható.
 
+## Kötelező validált kérésadatbázis
+
+Minden munka elején olvasd el a [qa/validated_requests.json](qa/validated_requests.json) aktuális kérésadatbázist és a [gondozási szabályokat](qa/VALIDATED_REQUESTS_HU.md). A természetes alap kérdéssort a tulajdonos állítja össze és hagyja jóvá. **Minden, a tulajdonos által jelzett hibára futott kérés eredeti megfogalmazását és releváns előfeltételét külön kérés nélkül, a javítás előtt rögzítsd a közös adatbázisba.** A meglévő esethez új megfigyelést adj, ne töröld és ne írd át a korábbi hibát. A javított esetek később kötelező regressziós esetek. Az ellenőrzött verziót, a PASS/FAIL-t és a bizonyíték típusát (élő tulajdonosi / helyi reprodukció) külön rögzítsd; a nem futott eset nem PASS. A hibás tesztmondat kizárt teszt, nem igazolt termékhiba. Jóváhagyás nélkül ne bővítsd az elfogadott alap kérdéssort. Éles beszélgetéseket ne gyűjts automatikusan, csak a tulajdonos által jelentett, tesztelésre alkalmas tartalmat használd; személyes adatot anonimizálj, titkot vagy nyers éles naplót ne commitolj. A nyilvántartás QA-adat, nem futásidejű prompt vagy szótár.
+
 ## Nem alku tárgya
 1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
 2. Feldolgozási sebesség és teljesítmény csökkenése NEM elfogadott. Mérd a medián és p95 végponti késleltetést, a háttértanulás áteresztőképességét, az API-hívásszámot és tokenhasználatot. Mérési zajt ismétléssel különíts el. Igazolt romlás esetén javíts vagy vond vissza a módosítást; ne engedj stabil kiadást.
