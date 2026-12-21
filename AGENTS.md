@@ -1,7 +1,7 @@
 # Nabu Recall – kötelező fejlesztői útmutató (ember és AI)
 
 ## Munkakezdés
-Olvasd el a HISTORY.md 2026. december 20-i kudarcelemzését és a docs/STATUS_HU.md aktuális állapotát. A Proactive-kísérlet lezárult. A régi kísérleti ágakat ne használd fejlesztési alapnak. Az aktuális főág telepítője kizárólag a main ágat fogadja el.
+Olvasd el a HISTORY.md 2026. december 20-i kudarcelemzését és a docs/STATUS_HU.md aktuális állapotát. A Proactive-kísérlet lezárult. A régi kísérleti ágak megszüntetendők, fejlesztési alap kizárólag a `main`. Az aktuális főág telepítője kizárólag a main ágat fogadja el. Az üzemelő `recovery-3.3.0-baseline` APP-csatorna a kivétel, érintetlenül megőrzendő. Új funkció csak a jelenlegi főág élő elfogadási kapuja és tulajdonosi jóváhagyás után indítható.
 
 ## Nem alku tárgya
 1. A korábbi kiadásokhoz képest rosszabb funkcionális eredmény NEM elfogadott. Egy javítás nem ronthat más funkciót, még akkor sem, ha az összesített pontosság javul. Funkciónként, azonos feltételekkel hasonlíts össze.
@@ -14,7 +14,7 @@ Olvasd el a HISTORY.md 2026. december 20-i kudarcelemzését és a docs/STATUS_H
 
 8. A magyar nyelv önálló minőségi kapu. Természetes, ragozott, ellipszises, szabad szórendű és önjavító többfordulós beszéd, ékezet- és STT-eltérések, magyar-angol HA nevek kötelező tesztterületek. **A normál élő tesztkérések önmagukban érthető, teljes, természetes magyar mondatok legyenek, egyértelmű tárggyal és szükség esetén naptárral, dátummal, hatókörrel.** A hiányos, ellipszises vagy többértelmű információ külön, név szerint jelölt párbeszéd-/pontosítási tesztként szerepeljen: az asszisztens kérdezzen vissza, ha a szükséges információ nem azonosítható. A szemantikai minőséget nem igazolja önmagában a kulcsszóegyezés vagy a modell sikert állító szövege. A nyelvi normalizálás nem változtathatja meg a jelentést vagy a személyazonosságot. Ne követelj pontos szövegegyezést általános szemantikai tanulásnál; a determinisztikus szűk útvonalak és strukturált invariánsok maradjanak egzaktak.
 
-9. A stabil main 4.2.0 használati alap, a recovery csatorna külön megőrzött 3.3.1. A tulajdonos telepített recovery APP-csatornája: recovery-3.3.0-baseline, repository URL https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline. Ez a stabil használati csatorna megőrzendő; a meglévő APP slug, URL, adatbázis, kulcs és beállítások nem változhatnak. A történeti alpha-3.3.0-3 csatorna külön megőrzött, nem az aktuális fejlesztési ág. Új funkció külön jelölt/tesztágon, elkülönített teszt-APP-pal; ne használjuk a működő recovery csatornát kísérleti telepítésekre. Csak igazolt CI és tulajdonosi jóváhagyás után fast-forward a használati csatornákra, régi ágak és commitok megőrzendők. A HA-integráció külön frissítendő. Éles main csak jóváhagyás után.
+9. A stabil main használati alap az APP 4.2.0 és a HA-integráció 4.2.1. A tulajdonos telepített recovery APP-csatornája: `recovery-3.3.0-baseline`, repository URL https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline, verzió 3.3.1. Ez megőrzendő. A meglévő APP slug, URL, adatbázis, kulcs és beállítások nem változhatnak. Új fejlesztéshez csak az elfogadott főágból induló, átmeneti tesztág és elkülönített teszt-APP használható. A lezárt tesztágakat törölni kell, a kudarcokat a HISTORY.md-ben rögzíteni. Éles main csak igazolt CI és tulajdonosi jóváhagyás után.
 
 10. Kötelező adatmegőrzési és monoton verziókapu: a telepített main és recovery APP-ot soha ne kelljen törölni alacsonyabb verzió miatt. Az előző éles main tényleges archivált kódjával előállított SQLCipher adatbázison teljes sor-, kulcs-, napló-, beállítás- és újraindítás-ellenőrzés szükséges az új APP konténerben. Éles adat csak tulajdonosi ellenőrzéssel; frissítés előtt visszaállítható APP- és Core-mentés, azonos repository/slug/hostname, változatlan kulcs. Tilos az éles APP törlése vagy telepítése másik csatornán migrációként. A 4.2.0 adatmegőrzési kapuja sikeres, a tulajdonos a MAIN kiadást jóváhagyta; a recovery csatorna külön változatlan. Lásd docs/UPGRADE_410_HU.md.
 
@@ -33,7 +33,9 @@ Olvasd el a HISTORY.md 2026. december 20-i kudarcelemzését és a docs/STATUS_H
 - .github/workflows/tests.yml: Python 3.12, függőségek, compileall, teljes unittest, HAOS Docker build és import. A helyi parancs: PYTHONPATH=nabu_recall python -m unittest discover -s tests -v. Valódi SQLCipher szükséges. A tesztadat mesterséges, API-titok és éles adat tilos a repóban.
 - APP config.yaml, run.sh, Dockerfile, requirements.txt; HA manifest.json; install_integration.sh kizárólag a HA-integrációt cseréli, mentés /config/nabu_recall_backups alatt. APP külön frissítendő. Lásd docs/SAFE_CLEANUP_HU.md.
 
-## Aktuális átadás — 2026-12-19
+## Történeti átadás — 2026-12-19
+
+A következő bejegyzések korabeli állapotjelentések. A bennük szereplő lezárt ágak nevei és verziói nem aktuális telepítési vagy fejlesztési célok.
 
 - Stabil MAIN: 4.2.0 APP + integráció, a 3.3.1 (bizonyított alpha.2 APP / alpha.6 integráció) működési logikája változatlan. A recovery 3.3.1 és a régi 4.1.0 main archívuma (archive-main-4.1.0-before-3.3.1) megőrizve. A 4.1.0 → 4.2.0 SQLCipher adatmegőrzési kapu CI 50502168412 és 50502321694 PASS, 252/252 tartós sor mindkét mesterséges példányban változatlan. Az éles frissítés utáni adatellenőrzés függő.
 - 32/32 REST, 4/4 garázs és 6/6 hangpróba PASS; 453/453 CI (50494554953), Docker/import PASS. Teljesítménymérés korlátai, nyitott esetek, proaktív hatókör: docs/STATUS_HU.md. A jelenlegi kiadás tulajdonosi jóváhagyása nem enyhíti a következő fejlesztések minőségi kapuját.

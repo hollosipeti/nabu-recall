@@ -4,6 +4,8 @@
 
 A 4.2.1 integráció létrehozáskor a hónap nélküli ragozott napot a mai vagy következő érvényes ilyen napra oldja fel. Az „egész napos” önmagában nem jelöl sorozatot. Google szerkesztésnél egy név szerint megadott, egyszeri, egynapos esemény ugyanazon a napon félórás időpontra állítható, ha a kérésben a „nem egész napos” és az egyértelmű számmal megadott kezdés is szerepel. Példa „A holnapi Kontroll eseményt tedd át 19 órára, nem egész napos!” A módosítás az eredeti eseményt érinti. A tesztben a Google válaszait szimuláltuk. Az új integráció éles működése még nincs igazolva.
 
+2026. december 21. Az ágak takarítása lezárult. A GitHubon csak a `main` és a meglévő recovery APP-hoz szükséges `recovery-3.3.0-baseline` maradt. A 131 eltávolított ág helyett a [HISTORY.md](../HISTORY.md) őrzi a fejlesztési tapasztalatokat.
+
 ## Korábbi 4.2.0 alapállapot
 
 A 4.2.0 a változatlan 3.3.1 futási logika tulajdonos által jóváhagyott MAIN kiadása. A 4.1.0-ra a kisebb 3.3.1 verzió nem telepíthető szabályos APP-frissítésként. A külön [adatmegőrzési kapu](UPGRADE_410_HU.md) sikeres (CI 50502168412 és 50502321694, két adatbázisban 252/252 tartós sor); az éles telepítés utáni saját adatok ellenőrzése még szükséges. A recovery 3.3.1 változatlan.
@@ -45,9 +47,8 @@ A verzióegységesítés után a [453/453 automatizált teszt, HAOS Docker build
 
 32 REST: átlag 6,24 s; medián 6,93 s; a teljes kérés-válasz ideje 199,69 s összesítve. STT/TTS, emberi ellenőrzés és külön referencia-lekérdezés nincs benne. A három összehasonlítható csoport átlaga javult, az egyedi naptár mediánja 7,8%-kal nőtt, a memória kis mintás p95-je 0,7%-kal nőtt. Verziónként egy futásból nem bizonyítható tartós teljesítményváltozás; háttértanulási áteresztőképesség, tokenadat, fizikai hangidő és ismételt teljesítménymérés még hiányzik. A 2026-12-19-i tulajdonosi döntés a funkcionálisan elfogadott 3.3.1 main használati alapra vonatkozik. A jövőbeli kiadások kötelező teljesítmény- és regressziós kapuja változatlan.
 
-## Fejlesztési terv
+## Továbblépés feltétele
 
-1. A main 4.2.0 és a recovery 3.3.1 azonos bevált futtatási alapú; valódi használatban észlelt hibához előbb pontos reprodukció és teszt.
-2. A proaktív emlékeztető külön fejlesztési ágon, a natív HA-időzítéstől elválasztva. Sem a core memória-, sem a naptárművelet nem változhat regresszió nélkül. Először izolált, eseményvezérelt folyamatot kell igazolni.
-3. Csak azután építhető be a címzettek/presence, értesítési csatornák, nyugtázás/halasztás, utazási idő, Agenda; minden lépés külön mérföldkő. A 4.x archívum referenciakód és történeti fejlesztési terv, nem kész működő modulgyűjtemény.
-4. A változtatásokhoz a 32 REST-eset, felügyelt fizikai próbák, automatizált programtesztek és mért teljesítmény szolgálnak alapul. [Minőségi kapu](QUALITY_GATE_HU.md). A családi vagy naptáradatokat tartalmazó nyers jelentések nem kerülnek nyilvános GitHubra.
+1. A main APP 4.2.0 és a HA-integráció 4.2.1 tényleges működésének igazolása, beleértve a memóriát, a naptár olvasását, létrehozását és módosítását, valamint a normál HA-vezérlést.
+2. A 457/457 automatikus teszt, a 50681962553 sikeres CI és a két mesterséges adatbázison igazolt 252/252 tartós sor a 4.2.1 technikai ellenőrzésének eredménye. Az élő modell és a telepített HA ellenőrzése továbbra is nyitott.
+3. Az alapfunkciók elfogadásáig nincs új funkciófejlesztés. Valós hiba esetén előbb reprodukció, utána célzott javítás és teljes regressziós ellenőrzés szükséges. A lezárt kísérletek tapasztalatait a [HISTORY.md](../HISTORY.md) őrzi. [Minőségi kapu](QUALITY_GATE_HU.md).

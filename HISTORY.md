@@ -1,6 +1,12 @@
 # Nabu Recall — korábbi fejlesztési történet / Previous development history
 
-Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. A 4.2.0 aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható; a korábbi 4.1.0 main [elkülönített archívuma](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) a proaktív fejlesztést megőrzi.
+Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
+
+## 2026. december 21. – A fejlesztési ágak takarításának lezárása
+
+A tulajdonos kérésére 133 távoli ágból 131-et töröltünk, köztük a teljes Proactive fejlesztési ágat. A GitHub visszaellenőrzése szerint két ág maradt (`main` és a meglévő APP számára szükséges `recovery-3.3.0-baseline`). A régi nyitott pull requestek száma nulla. A recovery fejét és a főág futtatókódját változatlanul hagytuk. Az aktuális telepítési és fejlesztési útmutatókból kikerültek a megszűnt ágakra mutató aktív hivatkozások. Külön archív ág vagy tag nem készült. A Git commitelőzmények törlésére nem került sor, így a főág történeti adatmegőrzési regressziótesztje továbbra is futtatható.
+
+Új fejlesztés az APP 4.2.0 és a HA-integráció 4.2.1 főági működésének igazolásáig és a tulajdonos jóváhagyásáig szünetel. A korábban ellenőrzött 457/457 automatikus teszt és a sikeres adatmegőrzési vizsgálat technikai bizonyíték. A tényleges HA és az élő modell ellenőrzése külön feladat.
 
 ## 2026. december 20. – Sikertelen Proactive-kísérlet, alpha.1–11
 

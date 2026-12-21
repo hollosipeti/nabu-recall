@@ -24,7 +24,7 @@
 
 A **proaktív emlékeztető, a Waze-alapú indulási emlékeztető, a címzett- és jelenlétfüggő telefonos/hangos kézbesítés, a nyugtázás és halasztás, valamint a proaktív Lovelace Agenda kártya** nem része ennek a kiadásnak. A 4.x fejlesztési változatban ezek megvalósításán dolgoztunk, de az alapfunkciók megbízhatósága miatt visszatértünk az ellenőrzött 3.3.x működéshez. A korábbi kód és dokumentáció [külön archív ágon](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) megmarad. Az egyszerű natív HA-időzítő ettől függetlenül működik. A naptári esemény létrehozása önmagában nem jelent Nabu Recall által ütemezett értesítést.
 
-A további fejlesztés célja a proaktív funkciók fokozatos, külön ágon történő visszaépítése, csak az alapfunkciók megőrzésével. [Állapot, korlátok és fejlesztési terv](docs/STATUS_HU.md).
+A Proactive-kísérlet lezárult. Új funkció fejlesztése előtt a főág alapfunkcióinak aktuális működését kell igazolni. [Állapot és ellenőrzési feladatok](docs/STATUS_HU.md).
 
 ## 1. Hogyan működik?
 
@@ -110,7 +110,7 @@ ha core restart
 
 **4.1.0-ról 4.2.0-ra:** a Home Assistant a kisebb 3.3.1-es verziót nem kínálja normál frissítésként egy telepített 4.1.0-ra. A 4.2.0 verziószáma ezért nagyobb, futtatókódja a bevált 3.3.1-é. A meglévő APP repositoryja, slugja, adatbázisa, kulcsa és beállításai megmaradnak. A [kötelező adatmegőrzési kapu](docs/UPGRADE_410_HU.md) a tényleges 4.1.0 kóddal létrehozott SQLCipher adatbázist ellenőrzi a 4.2.0 konténerben, tiszta és WAL-os állapotban (mindkét esetben 252/252 tartós sor változatlan; minden kapcsolódó ellenőrzés PASS). Ez nem igazolja előre minden egyedi élő adatbázis állapotát: a frissítés előtt ellenőrzött mentés és utána tulajdonosi ellenőrzés szükséges. **Ne távolítsd el az APP-ot és ne töröld az adatait.** A korábbi proaktív feladatok nem futnak a 4.2.0-ban; a HA-beli proaktív konfigurációt nem töröljük és megőrzéséhez a Core mentése is szükséges.
 
-**Visszaállítás:** a telepítő menti az integráció korábbi mappáját. A sikeresen tesztelt alpha.6 integráció pontos forrása továbbra is a `recovery-3.3.1-alpha.6` ág. Az APP 3.3.1-alpha.2 pontos forrása külön megőrzött; az APP adatainak visszaállítása HA-mentést igényelhet. Naptárban már végrehajtott módosítást egy kód-visszaállítás nem von vissza. A régi 4.x main csak a [megőrzött archívumban](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) található; nem ajánlott éles használatra.
+**Visszaállítás:** a telepítő menti az integráció korábbi mappáját. Az APP és az adatai célzott visszaállítása ellenőrzött HA-mentést igényelhet. Naptárban már végrehajtott módosítást egy kód-visszaállítás nem von vissza. A meglévő `recovery-3.3.0-baseline` APP-csatorna változatlanul elérhető a korábban telepített példányok számára.
 
 ## 5. Memória és Web UI
 
@@ -192,8 +192,7 @@ A 4.2.0 a 2026. december 19-én elfogadott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 i
 - [Élő magyar regresszió](qa/HA_REGRESSION_HU.md) és [további QA-eszközök](qa/README.md)
 - [Minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md), [fejlesztői szabályok](AGENTS.md)
 - [Változásnapló](nabu_recall/CHANGELOG.md), [korábbi fejlesztéstörténet](HISTORY.md)
-- [4.1.0 archív forrás és dokumentáció](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1)
 
-A main a stabil használati alap. A fejlesztés külön ágon történik; sem a tárolt adatok, sem az APP azonosítója nem változhat indokolatlanul. A proaktív képességek visszaépítése csak az igazolt alapfunkciók megtartásával lehetséges.
+A main a stabil használati alap. A fejlesztés külön ágon történik; sem a tárolt adatok, sem az APP azonosítója nem változhat indokolatlanul. A következő fejlesztés feltétele a főág éles ellenőrzése és a tulajdonos jóváhagyása. A [HISTORY.md](HISTORY.md) tartalmazza a lezárt kísérletek tanulságait.
 
 Licenc: [MIT](LICENSE).

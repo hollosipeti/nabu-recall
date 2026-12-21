@@ -1,6 +1,6 @@
 # Nabu Recall — biztonsági mentés és naplókarbantartás
 
-**Állapot:** a 4.2.0 alkalmazás (3.3.1 működési alap) biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A főverzió előtti állapot a `stable-2026-11-24-before-v2` ágon visszakereshető.
+**Állapot:** a 4.2.0 alkalmazás (3.3.1 működési alap) biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A visszaállításhoz a korábban elkészített, ellenőrzött HA-mentéseket használd.
 
 ## Forgó memória kézzel kijelölt, VÉGLEGES törlése
 

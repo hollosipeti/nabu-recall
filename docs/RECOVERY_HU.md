@@ -1,5 +1,7 @@
 # Nabu Recall — helyreállítási alap és elfogadási kapuk
 
+**Történeti napló.** A korábban itt említett próbaágak lezárásra kerültek. Az aktuális telepítési útmutató a [README](../README.md), a régebbi működő APP-csatorna a `recovery-3.3.0-baseline`. A korábbi fejlesztési tervek elindítása helyett a jelenlegi főág éles ellenőrzése szükséges.
+
 2026-12-16. Ez az ág a változatlan 3.3.0 kiadási futtatókódon alapul: 7cdb73dead76c7ea8bc86437fd0f151d9ff689e1. A korábbi CI [47530574989](https://github.com/hollosipeti/nabu-recall/actions/runs/47530574989) sikeres; a későbbi HISTORY 29/29 alpha és 23/23 stabil célzott élő próbát rögzít. Ez történeti bizonyíték, nem a jelenlegi HA 2026.12.2 kompatibilitás igazolása. A main (4.1.0, d12d2d9d81fe95358a5cc3fd5e43083583831965) és az alpha.3 tesztcsatorna (3300de42bd42f473209cb8261802018ec56cacde) érintetlen marad. Ez nem telepítési kiadás és nem adatbázis-downgrade.
 
 ## Döntés
