@@ -55,7 +55,8 @@ def take_series_delete_confirmation(hass):
                 f"megerositem, torold a teljes {title} sorozatot a naptarbol",
                 f"megerositem torold a teljes {title} sorozatot a naptarbol"):
         return previous, True
-    if text in ("nem", "megsem", "ne torold", "nem, ne torold", "nem ne torold"):
+    if text in ("nem", "megse", "megsem", "nem, megse", "nem megse",
+                "nem, megsem", "nem megsem", "ne torold", "nem, ne torold", "nem ne torold"):
         return previous, False
     # Ask again without changing the original target or extending its deadline.
     pending[key] = previous
@@ -148,8 +149,26 @@ def parse_bound(value, day=None, tz=None):
 
 
 def recurrence_requested(text):
-    """Recognize common explicit Hungarian recurrence expressions, not date ranges."""
-    return bool(re.search(r'\b(?:ismetlod\w*|ismetl\w*|naponta|hetente|havonta|evente|mindennap|minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*))\b', normalize_title(text or '')))
+    """Positive evidence only; not a complete natural-language parser."""
+    text = normalize_title(text or '')
+    return bool(re.search(r'\b(?:ismetlod\w*|ismetl\w*|naponta|hetente|havonta|evente|mindennap|minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*)|egymast koveto\s+(?:hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*|alkalom\w*))\b', text))
+
+
+def one_off_requested(text):
+    """Protect an explicitly one-time request from an accidental series."""
+    return bool(re.search(r"\b(?:egyszeri|egyetlen alkalom(?:mal|ra)?|nem ismetlod\w*|ne ismetlod\w*)\b",
+                          normalize_title(text or "")))
+
+
+def title_mentioned(title, text):
+    """A named subject may bear a Hungarian accusative ending in a command.
+
+    Match the complete normalized title, not a prefix of an unrelated word.
+    This is only an additional safety check; event lookup still uses the
+    exact stored summary and day.
+    """
+    name = normalize_title(title)
+    return bool(name and re.search(r"(?<!\w)" + re.escape(name) + r"(?:[aeo]?t)?(?!\w)", text))
 
 
 def recurrence_change_requested(text):
@@ -320,7 +339,7 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         if (google is None or scope != "single" or event.rrule or event.recurrence_id
                 or event.end != event.start + timedelta(days=1) or local.date() != event.start
                 or local <= now or local.second or local.microsecond
-                or not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
+                or not title_mentioned(name, text)
                 or not re.search(r"\bnem egesz nap\w*", intent_text)
                 or [(int(h), int(m or 0)) for h,m in clocks] != [(local.hour,local.minute)]
                 or any(k in values for k in ("new_title", "new_location", "new_rrule"))

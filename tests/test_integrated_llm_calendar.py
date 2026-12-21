@@ -520,6 +520,52 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             calendar_user_text.reset(utterance)
             calendar_turn.reset(turn)
 
+    async def test_counted_weekday_series_from_live_trace(self):
+        from unittest.mock import AsyncMock, Mock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        entity=SimpleNamespace(async_create_event=AsyncMock(),async_set_context=Mock(),supported_features=3)
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        tool=self.library.CreateCalendarTool("calendar.test",True)
+        args={"title":"Recall sorozatpróba","date":"2027-01-04","start_hour":10,
+              "start_minute":0,"end_hour":11,"end_minute":0,
+              "rrule":"FREQ=WEEKLY;BYDAY=MO;COUNT=3"}
+        for phrase in ("Január 4-től három egymást követő hétfőn 10-től 11-ig lesz a Recall sorozatpróba. Írd be!",
+                       "Január 4-től három egymást követő hétfőn 10-től 11-ig lesz a Recall sorozatpróba. Írd be a naptárba!"):
+            with self.subTest(phrase=phrase):
+                entity.async_create_event.reset_mock()
+                turn=calendar_turn.set({})
+                utterance=calendar_user_text.set(phrase)
+                try:
+                    with patch.object(self.library,"google_target",return_value=(entity,object(),"google-id")):
+                        result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                        self.assertFalse(result.error,result.data)
+                        entity.async_create_event.assert_awaited_once()
+                        self.assertEqual(entity.async_create_event.call_args.kwargs["rrule"],args["rrule"])
+                        self.assertEqual(entity.async_create_event.call_args.kwargs["dtstart"].date().isoformat(),args["date"])
+                finally:
+                    calendar_user_text.reset(utterance)
+                    calendar_turn.reset(turn)
+
+    async def test_explicit_one_off_cannot_create_recurring_rule(self):
+        from unittest.mock import AsyncMock, Mock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        entity=SimpleNamespace(async_create_event=AsyncMock(),async_set_context=Mock(),supported_features=3)
+        self.hass.data["calendar"]=SimpleNamespace(get_entity=lambda eid:entity)
+        tool=self.library.CreateCalendarTool("calendar.test",True)
+        args={"title":"Próba","date":"2027-01-04","start_hour":10,
+              "rrule":"FREQ=WEEKLY;BYDAY=MO;COUNT=3"}
+        turn=calendar_turn.set({})
+        utterance=calendar_user_text.set("Január 4-én 10 órára írd be az egyszeri Próba eseményt!")
+        try:
+            with patch.object(self.library,"google_target",return_value=(entity,object(),"google-id")):
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
+                self.assertTrue(result.error)
+                entity.async_create_event.assert_not_awaited()
+                self.assertFalse(self.services.calls)
+        finally:
+            calendar_user_text.reset(utterance)
+            calendar_turn.reset(turn)
+
     async def test_bulk_delete_never_falls_back_to_single_or_create(self):
         from unittest.mock import AsyncMock
         from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text

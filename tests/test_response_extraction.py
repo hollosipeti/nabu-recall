@@ -348,6 +348,16 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask("Milyen idő van?")
         self.assertEqual(len(self.calls),1)
 
+    async def test_series_cancel_natural_negative_reply(self):
+        for phrase in ("Nem, mégse!", "Mégse!"):
+            self.seed_series_confirmation()
+            result=await self.ask(phrase)
+            self.assertIn("nem törlöm",extract_spoken_answer(result))
+            self.confirm_series_delete.assert_not_awaited()
+            self.assertFalse(self.agent.hass.data.get("nabu_recall_series_confirmation"))
+            self.assertEqual(self.calls,[])
+            self.assertEqual(self.managed,[])
+
     async def test_compound_exact_answer_only_once_no_upstream(self):
         result = await self.ask("Mi apa TAJ száma és személyi igazolvány száma?")
         self.assertEqual(self.calls, [])
@@ -422,6 +432,30 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask("Töröld a holnapi eseményről szóló emléket!")
         self.assertEqual(len(self.managed), 1)
         self.assertEqual(self.calls, [])
+
+    async def test_unmatched_generic_delete_gets_semantic_resolution(self):
+        phrase="Töröld a január 8-i Recall karbantartást!"
+        self.manage_outcome={"status":"not_found","message":"Nem sikerült egyértelműen azonosítani az emléket."}
+        await self.ask(phrase)
+        self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.calls[0]["text"],phrase)
+        self.assertIn("No memory change was performed",self.calls[0]["extra_system_prompt"])
+        self.calls.clear()
+        await self.ask("Felejtsd el, hogy hol van a próbakábelem!")
+        self.assertEqual(self.calls,[])
+
+    async def test_private_lookup_not_a_memory_mutation(self):
+        self.context="Fact: A Recall próbakábel sárga, és a garázs alsó polcán van."
+        for phrase in ("Nem tudom, hogy hol van a próbakábelem!",
+                       "Milyen színű a próbakábelem?"):
+            self.calls.clear()
+            await self.ask(phrase)
+            self.assertEqual(self.managed,[])
+            self.assertEqual(len(self.calls),1)
+            prompt=self.calls[0]["extra_system_prompt"]
+            self.assertIn(self.context,prompt)
+            self.assertIn("web search to look up private household facts",prompt)
+            self.assertIn("asking for help, not",prompt)
 
     async def test_recurring_occurrence_delete_reaches_upstream_not_memory(self):
         for phrase in (

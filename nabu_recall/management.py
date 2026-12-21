@@ -51,11 +51,30 @@ def operation_kind(text):
         return "add"
     return None
 
+def removal_only(original, revised):
+    """Check that a partial forget only removes material from the stored row.
+
+    The AI identifies the attribute semantically; this guard compares stored
+    and proposed words, never the phrasing of the user's spoken command.
+    It cannot prove the semantic selection, but prevents invented new values.
+    """
+    def words(value):
+        return re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", value).casefold())
+    if not isinstance(original, str) or not isinstance(revised, str):
+        return False
+    before, after = words(original), words(revised)
+    if not after or len(after) >= len(before):
+        return False
+    remaining = iter(before)
+    return all(any(word == candidate for candidate in remaining) for word in after)
+
+
 def validate_change(kind, operations, memories):
     if kind not in ("delete", "update", "add") or not isinstance(operations, list) or len(operations) != 1:
         return None
     op = operations[0]
-    allowed = ("add", "update") if kind == "add" else (kind,)
+    allowed = {"add": ("add", "update"), "delete": ("delete", "update"),
+               "update": ("update",)}[kind]
     if not isinstance(op, dict) or op.get("action") not in allowed:
         return None
     action = op["action"]
@@ -64,6 +83,10 @@ def validate_change(kind, operations, memories):
             return None
     if action in ("update", "add"):
         if not isinstance(op.get("fact"), str) or not op["fact"].strip() or len(op["fact"]) > 1500:
+            return None
+    if kind == "delete" and action == "update":
+        original = next(m["fact"] for m in memories if m["id"] == op["id"])
+        if not removal_only(original, op["fact"]):
             return None
     return op
 

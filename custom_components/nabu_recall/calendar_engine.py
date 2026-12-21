@@ -9,7 +9,7 @@ from homeassistant.util import dt as dt_util
 from .calendar_logic import creation_day, event_bounds, event_overlaps, present_event, query_window, resolve_day
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
 from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
-    calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text,
+    calendar_write_lock, validate_recurrence, recurrence_requested, one_off_requested, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
 from .google_calendar import create_google_event, google_target, delete_confirmed_series
 
@@ -295,8 +295,16 @@ class CalendarEngine:
             actual = {"all_day": False, "start": start.isoformat(), "end": end.isoformat()}
         rule = values.get("rrule")
         utterance = calendar_user_text.get()
-        if utterance is not None and recurrence_requested(utterance) != (rule is not None):
-            raise ValueError("Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?")
+        # The LLM supplies the structured rule. Absence of a known Hungarian
+        # keyword is NOT evidence that a recurring request is single.
+        # Reject explicit contradictory evidence, then validate the RRULE
+        # structurally before writing.
+        if utterance is not None:
+            intent_text = normalize_title(utterance).replace(normalize_title(title), " ")
+            one_off = one_off_requested(intent_text)
+            if ((rule is None and recurrence_requested(intent_text) and not one_off)
+                    or (rule is not None and one_off)):
+                raise ValueError("Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?")
         async with calendar_write_lock(hass, target):
             await check_control(hass, llm_context.context, target)
             google = self.google_resolver(hass, target, self.google_enabled)

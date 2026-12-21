@@ -72,6 +72,8 @@ class ModelGuidanceTests(unittest.IsolatedAsyncioTestCase):
         await ai.manage("Töröld Próba Ágnes kedvenc italát.", "delete",
                         [{"id": 2, "fact": "Próba Ágnes kedvenc itala limonádé."}])
         self.assertIn("delete its ID", prompts[-1])
+        self.assertIn("never delete the whole row if other facts must be preserved", prompts[-1])
+        self.assertIn("remove only the requested attribute using update", prompts[-1])
 
 
 if __name__ == "__main__":

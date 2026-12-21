@@ -1080,3 +1080,26 @@ class MainCalendarRegression(unittest.IsolatedAsyncioTestCase):
                         backend.assert_not_awaited()
             finally:
                 mutation.calendar_user_text.reset(token)
+
+    async def test_hungarian_inflected_all_day_title_conversion_from_live_trace(self):
+        event,_=fixture()
+        event.summary="Recall leltárpróba"
+        event.start=date(2026,12,22)
+        event.end=date(2026,12,23)
+        entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        args=dict(action="update",scope="single",title=event.summary,date="2026-12-22",
+                  new_start="2026-12-22T19:00:00+01:00")
+        now=NOW.replace(day=21)
+        for phrase in ("A holnapi Recall leltárpróbát tedd át 19 órára, nem egész napos!",
+                       "A holnapi egésznapos Recall leltárpróbát tedd át 19 órára, nem egész napos!"):
+            with self.subTest(phrase=phrase):
+                token=mutation.calendar_user_text.set(phrase)
+                try:
+                    with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+                        await mutation.edit_event(None,entity,args,now,google=object())
+                        start,end=backend.await_args.args[4:6]
+                        self.assertEqual(start.isoformat(),args["new_start"])
+                        self.assertEqual(end-start,timedelta(minutes=30))
+                        backend.assert_awaited_once()
+                finally:
+                    mutation.calendar_user_text.reset(token)

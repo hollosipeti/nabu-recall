@@ -16,7 +16,7 @@ import time
 
 TABLES = ("turns", "memories", "journal_archive", "maintenance_history")
 HEADER = b"SQLite format 3\x00"
-VERSION = "4.2.0"
+VERSION = "4.2.2"
 
 
 def require(condition, message):

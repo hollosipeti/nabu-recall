@@ -8,7 +8,7 @@ class MainlineReleaseTests(unittest.TestCase):
     def test_same_addon_slug_and_stable_stage(self):
         config=(ROOT/"nabu_recall"/"config.yaml").read_text(encoding="utf-8")
         self.assertIn("slug: nabu_recall\n",config)
-        self.assertIn('version: "4.2.0"',config)
+        self.assertIn('version: "4.2.2"',config)
         self.assertIn("stage: stable",config)
         self.assertNotIn("slug: nabu_recall_beta",config)
 
@@ -16,12 +16,12 @@ class MainlineReleaseTests(unittest.TestCase):
         script=(ROOT/"nabu_recall"/"run.sh").read_text(encoding="utf-8")
         self.assertIn("DB_PATH=/data/recall.sqlite3",script)
         manifest=(ROOT/"custom_components"/"nabu_recall"/"manifest.json").read_text(encoding="utf-8")
-        self.assertIn('"version":"4.2.1"',manifest)
+        self.assertIn('"version":"4.2.2"',manifest)
         self.assertIn('"domain":"nabu_recall"',manifest)
 
     def test_server_version(self):
         server=(ROOT/"nabu_recall"/"server.py").read_text(encoding="utf-8")
-        self.assertIn("'version': '4.2.0'",server)
+        self.assertIn("'version': '4.2.2'",server)
 
     def test_container_includes_every_local_server_import(self):
         """Catch imports that pass host tests but crash the packaged add-on."""

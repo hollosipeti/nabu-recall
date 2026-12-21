@@ -300,6 +300,7 @@ class RecallAgent(ConversationEntity):
             r"emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|"
             r"tárold\s+el|rögzítsd)\b",
             user_input.text, re.IGNORECASE)
+        unresolved_delete = False
         if memory_command and not calendar_action(user_input.text):
             # Only forward an explicitly separate question; never replay the memory command.
             tail = re.search(r"(?:[,;.]\s*|\s+és\s+)(?:és\s+)?(?:mondd meg,?\s+)?((?:mikor|meddig|hol|mennyi|mi|milyen|hány)\b.+)$", user_input.text, re.I)
@@ -309,7 +310,18 @@ class RecallAgent(ConversationEntity):
                 outcome = await bridge.manage(memory_text, user_input.conversation_id or "")
             except Exception:
                 outcome = {"status": "error", "message": "A memóriaműveletet nem sikerült ellenőrizni."}
-            if outcome.get("status") in ("confirmed", "blocked", "not_found", "error", "not_command"):
+            # A bare "delete" can refer to an event or another HA object.
+            # A verified no-match is not a successful deletion or an API
+            # failure. Let the existing semantic agent resolve that ambiguity
+            # without attempting the memory write a second time.
+            explicit_memory = re.search(
+                r"\b(?:felejts\w*|emlék\w*|memóri\w*)\b", memory_text, re.I)
+            unresolved_delete = (
+                outcome.get("status") == "not_found"
+                and memory_command.group(0).casefold() in
+                ("töröld", "törölj", "távolítsd")
+                and not explicit_memory and not followup)
+            if not unresolved_delete and outcome.get("status") in ("confirmed", "blocked", "not_found", "error", "not_command"):
                 from homeassistant.helpers import intent
                 response = intent.IntentResponse(language=user_input.language)
                 spoken = outcome.get("message") or "Ez nem egyértelmű memóriaművelet."
@@ -387,6 +399,11 @@ class RecallAgent(ConversationEntity):
         # and are never copied into the user's editable OpenAI Instructions field.
         # The upstream HA OpenAI agent still controls HA tools and chat behavior.
         extra = compose_instructions(user_input.extra_system_prompt, memory)
+        if unresolved_delete:
+            extra += ("\nNo memory change was performed. Interpret the original deletion request. "
+                      "If it clearly refers to a calendar event, find the actual matching event with "
+                      "the calendar query before editing. If the target or intended domain is unclear, "
+                      "ask one brief clarification. Never claim a memory was deleted.")
         # The HA chat log is scoped to the current Assist turn, not global.
         try:
             from homeassistant.components.conversation.chat_log import current_chat_log
@@ -394,7 +411,7 @@ class RecallAgent(ConversationEntity):
         except ImportError:
             chat = None
         verify = calendar_read_question(user_input.text)
-        verify_write = calendar_action(user_input.text)
+        verify_write = calendar_action(user_input.text) or unresolved_delete
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0

@@ -1,3 +1,13 @@
+## 4.2.2 — 2026-12-21 (ellenőrzésre váró javítójelölt)
+
+- A main 4.2.0 APP + 4.2.1 integráció élő E01, E08, S01 és T01 hibáihoz előbb reprodukciós tesztek készültek.
+- A naptári műveleti paramétereket az AI értelmezi; a sorozat létrehozását nem blokkolhatja pusztán egy ismert magyar ismétlődési szó hiánya. A szabály szerkezeti validációja és az explicit egyszeri kérés védelme megmarad. Az egynapos, név szerint azonosított esemény időponttá alakítása kezeli a tárgyesetet.
+- Az egyértelműen sikertelen, általános törlési keresés után a meglévő beszélgetőmodell oldhatja fel a célpontot; kifejezett emléktörlés, sikertelen API-hozzáférés és tömeges törlés nem indít második törlési utat.
+- Összetett emléksor egyetlen megnevezett részletének elfelejtése megőrzi a többi tényt. A validátor egy létező ID-n végrehajtott, kizárólag eltávolításból álló módosítást enged; az AI nem adhat hozzá új értékeket. Tömeges törlés, adatbázisséma, kulcs és APP-identitás változatlan. Az AI szemantikai kiválasztása élő újratesztet igényel.
+- A személyes tényekhez nem kérünk webkeresést, a segítségkérés nem törlési parancs. Ez modellutasítás, nem az élő modell eredményének igazolása.
+- A „Nem, mégse!” sorozattörlés-megszakítás a felhasználói tesztkorpusz külön reprodukált biztonsági esete; nem futott élőben a blokkolt sorozatpróba miatt.
+- Új funkció és Proactive nincs; a működő main/recovery csatorna változatlan, kiadás csak sikeres CI és tulajdonosi jóváhagyás után.
+
 ## 4.2.0 — 2026-12-19 (MAIN kiadás)
 
 - A jóváhagyott 3.3.1 működési alap változatlan; verziószám nagyobb a korábbi 4.1.0 main-nél, így a kiadás normál APP-frissítésként telepíthető, eltávolítás nélkül.

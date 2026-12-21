@@ -226,6 +226,46 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(server.ai.calls)
 
 
+    async def test_forget_one_attribute_in_combined_memory(self):
+        combined="A Recall próbakábel sárga, és a garázs alsó polcán van."
+        retained="A Recall próbakábel sárga."
+        server.store.apply([{"action":"add","fact":combined},
+                            {"action":"add","fact":"A próbadoboz kék."}])
+        row=next(x for x in server.store.memory_list() if x["fact"]==combined)
+        server.ai=FakeAI([{"action":"update","id":row["id"],"fact":retained}])
+        phrase="Felejtsd el, hogy hol van a próbakábelem!"
+        status,body=await self.post("manage",{"utterance":phrase})
+        self.assertEqual(status,200)
+        self.assertEqual(body["status"],"confirmed")
+        self.assertEqual(body["effects"],[{"action":"update","before":combined,"after":retained}])
+        current={m["id"]:m["fact"] for m in server.store.memory_list()}
+        self.assertEqual(current[row["id"]],retained)
+        self.assertEqual(set(current.values()),{retained,"A próbadoboz kék."})
+        # The final attribute is a separately authorized one-row deletion.
+        server.ai=FakeAI([{"action":"delete","id":row["id"]}])
+        _,body=await self.post("manage",{"utterance":"Felejtsd el, hogy milyen színű a próbakábelem!"})
+        self.assertEqual(body["status"],"confirmed")
+        self.assertEqual([x["fact"] for x in server.store.memory_list()],["A próbadoboz kék."])
+
+    async def test_partial_forget_cannot_add_change_or_operate_on_multiple_rows(self):
+        original="A próbakábel sárga, és a garázsban van."
+        server.store.apply([{"action":"add","fact":original},{"action":"add","fact":"A próbadoboz kék."}])
+        rows=server.store.memory_list()
+        row=next(x for x in rows if x["fact"]==original)
+        other=next(x for x in rows if x["id"]!=row["id"])
+        for ops in (
+            [{"action":"update","id":row["id"],"fact":"A próbakábel piros."}],
+            [{"action":"update","id":row["id"],"fact":original}],
+            [{"action":"update","id":row["id"],"fact":"A próbakábel sárga."},
+             {"action":"delete","id":other["id"]}],
+            [{"action":"update","id":999,"fact":"A próbakábel sárga."}],
+        ):
+            with self.subTest(ops=ops):
+                server.ai=FakeAI(ops)
+                _,body=await self.post("manage",{"utterance":"Felejtsd el, hogy hol van a próbakábelem!"})
+                self.assertEqual(body["status"],"not_found")
+                self.assertEqual(server.store.memory_list(),rows)
+
     async def test_committed_effects_update_delete_same_id(self):
         before = "A próbakulcs a garázsban van."
         after = "A próbakulcs a kamrában van."
