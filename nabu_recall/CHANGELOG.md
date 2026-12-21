@@ -1,7 +1,15 @@
+## 4.2.3-alpha.2 — 2026-12-21 (helyi fejlesztés, fix-memory-scope)
+
+- Hitelesített háttérállapot és az APP AI-hívásainak külön időmérése. A modell és a törlési védelem változatlan.
+- A 25 másodperces HA-kereten belül az APP 24 másodperces határidőt alkalmaz. Lejárt vagy megszakadt kérésnél a mentés előtt ellenőriz, és hiba esetén visszagörget.
+- Művelethez igazított tervezőutasítások. A háttértanulás és a karbantartási előnézet AI-várakozása elengedi a memóriazárat. Elavult eredmény nem alkalmazható.
+
 ## 4.2.3-alpha.1 — 2026-12-21 (helyi fejlesztés, fix-memory-scope)
 
 - Az APP ellenőrzi a részleges és objektumra korlátozott törlések hatókörét. A jóváhagyott műveleteket együtt hajtja végre.
 - A visszavont tényhez kapcsolt régi naplófordulókat külön jelöli történeti használatra. A meglévő sorokat, beállításokat és kulcsot megőrzi. Az élő modell ellenőrzése függőben van.
+
+- A memóriaművelet és az ismétlést megakadályozó nyugta egy tranzakcióban kerül a titkosított adatbázisba.
 
 ## 4.2.0 — 2026-12-19 (MAIN kiadás)
 

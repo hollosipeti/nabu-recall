@@ -28,3 +28,28 @@ class DashboardStorageTests(unittest.TestCase):
             self.assertNotIn("a <test>",audit)
             self.assertEqual(stats["turns"],store.statistics()["turns"])
             store.db.close()
+
+    def test_activity_snapshot(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = Store(os.path.join(d, "db.sqlite3"))
+            self.addCleanup(store.db.close)
+            page = render(store, {"activity": lambda: (True, False, 2)})
+            self.assertIn("data-activity='1,0,2'", page)
+
+
+class ActivityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_timeout_and_cancellation_release_counter(self):
+        import asyncio
+        from ai import AI
+        from unittest.mock import patch
+        ai = AI("synthetic")
+        for error in (TimeoutError, asyncio.CancelledError):
+            async def fail(*args):
+                self.assertEqual(ai.active_calls, 1)
+                raise error("secret-message")
+            with patch.object(ai, "_request", fail), self.assertLogs("nabu_recall.ai") as logs:
+                with self.assertRaises(error):
+                    await ai.json_answer("secret-prompt", {})
+            self.assertEqual(ai.active_calls, 0)
+            self.assertIn(error.__name__, logs.output[-1])
+            self.assertNotIn("secret", str(logs.output))

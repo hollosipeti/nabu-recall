@@ -41,6 +41,12 @@ class Store:
         CREATE INDEX IF NOT EXISTS turns_created ON turns(created);
         CREATE TABLE IF NOT EXISTS historical_only(
             turn_id INTEGER PRIMARY KEY, created INTEGER NOT NULL, digest BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS edit_receipts(
+            operation_id TEXT PRIMARY KEY NOT NULL, fingerprint BLOB NOT NULL,
+            legacy INTEGER NOT NULL, created INTEGER NOT NULL,
+            action TEXT NOT NULL, message TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS edit_receipts_legacy ON edit_receipts(fingerprint,created)
+            WHERE legacy=1;
         CREATE TABLE IF NOT EXISTS memories(
             id INTEGER PRIMARY KEY, created INTEGER NOT NULL,
             updated INTEGER NOT NULL, fact TEXT NOT NULL,
@@ -49,6 +55,12 @@ class Store:
         self.db.commit()
         from maintenance import init_schema
         init_schema(self)
+        self._appends = 0
+
+    def edit_revision(self):
+        """Detect changed inputs across awaits, ignoring newly appended journal rows."""
+        return (self.db.total_changes - self._appends,
+                self.db.execute("PRAGMA data_version").fetchone()[0])
 
     def add_turn(self, user, assistant, conversation_id="", created=None):
         with self.db:
@@ -63,15 +75,18 @@ class Store:
                     "SELECT MAX(id) FROM turns"
                 ).fetchone()[0] or 0
                 next_id = max(highest_active, highest_archive) + 1
-                return self.db.execute(
+                turn_id = self.db.execute(
                     "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text)"
                     " VALUES(?,?,?,?,?)",
                     (next_id, timestamp, conversation_id, user, assistant)
                 ).lastrowid
-            return self.db.execute(
-                "INSERT INTO turns(created,conversation_id,user_text,assistant_text)"
-                " VALUES(?,?,?,?)",
-                (timestamp, conversation_id, user, assistant)).lastrowid
+            else:
+                turn_id = self.db.execute(
+                    "INSERT INTO turns(created,conversation_id,user_text,assistant_text)"
+                    " VALUES(?,?,?,?)",
+                    (timestamp, conversation_id, user, assistant)).lastrowid
+        self._appends += 1
+        return turn_id
 
     def pending(self, limit=20):
         return [dict(r) for r in self.db.execute(
@@ -85,6 +100,7 @@ class Store:
     def purge(self, now=None):
         cutoff = (int(time.time()) if now is None else int(now)) - RETENTION_DAYS * 86400
         with self.db:
+            self.db.execute("DELETE FROM edit_receipts WHERE legacy=1 AND created < ?", (cutoff,))
             deleted = self.db.execute("DELETE FROM turns WHERE created < ?", (cutoff,)).rowcount
             self.db.execute("DELETE FROM historical_only WHERE created < ?", (cutoff,))
             # Archived transcripts have exactly the same 45-day retention.
@@ -368,7 +384,15 @@ class Store:
                     self.db.execute("INSERT OR REPLACE INTO historical_only VALUES(?,?,?)",
                                     (turn["id"], turn["created"], self._fingerprint(turn)))
 
-    def apply_confirmed_batch(self, operations):
+    def edit_receipt(self, operation_id, fingerprint):
+        if operation_id is not None:
+            return self.db.execute("SELECT * FROM edit_receipts WHERE operation_id=?",
+                                   (operation_id,)).fetchone()
+        return self.db.execute(
+            "SELECT * FROM edit_receipts WHERE legacy=1 AND fingerprint=? AND created>=? "
+            "ORDER BY created DESC LIMIT 1", (fingerprint, int(time.time()) - 60)).fetchone()
+
+    def apply_confirmed_batch(self, operations, *, before_commit=None, receipt=None):
         """All-or-nothing explicit writes; exact repeats are successful no-ops."""
         changed = 0
         with self.db:
@@ -401,6 +425,17 @@ class Store:
                 if cursor.rowcount != 1:
                     raise ValueError("Write not confirmed")
                 changed += 1
+            if receipt is not None:
+                operation_id, fingerprint, legacy, action, message = receipt
+                if changed or action != "update":
+                    if not changed:
+                        message = "Ez az információ már szerepel a memóriában."
+                    self.db.execute(
+                        "INSERT INTO edit_receipts(operation_id,fingerprint,legacy,created,action,message) "
+                        "VALUES(?,?,?,?,?,?)",
+                        (operation_id, fingerprint, legacy, int(time.time()), action, message))
+            if before_commit is not None:
+                before_commit()  # Any exception rolls back facts and historical markers.
         return changed
 
     def remove_memory(self, id):

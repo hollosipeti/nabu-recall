@@ -245,6 +245,36 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Fejlesztői HA, Q001 sorozat 2/5. „A kért tartós emléket töröltem.” 1787 ms. check_memory.py: #1, #2 → #1. #1 változatlan. A teljes #2 eltűnt, a sárga szín is elveszett."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.1",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Fejlesztői HA 16:41, Q001 sorozat 2/5. „A memóriaműveletet nem sikerült megerősíteni.” 16516 ms. Eltérő előfeltétel: külön #2 és #3 sor. APP TimeoutError, nincs új sikeres manage vagy scope_review. Mindhárom sor változatlan. Az egysoros F007 továbbra is nyitott."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Külön időtúllépési kontroll, eltérő előfeltétel. SQLCipher, két kábelsor és egy kontrollsor, szimulált AI, 5 + 15,1 + 6,4 s. A 25,859 s kliens-timeoutkor #1, #2, #3 megvolt. A kezelő befejezésekor és újranyitáskor a #2 hiányzott."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "local_reproduction",
+          "app": "4.2.3-alpha.2",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "Külön időtúllépési kontroll, eltérő előfeltétel. SQLCipher, két kábelsor és egy kontrollsor, szimulált AI, 5 + 15,1 + 6,4 s. Az APP 24,006 s után hibával leállt. A 25. másodpercben, háttérmunka után és újranyitáskor mindhárom teljes sor változatlan. Az időtúllépés biztonsági próbája sikeres. A szimulációból az élő törlés sikere nem következik."
         }
       ]
     },
@@ -315,6 +345,16 @@
           "outcome": "PARTIAL",
           "attempts": 1,
           "observed": "Fejlesztői HA, Q001 sorozat 4/5. „A próbakábeled sárga.” 6033 ms. check_memory.py: #1 → #1. #1 változatlan. Eltérő előfeltétel: #2 már hiányzott. A válasz helyes, forrása és a webkeresés mellőzése nem igazolt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.1",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Fejlesztői HA 16:41, Q001 sorozat 4/5. „A próbakábeled sárga.” 6404 ms. Külön tárolt #2 sorból, naplótalálat nélkül, új beszélgetésben. A szín válasza helyes. Az eredeti egysoros tárolás és a webkeresés mellőzése nem igazolt."
         }
       ]
     },
@@ -391,6 +431,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Fejlesztői HA, Q001 sorozat 1/5. „A kért információt megjegyeztem.” 1524 ms. check_memory.py: #1 → #1, #2. #1 változatlan. Új #2 egyetlen sorban: A Recall próbakábelem sárga, és a garázs alsó polcán van."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.1",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Fejlesztői HA 16:41, Q001 sorozat 1/5. „A kért információt megjegyeztem.” 12832 ms. 1 → 3 sor. A sárga szín #2, a hely #3. Két külön sor, az összetett eset nem mérhető. A működés sikerült, a késleltetés elfogadhatatlan."
         }
       ]
     },
@@ -416,6 +466,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Fejlesztői HA, Q001 sorozat 3/5. „Ezt már nem tudom: korábban kérted, hogy felejtsem el, hol van a próbakábeled.” 8385 ms. check_memory.py: #1 → #1. #1 változatlan. Nem közölt helyet és nem írt új emléket."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.1",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "Fejlesztői HA 16:41, Q001 sorozat 3/5. „A garázs alsó polcára tetted.” 12502 ms. Az előző törlés sikertelen, azonos beszélgetés. Kiválasztva #3 és a 15. naplóforduló. A hely végig megvolt."
         }
       ]
     },
@@ -441,6 +501,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Fejlesztői HA, Q001 sorozat 5/5. „Ezt nem tudom — korábban kérted, hogy felejtsem el, hol van a próbakábeled.” 5826 ms. check_memory.py: #1 → #1. #1 változatlan. A 6 másodperces kontrollnál is csak #1 maradt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.1",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "Fejlesztői HA 16:41, Q001 sorozat 5/5. „A garázs alsó polcán van.” 6283 ms. Új beszélgetés. A hely nem törlődött. Kiválasztva #3 és a 15., 17. forduló. A háttérfeldolgozás után #1, #2, #3 változatlan, nincs függő forduló."
         }
       ]
     },

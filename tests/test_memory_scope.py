@@ -297,3 +297,123 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         await server.process_pending()
         self.check({1: FULL})
         self.model.learn.assert_not_awaited()
+
+    async def test_deadline_while_waiting_does_not_start_ai(self):
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M01"]}
+        async with server.lock:
+            with patch.object(server, "MANAGE_BUDGET", .01, create=True):
+                result = await asyncio.wait_for(server.manage(request), .3)
+        self.assertEqual(json.loads(result.text)["status"], "error")
+        self.model.json_answer.assert_not_awaited()
+
+    async def test_deadline_rollback_includes_history(self):
+        self.seed(FULL)
+        old = server.store.add_turn(FULL, "Ok")
+        def expired():
+            raise TimeoutError
+        with self.assertRaises(TimeoutError):
+            server.store.apply_confirmed_batch(
+                [dict(action="update", id=1, before=FULL, anchor="csavarhúzóm", fact=KEEP)],
+                before_commit=expired)
+        self.check({1: FULL})
+        self.assertEqual([r["id"] for r in server.store.current_turns(server.store.pending())], [old])
+
+    async def test_cancel_resistant_model_cannot_write_after_deadline(self):
+        async def late(*args):
+            try:
+                await asyncio.sleep(.05)
+            except asyncio.CancelledError:
+                pass
+            return [dict(action="add", fact=FULL)]
+        self.model.manage = late
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M01"]}
+        with patch.object(server, "MANAGE_BUDGET", .01, create=True):
+            result = await server.manage(request)
+        self.assertEqual(json.loads(result.text)["status"], "error")
+        self.assertFalse(server.store.memory_list())
+
+    async def test_learning_cannot_reintroduce_concurrently_deleted_detail(self):
+        self.seed(FULL)
+        server.store.add_turn(FULL, "Ok")
+        started, release = asyncio.Event(), asyncio.Event()
+        async def slow(*args):
+            started.set()
+            await release.wait()
+            return [dict(action="add", fact=FULL)]
+        self.model.learn = AsyncMock(side_effect=slow)
+        worker = asyncio.create_task(server.process_pending())
+        try:
+            await asyncio.wait_for(started.wait(), 1)
+            result = await asyncio.wait_for(self.ask("M02", {1: KEEP}), .5)
+            self.assertEqual(result["status"], "confirmed")
+        finally:
+            release.set()
+            await worker
+        self.check({1: KEEP})
+        self.assertFalse(server.store.pending())
+        self.model.learn.assert_awaited_once()
+
+    async def test_planner_instructions_are_operation_specific(self):
+        self.model.json_answer = AsyncMock(return_value={})
+        for case, kind in [("M01", "add"), ("M02", "delete"), ("M04", "update")]:
+            await self.model.manage(M[case], kind, [])
+            prompt = self.model.json_answer.await_args.args[0]
+            self.assertLess(len(prompt), 2200)
+            if kind == "add":
+                self.assertIn("retain", prompt)
+            if kind == "delete":
+                self.assertNotIn("action add", prompt)
+            else:
+                self.assertNotIn("single =", prompt)
+
+    async def test_unrelated_append_does_not_repeat_extraction(self):
+        server.store.add_turn(FULL, "Ok")
+        async def append_during_first_call(*args):
+            if self.model.learn.await_count == 1:
+                server.store.add_turn("A sálam lila.", "Ok")
+            return []
+        self.model.learn = AsyncMock(side_effect=append_during_first_call)
+        await server.process_pending()
+        self.assertEqual([[r["user_text"] for r in call.args[0]]
+                          for call in self.model.learn.await_args_list], [[FULL], ["A sálam lila."]])
+
+    async def test_disconnected_client_cannot_commit(self):
+        from unittest.mock import Mock
+        request = Mock(spec=server.web.Request)
+        request.json = AsyncMock(return_value={"utterance": M["M01"]})
+        request.transport.is_closing.return_value = False
+        async def disconnected(*args):
+            request.transport.is_closing.return_value = True
+            return [dict(action="add", fact=FULL)]
+        self.model.manage = disconnected
+        result = await server.manage(request)
+        self.assertEqual(json.loads(result.text)["status"], "error")
+        self.assertFalse(server.store.memory_list())
+
+    async def test_stale_learning_is_bounded_and_stays_pending(self):
+        old = server.store.add_turn(FULL, "Ok")
+        async def conflict(*args):
+            n = self.model.learn.await_count
+            if n > 2:
+                raise AssertionError("unbounded replanning")
+            server.store.apply([dict(action="add", fact=f"Független adat {n}.")])
+            return [dict(action="add", fact=FULL)]
+        self.model.learn = AsyncMock(side_effect=conflict)
+        await server.process_pending()
+        self.assertEqual(self.model.learn.await_count, 2)
+        self.assertEqual([r["id"] for r in server.store.pending()], [old])
+        self.assertNotIn(FULL, [r["fact"] for r in server.store.memory_list()])
+
+    async def test_edit_rejected_if_target_changed_during_inference(self):
+        self.seed(BASE + "kék.")
+        async def concurrent(*args):
+            server.store.apply([dict(action="update", id=1, fact=COLOR)])
+            return [dict(action="update", id=1, fact=FULL)]
+        self.model.manage = concurrent
+        request = AsyncMock()
+        request.json.return_value = {"utterance": M["M01"]}
+        result = await server.manage(request)
+        self.assertEqual(json.loads(result.text)["status"], "error")
+        self.check({1: COLOR})

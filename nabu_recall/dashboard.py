@@ -185,11 +185,12 @@ def render(store, state, tab="memories"):
                         (stats["pending"], "Feldolgozatlan"),
                         (stats["memories"], "Tartós emlék"),
                         (45, "Megőrzés (nap)")])
-    content = ("<section class='metrics'>%s</section>%s<main>%s</main>"
+    activity = " data-activity='%d,%d,%d'" % state["activity"]() if "activity" in state else ""
+    content = ("<section class='metrics'%s>%s</section>%s<main>%s</main>"
                "<footer>A tartalomhoz Home Assistant bejelentkezés és "
                "külön Nabu Recall Web UI jelszó szükséges. "
                "A Web UI nem továbbít naplóadatot az OpenAI API-hoz.</footer>" %
-               (summary, nav, body))
+               (activity, summary, nav, body))
     return _page(content, state.get("version", "ismeretlen"), title)
 
 def _signed_session(key, now=None):

@@ -2,6 +2,76 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 21. – Alpha.2, elveszett válasz a véglegesítés után
+
+A korábbi AI-hívásazonosító nem volt műveletazonosító. Az első megszakított HTTP-próba és a párhuzamos ismétlés egyaránt kétszer jutott a modellhez. A javítás után a művelet nyugtája a tartós változásokkal azonos SQLCipher-tranzakcióba kerül. Az APP ugyanazt az UUID-t és kéréslenyomatot újranyitás után is felismeri. Azonos azonosító eltérő kéréssel hibát ad. Nyugtába a kérés szövege és a törölt adat nem kerül, ismétléskor a korábbi effects értékeket nem küldjük újra. Visszagörgetéskor nyugta sem marad.
+
+A 4.2.1-es integráció változatlan, nem küld UUID-t. Az APP ilyenkor saját UUID-t ad, és az azonos szöveg és beszélgetés kombinációját 60 másodpercig ismétlésként kezeli. Ez korlátozott védelem. A szándékos azonos kérést is kiszűrheti, más beszélgetésben vagy később ugyanaz a szöveg új művelet. A vezérlő ne ismételjen automatikusan írást. Az explicit azonosítók nyugtái megmaradnak, a régi kliens nyugtáit a 45 napos takarítás törli.
+
+Helyi 513 PASS, 0 FAIL, 0 SKIP. A megszakított kapcsolat, párhuzamos ismétlés, újraindítás utáni törlésismétlés és tranzakció-visszagörgetés ellenőrizve. A Docker build, import és hat SQLCipher-frissítés sikeres.
+
+## 2026. december 21. – 4.2.3-alpha.2 helyi javítás és ismételt időpróbák
+
+A HA 25 másodperces kérésének lejárta nem állította le az APP kezelőjét. A zárvárakozás, a 16 s tervezés és a 7 s ellenőrzés külön keretekben összeadódott. A 8d86753 verzión 25,859 s-nál a kliens hibázott. A külön SQLCipher-olvasó ekkor még az 1, 2, 3 sorokat látta, később és újranyitás után már csak az 1, 3 sorokat. Ez helyi reprodukció. Az élő alpha.1 első tervezési timeoutjánál nem észleltünk késői törlést.
+
+Az APP a manage belépéstől 24 s monoton keretet használ a zárra és valamennyi fázisra együtt. A 25 s külső határig egy másodperc marad a véglegesítésre és a válaszra. Írás előtt és az SQLCipher-tranzakció végén ellenőrzi a határidőt és az észlelhető kapcsolatbontást. A kivétel a történeti jelölésekkel együtt visszagörget. Az elindult fizikai COMMIT és a válasz kézbesítése nem atomi. Későn észlelt hálózati hibánál vagy elhúzódó lemezírásnál továbbra is visszaolvasás szükséges.
+
+A háttértanulás és a karbantartási előnézet saját záron vár a modellre. A közben elavult terveket a rendszer elveti. Az új naplósor önmagában nem érvényteleníti a meglévő tanulási köteget. A tanulás ütközéskor egyszer újratervezhet, utána a sorok függőben maradnak. Az explicit műveletek egymással továbbra is sorosak. A normál mentés és módosítás külön utasítást kap, a kizárólagos megtartás és törlés független ellenőrzése megmaradt.
+
+| Helyi HTTP-próba | Eltelt s | Sorok a hibánál / befejezéskor / újranyitva |
+|---|---:|---|
+| 4.2.0 tervező 18 s | 16,369 | 3 / 3 / 3 |
+| alpha.2 tervező 18 s | 16,109 | 3 / 3 / 3 |
+| alpha.2 tervező 20 ms, ellenőrző 9 s | 7,335 | 3 / 3 / 3 |
+| alpha.2 zár 5 s, tervező 15,1 s, ellenőrző 6,4 s | 24,006 | 3 / 3 / 3 |
+
+Minden mező egyezett. A negyedik eset 25 s-os mintája is az eredetivel azonos. A külön alpha.1 kontroll első két modellidőtúllépése 16,981 és 8,009 s, adatváltozás nélkül. A qa/manage_timeout.py külön futtatható. A teszt első változatában a TestServer automatikus megszakítása elfedte a hibát. A tényleges szerverhez igazított handler_cancellation=False mellett reprodukálható. Az első ütközési tesztben a részleges törlési védelem korábban elutasította a javaslatot, ezért a tesztben teljes értékcserével különítettük el az ütközést. A túl széles érvénytelenítés ismételt feldolgozást okozott új naplósornál, ezt külön regresszió védi.
+
+Helyi /bridge/manage HTTP-mérés, verziónként háromszor 40 ismételt, azonos értéket mentő kérés egy bemelegítés után. A modell helyén 5 ms, tanulásnál 25 ms késleltetés. A három futás mediánjainak és p95 értékeinek középső értékei alpha.1 → alpha.2 sorrendben, ms-ban.
+
+| Terhelés | Medián | p95 |
+|---|---:|---:|
+| Háttértanulás nélkül | 6,041 → 6,136 | 6,337 → 6,320 |
+| Folyamatban lévő tanulás mellett | 35,195 → 6,303 | 36,428 → 6,586 |
+
+A 10 × 12 soros tanulási minták áteresztőképessége 413,85 → 409,37 sor/s (−1,1%). Kis eltérés, az ismétlések tartománya átfedett. Mentésenként egy tervezés, önálló tanulási kötegenként egy hívás mindkét változaton. A rendszerüzenet mentésnél 3338 → 1623, törlésnél 3338 → 1813 karakter. Valós tokenhasználatot és modellsebességet a szimuláció nem mér. Élő javulás, nyelvi pontosság és az időtúllépések gyakorisága még nem igazolt.
+
+Végső helyi ellenőrzés 509 PASS, 0 FAIL, 0 SKIP. Fordítás, 100 000 soros SQLCipher-próba, rootless Docker build és APP-import sikeres. A 4.1.0, 4.2.0 és alpha.1 tiszta és WAL mintáin külön-külön 252/252 tartós sor, napló, archívum, előzmény, kulcs, beállítás, újraindítás és visszaírás rendben. A kontextus- és keresési futtatók hálózatmentes előnézetben futottak. HA-integráció változatlan. Telepítés nem történt.
+
+## 2026. december 21. – 4.2.3-alpha.2 helyi mérési fejlesztés
+
+A két próbakábeles mérés szünetei eltértek. A [négy korábbi futás időzítése](qa/HA_REGRESSION_HU.md#korábbi-élő-mérések-2026-december-21-én) az eredeti eredmények mellett megmaradt. A régi futtató a kérés előtti mentést is a válaszidőbe számította. Az 1.1 jelentés külön méri a kérést, a tényleges szünetet és a mesterséges várakozást. A sorrendcsere próbája először REVIEW eredményt adott. A javított összevetés a hiányos vagy felcserélt sorozatot, az eltérő tervet és az 50 ms feletti időzítési eltérést kizárja.
+
+Az APP hívásonként naplózza az időpontokat és a hibafajtát, a hitelesített dashboard pillanatképet ad a háttérfeldolgozásról. Az integráció 4.2.1 maradt. Nem változott a modell, az időkorlát vagy a törlési védelem. A korábbi időtúllépés és a késői írás kockázata nyitott. Élő Ingress-próba és teljesítményigazolás még nincs.
+
+Helyi eredmény 499 PASS, 0 FAIL, 0 SKIP. Rootless Docker build és import sikeres. A 4.1.0, 4.2.0 és 4.2.3-alpha.1 tiszta és WAL mintáin külön-külön 252/252 tartós sor megmaradt, napló, kulcs, beállítások, újraindítás és írás rendben.
+
+## 2026. december 21. – 4.2.3-alpha.1, sikertelen első élő próba és idődiagnosztika
+
+Fejlesztői HA 2026.12.3, integráció 4.2.1, APP be11841 (4.2.0, 14:47) és 8d86753 (4.2.3-alpha.1, 16:41). Mindkét sorozatban egyetlen mérés kérésenként. Az új futás eredménye 2 funkcionális PASS, 1 FAIL, 2 BLOCKED. Teljesítmény szempontjából sikertelen, kiadásra nem alkalmas. A pontos mondatok és válaszok a qa/validated_requests.json megfigyeléseiben vannak.
+
+| Sorrend | 4.2.0 (s) | Alpha (s) | Alpha eredmény |
+|---|---:|---:|---|
+| Q001 mentés | 1,524 | 12,832 | Szín #2 és hely #3 két külön sorban |
+| F007 törlés | 1,787 | 16,516 | TimeoutError, semmi nem változott |
+| Q002 segítség | 8,385 | 12,502 | Törlési előfeltétel hiányzott |
+| F009 szín | 6,033 | 6,404 | Sárga, #2 |
+| Q003 hely | 5,826 | 6,283 | Törlési előfeltétel hiányzott |
+
+Az átlag 4,711 → 10,907 s (+131,5%). Az 1–2. lépés együtt 26,037 s-ot ad a 30,982 s többletből. A csavarhúzó (#1) változatlan. A 3–5. kérés után a háttérfeldolgozás nulla műveletet végzett. A 12 másodperces kontrollkor sem volt függő forduló. A hely végig megvolt, visszatanulásra nincs bizonyíték. Az összetett sor javítása nem értékelhető. A korábbi VM-naplóban a 4.2.0 színkérdésénél egyetlen találat a 10. naplóforduló, tartós találat nincs. Ez pontosítja a korábbi forráshipotézist.
+
+**Konfiguráció.** A frissítés előtti d9fe287c mentés és a futó APP teljes beállításainak lenyomata egyezik. A futó Python-folyamat OPENAI_MODEL értéke gpt-6-luna. A mentésben ugyanez szerepel. A korábbi kérés szolgáltatói modellazonosítója nincs naplózva. A telepített ai.py, server.py, scope.py és management.py egyezik az alpha kódjával. Mindkét APP közvetlen aiohttp POST-tal Chat Completions JSON-választ kér. Nincs explicit reasoning_effort, max_tokens vagy max_completion_tokens. A szolgáltató tényleges alapértéke ismeretlen. Az APP és a válaszadó külön kliens. A HA conversation.openai_conversation modellje a mentésben és most gpt-6-luna, effort none, összegzés auto, pro kikapcsolva, service_tier auto, max_output_tokens 3000. A konfigurált utasítás 6268 karakter, a teljes dinamikus kontextus nem mért. A HA streamelt Responses API-t használ. Az SDK 3.26.0 alapértéke 2 újrapróbálkozás, 5 s kapcsolat, 600 s olvasás/írás/pool. A HA saját HTTP-klienst ad át. A tényleges próbálkozások és az összes külső időkeret nem rekonstruálhatók. Legfeljebb 10 eszköziteráció engedélyezett, ez külön mechanizmus.
+
+**Útvonalak.** Az explicit mentés és törlés a conversation.py → gateway.py → /bridge/manage → közös zárolás → jelöltek → AI.manage → ellenőrzés → SQLCipher → válasz → /bridge/turn utat járja be. Önálló parancsnál nincs upstream válaszmodell. A 25 s-os bridge-hívást külön 5 s-os naplózás követheti. Az alpha 40 sorig teljes listát ad, fölötte szótöves találatokat is keres. A normál mentésnél egyetlen 16 s-os tervezés történt, két adatbázisművelettel. Az általános törlési szerződés mentésnél is a promptba került. Azonos, egyemlékes helyi bemenettel a rendszerüzenet 2257 → 3338 karakter, a JSON 295 mindkét esetben. A külön ellenőrzés csak hatókörös tervnél fut, 7 s kerettel, 1841 karakteres rendszerüzenettel. A második értékelés nem kapja meg az első választ, de annak megléte és típusa dönti el, elindul-e.
+
+Olvasáskor /bridge/recall (20 s) alatt keresőtervezés (7 s, 220 → 349 karakter), helyi keresés, találat esetén kiválasztás (9 s, 1227 karakter), majd a hídon kívül HA-válaszadás és naplózás. A kliens és VM időbélyegeiből becsült, recall befejezésétől a naplózásig tartó idő a 3. kérdésnél 1,91 → 7,33 s, a 4.-nél 1,80 → 2,39 s, az 5.-nél 1,17 → 1,38 s. Ez nem tiszta modellidő. A tanulás külön munkában, a kezeléssel közös záron fut. Nagy tárnál 7 s keresés előzheti a 25 s-os tanulást kötegenként. Függő adatok új triggerre vagy a 900 s-os ciklusban újra feldolgozhatók. Ez nem a szinkron írás automatikus ismétlése. A külön karbantartási optimalizálás kerete 35 s.
+
+**Időtúllépés.** 15:41:32,548 UTC-kor az APP maga naplózott TimeoutError-t, és HTTP 200-ban funkcionális hibát küldött. A HA külső timeoutja más szöveget eredményezne. Az APP a sikeresen beolvasott szolgáltatói válasz után frissíti a számlálókat. A mentés 764/191 bemeneti/kimeneti token. Törléskor sem manage, sem scope_review nem nőtt. A három keresés 261/781, a három kiválasztás 3211/572. Összesen hét elszámolt APP-válasz, 4236/1544 token. A félbeszakadt kérést és a HA-fogyasztást ez nem fedi. Az első tervezés lejárta erősen alátámasztott. Az aiohttp 3.14.5 a legalább 5 s-os határidőt felfelé egész másodpercre kerekítheti. A 16,516 s belefér. Mindkét APP friss HTTP-munkamenetet létesít hívásonként. DNS, TCP/TLS, küldés, szerveroldali várakozás és válaszolvasás közös keretéből fogyaszt. A pontos fázis, szolgáltatói terhelés, reasoning-tokenek, hálózat és promptméret oksági súlya ismeretlen. Nincs explicit APP POST-újrapróbálkozás.
+
+**Helyi reprodukció.** Mesterséges SQLCipher-adatokkal és loopback HTTP-szerverrel, valódi időkorlátokkal, külső AI nélkül. A tervező 18 s késleltetésére a régi/új APP 16,944/16,945 s alatt az élővel azonos hibát adott, nulla elszámolt válasszal. 20 ms tervezés és 9 s ellenőrzés esetén 8,003 s után hiba, egy elszámolt manage. Mindhárom esetben minden sor megmaradt. Külön próba az éles szerverével egyező handler_cancellation=False mellett: 5 s zárvárakozás + 15,1 s tervezés + 6,4 s ellenőrzés. A híd 25,713 s után lejárt, ekkor még három sor volt. Három másodperccel később már csak kettő. A kliens megszakadása nem biztosít visszagörgetést. Ez a késői írás helyi kockázat, a konkrét élő esetben nem történt meg.
+
+**Következő mérés, még nincs beépítve.** Véletlen kérésazonosító és szülőhívás, fázis, próbálkozás, UTC és monoton kezdés/vég, hátralévő keret, zárvárakozás, HTTP-fázisok, státusz, kivételtípus, megszakítás, modell, explicit paraméterek, promptméret és tényleges tokenhasználat. Minden indításhoz finally ágban záróesemény. Külön esemény a tranzakció végéről és a kliens válaszáról. Ne kerüljön naplóba mondat, emlék, kulcs, fejléc vagy nyers válasz. Az olvasási és háttérhívásokat külön kell számolni. Időtúllépés után vak írásismétlés helyett a művelet állapotát kell ellenőrizni.
+
 ## 2026. december 21. – Részleges és többsoros elfelejtés, helyi fejlesztés
 
 A `fix-memory-scope` alapja a `main` be11841. Csak az APP változott (4.2.3-alpha.1). Az integráció 4.2.1, a telepítő továbbra is csak a main ágat fogadja el. Nem készült telepítés, kiadás vagy élő modellmérés.

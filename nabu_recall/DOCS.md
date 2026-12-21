@@ -1,4 +1,4 @@
-# Nabu Recall 4.2.3-alpha.1 (helyi fejlesztői változat)
+# Nabu Recall 4.2.3-alpha.2 (helyi fejlesztői változat)
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
@@ -32,3 +32,13 @@ Az integráció külön frissítendő HA Terminalból a [README pontos utasítá
 - [Változásnapló](https://github.com/hollosipeti/nabu-recall/blob/main/nabu_recall/CHANGELOG.md)
 
 Az emlékezet a háztartásban közös, nincs hiteles beszélőazonosítás; ne tárolj jelszót, hozzáférési kulcsot, banki vagy érzékeny személyazonosító adatot. Az OpenAI API külön díjazású.
+
+### Helyi alpha.2 diagnosztika
+
+Az APP naplójában az AI start és AI end sorokat folyamaton belül az id köti össze. A unix_ms az időpont, az elapsed_ms monoton órával mért időtartam. A napló a művelettípust, aktív hívásszámot és eredményt vagy kivételtípust rögzíti. A mérés az APP kliensére terjed ki. A hitelesített Web UI összesítője a háttérfeladat, a memóriazár és az aktív AI-hívások állapotát is elérhetővé teszi a QA-futtatónak.
+
+A memóriakezelés 24 másodperces APP-határideje a kérés beolvasását, a zárvárakozást és a két modellfázist együtt korlátozza. A tervező 16 és az ellenőrző 7 másodperces kerete nem nőtt. Az APP a tranzakció végén is ellenőrzi a határidőt és az észlelt kapcsolatbontást. Elveszett válasznál az állapotot ellenőrizni kell az ismétlés előtt. A véglegesítés és a válasz kézbesítése között még megszakadhat a kapcsolat.
+
+A háttértanuló az időközben megváltozott adatok alapján legfeljebb egyszer tervez újra kötegenként. Második ütközéskor a feldolgozás függőben marad. A karbantartási előnézetet ütközéskor újra kell kérni.
+
+A /bridge/manage kéréshez küldhető egyedi UUIDv4 az operation_id mezőben. A kliens az első küldés előtt rögzítse, és ugyanahhoz a művelethez tartsa meg. Megerősített írás azonos azonosítóval és azonos szöveggel, beszélgetésben újraindítás után sem fut újra. Az APP az előző visszaigazolást adja vissza replayed jelzéssel és üres effects listával. Eltérő kérés ugyanazzal az azonosítóval hibát ad. A 4.2.1 kliens nem küld azonosítót, ezért az APP generál egyet, és az azonos szöveget ugyanazon beszélgetésben 60 másodpercig szűri. Ez szándékos ismétlést is kiszűrhet. Bizonytalan kimenetelnél ellenőrizd a tényleges állapotot.

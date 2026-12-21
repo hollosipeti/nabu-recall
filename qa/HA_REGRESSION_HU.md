@@ -1,6 +1,6 @@
 # Valódi HA-regresszió — magyar nyelvű első tesztcsomag
 
-**Csak minőségbiztosítási segédprogram.** Nem APP, nem HA-integráció, nem új beszélgetési router. A 4.2.0 fő kiadás változatlan 3.3.1 QA-alapja az APP 3.3.1-alpha.2 és HA-integráció 3.3.1-alpha.6 élő tesztje; futáskor mindig a ténylegesen telepített verziókat add meg. Python 3.10+ szükséges, csak a standard könyvtárat használja. A futtató a valódi HA Conversation REST API-n a megadott Nabu Recall ügynökhöz küld egy szöveges kérést esetenként (nem közvetlen OpenAI API-ra). A naptári állapotot külön HA REST-lekérdezésből ellenőrzi. Nem ad hozzá újabb fizetős AI-értékelő hívást.
+**Csak minőségbiztosítási segédprogram.** Nem APP, nem HA-integráció, nem új beszélgetési router. A 4.2.0 fő kiadás változatlan 3.3.1 QA-alapja az APP 3.3.1-alpha.2 és HA-integráció 3.3.1-alpha.6 élő tesztje; futáskor mindig a ténylegesen telepített verziókat add meg. Python 3.10+ szükséges. Az opcionális Ingress-méréshez aiohttp is kell. A futtató a valódi HA Conversation REST API-n a megadott Nabu Recall ügynökhöz küld egy szöveges kérést esetenként (nem közvetlen OpenAI API-ra). A naptári állapotot külön HA REST-lekérdezésből ellenőrzi. Nem ad hozzá újabb fizetős AI-értékelő hívást.
 
 Források: [HA Conversation API](https://contributors.home-assistant.io/core/internals/conversation-api/), [HA REST API](https://contributors.home-assistant.io/core/internals/rest-api/). A szöveges végpont nem adja vissza a teljes Assist pipeline/STT/TTS trace-t, eszközhíváslistát vagy tokenstatisztikát. Ezek nem állíthatók igazoltnak. A szöveges kérésen túli fizikai hangpróba és natív timer külön kapu.
 
@@ -109,3 +109,43 @@ python3 qa/ha_regression.py --suite=calendar --execute --allow-writes --default-
 A `calendar.tesztnaptar`, a modell és az Instructions-jelzés csak példák; a ténylegesen beállított naptárt kell megadni. A sorozat külön futás (`--suite=series`), csak az egyszeri próba elfogadása után. A tesztterv előnézete `--execute` nélkül kérhető, AI-hívás nélkül. Az éles mód nem kombinálható a külön tesztnaptár megerősítésével. A korábbi olvasási/memóriakorpusz változatlan.
 
 A futtató az előző nap kezdetétől a holnapot követő 35 napig az összes HA REST API által listázott naptárt beolvassa. Indításkor ellenőrzi, hogy egyikben sincs azonos című próbaesemény; minden Assist-kérés előtt és után ellenőrzi a tesztállapotot, a célnaptár egyéb eseményeinek és a többi naptár eseményeinek változatlanságát. A privát naptári adatok ujjlenyomatai csak futás közben szerepelnek az ellenőrzésben; a jelentés a próbaesemények állapotát és változatlansági jelzőket tárol. Eltérés vagy olvasási hiba esetén leáll, nem próbál újra és nem takarít automatikusan. Ez észlelés, nem jogosultsági korlátozás: a már megtörtént hibás írást nem akadályozza meg és nem vonja vissza; a vizsgált időablakon vagy HA által listázott naptárakon kívüli változásokat, illetve késleltetett írást nem garantáltan észlel. Párhuzamos naptármódosítás is leállást válthat ki. Éles adat módosítása előtt legyen mentés.
+
+## Időzítési profilok
+
+| --profile | Két kérés közötti cél |
+|---|---|
+| Normal (alapérték) | 5–10 s |
+| Dialogue | 1–3 s |
+| Idle | 15 s |
+| Stress | 0–0,5 s |
+
+Hálózatmentes előnézethez futtasd a `python3 qa/ha_regression.py --suite read --profile Normal --seed 42` parancsot. A két tervezett szünet 6812 és 7738 ms. A kapcsolókat ugyanígy add a két engedélyezett élő parancshoz, külön jelentésfájlokkal. A seed alapértéke 0. Azonos profil, seed és sorrend esetén ugyanaz az ezredmásodperces terv készül, a verziótól és a tesztjelzéstől függetlenül. A profil nem változtat a beszélgetés folytatásán.
+
+A jelentés 1.1 formátumában a `pacing` tartalmazza a tervet. A monoton órával mért `elapsed_ms` kizárólag az Assist-kérés ideje. A `started_at` és `finished_at` helyi időbélyeg. A `planned_wait_ms` és az `actual_wait_ms` az előző válasz végétől számít, az első kérésnél mindkettő null. Az ellenőrzések is felhasználnak időt ebből a keretből. A `sleep_ms` csak a mesterséges szünet. A végén nincs plusz várakozás. Kézi ellenőrzés vagy lassú hálózat túlfutást okozhat. Az összevetéshez azonos megfigyelési mód, teljes sorrend és minden tényleges szünet szükséges. A tervtől vagy egymástól 50 ms-nál nagyobb eltérés esetén a futtató NOT_COMPARABLE eredményt ad. Ez helyi mérési tűrés. Az eredeti jelentések megmaradnak.
+
+Háttérméréshez mindkét változaton használd a `--dashboard` kapcsolót. Supervisor-hozzáférés, egy futó Nabu Recall APP és interaktív Web UI-belépés szükséges. A bejelentkezési hiba még az első kérés előtt leállítja a futást. A futtató a hitelesített Ingress-oldalról csak számlálókat és állapotokat ment. A külön Ingress-forgalom a HA REST-hívásszámon kívül marad. A `background_before` és `background_after` pillanatképekben a `pending` a feldolgozatlan sorok száma. Az alpha.2 óta a `worker` a futó vagy várakozó tanulási feladatot, a `lock` a foglalt memóriazárat, az `ai_calls_active` az APP folyamatban lévő AI-hívásainak számát jelzi. Régebbi APP-nál ezek null értékűek. Mérés nélkül vagy mintavételi hibánál az állapot unknown. A `probe_before_ms`, `probe_after_ms` és `sample_age_ms` segít megítélni a mérés költségét és a kérés előtti leolvasás óta eltelt időt. A pillanatképek között lehetséges átfedés. A futtató nem vár külön a sor kiürülésére.
+
+### Korábbi élő mérések 2026. december 21-én
+
+Budapesti idő. A korábbi ad hoc futásokhoz utólag nem rendelünk profilt. A közök közelítő értékek, a korabeli mérési pontok eltértek.
+
+| Kezdés és APP | Válaszidők sorrendben (s) | Közök (ms) és körülmények |
+|---|---|---|
+| 14:22 · 4.2.0 első próba | 8,710 / 0,009 / 1,445 / 6,357 / 4,942 | Nincs szándékos szünet. Pontos közök nem állnak rendelkezésre. |
+| 14:25 · 4.2.0 csavarhúzó | 1,209 / 7,659 / 6,051 / 7,932 | ≈0 / 0 / 1. A második forduló feldolgozása a harmadik indulása után kb. 1,14 s-mal zárult. |
+| 14:47 · 4.2.0 próbakábel | 1,524 / 1,787 / 8,385 / 6,033 / 5,826 | ≈19 / 12 / 42 / 24. Csak dashboard-ellenőrzés, végül 6 s kontroll. |
+| 16:41 · 4.2.3-alpha.1 próbakábel | 12,832 / 16,516 / 12,502 / 6,404 / 6,283 | ≈520 / 520 / 547 / 536. 0,5 s-os lekérdezési ütem, a következő kérés előtt nulla függő sor, végül 12 s kontroll. A második kérés TimeoutError hibával zárult. |
+
+Az utolsó két sor eltérő körülmények között készült. A különbségből önmagában nem következik az APP-verzió hatása. Az akkori naplók alapján a zárolás és az AI-hívások pontos átfedése nem igazolt.
+
+## APP-időtúllépés helyi ellenőrzése
+
+A tároló gyökeréből, az aktivált fejlesztői virtuális környezetben, külön folyamatokban futtasd. A 4.2.0 kontrollhoz a main archivált nabu_recall könyvtárát állítsd be PYTHONPATH-ként a planner esetben. A régi alpha.1 összehasonlításhoz ugyanígy a 8d86753 kódját használd. A bridge esetnek azon a változaton el kell buknia a késői írás miatt.
+
+```bash
+PYTHONPATH=nabu_recall python -B qa/manage_timeout.py planner
+PYTHONPATH=nabu_recall python -B qa/manage_timeout.py review
+PYTHONPATH=nabu_recall python -B qa/manage_timeout.py bridge
+```
+
+A próbák külön futnak az egységtesztektől. Ideiglenes SQLCipher-adatbázist, loopback HTTP-t és késleltetett, rögzített modellválaszt használnak. A várt eredmény hibaválasz változatlan adatbázissal. A külön olvasókapcsolat az összes tartós sor minden mezőjét összeveti az eredetivel a válasznál vagy a kliens lejáratakor, majd a szerver és a modellutánzat befejeződésekor, végül újranyitás után. A bridge eset a 25. másodpercnél külön is mintát vesz. Hibás eredmény esetén a program nem nulla kóddal lép ki.

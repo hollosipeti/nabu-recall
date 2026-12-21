@@ -1,6 +1,9 @@
 """Private authenticated bridge for the Home Assistant companion integration."""
 import asyncio
+import hashlib
 import hmac
+import json
+import uuid
 import logging
 import os
 import time
@@ -25,6 +28,9 @@ key = os.getenv("OPENAI_API_KEY", "")
 ai = AI(key, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")) if key else None
 token = os.getenv("BRIDGE_TOKEN", "")
 lock = asyncio.Lock()
+learning_lock = asyncio.Lock()
+# The companion allows 25 s. Reserve one second for commit and response delivery.
+MANAGE_BUDGET = 24.0
 _learning_task = None
 
 
@@ -39,7 +45,12 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
-state = {'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.2.3-alpha.1'}
+def activity():
+    return (learning_lock.locked() or (_learning_task is not None and not _learning_task.done()),
+            lock.locked(), ai.active_calls if ai else 0)
+
+
+state = {'activity': activity, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.2.3-alpha.2'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -48,7 +59,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.2.3-alpha.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.2.3-alpha.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -66,7 +77,26 @@ async def log_turn(request):
     return web.json_response({"ok": True, "id": turn_id})
 
 async def manage(request):
-    """Single-command operation: no bulk reset and no optimistic confirmations."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + MANAGE_BUDGET
+
+    def check_open():
+        if loop.time() >= deadline:
+            raise TimeoutError
+        if isinstance(request, web.Request):
+            transport = request.transport
+            if transport is None or transport.is_closing():
+                raise ConnectionError
+
+    try:
+        async with asyncio.timeout_at(deadline):
+            return await _manage(request, check_open)
+    except (TimeoutError, ConnectionError) as exc:
+        LOG.warning("Memory request stopped: %s", type(exc).__name__)
+        return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
+
+
+async def _manage(request, check_open):
     data = await request.json()
     utterance = data.get("utterance", "")
     kind = operation_kind(utterance)
@@ -77,10 +107,31 @@ async def manage(request):
         return web.json_response({"status": "blocked", "message": "A teljes memória törlése hangutasítással tiltott."})
     if kind is None:
         return web.json_response({"status": "not_command"})
-    if ai is None:
-        return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
+    supplied = data.get("operation_id")
+    if "operation_id" in data:
+        try:
+            if not isinstance(supplied, str) or uuid.UUID(supplied).version != 4:
+                raise ValueError
+            supplied = uuid.UUID(supplied).hex
+        except ValueError:
+            return web.json_response({"status": "error", "message": "Hibás műveletazonosító."})
+    fingerprint = hashlib.sha256(json.dumps([utterance, conversation_id]).encode()).digest()
+    queued = time.monotonic()
     async with lock:
         try:
+            LOG.info("Memory lock wait_ms=%.1f", (time.monotonic() - queued) * 1000)
+            check_open()
+            saved = store.edit_receipt(supplied, fingerprint)
+            if saved is not None:
+                if not hmac.compare_digest(saved["fingerprint"], fingerprint):
+                    return web.json_response({"status": "error", "message": "Eltérő kérés ugyanazzal az azonosítóval."})
+                return web.json_response({"status": "confirmed", "action": saved["action"],
+                                          "message": saved["message"], "operation_id": saved["operation_id"],
+                                          "effects": [], "replayed": True})
+            if ai is None:
+                return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
+            operation_id = supplied or uuid.uuid4().hex
+            edit_revision = store.edit_revision()
             # Present the complete small store. In larger stores include
             # inflected matches even when the target predates the recent window.
             memories = store.memory_list(41)
@@ -107,6 +158,7 @@ async def manage(request):
             if truncated and kind == "delete":
                 return web.json_response({"status": "not_found",
                     "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?"})
+            check_open()
             operations = await ai.manage(utterance, kind, memories, context)
             scoped = isinstance(operations, Plan)
             if scoped:
@@ -138,14 +190,21 @@ async def manage(request):
                 elif context_needed(utterance):
                     message = "Mit szeretnél elmenteni? Mondd el a tényt is."
                 return web.json_response({"status": "not_found", "message": message})
-            changed = store.apply_confirmed_batch(checked)
+            # timeout_at cannot interrupt synchronous SQL or a cancellation-resistant model.
+            await asyncio.sleep(0)
+            check_open()
+            if store.edit_revision() != edit_revision:
+                raise ValueError("Stale edit")
             action = checked[0]["action"] if len(checked) == 1 else ("delete" if scoped else kind)
-            LOG.info("Confirmed memory operations: %d, changed=%d", len(checked), changed)
             message = {"delete": "A kért tartós emléket töröltem.",
                        "update": "A kért tartós emléket módosítottam.",
                        "add": "A kért információt megjegyeztem."}[action]
             if scoped and len(checked) > 1:
                 message = "A kért adatokat elfelejtettem."
+            changed = store.apply_confirmed_batch(
+                checked, before_commit=check_open,
+                receipt=(operation_id, fingerprint, supplied is None, action, message))
+            LOG.info("Confirmed memory operations: %d, changed=%d id=%s", len(checked), changed, operation_id)
             if not changed and kind == "update":
                 return web.json_response({"status": "not_found", "message": "Mire módosítsam az emléket? Add meg az új értéket."})
             if not changed:
@@ -162,19 +221,25 @@ async def manage(request):
                         if before != after:
                             effects.append({"action": op["action"], "before": before, "after": after})
             return web.json_response({"status": "confirmed", "action": action,
-                                      "message": message, "effects": effects})
+                                      "message": message, "effects": effects, "operation_id": operation_id})
         except Exception as exc:
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
 
+class StaleLearningSnapshot(Exception):
+    """The model no longer has current evidence for its proposal."""
+
+
 async def process_pending():
     if not ai:
         return
-    # Queue behind an active memory operation instead of dropping this trigger.
-    # The lock serializes workers, and the first worker drains all pending turns.
-    async with lock:
+    # Serialize learning, but never block explicit edits on provider latency.
+    async with learning_lock:
+        replanned = False
         while True:
-            pending = store.pending(12)
+            async with lock:
+                pending = store.pending(12)
+                revision = store.edit_revision()
             if not pending:
                 break
             try:
@@ -197,6 +262,8 @@ async def process_pending():
                         recent_memories = all_small[:40]
                         terms = await ai.search_terms(" ".join(
                             row["user_text"][:160] for row in learnable)[:1000])
+                        if store.edit_revision() != revision:
+                            raise StaleLearningSnapshot
                         relevant = store.memory_search(
                             terms[:6] + store.memory_query_terms(
                                 " ".join(x["user_text"] for x in learnable))[:6],
@@ -224,12 +291,25 @@ async def process_pending():
                     if type(source) is not int or source not in source_ids:
                         source = next(iter(source_ids)) if len(source_ids) == 1 else None
                     op["source_turn"] = source
-                store.apply_learning_batch(safe, [x["id"] for x in pending])
+                async with lock:
+                    if store.edit_revision() != revision:
+                        # Re-read pending rows, historical markers and candidates. Never
+                        # replay a proposal based on facts retired during inference.
+                        raise StaleLearningSnapshot
+                    store.apply_learning_batch(safe, [x["id"] for x in pending])
+                replanned = False
                 skipped = len(pending) - len(learnable)
                 state["last_learn"] = (
                     f"{len(pending)} párbeszéd feldolgozva, {len(safe)} memória-művelet, "
                     f"{skipped} nem tanulható párbeszéd kihagyva.")
                 LOG.info("AI extraction OK: %d turns, %d operations", len(pending), len(safe))
+            except StaleLearningSnapshot:
+                if replanned:
+                    state["last_learn"] = "Ismételt adatváltozás, a feldolgozás függőben maradt."
+                    LOG.warning("Repeated learning conflict, pending retained")
+                    break
+                LOG.info("Discarded stale learning snapshot")
+                replanned = True
             except OpenAIRequestError as exc:
                 state["last_learn"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}; újrapróbálás később."
                 LOG.warning("AI memory extraction failed; pending retained: %s", exc)

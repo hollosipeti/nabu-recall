@@ -1,4 +1,5 @@
 """Explicit Home Assistant Ingress maintenance UI; no voice or bridge writes."""
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -26,6 +27,7 @@ def _csrf(key, session):
 
 def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None,
                       lock=None):
+    preview_lock = asyncio.Lock()
     plans = {}
     progress = {}
     duplicate_progress = {}
@@ -246,11 +248,14 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                         progress[session] = memories[-1]["id"]
                 if not memories:
                     raise MaintenanceConflict("No matching durable memories")
-                if lock is not None:
-                    async with lock:
-                        raw = await ai.optimize_memories(memories)
-                else:
+                # Preview is read-only. Serialize previews without delaying voice edits.
+                revision = store.edit_revision()
+                async with preview_lock:
+                    if revision != store.edit_revision():
+                        raise MaintenanceConflict("Stale preview")
                     raw = await ai.optimize_memories(memories)
+                    if revision != store.edit_revision():
+                        raise MaintenanceConflict("Stale preview")
                 candidates = []
                 used = set()
                 eligible = {m["id"] for m in memories}

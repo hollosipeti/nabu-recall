@@ -205,6 +205,31 @@ class MaintenanceUiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.statistics()["memories"], 2)
         self.assertNotIn("Végső ellenőrzés", (await self.csrf(headers))[1])
 
+    async def test_preview_rejects_concurrent_changes_without_holding_voice_lock(self):
+        voice_lock = asyncio.Lock()
+        store = self.store
+        observed = []
+
+        class ChangingOptimizer(MockOptimizer):
+            async def optimize_memories(self, memories):
+                observed.append(voice_lock.locked())
+                store.apply([dict(action="update", id=1, fact="Megváltozott adat.")])
+                return await super().optimize_memories(memories)
+
+        store.apply([dict(action="add", fact="Első adat."), dict(action="add", fact="Második adat.")])
+        await self.client.close()
+        app = create_dashboard(store, self.state, "test-secret", ChangingOptimizer(), voice_lock)
+        self.client = TestClient(TestServer(app))
+        await self.client.start_server()
+        headers = await self.login()
+        csrf, _ = await self.csrf(headers)
+        await self.client.post("/maintenance/analyze", headers=headers,
+                               data={"csrf": csrf}, allow_redirects=False)
+        _, html = await self.csrf(headers)
+        self.assertEqual(observed, [False])
+        self.assertIn("Művelet elutasítva", html)
+        self.assertNotIn("Megmaradó emlék", html)
+
     async def test_manual_optimizer_preview_approve_and_undo(self):
         self.store.apply([{"action": "add", "fact": "Kedvenc ital: gyömbértea."}])
         self.store.apply([{"action": "add", "fact": "Szereti a gyömbérteát."}])

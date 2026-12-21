@@ -8,7 +8,7 @@ class MainlineReleaseTests(unittest.TestCase):
     def test_same_addon_slug_and_stable_stage(self):
         config=(ROOT/"nabu_recall"/"config.yaml").read_text(encoding="utf-8")
         self.assertIn("slug: nabu_recall\n",config)
-        self.assertIn('version: "4.2.3-alpha.1"',config)
+        self.assertIn('version: "4.2.3-alpha.2"',config)
         self.assertIn("stage: stable",config)
         self.assertNotIn("slug: nabu_recall_beta",config)
 
@@ -21,7 +21,7 @@ class MainlineReleaseTests(unittest.TestCase):
 
     def test_server_version(self):
         server=(ROOT/"nabu_recall"/"server.py").read_text(encoding="utf-8")
-        self.assertIn("'version': '4.2.3-alpha.1'",server)
+        self.assertIn("'version': '4.2.3-alpha.2'",server)
 
     def test_container_includes_every_local_server_import(self):
         """Catch imports that pass host tests but crash the packaged add-on."""

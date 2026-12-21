@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, asdict
 from datetime import date, datetime, time, timedelta, timezone
 from getpass import getpass
@@ -14,13 +15,13 @@ from pathlib import Path
 import re
 import secrets
 import sys
-from time import monotonic
+from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-VERSION = "1.0"
+VERSION = "1.1"
 DEFAULT_AGENT = "conversation.nabu_recall_memoria"
 MONTHS = ("január", "február", "március", "április", "május", "június",
           "július", "augusztus", "szeptember", "október", "november", "december")
@@ -244,7 +245,90 @@ def capture(ha, case, cfg, start, end):
     return None
 
 
-def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_check=None):
+def parse_background(page):
+    match = re.search(r"<strong>([0-9]+)</strong><span>Feldolgozatlan</span>", page)
+    if not match:
+        raise ValueError("Hiányzó háttérállapot")
+    sample = {"pending": int(match[1]), "worker": None, "lock": None, "ai_calls_active": None}
+    flags = re.search(r"data-activity='([01]),([01]),([0-9]+)'", page)
+    if flags:
+        sample.update(worker=flags[1] == "1", lock=flags[2] == "1", ai_calls_active=int(flags[3]))
+    return sample
+
+
+@contextmanager
+def dashboard_probe(ha):
+    """Reuse one authenticated Ingress session. Never persist HTML or credentials."""
+    import asyncio
+    import aiohttp
+
+    async def connect():
+        nonlocal client
+        client = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True),
+                                       timeout=aiohttp.ClientTimeout(total=5))
+        async with client.ws_connect(ha.base + "/api/websocket") as ws:
+            if (await ws.receive_json())["type"] != "auth_required":
+                raise ValueError
+            await ws.send_json(dict(type="auth", access_token=ha.token))
+            if (await ws.receive_json())["type"] != "auth_ok":
+                raise ValueError
+
+            async def query(i, endpoint, method="get"):
+                await ws.send_json(dict(id=i, type="supervisor/api", method=method, endpoint=endpoint))
+                reply = await ws.receive_json()
+                if reply.get("id") != i or not reply.get("success"):
+                    raise ValueError
+                return reply["result"]
+
+            apps = await query(1, "/addons")
+            slug, = [a["slug"] for a in apps["addons"] if a["state"] == "started"
+                     and re.fullmatch(r"[a-zA-Z0-9_]+_nabu_recall", a["slug"])]
+            info = await query(2, f"/addons/{slug}/info")
+            path = info["ingress_url"].rstrip("/") + "/"
+            if not re.fullmatch(r"/api/hassio_ingress/[\w.-]+/", path):
+                raise ValueError
+            session = await query(3, "/ingress/session", "post")
+            client.cookie_jar.update_cookies({"ingress_session": session["session"]})
+        return ha.base + path
+
+    async def login(password):
+        async with client.post(url + "login", data={"password": password}, allow_redirects=False) as r:
+            if r.status != 303:
+                raise ValueError
+
+    async def read():
+        async with client.get(url, allow_redirects=False) as r:
+            r.raise_for_status()
+            return parse_background(await r.text())
+
+    loop = asyncio.new_event_loop()
+    client = None
+    try:
+        try:
+            url = loop.run_until_complete(asyncio.wait_for(connect(), 20))
+            loop.run_until_complete(login(getpass("Dashboard-jelszó: ")))
+            loop.run_until_complete(read())
+        except Exception:
+            raise SystemExit("Az Ingress állapotmérés nem elérhető. A teszt nem indult el.") from None
+        yield lambda: loop.run_until_complete(read())
+    finally:
+        if client:
+            loop.run_until_complete(client.close())
+        loop.close()
+
+
+PROFILES = {"Normal": (5000, 10000), "Dialogue": (1000, 3000),
+            "Idle": (15000, 15000), "Stress": (0, 500)}
+
+
+def wait_plan(profile, seed, count):
+    low, high = PROFILES[profile]
+    return [low + int(hashlib.sha256(f"{profile}:{seed}:{i}".encode()).hexdigest(), 16)
+            % (high - low + 1) for i in range(count - 1)]
+
+
+def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_check=None,
+            *, clock=monotonic, sleeper=sleep, probe=None):
     """One real Assist request per case, no retries. Semantic verdict stays REVIEW."""
     now = now or (lambda: datetime.now(tz))
     start = datetime.combine(today + timedelta(days=1), time.min, tz)
@@ -259,6 +343,25 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
               "status": "RUNNING", "assist_attempts": 0, "notes": ["A szemantikai megfelelés emberi felülvizsgálatot igényel.",
                    "A Conversation REST API nem szolgáltat teljes eszköztrace-t vagy tokenhasználatot.",
                    "A memória tartós állapotát az APP felületén kell ellenőrizni; a válaszok önmagukban nem bizonyítják."]}
+    profile, seed = cfg.get("profile", "Normal"), cfg.get("seed", 0)
+    gaps = wait_plan(profile, seed, len(cases))
+    report["pacing"] = {"profile": profile, "seed": seed, "gaps_ms": gaps,
+                        "order": [c.id for c in cases], "monitor": probe is not None}
+    finished = None
+    probe_cost = 0
+
+    def sample():
+        nonlocal probe_cost
+        if probe is None:
+            return {"status": "unknown"}
+        begin = clock()
+        try:
+            return probe()
+        except Exception:
+            return {"status": "unknown", "error": "probe_failed"}
+        finally:
+            probe_cost = clock() - begin
+
     titles = {c.title for c in cases if c.title}
     live = bool(cfg.get("allow_live_calendar"))
     target = cfg.get("calendar_id")
@@ -306,7 +409,17 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
             others_ok = all(other_fingerprints(entries[eid], set()) == fingerprint
                             for eid, fingerprint in other_baselines.items())
             return actual, unrelated_ok, others_ok
-        for case in cases:
+        for index, case in enumerate(cases):
+            planned = gaps[index - 1] if index else None
+            deadline = finished + planned / 1000 if index else None
+            slept = 0
+            if index:
+                # Take fresh reference readings near the end of the gap.
+                before = clock()
+                delay = deadline - before - probe_cost
+                if delay > 0:
+                    sleeper(delay)
+                    slept = clock() - before
             if now().date() != today:
                 raise RuntimeError("Dátumváltás történt; a holnapi kéréseket nem futtatom tovább.")
             item = {"id": case.id, "group": case.group,
@@ -327,11 +440,31 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
             if not case.new_chat and not previous_chat:
                 raise RuntimeError(f"{case.id}: nincs folytatható beszélgetés.")
             sent_chat = None if case.new_chat else previous_chat
-            t0 = monotonic()
+            item["planned_wait_ms"] = planned
+            item["background_before"] = sample()
+            item["probe_before_ms"] = round(probe_cost * 1000, 3)
+            sampled = clock()
+            if index and deadline > sampled:
+                sleeper(deadline - sampled)
+                slept += clock() - sampled
+            if now().date() != today:
+                raise RuntimeError("Dátumváltás a várakozás alatt.")
             report["assist_attempts"] += 1
             save()
-            raw = ha.ask(cfg["agent"], case.text, sent_chat)
-            item["elapsed_ms"] = round((monotonic() - t0) * 1000, 1)
+            item["started_at"] = now().isoformat()
+            t0 = clock()
+            try:
+                raw = ha.ask(cfg["agent"], case.text, sent_chat)
+            finally:
+                end_call = clock()
+                item["finished_at"] = now().isoformat()
+                item["actual_wait_ms"] = round((t0 - finished) * 1000, 3) if index else None
+                item["sleep_ms"] = round(slept * 1000, 3)
+                item["sample_age_ms"] = round((t0 - sampled) * 1000, 3)
+                item["elapsed_ms"] = round((end_call - t0) * 1000, 1)
+                finished = end_call
+                item["background_after"] = sample()
+                item["probe_after_ms"] = round(probe_cost * 1000, 3)
             item["response"] = raw
             response = raw.get("response") or {}
             speech = ((response.get("speech") or {}).get("plain") or {}).get("speech")
@@ -431,10 +564,29 @@ def compare_reports(baseline, candidate):
     """No overall PASS from unreviewed language results or unequal fixtures."""
     comparable = ("format", "corpus_sha256", "ha_version", "model_declared",
                   "instructions_id_declared", "agent_id", "calendar_id", "calendar_name",
-                  "temperature_entity", "light_entity", "calendar_scope")
+                  "temperature_entity", "light_entity", "calendar_scope", "pacing")
     differences = [k for k in comparable if baseline.get(k) != candidate.get(k)]
+    for report in (baseline, candidate):
+        pace = report.get("pacing")
+        if not pace:
+            differences.append("hiányzó időzítési terv")
+            break
+        cases = report["cases"]
+        if ([case["id"] for case in cases] != pace["order"]
+                or len(cases) != report["planned"]
+                or pace["gaps_ms"] != wait_plan(pace["profile"], pace["seed"], len(cases))):
+            differences.append("hiányos futás vagy eltérő sorrend")
+            break
+        if any(c.get("actual_wait_ms") is None or
+               not abs(c["actual_wait_ms"] - gap) <= 50
+               for c, gap in zip(report["cases"][1:], pace["gaps_ms"])):
+            differences.append("50 ms feletti időzítési eltérés vagy hiányzó mérés")
+            break
     if not baseline.get("corpus_sha256") or not candidate.get("corpus_sha256"):
         differences.append("hiányzó korpuszazonosító")
+    if not differences and any(abs(a["actual_wait_ms"] - b["actual_wait_ms"]) > 50
+                               for a, b in zip(baseline["cases"][1:], candidate["cases"][1:])):
+        differences.append("50 ms feletti eltérés a két futás szünetei között")
     old = {c["id"]: c.get("status", "UNKNOWN") for c in baseline.get("cases", [])}
     new = {c["id"]: c.get("status", "UNKNOWN") for c in candidate.get("cases", [])}
     lines = []
@@ -484,6 +636,9 @@ def parser():
     p.add_argument("--light-entity", default="")
     p.add_argument("--spotify", action="store_true", help="Spotify-listák lekérdezése (nem indít zenét).")
     p.add_argument("--tag", default="", help="Egyedi hatjegyű tesztjelzés, csak új próba esetén.")
+    p.add_argument("--profile", type=str.title, choices=PROFILES, default="Normal")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--dashboard", action="store_true", help="Hitelesített Ingress háttérállapot-mérés")
     p.add_argument("--app-version", default="4.2.0")
     p.add_argument("--integration-version", default="4.2.0")
     p.add_argument("--model", default="", help="A HA-ban beállított modell neve.")
@@ -532,6 +687,7 @@ def main():
     if not args.execute and not args.discover:
         cases = [c for c in build_cases(tag, today, tz, args.calendar_name or "Nabu QA", args.spotify, args.default_calendar) if c.group in groups]
         print(f"TESZTTERV — {len(cases)} Assist-kérés. Nincs hálózati hívás.")
+        print(f"{args.profile}, seed={args.seed}, szünetek (ms) {wait_plan(args.profile, args.seed, len(cases))}")
         for c in cases:
             label = " [pontosítás]" if c.id in CLARIFICATION_CASES else ""
             print(f"{c.id}{label} | {c.text}\n  Elvárás: {c.expect}")
@@ -611,8 +767,16 @@ def main():
         print(f"{case.id}: Ellenőrizd az APP emléklistájában a {tag} jelű próbamérőt. {case.expect}")
         answer = input("A tényleges tárolt állapot helyes? [igen/nem]: ").strip().casefold()
         return "PASS" if answer == "igen" else "FAIL"
-    report = execute(ha, cases, cfg, today, tz, checkpoint,
-                     memory_check=memory_check if args.check_memory else None)
+    if args.dashboard:
+        try:
+            import aiohttp
+        except ImportError:
+            p.error("A --dashboard használatához aiohttp szükséges.")
+        if not sys.stdin.isatty():
+            p.error("A dashboard-jelszó megadásához interaktív terminál szükséges.")
+    with dashboard_probe(ha) if args.dashboard else nullcontext() as probe:
+        report = execute(ha, cases, cfg, today, tz, checkpoint, probe=probe,
+                         memory_check=memory_check if args.check_memory else None)
     print(f"Jelentés: {output} — {report['status']}")
     return {"PASS": 0, "REVIEW": 2, "ABORTED": 1}[report["status"]]
 

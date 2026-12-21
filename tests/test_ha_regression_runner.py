@@ -61,11 +61,75 @@ class LiveRunnerTests(unittest.TestCase):
                     "temperature_entity":"sensor.garage","light_entity":"light.garage"}
         self.ha = FakeHA()
         self.snapshots = []
+        self.seconds = 0
+
+    def advance(self, seconds):
+        self.seconds += seconds
 
     def run_cases(self, ids, **kwargs):
         return runner.execute(self.ha,[self.by_id[i] for i in ids],self.cfg,DAY,TZ,
             lambda report:self.snapshots.append(json.loads(json.dumps(report))),
-            log=lambda _:None,now=lambda:datetime(2026,12,16,21,tzinfo=TZ),**kwargs)
+            clock=lambda: self.seconds, sleeper=self.advance, log=lambda _:None,now=lambda:datetime(2026,12,16,21,tzinfo=TZ),**kwargs)
+
+    def test_dashboard_activity_and_legacy_unknown(self):
+        page = "<strong>0</strong><span>Feldolgozatlan</span>"
+        self.assertIsNone(runner.parse_background(page)["worker"])
+        self.assertEqual(runner.parse_background("<section data-activity='1,0,2'>" + page),
+                         {"pending": 0, "worker": True, "lock": False, "ai_calls_active": 2})
+        with self.assertRaises(ValueError):
+            runner.parse_background("login")
+
+    def test_profiles_and_replay(self):
+        self.assertEqual(runner.parser().parse_args([]).profile, "Normal")
+        for profile, lo, hi in [("Normal",5000,10000),("Idle",15000,15000),
+                                ("Dialogue",1000,3000),("Stress",0,500)]:
+            plan = runner.wait_plan(profile, 42, 100)
+            self.assertEqual(len(plan), 99)
+            self.assertTrue(all(lo <= x <= hi for x in plan))
+            self.assertEqual(plan, runner.wait_plan(profile, 42, 100))
+
+    def test_gap_includes_checks_but_not_in_response(self):
+        self.cfg["profile"] = "Idle"
+        self.ha.replies = [(reply(),None)] * 2
+        ask = self.ha.ask
+        def delayed(*args):
+            self.advance(2)
+            return ask(*args)
+        self.ha.ask = delayed
+        def probe():
+            self.advance(0.25)
+            return {"pending": 1}
+        report = self.run_cases(["R01","R02"], probe=probe)
+        first, second = report["cases"]
+        self.assertIsNone(first["actual_wait_ms"])
+        self.assertEqual(second["actual_wait_ms"], 15000)
+        self.assertEqual(second["sleep_ms"], 14500)
+        self.assertEqual(second["elapsed_ms"], 2000)
+        self.assertEqual(second["background_before"]["pending"], 1)
+        self.assertEqual(self.seconds, 19.5)
+        self.assertEqual(runner.compare_reports(report,dict(report, pacing={}))["status"],"NOT_COMPARABLE")
+
+    def test_replay_requires_actual_order_and_measurements(self):
+        self.ha.replies = [(reply(),None)] * 2
+        report = self.run_cases(["R01","R02"])
+        self.assertEqual(runner.compare_reports(report, report)["status"], "REVIEW")
+        for cases in (report["cases"][::-1], report["cases"][:1]):
+            changed = dict(report, cases=cases)
+            self.assertEqual(runner.compare_reports(report, changed)["status"], "NOT_COMPARABLE")
+        legacy = dict(report)
+        del legacy["pacing"]
+        self.assertEqual(runner.compare_reports(legacy, legacy)["status"], "NOT_COMPARABLE")
+
+    def test_slow_check_blocks_timing_comparison(self):
+        self.cfg["profile"] = "Stress"
+        self.ha.replies = [(reply(),None)] * 2
+        def unavailable():
+            self.advance(1)
+            raise TimeoutError("private")
+        report = self.run_cases(["R01","R02"], probe=unavailable)
+        self.assertEqual(report["cases"][1]["sleep_ms"], 0)
+        self.assertNotIn("private", json.dumps(report))
+        self.assertEqual(runner.compare_reports(report,report)["status"],"NOT_COMPARABLE")
 
     def test_fixed_complete_hungarian_corpus_and_deliberate_followups(self):
         self.assertEqual(len(self.cases),32)

@@ -52,3 +52,9 @@ A következő bejegyzések korabeli állapotjelentések. A bennük szereplő lez
 - Alpha.4 runtime commit 9d3a0601b03b8de7020ef6b6ecd8afb70513a070; CI 47527616178: 414/414, Docker/import PASS. Tulajdonosi élő teszt A1–B6 és C1–E4: 29/29 PASS (a négy jelöletlen esetet a tulajdonos külön megerősítette). Észlelt gyorsulás. Objektív páros teljesítménymérés és nagy mintás AI-mérés még nyitott; a 3.3.0 kiadást a tulajdonos ennek ismeretében kérte. A minőségi kapu elvei változatlanok.
 - Korábbi stabil mentőág: stable-3.2.0-before-3.3.0, commit 550198d80bbafe58c4d8f5a53b263ba1b9cc1cdf; APP 3.0.1, integráció 3.2.0. Az APP visszaállítása HA-mentést igényelhet.
 - További fejlesztés kizárólag indokolt mérési vagy reprodukciós eredményből; egyenkénti hangos tartósemlék-törlés kötelező. További nyitott vizsgálat: a source_turn azonosítók esetleges újrahasználata és explicit módosítások provenienciája, élő szemantikai és teljesítményteszt. Ne indíts nagy refaktort mért indok nélkül.
+
+## Élő HA-mérések időzítése
+
+Az előző Assist-válasz befejezésétől a következő kérés indításáig mért szünet Normal esetén alapértelmezetten 5–10 s, Dialogue esetén 1–3 s, Idle esetén 15 s, Stress esetén 0–0,5 s. A várakozás, ellenőrzés és jelentésmentés ideje a válaszidőn kívül marad. Rögzítsd a tervezett és tényleges szüneteket, a mesterséges várakozást és a háttérállapotot minden kérés előtt és után. Ismeretlen állapotból nem következik tétlenség.
+
+Verziópáronként azonos profil, seed, esetsorrend és megfigyelési mód kötelező. Ellenőrizd a tényleges időket is. A korábbi méréseket eredeti körülményeikkel őrizd meg. A helyi szimulációk virtuális órával fussanak. Részletek a [QA-útmutatóban](qa/HA_REGRESSION_HU.md#időzítési-profilok).

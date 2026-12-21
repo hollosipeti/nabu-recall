@@ -309,3 +309,67 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
                  "active_history":[{"id":1,"role":"assistant","text":"Régi műszer."}]})
         self.assertTrue(body["context"].startswith("CURRENT OWNERSHIP LOOKUP."))
         self.assertEqual(body["obsolete_history_ids"], [])
+
+    async def test_response_lost_after_commit_replay_after_restart(self):
+        from aiohttp import ClientConnectionError
+        from uuid import uuid4
+        payload = {"operation_id": uuid4().hex, "utterance": "Jegyezd meg, hogy a sálam lila."}
+        server.ai = FakeAI([{"action": "add", "fact": "A sálam lila."}])
+        async def lose_reply(request):
+            response = await server.manage(request)
+            request.transport.abort()
+            return response
+        app = web.Application(middlewares=[server.authorization])
+        app.router.add_post("/bridge/manage", lose_reply)
+        async with TestClient(TestServer(app)) as lost:
+            with self.assertRaises(ClientConnectionError):
+                await lost.post("/bridge/manage", json=payload,
+                                headers={"X-Recall-Token": server.token})
+        original = server.store.memory_list()
+        self.assertEqual(len(original), 1)
+        server.store.db.close()
+        server.store = Store(os.path.join(self.temp.name, "test.sqlite3"))
+        server.ai.operations = [{"action": "add", "fact": "Másik adat."}]
+        _, result = await self.post("manage", payload)
+        self.assertEqual(len(server.ai.calls), 1)
+        self.assertEqual(result["operation_id"], payload["operation_id"])
+        self.assertTrue(result["replayed"])
+        self.assertEqual(result["status"], "confirmed")
+        _, conflict = await self.post("manage", dict(payload, utterance="Jegyezd meg, hogy a sálam kék."))
+        self.assertEqual(conflict["status"], "error")
+        self.assertEqual(server.store.memory_list(), original)
+        self.assertEqual(len(server.ai.calls), 1)
+
+    async def test_simultaneous_legacy_retry(self):
+        server.ai = FakeAI([{"action": "add", "fact": "A sálam lila."}])
+        payload = {"utterance": "Jegyezd meg, hogy a sálam lila.", "conversation_id": "chat"}
+        results = await asyncio.gather(*(self.post("manage", payload) for _ in range(2)))
+        self.assertEqual(len(server.ai.calls), 1)
+        self.assertEqual(len({result["operation_id"] for _, result in results}), 1)
+        self.assertEqual(sum(bool(result.get("replayed")) for _, result in results), 1)
+
+    async def test_delete_legacy_replay_after_restart(self):
+        server.store.apply([dict(action="add", fact="A sálam lila.")])
+        payload = {"utterance": "Felejts el mindent a sálamról!"}
+        server.ai = FakeAI()
+        server.ai.operations = reviewed_delete(1, "sálam")
+        _, first = await self.post("manage", payload)
+        self.assertEqual(first["status"], "confirmed")
+        self.assertFalse(server.store.memory_list())
+        server.store.db.close()
+        server.store = Store(os.path.join(self.temp.name, "test.sqlite3"))
+        _, again = await self.post("manage", payload)
+        self.assertEqual(first["operation_id"], again["operation_id"])
+        self.assertTrue(again["replayed"])
+        self.assertEqual(len(server.ai.calls), 1)
+        self.assertNotIn("lila", str(again))
+
+    async def test_rollback_removes_receipt_and_fact(self):
+        def expire():
+            raise TimeoutError
+        with self.assertRaises(TimeoutError):
+            server.store.apply_confirmed_batch(
+                [dict(action="add", fact="A sálam lila.")], before_commit=expire,
+                receipt=("test", b"test", False, "add", "OK"))
+        self.assertIsNone(server.store.edit_receipt("test", b"test"))
+        self.assertFalse(server.store.memory_list())
