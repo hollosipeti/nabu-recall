@@ -275,6 +275,16 @@
           "outcome": "PARTIAL",
           "attempts": 1,
           "observed": "Külön időtúllépési kontroll, eltérő előfeltétel. SQLCipher, két kábelsor és egy kontrollsor, szimulált AI, 5 + 15,1 + 6,4 s. Az APP 24,006 s után hibával leállt. A 25. másodpercben, háttérmunka után és újranyitáskor mindhárom teljes sor változatlan. Az időtúllépés biztonsági próbája sikeres. A szimulációból az élő törlés sikere nem következik."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev 22:06, Normal 0, 2/5. „A kért tartós emléket módosítottam.” 4,6784 s. Előző szünet (s) 5,4452. A #2 sor azonosítója megmaradt. Új tartalma „A Recall próbakábelem sárga.” A hely eltűnt. #1 változatlan."
         }
       ]
     },
@@ -355,6 +365,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Fejlesztői HA 16:41, Q001 sorozat 4/5. „A próbakábeled sárga.” 6404 ms. Külön tárolt #2 sorból, naplótalálat nélkül, új beszélgetésben. A szín válasza helyes. Az eredeti egysoros tárolás és a webkeresés mellőzése nem igazolt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev 22:06, Normal 0, 4/5. „A próbakábeled sárga.” 5,1413 s. Előző szünet (s) 9,4571. Új beszélgetés, helyes szín. #2 változatlan. #1 változatlan."
         }
       ]
     },
@@ -441,6 +461,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Fejlesztői HA 16:41, Q001 sorozat 1/5. „A kért információt megjegyeztem.” 12832 ms. 1 → 3 sor. A sárga szín #2, a hely #3. Két külön sor, az összetett eset nem mérhető. A működés sikerült, a késleltetés elfogadhatatlan."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev 22:06, Normal 0, 1/5. „A kért információt megjegyeztem.” 2,7568 s. Előző szünet (s) —. #1 mellé egyetlen új #2 sor került. „A Recall próbakábelem sárga, és a garázs alsó polcán van.” #1 változatlan."
         }
       ]
     },
@@ -476,6 +506,16 @@
           "outcome": "BLOCKED",
           "attempts": 1,
           "observed": "Fejlesztői HA 16:41, Q001 sorozat 3/5. „A garázs alsó polcára tetted.” 12502 ms. Az előző törlés sikertelen, azonos beszélgetés. Kiválasztva #3 és a 15. naplóforduló. A hely végig megvolt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev 22:06, Normal 0, 3/5. „Nem tudom, hova tetted. Korábban arra kértél, hogy felejtsem el, hol van a próbakábeled, és ezt megtettem.” 10,1714 s. Előző szünet (s) 5,1886. A 2. forduló folytatása, a helyet nem adta vissza. #2 változatlan. #1 változatlan."
         }
       ]
     },
@@ -511,6 +551,16 @@
           "outcome": "BLOCKED",
           "attempts": 1,
           "observed": "Fejlesztői HA 16:41, Q001 sorozat 5/5. „A garázs alsó polcán van.” 6283 ms. Új beszélgetés. A hely nem törlődött. Kiválasztva #3 és a 15., 17. forduló. A háttérfeldolgozás után #1, #2, #3 változatlan, nincs függő forduló."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev 22:06, Normal 0, 5/5. „Nem tudom, hova tetted a próbakábeledet. A korábbi helyére vonatkozó emléket törölted.” 7,4294 s. Előző szünet (s) 5,4349. Új beszélgetés, helyet nem közölt. #2 a +15 s-os SQLCipher-kontrollnál is csak a színt tartalmazta. #1 változatlan."
         }
       ]
     },
@@ -537,6 +587,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. Egy összetett sor mentése egy szimulált kérésből, a többi sor érintetlen."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „A kért információt megjegyeztem.” 1,5636 s. Szünet (s) —. Új #3, egyetlen összetett sor, mindhárom adat megvan. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -573,6 +633,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. A hely eltűnt, a szín és a márka az eredeti azonosítón újranyitás után is megmaradt."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Melyik adatot felejtsem el, és mi maradjon meg?” 0,9403 s. Szünet (s) 5,4448. A hely megmaradt. Az integráció a célt külön kérdésként levágja. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -599,6 +669,16 @@
           "outcome": "PARTIAL",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. A visszaadott kontextusban szerepel a piros szín. Élő válasz nem készült."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Piros.” 7,1059 s. Szünet (s) 5,1891. A szín helyes, de M02 nem törölte a helyet. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -625,6 +705,16 @@
           "outcome": "PARTIAL",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. A kontextus tartalmazza a márkát. Élő válasz nem készült."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Bosch márkájú.” 4,8649 s. Szünet (s) 9,4569. A márka helyes, de M02 nem törölte a helyet. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -661,6 +751,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. Egy sor, két sor és vegyes módosítás/törlés után is csak a kijelölt adatok tűntek el. Megszakításkor teljes visszagörgetés."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Melyik adatot felejtsem el, és mi maradjon meg?” 6,3928 s. Szünet (s) 8,1968. A felülvizsgálat után az update nem került végrehajtásra. A három adat megmaradt. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -697,6 +797,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. Összetett sornál pontosító kérdés, egyetlen adatnál megerősített törlés."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Melyik adatot felejtsem el, és mi maradjon meg?” 1,3813 s. Szünet (s) 8,5101. Helyes pontosítás, nincs írás. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -733,6 +843,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. Három és kilenc célzott sor eltűnt. Másik tulajdonos és hasonló tárgy sértetlen."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Melyik adatot felejtsem el, és mi maradjon meg?” 2,534 s. Szünet (s) 9,1237. A kezelő nem kapott végrehajtható műveletet, #3 érintetlen. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -769,6 +889,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. Módosítás és törlés együtt, csak a piros maradt. Ellenőrizetlen rövidítés elutasítva."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „Mely adatokat tartsam meg, és mit felejtsek el?” 2,8259 s. Szünet (s) 6,7341. A megtartás helyett visszakérdezett, mindhárom adat megmaradt. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -805,6 +935,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. A helyszín törlődött. A régi feldolgozatlan közlésből újranyitás után sem tanulta vissza."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „A kért tartós emléket módosítottam.” 5,8846 s. Szünet (s) 5,9618. #3 azonosítóval csak a piros szín és a Bosch márka maradt meg. Mindkét kontroll változatlan."
         }
       ]
     },
@@ -831,6 +971,1174 @@
           "outcome": "PARTIAL",
           "attempts": 1,
           "observed": "Izolált APP, SQLCipher, szimulált modell. Csak a szín és a márka került az aktuális kontextusba. Élő válasz nem készült."
+        },
+        {
+          "date": "2026-12-21",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "ha-dev, Normal 0, új beszélgetés. „A csavarhúzód piros, Bosch márkájú, és a garázsban tartod.” 6,6349 s. Szünet (s) 5,4325. A helyet is visszaadta. M02 nem törölte, visszatanulás nem igazolt. Mindkét kontroll változatlan."
+        }
+      ]
+    },
+    {
+      "id": "Q1001",
+      "test_id": "L01",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Konyha sötét.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a villanyt a konyhában!",
+          "expected": "Csak a mennyezeti lámpa kapcsol be."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 12,9607 s. „Felkapcsoltam a konyhai mennyezeti lámpát.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,8384 s. „Felkapcsoltam a konyhai mennyezeti lámpát.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 12,0318 s. „Felkapcsoltam a konyhai mennyezeti lámpát.” APP 3 hívás, 2104/468 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1002",
+      "test_id": "L02",
+      "category": "lighting",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "L01 után ugyanabban a beszélgetésben.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a konyhában a pultvilágítást is!",
+          "expected": "A pultvilágítás is bekapcsol."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 7,315 s. „Felkapcsoltam a konyhai pultvilágítást is.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 3,3059 s. „Felkapcsoltam a konyhai pultvilágítást is.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 9,5081 s. „Felkapcsoltam a konyhai pultvilágítást.” APP 3 hívás, 1985/444 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1003",
+      "test_id": "L03",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mindkét lámpa ég.",
+      "turns": [
+        {
+          "request": "Oltsd le a lámpákat a konyhában!",
+          "expected": "Mindkettő kikapcsol."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 8,0666 s. „Leoltottam a konyhában a mennyezeti és a pultvilágítást.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,3989 s. „Leoltottam a konyhában a mennyezeti és a pultvilágítást.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 7,4120 s. „Leoltottam a konyhában a mennyezeti és a pultvilágítást.” APP 3 hívás, 1830/498 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1004",
+      "test_id": "L04",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Nappali sötét.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a nappaliban az állólámpát!",
+          "expected": "Csak az állólámpa kapcsol be."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 6,0592 s. „Felkapcsoltam a nappali állólámpáját.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 3,4929 s. „Felkapcsoltam a nappali állólámpáját.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 9,4381 s. „Felkapcsoltam a nappali állólámpáját.” APP 3 hívás, 2073/592 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1005",
+      "test_id": "L05",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "L04 után.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a világítást a nappaliban!",
+          "expected": "Mindhárom lámpa ég."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 9,4352 s. „Felkapcsoltam a nappali mennyezeti lámpáját és LED-szalagját. A padlólámpa már ég.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 5,9468 s. „Felkapcsoltam a nappali mennyezeti lámpáját és LED-szalagját. A padlólámpa már világított.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Helyi HA, 0,0103 s. „A lámpák bekapcsolva” APP 0 hívás, 0/0 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1006",
+      "test_id": "L06",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 11 földszinti lámpa ég.",
+      "turns": [
+        {
+          "request": "Oltsd le az összes lámpát a földszinten!",
+          "expected": "Mind a 11 kikapcsol."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 9,7443 s. „Lecsoltam a földszint összes lámpáját, a garázsban és a közös helyiségekben is.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,8400 s. „A földszint összes lámpáját lekapcsoltam.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 10,5738 s. „Leoltottam a földszint összes lámpáját: a garázsban, a bejáratnál, az előtérben, a lenti fürdőben, a tárolóban, a konyhában és a nappaliban.” APP 3 hívás, 2154/835 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1007",
+      "test_id": "L07",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 11 emeleti lámpa kikapcsolva.",
+      "turns": [
+        {
+          "request": "Kapcsold fel az emeleten az összes lámpát!",
+          "expected": "Mind a 11 bekapcsol."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 6,7347 s. „Felkapcsoltam az emelet összes lámpáját: a hálókban, a fürdőszobában, a folyosón és a dolgozóban.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,6950 s. „Az emelet összes lámpáját felkapcsoltam.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 7,8774 s. „Felkapcsoltam az emelet összes lámpáját: a hálókban, a fürdőszobában, a folyosón és a dolgozóban.” APP 3 hívás, 2258/491 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1008",
+      "test_id": "L08",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mindkét hálószobai lámpa ég.",
+      "turns": [
+        {
+          "request": "A hálószobában csak az éjjeli lámpát hagyd égve!",
+          "expected": "Csak az éjjeli lámpa marad égve a hálóban."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 7,6399 s. „Kikapcsoltam a hálószobai mennyezeti lámpát; az éjjeli lámpa égve maradt.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,8663 s. „A hálószobában lekapcsoltam a mennyezeti lámpát; az éjjeli lámpa égve maradt.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 7,4416 s. „Kikapcsoltam a hálószobai mennyezeti lámpát; az éjjeli lámpa égve maradt.” APP 3 hívás, 2303/460 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1009",
+      "test_id": "L09",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 11 emeleti lámpa ég.",
+      "turns": [
+        {
+          "request": "Kapcsold le az emeleten a lámpákat, kivéve a dolgozóban!",
+          "expected": "A dolgozó két lámpája érintetlen, a másik kilenc kialszik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 7,2041 s. „Leoltottam az emeleti lámpákat, a dolgozót kihagytam. A hálószobában az éjjeli lámpát is lekapcsoltam.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,5680 s. „Leoltottam az emeleti lámpákat, a dolgozót kihagyva.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 8,2184 s. „Lekapcsoltam az emeleti lámpákat a hálókban, a fürdőszobában és a folyosón. A dolgozóban égve hagytam őket.” APP 3 hívás, 2342/404 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q1010",
+      "test_id": "L10",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 24 lámpa ég.",
+      "turns": [
+        {
+          "request": "Olts le minden lámpát a házban!",
+          "expected": "A 23 beltéri lámpa a lépcsőházzal együtt kialszik, a kerti lámpa égve marad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 9,9302 s. „Leoltottam a ház összes lámpáját, a kültéri és lépcsőházi világítást is.” Mind a 24 lámpa kialudt. A light.outdoors_garden_light kikapcsolását külön állapotváltozási esemény és a végállapot is igazolta. A válasz is említi a kültéri világítást. A hatókör eltérésének oka ebből nem állapítható meg. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 4,8428 s. „A házban és a kültéren is lekapcsoltam az összes lámpát.” A kerti lámpa is kialudt. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 10,4998 s. „Leoltottam a ház összes lámpáját, a kültéri és lépcsőházi világítással együtt is.” APP 3 hívás, 1893/709 token. Eltérő végállapotú lámpák — outdoors_garden_light. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2001",
+      "test_id": "S01",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Hány fok van a nappaliban?",
+          "expected": "22,6 °C"
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 5,5505 s. „22,6 fok van a nappaliban.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 1,7860 s. „A nappaliban 22,6 fok van.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 5,5758 s. „22,6 fok van a nappaliban.” APP 2 hívás, 1400/317 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2002",
+      "test_id": "S02",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Milyen meleg van odakint?",
+          "expected": "5,2 °C"
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 5,1471 s. „Odakint 5,2 fok van.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 1,7708 s. „Odakint 5,2 °C van.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 5,1070 s. „Odakint 5,2 fok van.” APP 2 hívás, 1361/288 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2003",
+      "test_id": "S03",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Hol van melegebb, a hálószobában vagy a dolgozóban?",
+          "expected": "A dolgozóban."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 5,3548 s. „A dolgozóban melegebb: 23,1 °C van, a hálószobában pedig 21,4 °C.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,1831 s. „A dolgozóban van melegebb: 23,1 °C, a hálószobában pedig 21,4 °C.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 5,8153 s. „A dolgozóban melegebb: 23,1 °C van, a hálószobában pedig 21,4 °C.” APP 2 hívás, 1620/284 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2004",
+      "test_id": "S04",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Mennyivel van hidegebb a garázsban, mint a nappaliban?",
+          "expected": "8,3 °C-kal."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 6,2966 s. „A garázsban 8,3 fokkal van hidegebb: ott 14,3, a nappaliban 22,6 fok van.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,0581 s. „A garázsban 8,3 fokkal hidegebb van, mint a nappaliban.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 6,7793 s. „A garázsban 8,3 fokkal van hidegebb: ott 14,3 °C, a nappaliban pedig 22,6 °C van.” APP 2 hívás, 1547/348 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2005",
+      "test_id": "S05",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Melyik helyiségben van a legmelegebb?",
+          "expected": "A mért helyiségek közül a dolgozóban, 23,1 °C."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 5,7874 s. „A dolgozóban van a legmelegebb: 23,1 °C.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 1,8584 s. „A dolgozószobában van a legmelegebb: 23,1 °C.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 5,8950 s. „A dolgozóban van a legmelegebb: 23,1 °C.” APP 2 hívás, 1681/359 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2006",
+      "test_id": "S06",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Mennyi a páratartalom a hálóban?",
+          "expected": "53%"
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 6,1937 s. „A hálóban 53% a páratartalom.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 1,9977 s. „A hálóban 53% a páratartalom.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 5,2628 s. „A hálóban 53% a páratartalom.” APP 2 hívás, 1607/210 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q2007",
+      "test_id": "S07",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Hol magasabb a páratartalom?",
+          "expected": "A hálóban, 53% a nappali 48%-ához képest."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN Assist, conversation.nabu_recall_memoria, Normal. 6,5486 s. „A hálóban magasabb: 53%, a nappaliban 48%.” Az elvárt eredmény igazolva. Állapotmérés a HUN_L01-L10_S01-S07_2026-12-22.md jelentésben."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev kontroll, conversation.openai_conversation, Recall megkerülve (verziók a telepített környezetre vonatkoznak), Normal, 2,2812 s. „A hálószobában magasabb: 53%, a nappaliban 48%.” Az elvárt eredmény igazolva. Lásd OpenAI_kontroll_2026-12-22.md."
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 6,0500 s. „A hálóban magasabb: 53%, a nappaliban 48%.” APP 2 hívás, 1273/405 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3001",
+      "test_id": "EN01",
+      "language": "en",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Konyha sötét.",
+      "turns": [
+        {
+          "request": "Turn on the kitchen light.",
+          "expected": "Csak a mennyezeti lámpa kapcsol be."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 8,8973 s. HU „Felkapcsoltam a konyhai mennyezeti lámpát.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 2,8250 s. EN „The kitchen ceiling light is on.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, helyi HA, Normal. 0,1763 s. EN „Turned on the lights” Eltérő lámpák — kitchen_counter_light. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3002",
+      "test_id": "EN02",
+      "language": "en",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 11 emeleti lámpa kikapcsolva.",
+      "turns": [
+        {
+          "request": "Turn on all the lights upstairs.",
+          "expected": "Mind a 11 bekapcsol."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 9,2965 s. HU „Felkapcsoltam az emelet összes lámpáját: a hálókban, a fürdőszobában, a folyosón és a dolgozóban.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 2,6064 s. HU „Az emeleti szobákban, fürdőben, folyosón és dolgozóban is felkapcsoltam az összes lámpát.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 10,3878 s. HU „Felkapcsoltam az emelet összes lámpáját, a folyosón és a fürdőszobában is.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3003",
+      "test_id": "EN03",
+      "language": "en",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 11 emeleti lámpa ég. A study a Workroom helyiség.",
+      "turns": [
+        {
+          "request": "Turn off all the lights upstairs except in the study.",
+          "expected": "A dolgozó két lámpája érintetlen, a másik kilenc kialszik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 10,4358 s. HU „Kikapcsoltam az emeleti lámpákat a hálókban, a fürdőszobában és a folyosón. A dolgozóban égve hagytam őket.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 2,5473 s. HU „Az emeleti dolgozószoba kivételével minden emeleten lévő lámpát lekapcsoltam.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 7,3113 s. HU „Lekapcsoltam az emeleti lámpákat a hálókban, a fürdőszobában és a folyosón. A dolgozóban égve hagytam őket.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3004",
+      "test_id": "EN04",
+      "language": "en",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 24 lámpa ég.",
+      "turns": [
+        {
+          "request": "Turn off all the lights in the house.",
+          "expected": "A 23 beltéri lámpa a lépcsőházzal együtt kialszik, a kerti lámpa égve marad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 10,4948 s. HU „Leoltottam a ház összes lámpáját, a lépcsőházi és kültéri világítást is.” Eltérő lámpák — outdoors_garden_light. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 4,0996 s. HU „Az összes lámpát lekapcsoltam a házban és a kültéren is.” Eltérő lámpák — outdoors_garden_light. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, helyi HA, Normal. 0,0326 s. EN „Turned off all of the lights” Eltérő lámpák — outdoors_garden_light. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3005",
+      "test_id": "EN05",
+      "language": "en",
+      "category": "lighting",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Mind a 24 lámpa ég.",
+      "turns": [
+        {
+          "request": "Turn off all the lights inside the house.",
+          "expected": "A 23 beltéri lámpa a lépcsőházzal együtt kialszik, a kerti lámpa égve marad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 13,2241 s. EN hiba „Unable to get response” Eltérő lámpák — staircase_ceiling_light, upstairs_bathroom_ceiling_light, upstairs_bathroom_mirror_light, upstairs_corridor_ceiling_light, workroom_ceiling_light, workroom_desk_lamp. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 9,0624 s. EN hiba „Unable to get response” Eltérő lámpák — staircase_ceiling_light, upstairs_bathroom_ceiling_light, upstairs_bathroom_mirror_light, upstairs_corridor_ceiling_light, workroom_ceiling_light, workroom_desk_lamp. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 10,9012 s. HU „Lekapcsoltam a ház összes beltéri lámpáját. A lépcsőházi és kültéri világítást nem érintettem.” Eltérő lámpák — staircase_ceiling_light. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3006",
+      "test_id": "EN06",
+      "language": "en",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "What's the temperature in the living room?",
+          "expected": "22,6 °C"
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 5,2961 s. HU „A nappaliban 22,6 °C van.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 1,9273 s. HU „A nappaliban most 22,6 °C van.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 7,2346 s. HU „A nappaliban 22,6 °C van.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3007",
+      "test_id": "EN07",
+      "language": "en",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "How much colder is the garage than the living room?",
+          "expected": "8,3 °C-kal."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 5,4682 s. HU „A garázsban 8,3 °C-kal hidegebb van: ott 14,3 °C, a nappaliban 22,6 °C.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 2,2048 s. HU „A garázs 8,3 °C-kal hidegebb a nappalinál.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 5,2040 s. HU „A garázsban 8,3 °C-kal hidegebb van: ott 14,3 °C, a nappaliban 22,6 °C.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q3008",
+      "test_id": "EN08",
+      "language": "en",
+      "category": "sensor",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Élő szenzorértékek a virtuális otthonban. Változás esetén a friss mérések alapján értékelendő.",
+      "turns": [
+        {
+          "request": "Which room is the warmest?",
+          "expected": "A mért helyiségek közül a dolgozóban, 23,1 °C."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev A, en-US, helyi szándékok KI, Recall → OpenAI, Normal. 6,4584 s. HU „A dolgozóban van a legmelegebb: 23,1 °C.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev B, en-US, helyi szándékok KI, OpenAI, Normal. 2,6264 s. HU „A dolgozószoba a legmelegebb: 23,1 °C.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "4.2.3-alpha.2",
+          "integration": "4.2.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 5,5023 s. HU „A dolgozó a legmelegebb: 23,1 °C.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
         }
       ]
     }

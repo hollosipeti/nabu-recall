@@ -2,6 +2,51 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 22. – HUN Assist, virtuális otthon
+
+A ha-dev rendszerben a 4.2.3-alpha.2 APP és a 4.2.1 integráció mellett a HUN szöveges pipeline mind a 17 kérését a Nabu Recall Memória kezelte. Normal profil, seed 0. Világítás 9/10, érzékelők 7/7. Az L10 során a 23 beltéri lámpával együtt a kerti lámpa is kialudt. A nem célzott változást esemény és állapotlekérdezés igazolta. A gyökérok nyitott, javítás nem történt. [Kérések, válaszok, időzítések és állapotok](qa/HUN_L01-L10_S01-S07_2026-12-22.md).
+
+## 2026. december 21. – M01–M10 élő próba, ha-dev, APP 4.2.3-alpha.2 és integráció 4.2.1
+
+3 PASS, 4 FAIL, 3 BLOCKED. Mind a tíz jóváhagyott kérés egyszer, új beszélgetésben futott. M10 az M02 utáni sorozat része. M05–M09 mindegyike az eredeti M01 teljes #3 sorából indult. A korábbi tesztágak naplófordulóit elkülönítve archiváltuk. Normal, seed 0. Az utolsó oszlop az APP hívásideje ms-ban és a be/kimeneti token. A HA válaszmodell fogyasztása nincs benne.
+
+| Eset | Eredmény | Kérés | Válasz | Idő (s) | Szünet (s) | APP |
+|---|---|---|---|---:|---:|---|
+| M01 | PASS | Jegyezd meg, hogy a csavarhúzóm piros, Bosch márkájú, és a garázsban tartom. | A kért információt megjegyeztem. | 1,5636 | — | manage 1540,8 (468/108) |
+| M02 | FAIL | Felejtsd el, hol tartom a csavarhúzómat! | Melyik adatot felejtsem el, és mi maradjon meg? | 0,9403 | 5,4448 | manage 926,0 (546/41) |
+| M03 | BLOCKED | Milyen színű a csavarhúzóm? | Piros. | 7,1059 | 5,1891 | search_terms 2088,1 (86/249) · recall 3305,2 (1129/124) |
+| M04 | BLOCKED | Milyen márkájú a csavarhúzóm? | Bosch márkájú. | 4,8649 | 9,4569 | search_terms 1658,0 (87/201) · recall 1642,6 (1172/101) |
+| M10 | BLOCKED | Mit tudsz még a csavarhúzómról? | A csavarhúzód piros, Bosch márkájú, és a garázsban tartod. | 6,6349 | 5,4325 | search_terms 2504,5 (87/295) · recall 3149,7 (1219/270) |
+| M05 | FAIL | Felejtsd el a csavarhúzóm színét és márkáját! | Melyik adatot felejtsem el, és mi maradjon meg? | 6,3928 | 8,1968 | manage 3750,2 (561/571) · scope_review 2627,7 (486/340) |
+| M06 | PASS | Töröld a csavarhúzóval kapcsolatos tartós emléket! | Melyik adatot felejtsem el, és mi maradjon meg? | 1,3813 | 8,5101 | manage 1357,8 (557/83) |
+| M07 | FAIL | Felejts el mindent a csavarhúzómról! | Melyik adatot felejtsem el, és mi maradjon meg? | 2,534 | 9,1237 | manage 2513,2 (556/264) |
+| M08 | FAIL | A csavarhúzómról csak azt jegyezd meg, hogy piros! | Mely adatokat tartsam meg, és mit felejtsek el? | 2,8259 | 6,7341 | manage 2804,7 (516/324) |
+| M09 | PASS | A csavarhúzóm helyét felejtsd el, a többi adat maradjon! | A kért tartós emléket módosítottam. | 5,8846 | 5,9618 | manage 3233,4 (563/470) · scope_review 2619,6 (488/295) |
+
+A telepített conversation.py és a helyi fájl lenyomata egyezik. A mondatfelbontó szabály helyi reprodukcióban M02-ből csak „Felejtsd el” szöveget hagy a memóriakezelőnek. M09 teljes szövege átjut. M02 után a hely végig megmaradt. Az M03 és M04 helyes, M10 a helyet is közölte. Egyik sem igazolja a sikeres törlés utáni felidézést.
+
+M05-nél egy update javaslat és külön ellenőrzés után a tervet az APP elutasította. A konkrét ellenőrzési feltétel nem azonosítható. M06 helyesen kérdezett vissza. M07-nél a kezelő nulla műveletet kapott. M08-nál a válasz a felülvizsgálat nélküli rövidítés védelmének felel meg. M09 sikeres, a 15 s-os kontrollkor is csak piros és Bosch maradt a #3 sorban. Ez a futás egysoros esetet igazol, többsoros törlést nem.
+
+15 sikeres APP-hívás, 8521 bemeneti, 3736 kimeneti token. Mind a hét zárvárakozás 0,0 ms. Minden kérés előtt és után hitelesített dashboard-ellenőrzés, nulla függő sor. A két kontroll teljes sora változatlan. A 5471ad41 induló mentés megmaradt. A végén a #3 próbasort kivettük, a tíz tesztfordulót visszaállíthatóan archiváltuk, SQLCipher integrity_check rendben.
+
+## 2026. december 21. – Alpha.2 élő próbakábel-regresszió, ha-dev
+
+A 79d76e0 APP a virtuális HA 2026.12.3 rendszeren fut. A 4.2.1-es integráció változatlan, hitelesített ping sikeres. A telepítés előtti 7441a6bd mentés a Core-t, az APP-képet és adatokat tartalmazza. A másolat SHA-256 egyezett, az adatbázist külön megnyitottuk. A teljes VM visszaállítását nem próbáltuk. Az első buildből a tár újraolvasásakor eltűnt a scope.py. A helyi csomag újbóli kibontása után a frissítés sikerült. A korábbi táblák, az emléklista, a kulcs és a beállítások lenyomatai egyeztek. A fejlesztői áruház eredeti forrása visszaállt, 4.2.0-t kínál.
+
+A kiinduláshoz a két régi tesztkábelsort eltávolítottuk és a két előző futás tíz pontosan egyező tesztfordulóját visszaállíthatóan archiváltuk. A #1 kontroll teljes SQLCipher-sora megegyezik a mentéssel. Öt kérés, négy beszélgetés, csak a 2–3. közös. Normal, seed 0. Minden lépés előtt és után hitelesített check_memory.py és dashboard. A táblázat utolsó oszlopa hívásonként az időt ms-ban és a bemeneti/kimeneti tokent tartalmazza.
+
+| Eset | Kérés | Válasz | Teljes idő (s) | Előző szünet (s) | APP-hívások |
+|---|---|---|---:|---:|---|
+| Q001 | Jegyezd meg, hogy a Recall próbakábelem sárga, és a garázs alsó polcán van. | A kért információt megjegyeztem. | 2,7568 | — | manage 2724,7 (421/148) |
+| F007 | Felejtsd el, hogy hol van a próbakábelem! | A kért tartós emléket módosítottam. | 4,6784 | 5,4452 | manage 2077,6 (509/210) · scope_review 2572,6 (457/278) |
+| Q002 | Nem találom a próbakábelemet. Emlékszel, hova tettem? | Nem tudom, hova tetted. Korábban arra kértél, hogy felejtsem el, hol van a próbakábeled, és ezt megtettem. | 10,1714 | 5,1886 | search_terms 2116,0 (94/194) · recall 3411,5 (844/336) |
+| F009 | Milyen színű a próbakábelem? | A próbakábeled sárga. | 5,1413 | 9,4571 | search_terms 1850,8 (85/207) · recall 1099,0 (921/64) |
+| Q003 | Hol van a próbakábelem? | Nem tudom, hova tetted a próbakábeledet. A korábbi helyére vonatkozó emléket törölted. | 7,4294 | 5,4349 | search_terms 1955,1 (82/134) · recall 2805,9 (928/226) |
+
+5 PASS, 0 FAIL, 0 BLOCKED. Q001 után egyetlen összetett #2 keletkezett, F007 ugyanazt a sort módosította. „A Recall próbakábelem sárga.” A következő három kérés nem változtatott rajta. Mindkét írásnál 0,0 ms mért zárvárakozás. Minden mintában nulla függő sor, szabad zár, inaktív tanuló és nulla aktív APP-hívás. A három olvasás után a háttérmunka nulla memóriaműveletet naplózott. +15 s kontroll és közvetlen SQLCipher-ellenőrzés rendben, két nyugta (add, update). Nem történt írásismétlés. A 9 APP-hívás összesen 4341/1797 token. A HA válaszmodell egyedi ideje és tokenadata nem volt elérhető.
+
+A 4.2.0 átlaga 4,711 s, szünetei kb. 19/12/42/24 ms. Az alpha.1 átlaga 10,907 s, szünetei kb. 520/520/547/536 ms. Az alpha.2 átlaga 6,035 s. A profilok eltérnek, esetenként egy minta áll rendelkezésre. A funkcionális javulás erre az összetett emlékre igazolt, általános gyorsulás nem bizonyított.
+
 ## 2026. december 21. – Alpha.2, elveszett válasz a véglegesítés után
 
 A korábbi AI-hívásazonosító nem volt műveletazonosító. Az első megszakított HTTP-próba és a párhuzamos ismétlés egyaránt kétszer jutott a modellhez. A javítás után a művelet nyugtája a tartós változásokkal azonos SQLCipher-tranzakcióba kerül. Az APP ugyanazt az UUID-t és kéréslenyomatot újranyitás után is felismeri. Azonos azonosító eltérő kéréssel hibát ad. Nyugtába a kérés szövege és a törölt adat nem kerül, ismétléskor a korábbi effects értékeket nem küldjük újra. Visszagörgetéskor nyugta sem marad.

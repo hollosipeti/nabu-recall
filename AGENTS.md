@@ -58,3 +58,7 @@ A következő bejegyzések korabeli állapotjelentések. A bennük szereplő lez
 Az előző Assist-válasz befejezésétől a következő kérés indításáig mért szünet Normal esetén alapértelmezetten 5–10 s, Dialogue esetén 1–3 s, Idle esetén 15 s, Stress esetén 0–0,5 s. A várakozás, ellenőrzés és jelentésmentés ideje a válaszidőn kívül marad. Rögzítsd a tervezett és tényleges szüneteket, a mesterséges várakozást és a háttérállapotot minden kérés előtt és után. Ismeretlen állapotból nem következik tétlenség.
 
 Verziópáronként azonos profil, seed, esetsorrend és megfigyelési mód kötelező. Ellenőrizd a tényleges időket is. A korábbi méréseket eredeti körülményeikkel őrizd meg. A helyi szimulációk virtuális órával fussanak. Részletek a [QA-útmutatóban](qa/HA_REGRESSION_HU.md#időzítési-profilok).
+
+## Háztartástól független működés
+
+A Nabu Recallnak bármely háztartásban működnie kell. Tilos konkrét személyeket, helyiségeket vagy entitásazonosítókat a működési kódba vagy a futásidejű utasításokba beégetni. A célpontokat az adott rendszer konfigurációjából, a jogosultságokkal szűrt HA-nyilvántartásokból és az aktuális kérés kontextusából határozd meg. A tesztotthon konkrét adatai kizárólag tesztadatként használhatók.
