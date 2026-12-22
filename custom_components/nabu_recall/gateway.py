@@ -21,16 +21,18 @@ class Bridge:
         return (await self.post("ping", {})).get("ok") is True
 
     async def recall(self, query, active_history=None):
-        payload = {"query": query}
+        payload = {"query": query, "on_demand": True}
         if active_history:
             payload["active_history"] = active_history
         result = await self.post("recall", payload, timeout=20)
+        if not isinstance(result, dict) or result.get("warning") or result.get("ai_ready") is False:
+            raise ConnectionError("Memory lookup unavailable")
         self.obsolete_history_ids = result.get("obsolete_history_ids", [])
-        return result.get("context", "")
+        return result["context"]
 
     async def manage(self, utterance, conversation_id=""):
         return await self.post("manage", {"utterance": utterance, "conversation_id": conversation_id}, timeout=25)
 
-    async def log(self, user, assistant, conversation_id):
+    async def log(self, user, assistant, conversation_id, *, native_only=False):
         return await self.post(
-            "turn", {"user": user, "assistant": assistant, "conversation_id": conversation_id})
+            "turn", {"native_only": native_only, "user": user, "assistant": assistant, "conversation_id": conversation_id})

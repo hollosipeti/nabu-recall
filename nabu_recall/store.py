@@ -62,7 +62,7 @@ class Store:
         return (self.db.total_changes - self._appends,
                 self.db.execute("PRAGMA data_version").fetchone()[0])
 
-    def add_turn(self, user, assistant, conversation_id="", created=None):
+    def add_turn(self, user, assistant, conversation_id="", created=None, *, processed=False):
         with self.db:
             timestamp = int(time.time()) if created is None else int(created)
             # SQLite INTEGER PRIMARY KEY may reuse the last deleted ID.
@@ -76,15 +76,15 @@ class Store:
                 ).fetchone()[0] or 0
                 next_id = max(highest_active, highest_archive) + 1
                 turn_id = self.db.execute(
-                    "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text)"
-                    " VALUES(?,?,?,?,?)",
-                    (next_id, timestamp, conversation_id, user, assistant)
+                    "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text,processed)"
+                    " VALUES(?,?,?,?,?,?)",
+                    (next_id, timestamp, conversation_id, user, assistant, int(processed))
                 ).lastrowid
             else:
                 turn_id = self.db.execute(
-                    "INSERT INTO turns(created,conversation_id,user_text,assistant_text)"
-                    " VALUES(?,?,?,?)",
-                    (timestamp, conversation_id, user, assistant)).lastrowid
+                    "INSERT INTO turns(created,conversation_id,user_text,assistant_text,processed)"
+                    " VALUES(?,?,?,?,?)",
+                    (timestamp, conversation_id, user, assistant, int(processed))).lastrowid
         self._appends += 1
         return turn_id
 

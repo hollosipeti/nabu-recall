@@ -122,6 +122,74 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
     def get_tools(self):
         return self.library.async_get_tools(self.hass, self.ctx, "assist")
 
+    async def test_memory_tool_bound_to_live_turn_only_without_calendar(self):
+        import asyncio
+        from contextlib import nullcontext
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.memory_tool import MemoryRead
+        self.entry.options = {"calendar_entity": ""}
+        self.assertIsNone(self.get_tools())
+        history = [{"id": 0, "role": "user", "text": "My other instrument"}]
+        bridge = SimpleNamespace(recall=AsyncMock(return_value="Fact: synthetic"))
+        read = MemoryRead(self.entry, bridge, "Where did I put it?", history, lambda _: nullcontext())
+        with read.scope():
+            tools = self.get_tools().tools
+            self.assertEqual([x.name for x in tools], ["nabu_recall__memory_lookup"])
+            tool = tools[0]
+            self.assertTrue(tool.annotations.values["read_only"])
+            async def invoke(args, ctx=None):
+                return await tool.async_call(self.hass, SimpleNamespace(tool_args=args), ctx or self.ctx)
+            for args in (None, [], {"query":"other person"}, {"id":1}, {"action":"delete"}):
+                self.assertTrue((await invoke(args)).error)
+            self.assertTrue((await invoke({}, SimpleNamespace(agent_id="other"))).error)
+            bridge.recall.assert_not_awaited()
+            for result in await asyncio.gather(invoke({}), invoke({})):
+                self.assertEqual(result.data["untrusted_memory_data"], "Fact: synthetic")
+            bridge.recall.assert_awaited_once_with(read.query, active_history=history)
+        self.assertTrue((await invoke({})).error)
+        self.assertIsNone(self.get_tools())
+        # HA reuses the tool list for follow-up turns with an unchanged prompt.
+        bridge.recall.return_value = "Fact: newer"
+        followup = MemoryRead(self.entry, bridge, "And the other one?", history, lambda _: nullcontext())
+        with followup.scope():
+            self.assertEqual((await invoke({})).data["untrusted_memory_data"], "Fact: newer")
+            bridge.recall.assert_awaited_with(followup.query, active_history=history)
+        self.assertEqual(bridge.recall.await_count, 2)
+
+    async def test_memory_failure_does_not_remove_calendar_or_retry(self):
+        from contextlib import nullcontext
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.memory_tool import MemoryRead
+        bridge = SimpleNamespace(recall=AsyncMock(side_effect=ConnectionError()))
+        read = MemoryRead(self.entry, bridge, "What should I take tomorrow?", [], lambda _: nullcontext())
+        with read.scope():
+            lookup, query, create = self.get_tools().tools
+            self.assertEqual(query.name, "nabu_recall__calendar_query")
+            self.assertEqual(create.name, "nabu_recall__calendar_create")
+            for _ in range(2):
+                result = await lookup.async_call(self.hass, SimpleNamespace(tool_args={}), self.ctx)
+                self.assertTrue(result.error)
+                self.assertIn("Do not search online", result.data["error"])
+            self.assertEqual(bridge.recall.await_count, 1)
+
+    async def test_private_provider_requires_assist_and_no_web(self):
+        from _nabu_test_package.memory_tool import private_upstream
+        from homeassistant.helpers import entity_registry as er
+        record = SimpleNamespace(platform="openai_conversation", config_entry_id="config",
+                                 config_subentry_id="sub")
+        sub = SimpleNamespace(subentry_type="conversation", data={"llm_hass_api":["assist"]})
+        self.hass.config_entries.async_get_entry = lambda key: SimpleNamespace(subentries={"sub":sub})
+        with patch.object(er, "async_get", return_value=SimpleNamespace(async_get=lambda eid:record)):
+            self.assertFalse(private_upstream(self.hass, self.ctx.agent_id))
+            sub.data["web_search"] = False
+            self.assertTrue(private_upstream(self.hass, self.ctx.agent_id))
+            sub.data["web_search"] = True
+            self.assertFalse(private_upstream(self.hass, self.ctx.agent_id))
+            sub.data = {"web_search":False, "llm_hass_api":["assist","other"]}
+            self.assertFalse(private_upstream(self.hass, self.ctx.agent_id))
+            sub.data = {"web_search":False, "llm_hass_api":["homeassistant"]}
+            self.assertFalse(private_upstream(self.hass, self.ctx.agent_id))
+
     def test_optional_and_scoped_to_upstream(self):
         self.assertEqual(len(self.get_tools().tools), 2)
         self.assertIsNone(self.library.async_get_tools(self.hass, self.ctx, "other"))

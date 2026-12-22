@@ -36,7 +36,7 @@ def _matches_name(query, aliases):
                 r'(?:nak|nek|rol|tol|hoz|hez|hon|ban|ben|t)?(?!\w)',
                 normalized):
             # Do not mistake the first word of a capitalized full name
-            # for a distinct person: "Teszt Géza" != "Teszt".
+            # for a distinct person with a longer name.
             if len(alias.split()) == 1:
                 after = query[found.end():]
                 next_word = re.match(r'\s+([A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]+)', after)
@@ -58,7 +58,7 @@ def _fact_aliases(fact):
     else:
         primary = full_subject
         aliases = {primary}
-    # "Enikőnek születési dátuma..." is an inflected name.
+    # Allow a single inflected subject.
     if len(primary.split()) == 1 and primary.casefold().endswith(('nak', 'nek')):
         primary = primary[:-3]
         aliases.add(primary)
@@ -120,3 +120,9 @@ def extract_precise(query, context):
         else:
             result.append(f"{person['name']} születési dátuma: {value}")
     return ' '.join(result)
+
+
+def structured_request(query):
+    """Reuse the existing identifier fields only for deterministic readback."""
+    return not OPEN_REQUEST.search(query) and any(
+        p.search(query) for p in (TAJ_REQUEST, CARD_REQUEST, BIRTH_REQUEST))

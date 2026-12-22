@@ -4,10 +4,8 @@ Only timestamps on user journal turns count. Durable facts have no assertion
 date and cannot prove what was said yesterday.
 """
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 import re
 
-TZ = ZoneInfo("Europe/Budapest")
 _YESTERDAY = re.compile(r"\b(?:tegnap|tegnapi)\b", re.I)
 
 
@@ -15,10 +13,11 @@ def journal_window(query, now=None):
     """Return yesterday's half-open UTC-epoch range, or None if not scoped."""
     if not isinstance(query, str) or not _YESTERDAY.search(query):
         return None
-    clock = now or datetime.now(TZ)
-    local = clock.astimezone(TZ)
+    # Naive timestamps use the APP process's local zone (including DST).
+    # A caller supplying an aware clock explicitly chooses the calendar zone.
+    local = now or datetime.now()
     current_midnight = datetime(local.year, local.month, local.day,
-                                tzinfo=TZ)
+                                tzinfo=local.tzinfo)
     yesterday = current_midnight - timedelta(days=1)
     return int(yesterday.timestamp()), int(current_midnight.timestamp())
 

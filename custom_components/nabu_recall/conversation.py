@@ -8,8 +8,9 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
-from .exact_recall import extract_precise
-from .current_preference_reply import extract_current_preference
+from .exact_recall import extract_precise, structured_request
+from .memory_tool import MemoryRead, native_only, private_upstream
+from .current_preference_reply import extract_current_preference, preference_request
 from .repo_instructions import compose_instructions
 from .calendar_agenda import direct_agenda
 from .calendar_mutation import (calendar_user_text, calendar_turn,
@@ -287,12 +288,11 @@ class RecallAgent(ConversationEntity):
             response.async_set_speech(spoken)
             record_direct_reply(self.entity_id, spoken)
             result = conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id or "")
-            self.hass.async_create_background_task(
-                self._log(bridge, user_input.text, spoken, result.conversation_id),
-                "Nabu Recall: store series delete reply")
+            await self._log(bridge, user_input.text, spoken, result.conversation_id)
             return result
         # Handle explicit memory commands synchronously. Ordinary speech still
         # flows to the original OpenAI agent, preserving device-control tools.
+        confirmed = ""
         memory_command = re.search(
             r"\b(?:töröld|törölj|felejtsd|felejts|távolítsd|"
             r"javítsd|javítsuk|javíts|módosítsd|módosítsuk|módosíts|"
@@ -301,12 +301,8 @@ class RecallAgent(ConversationEntity):
             r"tárold\s+el|rögzítsd)\b",
             user_input.text, re.IGNORECASE)
         if memory_command and not calendar_action(user_input.text):
-            # Only forward an explicitly separate question; never replay the memory command.
-            tail = re.search(r"(?:[,;.]\s*|\s+és\s+)(?:és\s+)?(?:mondd meg,?\s+)?((?:mikor|meddig|hol|mennyi|mi|milyen|hány)\b.+)$", user_input.text, re.I)
-            followup = tail.group(1).strip() if tail else ""
-            memory_text = user_input.text[:tail.start()].strip(" ,;.") if tail else user_input.text
             try:
-                outcome = await bridge.manage(memory_text, user_input.conversation_id or "")
+                outcome = await bridge.manage(user_input.text, calendar_turn.get()["conversation_id"] or "")
             except Exception:
                 outcome = {"status": "error", "message": "A memóriaműveletet nem sikerült ellenőrizni."}
             if outcome.get("status") in ("confirmed", "blocked", "not_found", "error", "not_command"):
@@ -318,32 +314,18 @@ class RecallAgent(ConversationEntity):
                     remember_invalidated_facts(current_chat_log.get(), outcome)
                 except (ImportError, LookupError):
                     pass
-                record_direct_reply(self.entity_id, spoken)
-                if followup and outcome.get("status") == "confirmed":
-                    try:
-                        context = await bridge.recall(user_input.text)
-                        extra = compose_instructions(user_input.extra_system_prompt, context)
-                        extra += "\\nThe memory operation is already complete. Answer only the separate question; do not repeat the memory action. The original user request was: " + user_input.text
-                        with suppress_nested_text():
-                            answer = await conversation.async_converse(
-                                self.hass, text=followup, conversation_id=user_input.conversation_id,
-                                context=user_input.context, language=user_input.language,
-                                agent_id=upstream, device_id=user_input.device_id,
-                                satellite_id=user_input.satellite_id, extra_system_prompt=extra)
-                        spoken += " " + (extract_spoken_answer(answer) or "A további kérdésre nem kaptam választ.")
-                    except Exception:
-                        spoken += " A további kérdés feldolgozása sikertelen."
-                response.async_set_speech(spoken)
-                result = conversation.ConversationResult(
-                    response=response, conversation_id=user_input.conversation_id or "")
-                try:
-                    await bridge.log(user_input.text, spoken, result.conversation_id)
-                except Exception:
-                    _LOGGER.warning("Nabu Recall management transcript logging failed")
-                return result
+                if outcome["status"] == "confirmed" and outcome.get("additional_request") is True:
+                    confirmed = spoken
+                else:
+                    record_direct_reply(self.entity_id, spoken)
+                    response.async_set_speech(spoken)
+                    result = conversation.ConversationResult(
+                        response=response, conversation_id=user_input.conversation_id or "")
+                    await self._log(bridge, user_input.text, spoken, result.conversation_id)
+                    return result
         # Only unambiguous standalone agenda reads bypass the AI.
         try:
-            agenda = await direct_agenda(self.hass, self.entry, user_input)
+            agenda = None if confirmed else await direct_agenda(self.hass, self.entry, user_input)
         except Exception:
             agenda = None
             _LOGGER.warning("Direct agenda unavailable; original agent continues")
@@ -353,7 +335,7 @@ class RecallAgent(ConversationEntity):
             response.async_set_speech(agenda)
             record_direct_reply(self.entity_id, agenda)
             result = conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id or "")
-            self.hass.async_create_background_task(self._log(bridge, user_input.text, agenda, result.conversation_id), "Nabu Recall: store live agenda")
+            await self._log(bridge, user_input.text, agenda, result.conversation_id, native_only=True)
             return result
         try:
             from homeassistant.components.conversation.chat_log import current_chat_log
@@ -361,11 +343,17 @@ class RecallAgent(ConversationEntity):
         except (ImportError, LookupError):
             recall_chat = None
         candidates = history_candidates(recall_chat)
-        try:
-            memory = await bridge.recall(user_input.text, active_history=candidates)
-        except Exception:
-            memory = ""
-            _LOGGER.warning("Nabu Recall lookup unavailable; original agent continues")
+        # Narrow structured readbacks remain deterministic. Never run a
+        # general semantic search before the upstream agent requests it.
+        memory = ""
+        structured = not confirmed and (structured_request(user_input.text) or preference_request(user_input.text))
+        lookup_failed = False
+        if structured:
+            try:
+                memory = await bridge.recall(user_input.text, active_history=candidates)
+            except Exception:
+                lookup_failed = True
+                _LOGGER.warning("Structured memory lookup unavailable")
         # Read back only uniquely identified, selected durable identifiers.
         # All other requests retain the upstream HA/OpenAI control and chat path.
         exact_answer = extract_precise(user_input.text, memory)
@@ -378,27 +366,41 @@ class RecallAgent(ConversationEntity):
             record_direct_reply(self.entity_id, exact_answer)
             result = conversation.ConversationResult(
                 response=response, conversation_id=user_input.conversation_id or "")
-            self.hass.async_create_background_task(
-                self._log(bridge, user_input.text, exact_answer,
-                          result.conversation_id),
-                "Nabu Recall: store exact memory readback")
+            await self._log(bridge, user_input.text, exact_answer, result.conversation_id)
             return result
         # Nabu Recall behavioral instructions are shipped with this integration
         # and are never copied into the user's editable OpenAI Instructions field.
         # The upstream HA OpenAI agent still controls HA tools and chat behavior.
-        extra = compose_instructions(user_input.extra_system_prompt, memory)
-        # The HA chat log is scoped to the current Assist turn, not global.
-        try:
-            from homeassistant.components.conversation.chat_log import current_chat_log
-            chat = current_chat_log.get()
-        except ImportError:
-            chat = None
+        # Web search is provider-side and cannot be removed by filtering HA tools.
+        if not private_upstream(self.hass, upstream):
+            from homeassistant.helpers import intent
+            response = intent.IntentResponse(language=user_input.language)
+            answer = (confirmed + " " if confirmed else "") + (
+                "A Recall használatához webkeresés nélküli, Assist-vezérlésre "
+                "beállított OpenAI ügynök szükséges.")
+            response.async_set_speech(answer)
+            record_direct_reply(self.entity_id, answer)
+            await self._log(bridge, user_input.text, answer, user_input.conversation_id or "",
+                            native_only=True)
+            return conversation.ConversationResult(response=response,
+                                                   conversation_id=user_input.conversation_id or "")
+        chat = recall_chat
+        extra = compose_instructions(user_input.extra_system_prompt, None)
+        if confirmed:
+            extra += ("\nThe explicit memory operation has already succeeded. "
+                      "Only address the separate remaining request. Do not repeat the edit.")
+        def mask(value):
+            return scoped_memory_history(chat, value, getattr(bridge, "obsolete_history_ids", []), candidates)
+        read = MemoryRead(self.entry, bridge, user_input.text, candidates, mask)
+        if structured:
+            read.failed = lookup_failed
+            read.context = None if lookup_failed else memory
         verify = calendar_read_question(user_input.text)
         verify_write = calendar_action(user_input.text)
         if chat is not None and verify:
             extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
         start = len(chat.content) if chat is not None else 0
-        with scoped_memory_history(chat, memory, getattr(bridge, "obsolete_history_ids", []), candidates), calendar_tool_scope(chat) as write_error:
+        with read.scope(), mask(memory), calendar_tool_scope(chat) as write_error:
             with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
@@ -406,7 +408,11 @@ class RecallAgent(ConversationEntity):
                     context=user_input.context, language=user_input.language,
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+        memory = read.context or ""
         answer = extract_spoken_answer(result)
+        if confirmed:
+            answer = (confirmed + " " + answer).strip()
+            result.response.async_set_speech(answer)
         # A series confirmation exists only after the backend has verified and
         # bound the exact parent. Publish that question ourselves, even without
         # a HA ChatLog or when the upstream model paraphrases it. Never infer a
@@ -442,14 +448,16 @@ class RecallAgent(ConversationEntity):
             listener = getattr(chat, "delta_listener", None)
             if listener is not None and (verify or verify_write):
                 listener(chat, {"role": "assistant", "content": answer})
-        self.hass.async_create_background_task(
-            self._log(bridge, user_input.text, answer,
-                      result.conversation_id or user_input.conversation_id or ""),
-            "Nabu Recall: store conversation turn")
+        # Await only the authenticated SQLCipher append. The APP owns the
+        # persisted learning queue and does not wait for inference on this path.
+        live = chat is not None and read.context is None and not read.failed and native_only(chat.content[start:])
+        await self._log(bridge, user_input.text, answer,
+                        result.conversation_id or user_input.conversation_id or "",
+                        native_only=live)
         return result
 
-    async def _log(self, bridge, user, assistant, conversation_id):
+    async def _log(self, bridge, user, assistant, conversation_id, *, native_only=False):
         try:
-            await bridge.log(user, assistant, conversation_id)
+            await bridge.log(user, assistant, conversation_id, native_only=native_only)
         except Exception:
             _LOGGER.warning("Nabu Recall transcript logging failed; assistant remained available")

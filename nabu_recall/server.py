@@ -50,7 +50,7 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '4.2.3-alpha.2'}
+state = {'activity': activity, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.1'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -59,7 +59,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "4.2.3-alpha.2"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -69,10 +69,14 @@ async def log_turn(request):
         raise web.HTTPBadRequest()
     if not user.strip() or len(user) > 12000 or len(assistant) > 16000:
         raise web.HTTPBadRequest()
-    turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160])
-    if operation_kind(user) is not None or calendar_mutation_command(user):
-        store.processed([turn_id])  # Explicit memory/calendar writes are not durable learning.
-    else:
+    native_only = data.get("native_only", False)
+    if type(native_only) is not bool:
+        raise web.HTTPBadRequest()
+    # Persist disposition with the transcript, including across abrupt restarts.
+    done = native_only or operation_kind(user) is not None or calendar_mutation_command(user)
+    turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
+                             processed=done)
+    if not done:
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})
 
@@ -161,6 +165,8 @@ async def _manage(request, check_open):
             check_open()
             operations = await ai.manage(utterance, kind, memories, context)
             scoped = isinstance(operations, Plan)
+            additional = (operations.proposal.get("additional_request") if scoped
+                          else getattr(operations, "additional_request", False)) is True
             if scoped:
                 checked = None if truncated else validate_plan(operations, kind, utterance, memories)
                 operations = operations.proposal.get("operations", [])
@@ -221,7 +227,8 @@ async def _manage(request, check_open):
                         if before != after:
                             effects.append({"action": op["action"], "before": before, "after": after})
             return web.json_response({"status": "confirmed", "action": action,
-                                      "message": message, "effects": effects, "operation_id": operation_id})
+                                      "message": message, "effects": effects, "operation_id": operation_id,
+                                      "additional_request": additional})
         except Exception as exc:
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
@@ -340,7 +347,7 @@ async def recall(request):
     try:
         # Clear standalone agenda requests need live calendar data, not memory.
         # Mixed, historical and ambiguous requests retain the full recall path.
-        if live_agenda_only(query) or routine_control_only(query):
+        if data.get("on_demand") is not True and (live_agenda_only(query) or routine_control_only(query)):
             state["last_recall"] = "Egyértelmű élő művelet: memória-AI kihagyva."
             return web.json_response({"context": ""})
         # A local exact named preference can be answered without model-generated
@@ -351,7 +358,9 @@ async def recall(request):
             if local_current and len(local_current) == 1:
                 state["last_recall"] = "Egyértelmű helyi tartós emlék; AI-keresés kihagyva."
                 return web.json_response({"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"]})
-        terms = await ai.search_terms(query)
+        terms = (await ai.search_terms(query, active_history=active_history)
+                 if active_history and data.get("on_demand") is True
+                 else await ai.search_terms(query))
         # Search ALL durable facts before passing a bounded relevance shortlist.
         # Do not accidentally treat the newest 200 as the whole memory.
         primary, supplemental = store.recall_search_terms(query, terms)

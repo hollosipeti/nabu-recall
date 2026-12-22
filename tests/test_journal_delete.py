@@ -80,6 +80,11 @@ class ManualJournalDeleteTests(unittest.TestCase):
         self.assertEqual(self.store.statistics()["turns"], 1)
 
     def test_filters_use_local_calendar_day_not_utc_day(self):
+        import os, time
+        from unittest.mock import patch
+        self.addCleanup(time.tzset)
+        self.enterContext(patch.dict(os.environ, TZ="Europe/Budapest"))
+        time.tzset()
         local = datetime(2026, 11, 24, 0, 15,
                          tzinfo=ZoneInfo("Europe/Budapest"))
         in_day = self.turn("Selected amber test", created=int(local.timestamp()))

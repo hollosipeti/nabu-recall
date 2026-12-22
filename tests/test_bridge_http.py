@@ -59,6 +59,63 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         headers={"X-Recall-Token":"unit-test-token"} if token else {}
         response=await self.client.post("/bridge/"+path,json=body,headers=headers)
         return response.status, await response.json() if response.content_type=="application/json" else {}
+    async def test_native_event_is_durable_without_learning(self):
+        from unittest.mock import patch
+        with patch.object(server, "schedule_learning") as schedule:
+            status, body = await self.post("turn", {"user":"Illuminate the loft", "assistant":"OK",
+                                                   "native_only":True})
+            self.assertEqual(status, 200)
+            self.assertEqual(server.store.recent_turns(1)[0]["user_text"], "Illuminate the loft")
+            self.assertFalse(server.store.pending())
+            schedule.assert_not_called()
+
+    async def test_two_households_lazy_tool_full_context_and_native_restart(self):
+        from unittest.mock import patch, AsyncMock
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"))
+        from contextlib import nullcontext
+        import aiohttp
+        from memory_tool import MemoryRead
+        from gateway import Bridge
+        from ai import AI
+        server.ai = AI("synthetic")
+        url = str(self.client.make_url("/")).rstrip("/")
+        original = "And which should I pack for that?"
+        history = [{"id": 1, "role": "user", "text": "My next expedition"}]
+        async with aiohttp.ClientSession() as session:
+            bridge = Bridge(session, url, server.token)
+            with patch.object(server.ai, "json_answer", new_callable=AsyncMock) as model:
+                for text in ("Dim the gallery lamps", "Read the icebox sensor"):
+                    await bridge.log(text, "OK", "a", native_only=True)
+                await server.process_pending()
+                model.assert_not_awaited()
+                path = Path(self.temp.name) / "test.sqlite3"
+                server.store.db.close()
+                server.store = Store(path)
+                self.assertEqual([r["user_text"] for r in reversed(server.store.recent_turns(2))],
+                                 ["Dim the gallery lamps", "Read the icebox sensor"])
+                self.assertFalse(server.store.pending())
+                for term, fact in (("polar", "My polar kit is orange."),
+                                   ("desert", "My desert flask is silver.")):
+                    server.store.db.close()
+                    server.store = Store(Path(self.temp.name) / (term + ".db"))
+                    server.store.apply([dict(action="add", fact=fact)])
+                    terms = server.store.memory_query_terms(original)
+                    self.assertFalse(server.store.memory_search(terms))
+                    self.assertEqual(server.store.memory_search([term])[0]["fact"], fact)
+                    model.reset_mock()
+                    model.side_effect = [{"terms":[term]}, {"memory_ids":[1,999], "turn_ids":[]}]
+                    read = MemoryRead(object(), bridge, original, history, lambda _: nullcontext())
+                    with read.scope():
+                        result = await read.lookup()
+                        self.assertIn(fact, result)
+                        self.assertEqual(result, await read.lookup())
+                    self.assertEqual(model.await_count, 2)
+                    for call in model.await_args_list:
+                        self.assertEqual(call.args[1]["query"], original)
+                        self.assertEqual(call.args[1]["active_history"], history)
+                    self.assertEqual(server.store.memory_list()[0]["fact"], fact)
+                    self.assertEqual(len(server.store.memory_list()), 1)
+
     async def test_auth(self):
         status,_=await self.post("manage",{"utterance":"Töröld mindet"},False)
         self.assertEqual(status,401)

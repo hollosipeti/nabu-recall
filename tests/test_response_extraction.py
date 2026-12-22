@@ -72,6 +72,15 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.upstream_history = []
         self.history_candidates = []
         self.mask_ids = []
+        self.lookups = []
+        self.request_lookup = False
+        self.native_tool = None
+        self.dispositions = []
+        self.read_results = []
+        self.private = True
+        from memory_tool import MemoryRead, active_read, native_only
+        from exact_recall import structured_request
+        from current_preference_reply import preference_request
 
         self.calls = []
         self.managed = []
@@ -102,10 +111,16 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 parent.calls.append(kwargs)
                 parent.assertEqual(parent.calendar_user_text.get(), kwargs["text"])
                 parent.assertEqual(parent.calendar_turn.get()["conversation_id"], kwargs["conversation_id"])
+                if parent.request_lookup:
+                    read = active_read(parent.agent.entry)
+                    parent.assertIsNotNone(read)
+                    parent.read_results.append(await read.lookup())
                 chat = parent.chat_context.get()
                 if chat is not None:
                     parent.upstream_history.append(list(chat.content))
                     await chat.async_provide_llm_data()
+                    if parent.native_tool:
+                        chat.content.append(SimpleNamespace(role="tool_result", tool_name=parent.native_tool))
                     if parent.fresh:
                         chat.content.append(SimpleNamespace(role='tool_result', tool_name='nabu_recall__calendar_query', result=SimpleNamespace(error=False)))
                 r = IntentResponse()
@@ -137,6 +152,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             def __init__(self, *args):
                 pass
             async def recall(self, text, active_history=None):
+                parent.lookups.append(text)
                 parent.history_candidates = active_history or []
                 self.obsolete_history_ids = parent.mask_ids
                 if parent.bridge_fail:
@@ -145,7 +161,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             async def manage(self, utterance, conversation_id):
                 parent.managed.append(utterance)
                 return parent.manage_outcome
-            async def log(self, user, assistant, cid):
+            async def log(self, user, assistant, cid, *, native_only=False):
+                parent.dispositions.append(native_only)
                 parent.logged.append((user, assistant, cid))
 
         class Hass:
@@ -161,8 +178,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     "token": "synthetic"})
                 self.entity_id = "conversation.nabu_recall_memoria"
                 self.hass = Hass()
-            async def _log(self, bridge, user, assistant, cid):
-                await bridge.log(user, assistant, cid)
+
 
         cls = next(node for node in TREE.body
                    if isinstance(node, ast.ClassDef) and node.name == "RecallAgent")
@@ -170,6 +186,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                       if isinstance(node, ast.AsyncFunctionDef)
                       and node.name == "async_process")
         namespace = {
+            "MemoryRead": MemoryRead, "native_only": native_only,
+            "private_upstream": lambda hass, upstream: parent.private,
+            "structured_request": structured_request, "preference_request": preference_request,
             "_replace_content": __import__("dataclasses").replace,
             "is_dataclass": __import__("dataclasses").is_dataclass,
             "contextmanager": __import__("contextlib").contextmanager,
@@ -199,8 +218,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         record = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "record_direct_reply")
         helpers = [node for node in TREE.body if isinstance(node, ast.FunctionDef)
                    and node.name in ("remember_invalidated_facts", "scoped_memory_history", "history_candidates")]
-        exec(compile(ast.Module(body=[record, *helpers, method, turn], type_ignores=[]),
+        log = next(n for n in cls.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_log")
+        exec(compile(ast.Module(body=[record, *helpers, method, turn, log], type_ignores=[]),
                      str(SOURCE), "exec"), namespace)
+        Agent._log = namespace["_log"]
         Agent._process_turn = namespace["_process_turn"]
         self.agent = Agent()
         self.confirm_series_delete = namespace["confirm_series_delete"]
@@ -366,6 +387,56 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extract_spoken_answer(result),
                          "Az eredeti asszisztens válasza.")
 
+    async def test_native_turns_have_no_preflight_memory_request(self):
+        for text in ("Dim the pendant in atrium two", "Mekkora a páratartalom a télikertben?"):
+            await self.ask(text)
+            self.assertEqual(self.calls[-1]["text"], text)
+        self.assertEqual(self.lookups, [])
+
+    async def test_embedded_question_is_not_a_second_request(self):
+        text = "Felejtsd el, hol tartom a csavarhúzómat!"
+        await self.ask(text)
+        self.assertEqual(self.managed, [text])
+        self.assertEqual(self.calls, [])
+
+    async def test_direct_and_indirect_memory_requests(self):
+        for phrase in ("Where is my travel bag?", "What should I pack for my usual trip?"):
+            self.request_lookup = True
+            self.context = "Fact: Synthetic preference."
+            await self.ask(phrase)
+            self.assertEqual(self.lookups[-1], phrase)
+            self.assertEqual(self.read_results[-1], self.context)
+        self.assertEqual(len(self.lookups), 2)
+
+    async def test_native_service_evidence_and_mixed_turn(self):
+        self.active_chat()
+        for tool, text in [("intent__HassTurnOff", "Darken the upper gallery"),
+                           ("homeassistant__GetLiveContext", "Milyen meleg van az üvegházban?")]:
+            self.native_tool = tool
+            await self.ask(text)
+            self.assertTrue(self.dispositions[-1])
+        self.assertFalse(self.lookups)
+        self.request_lookup = True
+        await self.ask("How warm is it and where is my coat?")
+        self.assertFalse(self.dispositions[-1])
+        self.assertEqual(len(self.lookups), 1)
+
+    async def test_provider_web_search_prevents_private_dispatch(self):
+        self.private = False
+        result = await self.ask("Where was my equipment?")
+        self.assertIn("webkeresés", extract_spoken_answer(result))
+        self.assertFalse(self.calls)
+        self.assertFalse(self.lookups)
+
+    async def test_confirmed_edit_and_separate_request_share_full_input(self):
+        self.manage_outcome["additional_request"] = True
+        text = "Jegyezd meg, hogy kék, és mennyi az idő?"
+        result = await self.ask(text)
+        self.assertEqual(self.managed, [text])
+        self.assertEqual(self.calls[0]["text"], text)
+        self.assertIn("Rendben.", extract_spoken_answer(result))
+        self.assertEqual(len(self.logged), 1)
+
     async def test_device_control_and_memory_commands_untouched(self):
         result = await self.ask("Kapcsold fel a nappali lámpát!")
         self.assertEqual(len(self.calls), 1)
@@ -502,6 +573,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_verified_effects_not_published_and_current_context_retained(self):
+        self.request_lookup = True
         chat = self.active_chat()
         effects = [{"action":"update", "before":"A kulcs a garázsban van.", "after":"A kulcs a kamrában van."}]
         self.manage_outcome = {"status":"confirmed", "message":"Módosítottam.", "effects":effects}
@@ -512,7 +584,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.context = "Fact: A kulcs a kamrában van."
         await self.ask("Hol van a kulcs?")
         self.assertEqual(self.upstream_history[-1][-1].content, "Módosítottam.")
-        self.assertIn(self.context, self.calls[0]["extra_system_prompt"])
+        self.assertEqual(self.context, self.read_results[-1])
+        self.assertNotIn(self.context, self.calls[0]["extra_system_prompt"])
         self.assertNotIn("A kulcs a garázsban van.", self.calls[0]["extra_system_prompt"])
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(self.logged[0][1], "Módosítottam.")
@@ -525,6 +598,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_mixed_memory_live_queries_preserve_both_requests(self):
+        self.request_lookup = True
         # Actual wrapper routing; the upstream model and HA services are mocked.
         self.context = "Fact: A próbakulcs a kamrában van."
         memory_questions = (
@@ -554,7 +628,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(self.managed, [])
                     self.assertEqual(len(self.calls), 1)
                     self.assertEqual(self.calls[0]["text"], phrase)
-                    self.assertIn(self.context,self.calls[0]["extra_system_prompt"])
+                    self.assertEqual(self.context, self.read_results[-1])
+                    self.assertEqual(self.lookups[-1], phrase)
+                    self.assertNotIn(self.context, self.calls[0]["extra_system_prompt"])
                     self.assertEqual(self.calls[0]["conversation_id"],"same-conversation")
 
 
@@ -571,6 +647,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_authoritative_read_masks_only_verified_obsolete_text_temporarily(self):
+        self.request_lookup = True
         from dataclasses import dataclass
         @dataclass(frozen=True)
         class Message:
@@ -600,6 +677,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_semantic_mask_uses_only_original_assistant_snapshot(self):
+        self.request_lookup = True
         from dataclasses import dataclass
         @dataclass(frozen=True)
         class Message:
@@ -625,6 +703,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_history_answer_is_not_current_ownership_evidence(self):
+        self.request_lookup = True
         from dataclasses import dataclass
         @dataclass(frozen=True)
         class Message:

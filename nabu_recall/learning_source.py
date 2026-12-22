@@ -57,8 +57,7 @@ def live_agenda_only(text):
 # remain on the existing semantic path. This is intentionally conservative.
 _LIGHT_CONTROL = re.compile(
     r"^\s*(?:kapcsold\s+(?:fel|le|be|ki)|oltsd\s+(?:el|le))\s+"
-    r"(?:a|az)\s+(?:(?:nappali|konyhai|hálószobai|fürdőszobai|"
-    r"garázsban\s+lévő|dolgozószobai|műhelyi)\s+)?"
+    r"(?:a|az)\s+(?:[\w-]+i\s+)?"
     r"(?:lámpát|világítást|villanyt|fényt)[!.? ]*$", re.I)
 
 

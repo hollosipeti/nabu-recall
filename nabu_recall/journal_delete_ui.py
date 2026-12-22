@@ -10,7 +10,6 @@ import time
 from datetime import datetime
 from html import escape
 from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
 from aiohttp import web
 
@@ -20,7 +19,6 @@ from journal_delete import (
 )
 
 SESSION_PLAN_SECONDS = 600
-TIMEZONE = ZoneInfo("Europe/Budapest")
 
 
 def _h(value):
@@ -53,7 +51,7 @@ def setup_journal_delete(app, store, state, authorized, headers, page,
         return "./journal" + ("?" + "&".join(args) if args else "")
 
     def row_time(value):
-        return datetime.fromtimestamp(value, TIMEZONE).strftime("%Y-%m-%d %H:%M")
+        return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M")
 
     async def view(request):
         if not authorized(request):

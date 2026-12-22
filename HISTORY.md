@@ -2,6 +2,18 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 22. – 5.0.0-alpha.1, helyi első mérföldkő
+
+A 79d76e0 működési alapot és függő QA-t a bdf53c0 őrzi. Az architecture-5.0 ágon az APP és az integráció együtt verziózott. [Feldolgozási térkép](docs/ARCHITECTURE_REVIEW_HU.md), [megvalósítás és mérési terv](docs/ARCHITECTURE_5_HU.md), [döntések](docs/DECISIONS_HU.md).
+
+A 4.x minden normál kérés előtt keresett, majd nyelvi kivételekkel próbált spórolni. A HA levágta az M02 célját, natív forduló után is indulhatott tanulás. Javítás előtt 513 siker és három reprodukált hiba (test_native_turns_have_no_preflight_memory_request, test_embedded_question_is_not_a_second_request, test_native_event_is_durable_without_learning). Az új eszköz kéréshez kötött, a teljes mondat megmarad, a natív feldolgozási jel a naplósorral együtt tartós. A modell és reasoning változatlan. A webes ügynök továbbítása tiltott.
+
+A rendszerpromptba illesztést ellenőrző tesztek most az eszköznek átadott kontextust és a prompt elkülönítését vizsgálják. A személyneves példát tulajdonosi viszony ellenőrzése váltotta, az időzóna a tesztben rögzített, a verziókapuk az új párost kérik. A telepítő a manifestet olvassa. A HA gyorsítótárazhatja az eszközt, ezért az előző callback megtartása helyett minden híváskor újraellenőrizzük a fordulót. Az első loopback futást a sandbox akadályozta. Egy új teszt fordított naplósorrendet várt, ezt a lekérdezés dokumentáltan legújabbtól induló sorrendjéhez igazítottuk. A dokumentumok írása közben a hivatkozásvizsgálat egy még hiányzó célfájlt jelzett.
+
+Helyi Python-ellenőrzés 524 siker, 0 hiba, 0 kihagyás. Docker build és hálózat nélküli APP-import sikeres. A 4.1.0, 4.2.0, 4.2.3-alpha.1 és alpha.2 archivált forrásával létrehozott tiszta és WAL-os SQLCipher adatbázisok 8/8 próbája sikeres. Mindegyikben 252/252 emlék, kulcs, beállítások, napló, archívum, karbantartási történet, újranyitás és új írás ellenőrizve. A négy szimulált időtúllépésnél a 4.2.0 tervező 16,940 s, az új tervező 16,532 s, kontroll 7,113 s, teljes kezelési út 24,006 s után hibával zárt. Mindhárom sor változatlan a hibakor, a háttér lezárása után és újranyitáskor, az utolsó esetben 25 másodpercnél is.
+
+A HA és a modell döntése szimulált, a helyi HTTP és az adatbázis valódi. Éles vagy virtuális telepítés, élő mérés és távoli CI nem történt. Az M02 átadás igazolt, a szemantikai siker és a gyorsulás még nyitott. A jóváhagyott QA-adatbázis változatlan.
+
 ## 2026. december 22. – HUN Assist, virtuális otthon
 
 A ha-dev rendszerben a 4.2.3-alpha.2 APP és a 4.2.1 integráció mellett a HUN szöveges pipeline mind a 17 kérését a Nabu Recall Memória kezelte. Normal profil, seed 0. Világítás 9/10, érzékelők 7/7. Az L10 során a 23 beltéri lámpával együtt a kerti lámpa is kialudt. A nem célzott változást esemény és állapotlekérdezés igazolta. A gyökérok nyitott, javítás nem történt. [Kérések, válaszok, időzítések és állapotok](qa/HUN_L01-L10_S01-S07_2026-12-22.md).

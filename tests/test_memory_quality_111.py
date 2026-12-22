@@ -82,7 +82,9 @@ class ModelInstructionTests(unittest.IsolatedAsyncioTestCase):
             [{"user_text": "Apa lecserélte a Suzukit BYD-ra."}],
             [{"id": 1, "fact": "Apa autója Suzuki."},
              {"id": 2, "fact": "Betti autója Toyota."}])
-        self.assertIn("never Betti's Toyota", prompts[0])
+        self.assertIn("never another person's similar item", prompts[0])
+        self.assertNotIn("Betti", prompts[0])
+        self.assertNotIn("Toyota", prompts[0])
         self.assertIn("update that record", prompts[0])
         self.assertIn("A new, additional item", prompts[0])
 

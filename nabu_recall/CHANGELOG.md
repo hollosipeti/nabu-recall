@@ -1,3 +1,7 @@
+## 5.0.0-alpha.1 — helyi fejlesztés
+
+Igény szerinti memóriaeszköz, eredeti mondat, atomi naplózás. Az integráció azonos verziója és webkeresés nélküli Assist ügynök szükséges.
+
 ## 4.2.3-alpha.2 — 2026-12-21 (helyi fejlesztés, fix-memory-scope)
 
 - Hitelesített háttérállapot és az APP AI-hívásainak külön időmérése. A modell és a törlési védelem változatlan.

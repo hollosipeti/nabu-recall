@@ -14,6 +14,7 @@ from homeassistant.helpers.llm import (
 from homeassistant.util import dt as dt_util
 
 from .google_calendar import google_target
+from .memory_tool import active_read
 
 _LOGGER = logging.getLogger(__name__)
 _DOMAIN = "nabu_recall"
@@ -24,6 +25,42 @@ _WRITE = ToolAnnotations(read_only=False, destructive=False,
 
 
 from .calendar_engine import CalendarEngine, available_calendars
+
+
+class MemoryTool(Tool):
+    name = "nabu_recall__memory_lookup"
+    title = "Read private household memory"
+    description = (
+        "Read personal facts, preferences, plans or past conversations relevant to "
+        "the user's full request, including indirect references and follow-ups. "
+        "No arguments. Never use public search for this data."
+    )
+    annotations = _READ
+    integration = _DOMAIN
+    parameters = probatio.Schema({})
+
+    def __init__(self, entry):
+        # HA may cache tool objects across the entire conversation. Do not
+        # retain a previous turn's bridge, query, chat history or result.
+        self.entry = entry
+
+    async def async_call(self, hass, tool_input, llm_context):
+        entry = self.entry
+        read = active_read(entry)
+        args = tool_input.tool_args
+        if (type(args) is not dict or args or read is None
+                or llm_context.agent_id != entry.data["upstream"]):
+            return ToolResult(data={"error": "Invalid memory request"}, error=True)
+        try:
+            context = await read.lookup()
+        except Exception as exc:
+            _LOGGER.warning("Memory lookup failed: %s", type(exc).__name__)
+            context = None
+        if context is None:
+            return ToolResult(data={"error": "Private memory unavailable. Do not search online."},
+                              error=True)
+        return ToolResult(data={"status": "found" if context else "unknown",
+                                "untrusted_memory_data": context})
 
 
 class EditCalendarTool(Tool):
@@ -176,7 +213,7 @@ class CreateCalendarTool(Tool):
 @callback
 def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
                     api_id: str) -> LLMTools | None:
-    """Advertise calendar tools only for the selected upstream agent."""
+    """Only a wrapped Assist turn can advertise a private memory capability."""
     if api_id != LLM_API_ASSIST:
         return None
     entries = [
@@ -187,16 +224,18 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     if len(entries) != 1:
         return None
     entry = entries[0]
+    read = active_read(entry)
+    tools = [MemoryTool(entry)] if read else []
     entity_id = entry.options.get(
         "calendar_entity", entry.data.get("calendar_entity")
     )
     if entity_id and not entity_id.startswith("calendar."):
-        return None
+        return LLMTools(tools=tools) if tools else None
     calendars = available_calendars(hass, llm_context, entity_id)
     if not calendars:
-        return None
+        return LLMTools(tools=tools) if tools else None
     google_enabled = entry.options.get("google_calendar_edit", False)
-    tools = [QueryCalendarTool(entity_id), CreateCalendarTool(entity_id, google_enabled)]
+    tools.extend([QueryCalendarTool(entity_id), CreateCalendarTool(entity_id, google_enabled)])
     for eid, info in calendars.items():
         if info["available"] and not info["updatable"] and google_target(hass, eid, google_enabled):
             info["updatable"] = True

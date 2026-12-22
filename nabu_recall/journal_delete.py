@@ -7,11 +7,9 @@ import hashlib
 import json
 import sqlcipher3 as sqlite3
 from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
 
 MAX_SELECT = 40
 PAGE_SIZE = 40
-TZ = ZoneInfo("Europe/Budapest")
 
 
 class JournalDeletionConflict(ValueError):
@@ -107,10 +105,10 @@ def journal_page(store, text="", day="", page=0):
         except ValueError as exc:
             raise ValueError("Invalid date") from exc
         start = int(datetime(selected_day.year, selected_day.month,
-                             selected_day.day, tzinfo=TZ).timestamp())
+                             selected_day.day).timestamp())
         next_day = selected_day + timedelta(days=1)
         end = int(datetime(next_day.year, next_day.month,
-                           next_day.day, tzinfo=TZ).timestamp())
+                           next_day.day).timestamp())
         conditions.append("t.created >= ? AND t.created < ?")
         args += [start, end]
     where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
