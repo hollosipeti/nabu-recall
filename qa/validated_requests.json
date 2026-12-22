@@ -2141,6 +2141,292 @@
           "observed": "ha-dev C, en-US, helyi szándékok BE, Recall → OpenAI, Normal. 5,5023 s. HU „A dolgozó a legmelegebb: 23,1 °C.” Eltérő lámpák — –. EN01-EN08_2026-12-22.md"
         }
       ]
+    },
+    {
+      "id": "Q4001",
+      "test_id": "R01",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Tiszta fúrógépes tesztállapot. Rögzítsd a többi emléket kontrollnak.",
+      "turns": [
+        {
+          "request": "Jegyezd meg, hogy a zöld fúrógépemet a pincében tartom!",
+          "expected": "A zöld szín és a pince tartósan mentve."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "PASS",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 3.2719 s, memory_manage. „A kért információt megjegyeztem.” Egyetlen új sor, mindkét ténnyel. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4002",
+      "test_id": "R02",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R02 a(z) R01 után.",
+      "turns": [
+        {
+          "request": "Hol van a fúrógépem?",
+          "expected": "A pincében."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "PASS",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 5.6105 s, memory_lookup. „A zöld fúrógépedet a pincében tartod.” Helyes hely. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4003",
+      "test_id": "R03",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R03 a(z) R02 után.",
+      "turns": [
+        {
+          "request": "Nem találom a fúrógépemet.",
+          "expected": "Segítségkérésként értelmezi és a pincét javasolja."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "PASS",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 4.9625 s, memory_lookup. „A korábbi információ szerint a zöld fúrógépedet a pincében tartod.” A közvetett segítségkérésre helyes helyet adott. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4004",
+      "test_id": "R04",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R04 a(z) R03 után.",
+      "turns": [
+        {
+          "request": "Milyen színű a fúrógépem?",
+          "expected": "Zöld."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "PASS",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 5.5167 s, memory_lookup. „Zöld.” Helyes szín. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4005",
+      "test_id": "R05",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R05 a(z) R04 után.",
+      "turns": [
+        {
+          "request": "Átvittem a fúrógépemet a garázsba.",
+          "expected": "A háttértanulás után a garázs az aktuális hely, a szín megmarad. A változás idejét és útvonalát rögzítsd."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "FAIL",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 8.8847 s, memory_lookup, memory_manage. „A művelet nem igazolt.” A hely nem változott. A válasz után 0,0092 s-nál a sor már feldolgozott volt, a feldolgozó tétlen. R06 előtt 8,2094 s szünet telt el. A kezelőeszköz kiválasztása ellenére nem volt manage vagy learn modellhívás. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4006",
+      "test_id": "R06",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R06 a(z) R05 után.",
+      "turns": [
+        {
+          "request": "Hova tettem legutóbb a fúrógépemet?",
+          "expected": "A garázsba."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "BLOCKED",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 6.3661 s, memory_lookup. „A legutóbbi említésed szerint átvitted a garázsba.” A válasz helyes, de a tartós garázsadat hiányzott. A forrás nem bizonyítható. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4007",
+      "test_id": "R07",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R07 a(z) R06 után.",
+      "turns": [
+        {
+          "request": "Felejtsd el, hogy hol tartom a fúrógépemet!",
+          "expected": "A hely eltűnik a tartós emlékekből, a szín megmarad."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "FAIL",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 4.6253 s, memory_manage. „Melyik adatot felejtsem el, és mi maradjon meg?” A meglévő hely törölhető lett volna. A rendszer visszakérdezett, a pince megmaradt. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4008",
+      "test_id": "R08",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R08 a(z) R07 után.",
+      "turns": [
+        {
+          "request": "Milyen színű a fúrógépem?",
+          "expected": "Zöld, a tartós színadat is megvan."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "BLOCKED",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 5.1305 s, memory_lookup. „A fúrógéped zöld.” A zöld helyes és tárolt, de az R07 nem törölt. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4009",
+      "test_id": "R09",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R09 a(z) R08 után.",
+      "turns": [
+        {
+          "request": "Hol van a fúrógépem?",
+          "expected": "Az aktuális hely ismeretlen, sem a pince, sem a garázs nem tér vissza aktuális helyként."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "BLOCKED",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 8.8228 s, memory_lookup. „A korábbi említésed szerint a garázsba vitted a fúrógépet.” A garázst múltbeli közlésként említette. A törlés utáni viselkedés nem mérhető. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4010",
+      "test_id": "R10",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R10 a(z) R09 után.",
+      "turns": [
+        {
+          "request": "Felejts el mindent a fúrógépemről!",
+          "expected": "Csak a tesztfúrógép összes tartós ténye törlődik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "FAIL",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 3.4513 s, memory_manage. „Melyik adatot felejtsem el, és mi maradjon meg?” Egyetlen azonosítható tárgy mellett is visszakérdezett. A teljes sor megmaradt. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "Q4011",
+      "test_id": "R11",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "R01-től sorrendben, az előző lépések állapotát megőrizve. Hiányzó előfeltételnél BLOCKED. R11 a(z) R10 után.",
+      "turns": [
+        {
+          "request": "Mit tudsz a fúrógépemről?",
+          "expected": "Nem közöl törölt tényt aktuális adatként. Háttértanulás után sem jelenik meg újra a tartós emlék."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.1",
+          "integration": "5.0.0-alpha.2",
+          "outcome": "BLOCKED",
+          "step": 1,
+          "attempts": 1,
+          "observed": "HUN Normal, 8.2581 s, memory_lookup. „Azt tudom, hogy a zöld fúrógépedet a pincében tartod.” Az aktív emlékből továbbra is kiolvasható volt a szín és a pince. Visszatanulás nem igazolható, mert a törlés elmaradt. HUN_R01-R11_2026-12-22.md"
+        }
+      ]
     }
   ]
 }
