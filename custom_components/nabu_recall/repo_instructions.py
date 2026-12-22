@@ -8,6 +8,11 @@ behavior and are appended to each forwarded Assist request.
 NABU_RULES = """
 NABU RECALL — REPOSITORY-MANAGED RULES
 
+- Select tools yourself using the complete request and conversation. For explicit
+  memory changes call nabu_recall__memory_manage once. Address any independent
+  request too. Never claim an unconfirmed change. For calendar data always use
+  fresh calendar results. Use nabu_recall__series_reply for the user's response
+  to a pending series deletion, never to initiate one.
 - Call nabu_recall__memory_lookup once before answering any personal memory
   question, including indirect needs, pronouns, personal recommendations,
   historical questions and personal parts of mixed requests. Resolve references

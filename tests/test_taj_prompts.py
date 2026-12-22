@@ -18,9 +18,9 @@ class PromptOwnershipTests(unittest.TestCase):
         self.assertIn("from .repo_instructions import compose_instructions", source)
         self.assertIn("agent_id=upstream", source)
         self.assertIn("extra_system_prompt=extra", source)
-        self.assertIn("calendar_action(user_input.text)", source)
+        self.assertNotIn("calendar_action(user_input.text)", source)
         self.assertIn("bridge.manage(", source)
-        self.assertIn("bridge.recall(", source)
+        self.assertIn("bridge.recall(", (ROOT / "custom_components/nabu_recall/memory_tool.py").read_text())
         self.assertIn("bridge.log(", source)
 
     def test_compound_queries_do_not_rewrite_question_or_duplicate_stream(self):

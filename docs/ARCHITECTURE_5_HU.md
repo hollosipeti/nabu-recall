@@ -1,3 +1,25 @@
+# 5.0.0-alpha.2 integráció – az ügynök választ eszközt
+
+Az APP verziója 5.0.0-alpha.1 maradt. Ez a szakasz felülírja az alábbi alpha.1 leírás előzetes útválasztási kivételeit és az azonos verzió előfeltételét.
+
+A Recall minden engedélyezett fordulóban egyszer hívja a beállított OpenAI Conversation ügynököt az érintetlen szöveggel, beszélgetésazonosítóval, aktív HA-beszélgetéssel, nyelvvel, eszköz- és felhasználói kontextussal. Nincs külön osztályozó modell. Az ügynök a saját modelljét eszközhasználatkor többször is meghívhatja. Az eredeti előzményt a Recall a választás előtt nem szűri. A kereséshez rögzített korlátozott szöveges másolat kizárólag a kiválasztott memóriaeszköz segédadata.
+
+| Az ügynök választása | Végrehajtás |
+|---|---|
+| Nincs eszköz vagy natív HA | Nincs előzetes APP-keresés, a naplózás és az esetleges tanulás a válasz után indul. |
+| nabu_recall__memory_lookup | A teljes kéréshez kötött olvasás, azonosító vagy preferencia pontos visszaolvasása csak eredmény birtokában. |
+| nabu_recall__memory_manage | Az eredeti kérés változatlanul jut a védett APP-kezelőbe. A régi APP a kiválasztás után még vizsgálja a műveletet, ezért érvényes idegen nyelvű vagy szokatlan megfogalmazást is elutasíthat. Nincs másik útvonalra küldés. |
+| Naptári eszközök | A napirend is a közös ügynökön át érkezik. A frissesség ellenőrzése csak a válasz után történik. |
+| nabu_recall__series_reply | Csak a következő fordulóban, a tényleges emberi válasz, azonos beszélgetés, kezdeményező, eszköz, lejárat és szerveroldali cél ellenőrzésével. |
+
+Az új íróeszközök paraméter nélküliek. A modell nem helyettesítheti saját szöveggel az eredeti kérést. Azonos művelet ismétlése egy fordulóban az első eredményt adja, ütköző második TurnAction elutasítandó. A modell nem kapja meg az írás belső változáslistáját. A válasz hitelesítéséig a szöveges közvetítés vár, ami növelheti az első hallható válaszig eltelt időt. Az eszközhívás elmaradása, az összetett kérés hiányos végrehajtása és a modell téves sikerközlése élő tesztet igényel.
+
+## A HA határai
+
+- A prefer_local_intents bekapcsolásakor az Assist a Recall meghívása előtt helyben lezárhatja a kérést. Ezt az integráció nem tudja visszamenőleg továbbítani. A követelmény teljesítéséhez a pipeline-ban ezt ki kell kapcsolni és a Recall ügynököt kell kijelölni.
+- A HA a kiválasztott OpenAI Conversation albejegyzéshez rendeli a szolgáltatói webkeresést. Az Assist eszközlista ezt nem kapcsolja ki. Nem igazolható privát beállítás esetén szövegtől függetlenül megállunk. Kizárólag Assist API, kifejezetten kikapcsolt webkeresés és egyértelmű Recall-hozzárendelés szükséges.
+- A HA eszközlistát újrahasználhatja. Az eszköz ezért végrehajtáskor kér hozzáférést a pillanatnyi fordulóhoz. Az aktív kontextus átörökítését és a tényleges eszközválasztást élő HA-ban még igazolni kell. Az ügynök saját kontextusablakát az integráció nem szabályozza.
+
 # 5.0.0-alpha.1 – igény szerinti memória
 
 Kizárólag helyi fejlesztés az architecture-5.0 ágon. A [felülvizsgálat](ARCHITECTURE_REVIEW_HU.md) a kiinduló állapotot, a [döntésnapló](DECISIONS_HU.md) az alternatívákat rögzíti.

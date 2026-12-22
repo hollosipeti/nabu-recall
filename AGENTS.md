@@ -62,3 +62,11 @@ Verziópáronként azonos profil, seed, esetsorrend és megfigyelési mód köte
 ## Háztartástól független működés
 
 A Nabu Recallnak bármely háztartásban működnie kell. Tilos konkrét személyeket, helyiségeket vagy entitásazonosítókat a működési kódba vagy a futásidejű utasításokba beégetni. A célpontokat az adott rendszer konfigurációjából, a jogosultságokkal szűrt HA-nyilvántartásokból és az aktuális kérés kontextusából határozd meg. A tesztotthon konkrét adatai kizárólag tesztadatként használhatók.
+
+## 5.0 – kötelező szemantikai határ (2026. december 22.)
+
+A Recallhoz érkező teljes eredeti mondatot és az aktív beszélgetési kontextust az eredeti OpenAI Conversation ügynök kapja meg elsőként. Egyedül ez az ügynök választ a strukturált eszközök közül. Külön osztályozó AI-hívás tilos.
+
+Az ügynök előtt tilos Pythonban szándékot vagy memóriaigényt felismerni, kulcsszóval vagy regexszel útvonalat választani, a mondatot darabolni vagy rövidíteni, illetve helyi relevancia alapján bármit kizárni. Ez a naptárra, pontos azonosítókra, preferenciákra, írásra, megerősítésre és vegyes kérésekre is vonatkozik. A konfigurációs, hozzáférési és adatvédelmi feltételek szövegtől függetlenek.
+
+A Python a kiválasztott eszközt ellenőrzi és hajtja végre. Helyi emlékkeresés csak az ügynök által kezdeményezett memóriaeszközben megengedett. A háttértanulás nem lehet előzetes útválasztó. A HA korlátait dokumentálni kell. Az útvonalteszt bizonyítsa a műveletek sorrendjét és az eredeti bemenet azonosságát.

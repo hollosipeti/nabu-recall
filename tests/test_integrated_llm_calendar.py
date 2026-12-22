@@ -156,6 +156,31 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             bridge.recall.assert_awaited_with(followup.query, active_history=history)
         self.assertEqual(bridge.recall.await_count, 2)
 
+    async def test_selected_mutation_is_private_single_use_and_bound_to_turn(self):
+        import asyncio
+        from contextlib import nullcontext
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.memory_tool import MemoryRead
+        self.entry.options = {"calendar_entity": ""}
+        read = MemoryRead(self.entry, None, "Original", [], lambda _: nullcontext())
+        edit = AsyncMock(return_value={"status":"confirmed", "message":"OK", "effects":["private"]})
+        resolve = AsyncMock()
+        read.actions = {"nabu_recall__memory_manage": edit, "nabu_recall__series_reply": resolve}
+        async def invoke(tool, args, ctx=None):
+            return await tool.async_call(self.hass, SimpleNamespace(tool_args=args), ctx or self.ctx)
+        with read.scope():
+            lookup, manage, series = self.get_tools().tools
+            self.assertTrue(manage.annotations.values["destructive"])
+            self.assertTrue((await invoke(manage, {"text":"other"})).error)
+            self.assertTrue((await invoke(manage, {}, SimpleNamespace(agent_id="other"))).error)
+            edit.assert_not_awaited()
+            for result in await asyncio.gather(invoke(manage, {}), invoke(manage, {})):
+                self.assertEqual(result.data, {"status":"confirmed", "message":"OK"})
+            self.assertTrue((await invoke(series, {})).error)
+            resolve.assert_not_awaited()
+        self.assertTrue((await invoke(manage, {})).error)
+        edit.assert_awaited_once()
+
     async def test_memory_failure_does_not_remove_calendar_or_retry(self):
         from contextlib import nullcontext
         from unittest.mock import AsyncMock

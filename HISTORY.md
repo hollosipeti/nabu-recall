@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 22. – 5.0.0-alpha.2 integráció, ügynök általi eszközválasztás
+
+
+Helyi teljes Python-futás szimulált ügynökkel és valódi SQLCipher-próbákkal, 526 PASS, 0 FAIL, 0 SKIP.
+A 779c5d8 verzióban az M02 még az OpenAI Conversation előtt eljutott az íráskezelőhöz. A test_agent_first_even_when_no_tool_selected ezt reprodukálta. Az új változat az aktív HA-kontextussal adja át a teljes kérést. Az explicit memóriakezelés és a sorozattörlés megerősítése külön ügynökeszköz. Az APP és a tárolás változatlan. Az előzetes nyelvi kivételek megszűntek. A korábbi regexet megkövetelő teszt először elbukott. A teszt most a nyelvi kapuk hiányát ellenőrzi. Az eredeti naptári mondatok a valódi integrációs metóduson futnak szimulált ügynökkel. A közvetlen válaszok helyett az eszközhívás utáni helyességet, naplót és ismétlésvédelmet vizsgáljuk. A [működés és HA-korlátok](docs/ARCHITECTURE_5_HU.md) helyi ellenőrzésre vonatkoznak. Élő mérés és telepítés nem történt.
+
 ## 2026. december 22. – 5.0.0-alpha.1, helyi első mérföldkő
 
 A 79d76e0 működési alapot és függő QA-t a bdf53c0 őrzi. Az architecture-5.0 ágon az APP és az integráció együtt verziózott. [Feldolgozási térkép](docs/ARCHITECTURE_REVIEW_HU.md), [megvalósítás és mérési terv](docs/ARCHITECTURE_5_HU.md), [döntések](docs/DECISIONS_HU.md).

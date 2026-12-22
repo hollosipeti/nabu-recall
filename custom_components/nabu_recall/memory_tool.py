@@ -32,6 +32,9 @@ class MemoryRead:
         self.history = history
         self.mask = mask
         self.lock = asyncio.Lock()
+        self.actions = {}
+        self.action = None
+        self.outcome = None
         self.context = None
         self.failed = False
         self.stack = None
@@ -46,6 +49,22 @@ class MemoryRead:
         finally:
             self.stack = None
             _current.reset(token)
+
+    async def execute(self, name):
+        """One selected mutation per turn, including failures and concurrent calls."""
+        async with self.lock:
+            if self.stack is None or self is not _current.get() or name not in self.actions:
+                raise ValueError("Inactive tool")
+            if self.action is not None:
+                if name != self.action:
+                    raise ValueError("Conflicting operations")
+                return self.outcome
+            self.action = name
+            self.outcome = {"status": "error", "message": "A művelet nem igazolt."}
+            value = await self.actions[name]()
+            if isinstance(value, dict) and isinstance(value.get("message"), str):
+                self.outcome = value
+            return self.outcome
 
     async def lookup(self):
         async with self.lock:

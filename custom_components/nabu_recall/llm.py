@@ -27,6 +27,43 @@ _WRITE = ToolAnnotations(read_only=False, destructive=False,
 from .calendar_engine import CalendarEngine, available_calendars
 
 
+class TurnAction(Tool):
+    integration = _DOMAIN
+    annotations = ToolAnnotations(read_only=False, destructive=True,
+                                  idempotent=False, open_world=False)
+    parameters = probatio.Schema({})
+
+    def __init__(self, entry):
+        self.entry = entry
+
+    async def async_call(self, hass, tool_input, llm_context):
+        read = active_read(self.entry)
+        if (read is None or llm_context.agent_id != self.entry.data["upstream"]
+                or type(tool_input.tool_args) is not dict or tool_input.tool_args):
+            return ToolResult(data={"error": "Invalid tool request"}, error=True)
+        try:
+            result = await read.execute(self.name)
+        except Exception as exc:
+            _LOGGER.warning("Unverified tool operation: %s", type(exc).__name__)
+            return ToolResult(data={"error": "Operation unverified. Do not retry."}, error=True)
+        return ToolResult(data={"status": result["status"], "message": result["message"]},
+                          error=result["status"] != "confirmed")
+
+
+class ManageMemory(TurnAction):
+    name = "nabu_recall__memory_manage"
+    title = "Manage durable memory"
+    description = ("Use for explicit personal memory save, correction or forgetting. "
+                   "The server validates the original full request. No arguments.")
+
+
+class ResolveSeries(TurnAction):
+    name = "nabu_recall__series_reply"
+    title = "Resolve pending calendar series confirmation"
+    description = ("Use only for a reply to a pending calendar series deletion. "
+                   "The server checks the actual human reply. No arguments.")
+
+
 class MemoryTool(Tool):
     name = "nabu_recall__memory_lookup"
     title = "Read private household memory"
@@ -226,6 +263,8 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     entry = entries[0]
     read = active_read(entry)
     tools = [MemoryTool(entry)] if read else []
+    if read and read.actions:
+        tools.extend([ManageMemory(entry), ResolveSeries(entry)])
     entity_id = entry.options.get(
         "calendar_entity", entry.data.get("calendar_entity")
     )

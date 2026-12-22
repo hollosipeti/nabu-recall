@@ -8,11 +8,10 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
-from .exact_recall import extract_precise, structured_request
+from .exact_recall import extract_precise
 from .memory_tool import MemoryRead, native_only, private_upstream
-from .current_preference_reply import extract_current_preference, preference_request
+from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
-from .calendar_agenda import direct_agenda
 from .calendar_mutation import (calendar_user_text, calendar_turn,
     take_series_delete_confirmation, discard_series_delete_confirmation)
 from .calendar_engine import confirm_series_delete
@@ -178,33 +177,6 @@ def extract_spoken_answer(result):
     return answer if isinstance(answer, str) else ""
 
 
-
-# Calendar requests are routed to the original HA agent, not to memory management.
-CALENDAR_DESTINATION = re.compile(
-    r"\b(?:naptárba|naptárban|naptárból|naptáramba|naptáramban|"
-    r"naptáradba|naptáradban|naptáresemény\w*|naptárbejegyzés\w*)\b", re.I)
-
-def calendar_action(text):
-    if not isinstance(text, str):
-        return False
-    if re.search(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|(?:mentsd|mentsük|tárold)\s+el,?\s+hogy)\b", text, re.I):
-        return False
-    # Explicit memory destination or a memory object at the end of the
-    # command is distinct from a calendar event whose title contains "memória".
-    if re.search(r"\b(?:memóriából|memóriában|memóriába|emlékeimből|emlékeinkből)\b", text, re.I):
-        return False
-    if re.search(r"\b(?:emléket|emlékeket|emlékemet|emlékeimet|emlékeinket)\s*[.!? ]*$", text, re.I):
-        return False
-    if CALENDAR_DESTINATION.search(text):
-        return True
-    # Explicit event objects belong to the calendar, even without the word 'naptár'.
-    if re.search(r"\b(?:eseményt|eseményeket|eseménysorozatot|eseménysorozatokat|eseménysorozatát|eseménysorozatait|alkalmat|alkalmát|alkalmait|alkalmakat)\b", text, re.I):
-        if re.search(r"\b(?:töröld|törölj|távolítsd|módosítsd|javítsd|változtasd|írd\s+át|nevezd\s+át|tedd\s+át|helyezd\s+át)\b", text, re.I):
-            return True
-    return bool(re.search(r"\b(?:esemény\w*|alkalom\w*|eseménysorozat\w*)\b", text, re.I)
-                and re.search(r"\b(?:január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|ma|mai|holnap|holnapi|holnapután|holnaputáni|tegnap|tegnapi|következő|sorozat\w*)\b", text, re.I))
-
-
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([RecallAgent(entry)])
 
@@ -249,10 +221,12 @@ class RecallAgent(ConversationEntity):
                     result.continue_conversation = True
                 else:
                     discard_series_delete_confirmation(self.hass)
+            else:
+                # A pending confirmation can only apply to the very next turn.
+                discard_series_delete_confirmation(self.hass)
             return result
         except BaseException:
-            if state.get("series_confirmation_prompt"):
-                discard_series_delete_confirmation(self.hass)
+            discard_series_delete_confirmation(self.hass)
             raise
         finally:
             calendar_turn.reset(turn_token)
@@ -264,110 +238,6 @@ class RecallAgent(ConversationEntity):
         if upstream in (self.entity_id, user_input.agent_id):
             raise ValueError("Nabu Recall cannot call itself as upstream agent")
         bridge = Bridge(async_get_clientsession(self.hass), opts["url"], opts["token"])
-        confirmation = take_series_delete_confirmation(self.hass)
-        if confirmation is not None:
-            pending, accepted = confirmation
-            if accepted is None:
-                spoken = "Igen, vagy nem?"
-                calendar_turn.get()["series_confirmation_prompt"] = spoken
-            elif not accepted:
-                spoken = "Rendben, nem törlöm az eseménysorozatot."
-            else:
-                try:
-                    outcome = await confirm_series_delete(self.hass, self.entry, user_input.context, pending)
-                    spoken = f"Töröltem a teljes {outcome['title']} eseménysorozatot."
-                    if not outcome["ha_sync_confirmed"]:
-                        spoken += " A Google igazolta a törlést, a Home Assistant frissítése még nem igazolt."
-                except ValueError as exc:
-                    spoken = str(exc)
-                except Exception:
-                    _LOGGER.warning("Nabu Recall series delete unverified")
-                    spoken = "A törlés nem igazolt; ellenőrizd a naptárt, ne ismételd meg automatikusan."
-            from homeassistant.helpers import intent
-            response = intent.IntentResponse(language=user_input.language)
-            response.async_set_speech(spoken)
-            record_direct_reply(self.entity_id, spoken)
-            result = conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id or "")
-            await self._log(bridge, user_input.text, spoken, result.conversation_id)
-            return result
-        # Handle explicit memory commands synchronously. Ordinary speech still
-        # flows to the original OpenAI agent, preserving device-control tools.
-        confirmed = ""
-        memory_command = re.search(
-            r"\b(?:töröld|törölj|felejtsd|felejts|távolítsd|"
-            r"javítsd|javítsuk|javíts|módosítsd|módosítsuk|módosíts|"
-            r"változtasd|írd\s+át|helyesbítsd|ki\s+kell\s+javítani|jegyezd\s+meg|"
-            r"emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|"
-            r"tárold\s+el|rögzítsd)\b",
-            user_input.text, re.IGNORECASE)
-        if memory_command and not calendar_action(user_input.text):
-            try:
-                outcome = await bridge.manage(user_input.text, calendar_turn.get()["conversation_id"] or "")
-            except Exception:
-                outcome = {"status": "error", "message": "A memóriaműveletet nem sikerült ellenőrizni."}
-            if outcome.get("status") in ("confirmed", "blocked", "not_found", "error", "not_command"):
-                from homeassistant.helpers import intent
-                response = intent.IntentResponse(language=user_input.language)
-                spoken = outcome.get("message") or "Ez nem egyértelmű memóriaművelet."
-                try:
-                    from homeassistant.components.conversation.chat_log import current_chat_log
-                    remember_invalidated_facts(current_chat_log.get(), outcome)
-                except (ImportError, LookupError):
-                    pass
-                if outcome["status"] == "confirmed" and outcome.get("additional_request") is True:
-                    confirmed = spoken
-                else:
-                    record_direct_reply(self.entity_id, spoken)
-                    response.async_set_speech(spoken)
-                    result = conversation.ConversationResult(
-                        response=response, conversation_id=user_input.conversation_id or "")
-                    await self._log(bridge, user_input.text, spoken, result.conversation_id)
-                    return result
-        # Only unambiguous standalone agenda reads bypass the AI.
-        try:
-            agenda = None if confirmed else await direct_agenda(self.hass, self.entry, user_input)
-        except Exception:
-            agenda = None
-            _LOGGER.warning("Direct agenda unavailable; original agent continues")
-        if agenda is not None:
-            from homeassistant.helpers import intent
-            response = intent.IntentResponse(language=user_input.language)
-            response.async_set_speech(agenda)
-            record_direct_reply(self.entity_id, agenda)
-            result = conversation.ConversationResult(response=response, conversation_id=user_input.conversation_id or "")
-            await self._log(bridge, user_input.text, agenda, result.conversation_id, native_only=True)
-            return result
-        try:
-            from homeassistant.components.conversation.chat_log import current_chat_log
-            recall_chat = current_chat_log.get()
-        except (ImportError, LookupError):
-            recall_chat = None
-        candidates = history_candidates(recall_chat)
-        # Narrow structured readbacks remain deterministic. Never run a
-        # general semantic search before the upstream agent requests it.
-        memory = ""
-        structured = not confirmed and (structured_request(user_input.text) or preference_request(user_input.text))
-        lookup_failed = False
-        if structured:
-            try:
-                memory = await bridge.recall(user_input.text, active_history=candidates)
-            except Exception:
-                lookup_failed = True
-                _LOGGER.warning("Structured memory lookup unavailable")
-        # Read back only uniquely identified, selected durable identifiers.
-        # All other requests retain the upstream HA/OpenAI control and chat path.
-        exact_answer = extract_precise(user_input.text, memory)
-        if exact_answer is None:
-            exact_answer = extract_current_preference(user_input.text, memory)
-        if exact_answer is not None:
-            from homeassistant.helpers import intent
-            response = intent.IntentResponse(language=user_input.language)
-            response.async_set_speech(exact_answer)
-            record_direct_reply(self.entity_id, exact_answer)
-            result = conversation.ConversationResult(
-                response=response, conversation_id=user_input.conversation_id or "")
-            await self._log(bridge, user_input.text, exact_answer, result.conversation_id)
-            return result
         # Nabu Recall behavioral instructions are shipped with this integration
         # and are never copied into the user's editable OpenAI Instructions field.
         # The upstream HA OpenAI agent still controls HA tools and chat behavior.
@@ -375,7 +245,7 @@ class RecallAgent(ConversationEntity):
         if not private_upstream(self.hass, upstream):
             from homeassistant.helpers import intent
             response = intent.IntentResponse(language=user_input.language)
-            answer = (confirmed + " " if confirmed else "") + (
+            answer = (
                 "A Recall használatához webkeresés nélküli, Assist-vezérlésre "
                 "beállított OpenAI ügynök szükséges.")
             response.async_set_speech(answer)
@@ -384,24 +254,47 @@ class RecallAgent(ConversationEntity):
                             native_only=True)
             return conversation.ConversationResult(response=response,
                                                    conversation_id=user_input.conversation_id or "")
-        chat = recall_chat
+        try:
+            from homeassistant.components.conversation.chat_log import current_chat_log
+            chat = current_chat_log.get()
+        except (ImportError, LookupError):
+            chat = None
+        candidates = history_candidates(chat)
         extra = compose_instructions(user_input.extra_system_prompt, None)
-        if confirmed:
-            extra += ("\nThe explicit memory operation has already succeeded. "
-                      "Only address the separate remaining request. Do not repeat the edit.")
+
+        async def edit():
+            outcome = await bridge.manage(user_input.text, calendar_turn.get()["conversation_id"] or "")
+            if chat is not None:
+                remember_invalidated_facts(chat, outcome)
+            return outcome
+
+        async def resolve():
+            state = calendar_turn.get()
+            if state.get("series_confirmation_prompt"):
+                raise ValueError("Cannot confirm in the initiating turn")
+            confirmation = take_series_delete_confirmation(self.hass)
+            if confirmation is None:
+                raise ValueError("No pending confirmation")
+            pending, accepted = confirmation
+            if accepted is None:
+                spoken = "Igen, vagy nem?"
+                state["series_confirmation_prompt"] = spoken
+                return {"status": "pending", "message": spoken}
+            if not accepted:
+                return {"status": "confirmed", "message": "Rendben, nem törlöm az eseménysorozatot."}
+            outcome = await confirm_series_delete(self.hass, self.entry, user_input.context, pending)
+            spoken = f"Töröltem a teljes {outcome['title']} eseménysorozatot."
+            if not outcome["ha_sync_confirmed"]:
+                spoken += " A Google igazolta a törlést, a Home Assistant frissítése még nem igazolt."
+            return {"status": "confirmed", "message": spoken}
+
         def mask(value):
             return scoped_memory_history(chat, value, getattr(bridge, "obsolete_history_ids", []), candidates)
         read = MemoryRead(self.entry, bridge, user_input.text, candidates, mask)
-        if structured:
-            read.failed = lookup_failed
-            read.context = None if lookup_failed else memory
-        verify = calendar_read_question(user_input.text)
-        verify_write = calendar_action(user_input.text)
-        if chat is not None and verify:
-            extra += "\nCalendar read: use the fresh Nabu Recall calendar query in this turn. Do not answer from historical results."
+        read.actions = {"nabu_recall__memory_manage": edit, "nabu_recall__series_reply": resolve}
         start = len(chat.content) if chat is not None else 0
-        with read.scope(), mask(memory), calendar_tool_scope(chat) as write_error:
-            with suppress_nested_text() if (verify or verify_write) and chat is not None else _passthrough():
+        with read.scope(), calendar_tool_scope(chat) as write_error:
+            with suppress_nested_text() if chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
                     conversation_id=user_input.conversation_id,
@@ -410,8 +303,17 @@ class RecallAgent(ConversationEntity):
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
         memory = read.context or ""
         answer = extract_spoken_answer(result)
-        if confirmed:
-            answer = (confirmed + " " + answer).strip()
+        # Only validate an answer after the agent has chosen its tools.
+        verified = None
+        if read.outcome:
+            verified = read.outcome["message"]
+            if read.outcome.get("additional_request") is True and verified not in answer:
+                verified = (verified + " " + answer).strip()
+        elif memory:
+            exact_answer = extract_precise(user_input.text, memory)
+            verified = exact_answer or extract_current_preference(user_input.text, memory)
+        if verified:
+            answer = verified
             result.response.async_set_speech(answer)
         # A series confirmation exists only after the backend has verified and
         # bound the exact parent. Publish that question ourselves, even without
@@ -434,8 +336,8 @@ class RecallAgent(ConversationEntity):
                              and not any(getattr(item, key, None) for key in ("tool_calls", "native", "thinking_content")))
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
-            correction = prepared_prompt or write_error(contents)
-            if correction is None and verify:
+            correction = prepared_prompt or write_error(contents) or verified
+            if correction is None and calendar_read_question(user_input.text):
                 if not fresh_calendar_result(contents) and not has_write(contents):
                     correction = "A naptárból most nem kaptam ellenőrzött, friss választ."
             if correction is not None:
@@ -443,14 +345,20 @@ class RecallAgent(ConversationEntity):
                 result.response.async_set_speech(answer)
                 # Replace the last assistant text so subsequent turns cannot reuse it.
                 from dataclasses import replace
-                if chat.content and getattr(chat.content[-1], "role", None) == "assistant":
-                    chat.content[-1] = replace(chat.content[-1], content=answer)
+                if contents and getattr(chat.content[-1], "role", None) == "assistant" and not getattr(chat.content[-1], "tool_calls", None):
+                    if is_dataclass(chat.content[-1]):
+                        chat.content[-1] = replace(chat.content[-1], content=answer)
+                    else:
+                        chat.content[-1].content = answer
+                else:
+                    record_direct_reply(self.entity_id, answer)
             listener = getattr(chat, "delta_listener", None)
-            if listener is not None and (verify or verify_write):
+            if listener is not None:
                 listener(chat, {"role": "assistant", "content": answer})
         # Await only the authenticated SQLCipher append. The APP owns the
         # persisted learning queue and does not wait for inference on this path.
-        live = chat is not None and read.context is None and not read.failed and native_only(chat.content[start:])
+        live = (read.action is not None or
+                (chat is not None and read.context is None and not read.failed and native_only(chat.content[start:])))
         await self._log(bridge, user_input.text, answer,
                         result.conversation_id or user_input.conversation_id or "",
                         native_only=live)

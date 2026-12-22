@@ -79,8 +79,6 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.read_results = []
         self.private = True
         from memory_tool import MemoryRead, active_read, native_only
-        from exact_recall import structured_request
-        from current_preference_reply import preference_request
 
         self.calls = []
         self.managed = []
@@ -111,7 +109,13 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 parent.calls.append(kwargs)
                 parent.assertEqual(parent.calendar_user_text.get(), kwargs["text"])
                 parent.assertEqual(parent.calendar_turn.get()["conversation_id"], kwargs["conversation_id"])
-                if parent.request_lookup:
+                if parent.choice:
+                    read = active_read(parent.agent.entry)
+                    try:
+                        await read.execute("nabu_recall__" + parent.choice)
+                    except ValueError:
+                        pass
+                elif parent.request_lookup:
                     read = active_read(parent.agent.entry)
                     parent.assertIsNotNone(read)
                     parent.read_results.append(await read.lookup())
@@ -188,7 +192,6 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         namespace = {
             "MemoryRead": MemoryRead, "native_only": native_only,
             "private_upstream": lambda hass, upstream: parent.private,
-            "structured_request": structured_request, "preference_request": preference_request,
             "_replace_content": __import__("dataclasses").replace,
             "is_dataclass": __import__("dataclasses").is_dataclass,
             "contextmanager": __import__("contextlib").contextmanager,
@@ -201,7 +204,6 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "re": re, "Bridge": FakeBridge, "json": __import__("json"),
             "async_get_clientsession": lambda hass: None,
             "conversation": FakeConversation(),
-            "calendar_action": __import__("test_calendar_routing").get_agent_calendar_action(),
             "extract_precise": extract_precise,
             "extract_current_preference": extract_current_preference,
             "compose_instructions": compose_instructions,
@@ -243,7 +245,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(*self.tasks)
         self.patch.stop()
 
-    async def ask(self, text):
+    async def ask(self, text, choice=None):
+        self.choice = choice
         user = SimpleNamespace(
             text=text, agent_id="conversation.nabu_recall_memoria",
             conversation_id="same-conversation", context=None,
@@ -269,7 +272,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Igen vagy nem",extract_spoken_answer(result))
         self.assertTrue(result.continue_conversation)
         self.series_prompt=None
-        await self.ask("Igen!")
+        await self.ask("Igen!", "series_reply")
         self.confirm_series_delete.assert_awaited_once()
         self.confirm_series_delete.reset_mock()
         # A backend-prepared question replaces even a false success claim.
@@ -278,7 +281,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Igen vagy nem",extract_spoken_answer(result))
         self.assertTrue(result.continue_conversation)
         self.series_prompt=None
-        await self.ask("Nem!")
+        await self.ask("Nem!", "series_reply")
         self.confirm_series_delete.assert_not_awaited()
         # If publishing the verified question fails, never arm a later yes.
         self.series_prompt=True
@@ -287,7 +290,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             await self.ask("Töröld a teljes Test eseménysorozatot!")
         self.undeliverable=False
         self.series_prompt=None
-        await self.ask("Igen!")
+        await self.ask("Igen!", "series_reply")
         self.confirm_series_delete.assert_not_awaited()
 
     async def test_series_paraphrased_confirmation_cannot_lose_pending_state(self):
@@ -297,15 +300,15 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extract_spoken_answer(result),"Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?")
         self.assertTrue(result.continue_conversation)
         self.series_prompt=None
-        result=await self.ask("Nem vagyok benne biztos.")
+        result=await self.ask("Nem vagyok benne biztos.", "series_reply")
         self.assertEqual(extract_spoken_answer(result),"Igen, vagy nem?")
         self.assertTrue(result.continue_conversation)
         self.confirm_series_delete.assert_not_awaited()
-        self.assertEqual(len(self.calls),1)
-        result=await self.ask("Nem, ne töröld!")
+        self.assertEqual(len(self.calls),2)
+        result=await self.ask("Nem, ne töröld!", "series_reply")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
         self.confirm_series_delete.assert_not_awaited()
-        self.assertEqual(len(self.calls),1)
+        self.assertEqual(len(self.calls),3)
 
     async def test_prepared_confirmation_corrects_chat_history_and_transcript(self):
         chat=self.active_chat()
@@ -328,50 +331,51 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask("Töröld a teljes Test eseménysorozatot!")
         self.assertFalse(self.agent.hass.data.get("nabu_recall_series_confirmation"))
         self.upstream_answer="Nincs igazolt törlés."
-        await self.ask("Igen!")
+        await self.ask("Igen!", "series_reply")
         self.confirm_series_delete.assert_not_awaited()
         self.assertEqual(len(self.calls),2)
 
-    async def test_series_yes_bypasses_memory_and_upstream(self):
+    async def test_series_yes_uses_agent_and_bypasses_memory(self):
         self.seed_series_confirmation()
-        result=await self.ask("Igen!")
+        result=await self.ask("Igen!", "series_reply")
         self.assertIn("Töröltem a teljes Test",extract_spoken_answer(result))
         self.confirm_series_delete.assert_awaited_once()
-        self.assertEqual(self.calls,[])
-        self.assertEqual(self.managed,[])
-        await self.ask("Igen!")
-        self.confirm_series_delete.assert_awaited_once()
         self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.managed,[])
+        await self.ask("Igen!", "series_reply")
+        self.confirm_series_delete.assert_awaited_once()
+        self.assertEqual(len(self.calls),2)
 
     async def test_series_no_cancels_and_unknown_reply_prompts_again(self):
         self.seed_series_confirmation()
-        result=await self.ask("Nem!")
+        result=await self.ask("Nem!", "series_reply")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
-        self.assertEqual(self.calls,[])
+        self.assertEqual(len(self.calls),1)
         self.confirm_series_delete.assert_not_awaited()
         self.seed_series_confirmation()
         for text in ("Persze, törölheted!", "Igen, de ne töröld!", "Talán!"):
-            result=await self.ask(text)
+            result=await self.ask(text, "series_reply")
             self.assertEqual(extract_spoken_answer(result),"Igen, vagy nem?")
             self.assertTrue(result.continue_conversation)
             self.confirm_series_delete.assert_not_awaited()
-            self.assertEqual(self.calls,[])
+            self.assertEqual(self.calls[-1]["text"], text)
             self.assertEqual(self.managed,[])
-        result=await self.ask("Igen!")
+        result=await self.ask("Igen!", "series_reply")
         self.assertIn("Töröltem a teljes Test",extract_spoken_answer(result))
         self.confirm_series_delete.assert_awaited_once()
-        self.assertEqual(self.calls,[])
+        self.assertEqual(len(self.calls),5)
         self.seed_series_confirmation()
-        await self.ask("Talán!")
-        result=await self.ask("Nem!")
+        await self.ask("Talán!", "series_reply")
+        result=await self.ask("Nem!", "series_reply")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
         self.confirm_series_delete.assert_awaited_once()
         await self.ask("Milyen idő van?")
-        self.assertEqual(len(self.calls),1)
+        self.assertEqual(len(self.calls),8)
 
-    async def test_compound_exact_answer_only_once_no_upstream(self):
+    async def test_compound_exact_answer_only_once_after_lookup(self):
+        self.request_lookup = True
         result = await self.ask("Mi apa TAJ száma és személyi igazolvány száma?")
-        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.calls), 1)
         reply = extract_spoken_answer(result)
         self.assertIn("1, 2, 3", reply)
         self.assertIn("111222AB", reply)
@@ -387,6 +391,19 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extract_spoken_answer(result),
                          "Az eredeti asszisztens válasza.")
 
+    async def test_agent_first_even_when_no_tool_selected(self):
+        for text in ("Felejtsd el, hol tartom a csavarhúzómat!", "Mi apa TAJ száma?",
+                     "Mi Bodor Zalán kedvenc gyümölcse?", "Mi lesz holnap a naptárban?",
+                     "  Jegyezd meg, hogy kék, és oltsd le a fényt!  "):
+            self.calls.clear()
+            await self.ask(text)
+            self.assertEqual([x["text"] for x in self.calls], [text])
+            self.assertFalse(self.lookups or self.managed)
+        self.seed_series_confirmation()
+        await self.ask("Igen!")
+        self.confirm_series_delete.assert_not_awaited()
+        self.assertEqual(self.calls[-1]["text"], "Igen!")
+
     async def test_native_turns_have_no_preflight_memory_request(self):
         for text in ("Dim the pendant in atrium two", "Mekkora a páratartalom a télikertben?"):
             await self.ask(text)
@@ -395,9 +412,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_embedded_question_is_not_a_second_request(self):
         text = "Felejtsd el, hol tartom a csavarhúzómat!"
-        await self.ask(text)
+        await self.ask(text, "memory_manage")
         self.assertEqual(self.managed, [text])
-        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.calls), 1)
 
     async def test_direct_and_indirect_memory_requests(self):
         for phrase in ("Where is my travel bag?", "What should I pack for my usual trip?"):
@@ -431,7 +448,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
     async def test_confirmed_edit_and_separate_request_share_full_input(self):
         self.manage_outcome["additional_request"] = True
         text = "Jegyezd meg, hogy kék, és mennyi az idő?"
-        result = await self.ask(text)
+        result = await self.ask(text, "memory_manage")
         self.assertEqual(self.managed, [text])
         self.assertEqual(self.calls[0]["text"], text)
         self.assertIn("Rendben.", extract_spoken_answer(result))
@@ -442,8 +459,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.calls), 1)
         self.assertIn("Kapcsold", self.calls[0]["text"])
         self.calls.clear()
-        result = await self.ask("Jegyezd meg ezt a próbaadatot!")
-        self.assertEqual(len(self.calls), 0)
+        result = await self.ask("Jegyezd meg ezt a próbaadatot!", "memory_manage")
+        self.assertEqual(len(self.calls), 1)
         self.assertEqual(extract_spoken_answer(result), "Rendben.")
 
     async def test_repo_owned_instruction_is_passed_to_upstream(self):
@@ -453,16 +470,18 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("REPOSITORY-MANAGED RULES", prompt)
         self.assertIn("Durable memories are the authoritative", prompt)
 
-    async def test_current_preference_does_not_ask_stale_upstream(self):
+    async def test_current_preference_overrides_stale_answer(self):
         self.context = ("CURRENT CONFIRMED DURABLE FACTS ONLY. Historical "
                         "conversation text is not evidence of current preferences.\\n"
                         "Fact: Bodor Zalán kedvenc gyümölcse a mangó.")
+        self.request_lookup = True
         result = await self.ask("Mi Bodor Zalán kedvenc gyümölcse?")
         self.assertIn("mangó", extract_spoken_answer(result))
-        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.calls), 1)
 
     async def test_bridge_error_preserves_original_agent(self):
         self.bridge_fail = True
+        self.request_lookup = True
         result = await self.ask("Mi apa TAJ száma?")
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(extract_spoken_answer(result),
@@ -472,6 +491,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         class Chat:
             content = []
             llm_api = None
+            def async_add_assistant_content_without_tools(self, item): self.content.append(item)
             async def async_provide_llm_data(self): pass
         chat = Chat()
         self.chat_context.set(chat)
@@ -490,9 +510,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.managed, [])
         self.assertEqual(len(self.calls), 1)
         self.calls.clear()
-        await self.ask("Töröld a holnapi eseményről szóló emléket!")
+        await self.ask("Töröld a holnapi eseményről szóló emléket!", "memory_manage")
         self.assertEqual(len(self.managed), 1)
-        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.calls), 1)
 
     async def test_recurring_occurrence_delete_reaches_upstream_not_memory(self):
         for phrase in (
@@ -516,9 +536,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_explicit_memory_object_not_calendar(self):
         phrase="Töröld a naptárban szereplő eseményről szóló emléket!"
-        await self.ask(phrase)
+        await self.ask(phrase, "memory_manage")
         self.assertEqual(self.managed, [phrase])
-        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.calls), 1)
 
 
     def active_chat(self):
@@ -546,30 +566,31 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         ):
             chat.content.append(SimpleNamespace(role="user", content=phrase))
             self.manage_outcome = {"status":"confirmed", "message":reply}
-            result = await self.ask(phrase)
+            result = await self.ask(phrase, "memory_manage")
             self.assertEqual(extract_spoken_answer(result), reply)
             self.assertEqual(chat.content[-1].content, reply)
         await self.ask("Hol van a kulcs?")
         self.assertIn(old, self.upstream_history[-1])
         self.assertEqual(self.upstream_history[-1][-1].content, "A kulcs emlékét töröltem.")
-        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.calls), 3)
         self.assertEqual(len(self.managed), 2)
 
     async def test_failed_management_records_actual_failure(self):
         chat = self.active_chat()
         self.manage_outcome = {"status":"error", "message":"Nem sikerült ellenőrizni."}
-        result = await self.ask("Töröld a kulcs emlékét!")
+        result = await self.ask("Töröld a kulcs emlékét!", "memory_manage")
         self.assertEqual(chat.content[-1].content, extract_spoken_answer(result))
         self.assertEqual(chat.content[-1].content, "Nem sikerült ellenőrizni.")
-        self.assertFalse(self.calls)
+        self.assertEqual(len(self.calls), 1)
 
-    async def test_direct_preference_is_visible_without_upstream_call(self):
+    async def test_direct_preference_is_visible_after_agent_lookup(self):
         chat = self.active_chat()
         self.context = "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: Bodor Zalán kedvenc gyümölcse a mangó."
+        self.request_lookup = True
         result = await self.ask("Mi Bodor Zalán kedvenc gyümölcse?")
         self.assertEqual(chat.content[-1].content, extract_spoken_answer(result))
         self.assertIn("mangó", chat.content[-1].content)
-        self.assertFalse(self.calls)
+        self.assertEqual(len(self.calls), 1)
 
 
     async def test_verified_effects_not_published_and_current_context_retained(self):
@@ -577,7 +598,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         chat = self.active_chat()
         effects = [{"action":"update", "before":"A kulcs a garázsban van.", "after":"A kulcs a kamrában van."}]
         self.manage_outcome = {"status":"confirmed", "message":"Módosítottam.", "effects":effects}
-        result = await self.ask("Javítsd ki: a kulcs a kamrában van!")
+        result = await self.ask("Javítsd ki: a kulcs a kamrában van!", "memory_manage")
         self.assertEqual(extract_spoken_answer(result), "Módosítottam.")
         self.assertEqual(chat.content[-1].content, "Módosítottam.")
         self.assertEqual(chat.published, ["Módosítottam."])
@@ -587,13 +608,13 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.context, self.read_results[-1])
         self.assertNotIn(self.context, self.calls[0]["extra_system_prompt"])
         self.assertNotIn("A kulcs a garázsban van.", self.calls[0]["extra_system_prompt"])
-        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.calls), 2)
         self.assertEqual(self.logged[0][1], "Módosítottam.")
 
     async def test_unconfirmed_effects_do_not_enter_context(self):
         chat = self.active_chat()
         self.manage_outcome = {"status":"error", "message":"Nem sikerült.", "effects":[{"action":"delete","before":"synthetic"}]}
-        await self.ask("Töröld a kulcs emlékét!")
+        await self.ask("Töröld a kulcs emlékét!", "memory_manage")
         self.assertEqual(chat.content[-1].content, "Nem sikerült.")
 
 
@@ -638,12 +659,12 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         chat = self.active_chat()
         self.manage_outcome = {"status":"confirmed", "message":"Töröltem.",
                                "effects":[{"action":"delete","before":"synthetic-private-old-value","after":None}]}
-        result = await self.ask("Töröld a próbaadatot!")
+        result = await self.ask("Töröld a próbaadatot!", "memory_manage")
         self.assertEqual(extract_spoken_answer(result),"Töröltem.")
         self.assertEqual(chat.published,["Töröltem."])
         self.assertEqual(chat.content[-1].content,"Töröltem.")
         self.assertEqual(self.logged[0][1],"Töröltem.")
-        self.assertEqual(self.calls,[])
+        self.assertEqual(len(self.calls),1)
 
 
     async def test_authoritative_read_masks_only_verified_obsolete_text_temporarily(self):
@@ -659,7 +680,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         chat.content.extend([stale, other])
         self.manage_outcome = {"status":"confirmed", "message":"Módosítottam.",
             "effects":[{"action":"update","before":"A kulcs a garázsban van.","after":"A kulcs a kamrában van."}]}
-        await self.ask("Javítsd ki: a kulcs a kamrában van!")
+        await self.ask("Javítsd ki: a kulcs a kamrában van!", "memory_manage")
         question = Message("user", "Hol van a kulcs?")
         chat.content.append(question)
         self.context = "CURRENT OWNERSHIP LOOKUP.\nFact: A kulcs a kamrában van."
@@ -670,7 +691,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(seen[2], other)
         self.assertIs(seen[-1], question)
         self.assertIs(chat.content[1], stale)
-        self.assertEqual(len(self.calls),1)
+        self.assertEqual(len(self.calls),2)
         self.context = "Previous conversation: A kulcs a garázsban van."
         await self.ask("Hol volt régen a kulcs?")
         self.assertIs(self.upstream_history[-1][1],stale)

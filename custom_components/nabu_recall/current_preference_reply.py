@@ -45,7 +45,3 @@ def extract_current_preference(query, context):
     if len(valid) == 1:
         return valid[0]
     return None
-
-
-def preference_request(query):
-    return _QUERY.fullmatch(query) is not None

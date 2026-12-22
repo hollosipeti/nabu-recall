@@ -1,11 +1,16 @@
 import pathlib, re, ast, unittest
 class ConversationSourceTests(unittest.TestCase):
-    def test_regex(self):
+    def test_original_input_has_no_pre_dispatch_language_gate(self):
         source = pathlib.Path("custom_components/nabu_recall/conversation.py").read_text()
         ast.parse(source)
-        self.assertIn('r"\\b(?:töröld', source)
-        self.assertNotIn('r"\\\\b(?:töröld', source)
-        self.assertIn('mentsd\\s+el', source)
+        before, dispatch = source.split("result = await conversation.async_converse(")
+        before = before.split("async def async_process(")[1]
+        for forbidden in ("re.search(", "re.match(", "re.fullmatch(", "structured_request(",
+                          "preference_request(", "calendar_action(", "direct_agenda(",
+                          "calendar_read_question(", "user_input.text.", "user_input.text["):
+            self.assertNotIn(forbidden, before)
+        self.assertIn("text=user_input.text,", dispatch)
+        self.assertIn("conversation_id=user_input.conversation_id,", dispatch)
 
     def test_nested_text_suppression_restores_listener(self):
         import sys

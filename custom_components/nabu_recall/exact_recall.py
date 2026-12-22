@@ -120,9 +120,3 @@ def extract_precise(query, context):
         else:
             result.append(f"{person['name']} születési dátuma: {value}")
     return ' '.join(result)
-
-
-def structured_request(query):
-    """Reuse the existing identifier fields only for deterministic readback."""
-    return not OPEN_REQUEST.search(query) and any(
-        p.search(query) for p in (TAJ_REQUEST, CARD_REQUEST, BIRTH_REQUEST))
