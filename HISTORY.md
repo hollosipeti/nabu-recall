@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 22. – 5.0.0-alpha.3, virtuális HA élő regresszió
+
+Kizárólag ha-dev. Teljes mentés `d2d493d3`, helyi másolat és SQLCipher-adatmegőrzési ellenőrzés. A mentés három emléket tartalmazott. A teszt előtt kizárólag a régi #3 fúrógépes sort töröltük tranzakcióval, két egyéb kontroll változatlan. Az APP és az integráció 5.0.0-alpha.3 verzióra frissült. A Core konfigurációellenőrzése és az APP-kapcsolat sikeres. A régi beszélgetési napló megmaradt.
+
+A [változatlan R01–R11 teszt](qa/HUN_R01-R11_ALPHA3_2026-12-22.md) eredménye 6 PASS, 2 FAIL, 3 BLOCKED. Átlagos válaszidő 5,5256 s, előző alpha.1 mérés 5,9000 s. R05 a #3 helyét pincéről garázsra módosította a zöld szín megtartásával, R06 az új tartós állapotot idézte. R07 és R10 strukturált törlési tervénél a Python célpont- vagy hatókörütközést jelzett, egyik törlés sem történt meg. Az APP mindkét esetben tervező és külön scope_review AI-hívást indított. A nyers modellterv nincs naplózva, a konkrét ütközési mező nem bizonyítható. A két kontrollemlék változatlan. Mind a 11 kérés és válasz pontosan naplózódott, háttérmunka nem maradt. Élő javítást nem végeztünk.
+
 ## 2026. december 22. – 5.0.0-alpha.3, strukturált memóriaművelet
 
 Az R05–R11 élő hiba a [QA-jelentésben](qa/HUN_R01-R11_2026-12-22.md) szerepel. Először a szintetikus SQLCipher-rel és HTTP-vel futó strukturált R05-teszt elbukott. A HA OpenAI Conversation memóriakezelő eszköze most strukturált action, opcionális scope és target mezőt kér. A teljes eredeti mondat mellett ez jut az APP-hoz. Az APP a megadott action esetén nem vizsgál magyar igét. A régi API-hívások kompatibilitási útja marad, az ilyen kérések ismétlésvédelmi lenyomata változatlan. Az új terv lenyomata az argumentumokat is tartalmazza.

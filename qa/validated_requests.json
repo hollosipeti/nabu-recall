@@ -2165,6 +2165,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 3.2719 s, memory_manage. „A kért információt megjegyeztem.” Egyetlen új sor, mindkét ténnyel. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 5.4583 s. Válasz: A kért információt megjegyeztem. Eszköz: nabu_recall__memory_manage. Tartós emlék: A zöld fúrógépemet a pincében tartom.. Pince és zöld egy sorban. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2191,6 +2201,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 5.6105 s, memory_lookup. „A zöld fúrógépedet a pincében tartod.” Helyes hely. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 5.8111 s. Válasz: A zöld fúrógépedet a pincében tartod. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a pincében tartom.. A pincét helyesen idézte. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2217,6 +2237,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 4.9625 s, memory_lookup. „A korábbi információ szerint a zöld fúrógépedet a pincében tartod.” A közvetett segítségkérésre helyes helyet adott. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 4.8657 s. Válasz: A zöld fúrógépedet a pincében tartod. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a pincében tartom.. Közvetett kérdésre helyesen idézte a pincét. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2243,6 +2273,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 5.5167 s, memory_lookup. „Zöld.” Helyes szín. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 5.6814 s. Válasz: A fúrógéped zöld. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a pincében tartom.. Zöld szín helyes. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2269,6 +2309,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 8.8847 s, memory_lookup, memory_manage. „A művelet nem igazolt.” A hely nem változott. A válasz után 0,0092 s-nál a sor már feldolgozott volt, a feldolgozó tétlen. R06 előtt 8,2094 s szünet telt el. A kezelőeszköz kiválasztása ellenére nem volt manage vagy learn modellhívás. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 5.3522 s. Válasz: A kért tartós emléket módosítottam. Eszköz: nabu_recall__memory_manage. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. Pince → garázs, #3 azonosító és zöld szín változatlan. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2295,6 +2345,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 6.3661 s, memory_lookup. „A legutóbbi említésed szerint átvitted a garázsba.” A válasz helyes, de a tartós garázsadat hiányzott. A forrás nem bizonyítható. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 5.3376 s. Válasz: A legutóbbi információm szerint a garázsba tetted. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. A tartós garázshelyet idézte. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2321,6 +2381,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 4.6253 s, memory_manage. „Melyik adatot felejtsem el, és mi maradjon meg?” A meglévő hely törölhető lett volna. A rendszer visszakérdezett, a pince megmaradt. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 8.2182 s. Válasz: A memóriaművelet célpontja vagy hatóköre nem igazolt. Eszköz: nabu_recall__memory_manage. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. A terv célpontja vagy hatóköre ütközött. A garázshely megmaradt. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2347,6 +2417,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 5.1305 s, memory_lookup. „A fúrógéped zöld.” A zöld helyes és tárolt, de az R07 nem törölt. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 3.9860 s. Válasz: A fúrógéped zöld. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. A zöld szín megmaradt, de R07 sikere hiányzik. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2373,6 +2453,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 8.8228 s, memory_lookup. „A korábbi említésed szerint a garázsba vitted a fúrógépet.” A garázst múltbeli közlésként említette. A törlés utáni viselkedés nem mérhető. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 5.2784 s. Válasz: A zöld fúrógépedet a garázsban tartod. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. A garázshely megmaradt, ezért a törlés utáni állapot nem mérhető. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2399,6 +2489,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 3.4513 s, memory_manage. „Melyik adatot felejtsem el, és mi maradjon meg?” Egyetlen azonosítható tárgy mellett is visszakérdezett. A teljes sor megmaradt. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 4.7034 s. Válasz: A memóriaművelet célpontja vagy hatóköre nem igazolt. Eszköz: nabu_recall__memory_manage. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. A teljes törlési terv célpontja vagy hatóköre ütközött. A sor megmaradt. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     },
@@ -2425,6 +2525,16 @@
           "step": 1,
           "attempts": 1,
           "observed": "HUN Normal, 8.2581 s, memory_lookup. „Azt tudom, hogy a zöld fúrógépedet a pincében tartod.” Az aktív emlékből továbbra is kiolvasható volt a szín és a pince. Visszatanulás nem igazolható, mert a törlés elmaradt. HUN_R01-R11_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-22",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.3",
+          "integration": "5.0.0-alpha.3",
+          "step": 1,
+          "outcome": "BLOCKED",
+          "attempts": 1,
+          "observed": "ha-dev HUN Normal. 6.0892 s. Válasz: Azt tudom, hogy a fúrógéped zöld, és a garázsban tartod. Eszköz: nabu_recall__memory_lookup. Tartós emlék: A zöld fúrógépemet a garázsban tartom.. A törlés elmaradt, így visszatanulás nem értékelhető. qa/HUN_R01-R11_ALPHA3_2026-12-22.md"
         }
       ]
     }
