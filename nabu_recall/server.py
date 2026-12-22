@@ -50,7 +50,7 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.1'}
+state = {'activity': activity, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.3'}
 
 @web.middleware
 async def authorization(request, handler):
@@ -59,7 +59,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.3"})
 
 async def log_turn(request):
     data = await request.json()
@@ -73,7 +73,10 @@ async def log_turn(request):
     if type(native_only) is not bool:
         raise web.HTTPBadRequest()
     # Persist disposition with the transcript, including across abrupt restarts.
-    done = native_only or operation_kind(user) is not None or calendar_mutation_command(user)
+    disposition = data.get("memory_action")
+    if disposition not in (None, "rejected"):
+        raise web.HTTPBadRequest()
+    done = native_only or disposition == "rejected" or operation_kind(user) is not None or calendar_mutation_command(user)
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
                              processed=done)
     if not done:
@@ -103,7 +106,20 @@ async def manage(request):
 async def _manage(request, check_open):
     data = await request.json()
     utterance = data.get("utterance", "")
-    kind = operation_kind(utterance)
+    intent = data.get("intent")
+    if intent is not None:
+        if (type(intent) is not dict or set(intent) - {"action", "scope", "target"}
+                or intent.get("action") not in ("add", "update", "delete")
+                or ("scope" in intent and intent["scope"] not in ("fields", "single", "all", "retain"))
+                or ("target" in intent and (not isinstance(intent["target"], str)
+                    or not 0 < len(intent["target"]) <= 200))
+                or (intent.get("action") == "delete" and
+                    (intent.get("scope") not in ("fields", "single", "all")
+                     or not intent.get("target")))):
+            return web.json_response({"status": "error", "message": "Hibás műveleti terv."})
+        kind = intent["action"]
+    else:
+        kind = operation_kind(utterance)
     conversation_id = data.get("conversation_id", "")
     if not isinstance(conversation_id, str) or len(conversation_id) > 160:
         conversation_id = ""
@@ -119,7 +135,8 @@ async def _manage(request, check_open):
             supplied = uuid.UUID(supplied).hex
         except ValueError:
             return web.json_response({"status": "error", "message": "Hibás műveletazonosító."})
-    fingerprint = hashlib.sha256(json.dumps([utterance, conversation_id]).encode()).digest()
+    fingerprint = hashlib.sha256(json.dumps([utterance, conversation_id] if intent is None else
+                                          [utterance, conversation_id, intent], sort_keys=True).encode()).digest()
     queued = time.monotonic()
     async with lock:
         try:
@@ -165,6 +182,11 @@ async def _manage(request, check_open):
             check_open()
             operations = await ai.manage(utterance, kind, memories, context)
             scoped = isinstance(operations, Plan)
+            if intent is not None and scoped and (
+                    ("scope" in intent and operations.proposal.get("scope") != intent["scope"])
+                    or ("target" in intent and operations.proposal.get("target") != intent["target"])):
+                return web.json_response({"status":"not_found", "reason":"plan_conflict",
+                    "message":"A memóriaművelet célpontja vagy hatóköre nem igazolt."})
             additional = (operations.proposal.get("additional_request") if scoped
                           else getattr(operations, "additional_request", False)) is True
             if scoped:
@@ -180,14 +202,16 @@ async def _manage(request, check_open):
                         return web.json_response({"status": "not_found",
                             "message": "Mely adatokat tartsam meg, és mit felejtsek el?"})
             if checked is None:
+                reason = (getattr(operations, "reject_reason", None)
+                          or ("validation_rejected" if scoped or operations else "model_no_operations"))
                 # Only non-sensitive diagnostics: never log utterances, fact
                 # bodies, identifiers, or raw model JSON.
                 LOG.info("Memory edit not confirmed: requested=%s, candidate_count=%d, "
-                         "model_operations=%d, model_actions=%s",
+                         "model_operations=%d, model_actions=%s, reason=%s",
                          kind, len(memories),
                          len(operations) if isinstance(operations, list) else -1,
                          [o.get("action") for o in operations[:2]
-                          if isinstance(o, dict)] if isinstance(operations, list) else [])
+                          if isinstance(o, dict)] if isinstance(operations, list) else [], reason)
                 message = "Nem sikerült egyértelműen azonosítani az emléket."
                 if scoped or kind == "delete":
                     message = "Melyik adatot felejtsem el, és mi maradjon meg?"
@@ -195,7 +219,7 @@ async def _manage(request, check_open):
                     message = "Melyik emléket mire módosítsam? Add meg a pontos új értéket."
                 elif context_needed(utterance):
                     message = "Mit szeretnél elmenteni? Mondd el a tényt is."
-                return web.json_response({"status": "not_found", "message": message})
+                return web.json_response({"status": "not_found", "message": message, "reason": reason})
             # timeout_at cannot interrupt synchronous SQL or a cancellation-resistant model.
             await asyncio.sleep(0)
             check_open()

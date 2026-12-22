@@ -2,6 +2,14 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 22. – 5.0.0-alpha.3, strukturált memóriaművelet
+
+Az R05–R11 élő hiba a [QA-jelentésben](qa/HUN_R01-R11_2026-12-22.md) szerepel. Először a szintetikus SQLCipher-rel és HTTP-vel futó strukturált R05-teszt elbukott. A HA OpenAI Conversation memóriakezelő eszköze most strukturált action, opcionális scope és target mezőt kér. A teljes eredeti mondat mellett ez jut az APP-hoz. Az APP a megadott action esetén nem vizsgál magyar igét. A régi API-hívások kompatibilitási útja marad, az ilyen kérések ismétlésvédelmi lenyomata változatlan. Az új terv lenyomata az argumentumokat is tartalmazza.
+
+A törlőeszköznek hatókört és célpontot is meg kell adnia. A célpontnak a kérésben és két egyező AI-tervben továbbra is szerepelnie kell. A korábbi magyar szótőegyezés és az igék tiltása megszűnt. Általános Unicode szótöredék-egyezés továbbra is összekapcsolja a célpontot és a tárolt sor horgonyát. Ez szándékosan elutasíthat szinonimát, amelynek azonossága biztonságosan nem igazolható. A tárolt sorban létező horgony, az ID-k egyezése, a csak eltávolítást engedő tokenellenőrzés, a legfeljebb nyolc művelet, a tranzakció és a visszagörgetés megmaradt. A Python nem tud minden nyelvtanilag helyes parafrázist veszteség nélkül bizonyítani, ezért ilyen részleges változtatást továbbra is elutasíthat. Az R07 és R10 élő sikerét e helyi próbák nem bizonyítják. A modell JSON-ja nem kerül naplóba. Az üres modellművelet, hibás scope és a validációs elutasítás külön kódot kap, titkos adat nélkül.
+
+Az elutasított kezelőeszköz után a HA a naplót feldolgozottnak jelöli, így sem a sérült terv, sem a törlési kérés nem válik háttértanulási forrássá. Az elutasított napló megmarad. A használható memóriaírás a korábbi AI-tervezést és kettős törlési ellenőrzést végzi az eszközválasztás után. A modell és reasoning beállítás nem változott. Élő AI-próba és telepítés nem történt.
+
 ## 2026. december 22. – 5.0.0-alpha.2 integráció, ügynök általi eszközválasztás
 
 

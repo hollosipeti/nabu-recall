@@ -59,6 +59,33 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         headers={"X-Recall-Token":"unit-test-token"} if token else {}
         response=await self.client.post("/bridge/"+path,json=body,headers=headers)
         return response.status, await response.json() if response.content_type=="application/json" else {}
+    async def test_structured_move_without_local_hungarian_verb(self):
+        server.store.apply([{"action":"add","fact":"My green drill is in the cellar."}])
+        server.ai = FakeAI([{"action":"update","id":1,"fact":"My green drill is in the garage."}])
+        _, result = await self.post("manage", {"utterance":"I moved my drill to the garage.",
+                                               "intent":{"action":"update"}})
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(server.store.memory_list()[0]["fact"], "My green drill is in the garage.")
+
+    async def test_failed_edit_is_durable_without_learning(self):
+        _, result = await self.post("turn", {"user":"I moved my drill to the garage.",
+                                              "assistant":"Unverified", "memory_action":"rejected"})
+        self.assertTrue(result["ok"])
+        self.assertFalse(server.store.pending())
+
+    async def test_zero_operations_and_rejected_scope_have_distinct_codes(self):
+        server.store.apply([{"action":"add","fact":"A zöld fúrógépemet a pincében tartom."}])
+        original = server.store.memory_list()
+        server.ai = FakeAI([])
+        _, empty = await self.post("manage", {"utterance":"Forget the drill location.",
+                                               "intent":{"action":"delete","scope":"fields","target":"drill"}})
+        self.assertEqual(empty["reason"], "model_no_operations")
+        server.ai = FakeAI(reviewed_delete(1, "drill"))
+        _, conflict = await self.post("manage", {"utterance":"Forget the drill location.",
+                                                  "intent":{"action":"delete","scope":"fields","target":"drill"}})
+        self.assertEqual(conflict["reason"], "plan_conflict")
+        self.assertEqual(server.store.memory_list(), original)
+
     async def test_native_event_is_durable_without_learning(self):
         from unittest.mock import patch
         with patch.object(server, "schedule_learning") as schedule:

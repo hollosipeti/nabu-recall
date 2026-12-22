@@ -162,10 +162,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 if parent.bridge_fail:
                     raise ConnectionError("simulated outage")
                 return parent.context
-            async def manage(self, utterance, conversation_id):
+            async def manage(self, utterance, conversation_id, intent=None):
                 parent.managed.append(utterance)
                 return parent.manage_outcome
-            async def log(self, user, assistant, cid, *, native_only=False):
+            async def log(self, user, assistant, cid, *, native_only=False, memory_action=None):
                 parent.dispositions.append(native_only)
                 parent.logged.append((user, assistant, cid))
 

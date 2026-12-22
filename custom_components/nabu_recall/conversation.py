@@ -262,13 +262,13 @@ class RecallAgent(ConversationEntity):
         candidates = history_candidates(chat)
         extra = compose_instructions(user_input.extra_system_prompt, None)
 
-        async def edit():
-            outcome = await bridge.manage(user_input.text, calendar_turn.get()["conversation_id"] or "")
+        async def edit(args):
+            outcome = await bridge.manage(user_input.text, calendar_turn.get()["conversation_id"] or "", intent=args)
             if chat is not None:
                 remember_invalidated_facts(chat, outcome)
             return outcome
 
-        async def resolve():
+        async def resolve(args):
             state = calendar_turn.get()
             if state.get("series_confirmation_prompt"):
                 raise ValueError("Cannot confirm in the initiating turn")
@@ -361,11 +361,11 @@ class RecallAgent(ConversationEntity):
                 (chat is not None and read.context is None and not read.failed and native_only(chat.content[start:])))
         await self._log(bridge, user_input.text, answer,
                         result.conversation_id or user_input.conversation_id or "",
-                        native_only=live)
+                        native_only=live, memory_action="rejected" if read.action and read.outcome and read.outcome.get("status") != "confirmed" else None)
         return result
 
-    async def _log(self, bridge, user, assistant, conversation_id, *, native_only=False):
+    async def _log(self, bridge, user, assistant, conversation_id, *, native_only=False, memory_action=None):
         try:
-            await bridge.log(user, assistant, conversation_id, native_only=native_only)
+            await bridge.log(user, assistant, conversation_id, native_only=native_only, memory_action=memory_action)
         except Exception:
             _LOGGER.warning("Nabu Recall transcript logging failed; assistant remained available")

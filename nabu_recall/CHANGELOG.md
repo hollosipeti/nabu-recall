@@ -1,3 +1,7 @@
+## 5.0.0-alpha.3 — helyi fejlesztés
+
+Strukturált memóriaeszköz, ellenőrzött műveletfajta, elutasított írás tanulásának kizárása. A modellből származó tervet a Python továbbra is ellenőrzi.
+
 ## 5.0.0-alpha.1 — helyi fejlesztés
 
 Igény szerinti memóriaeszköz, eredeti mondat, atomi naplózás. Az integráció azonos verziója és webkeresés nélküli Assist ügynök szükséges.

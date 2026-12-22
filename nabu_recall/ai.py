@@ -23,6 +23,7 @@ class OpenAIRequestError(Exception):
 class EditBatch(list):
     """Carry the planner's routing decision separately from the authorized writes."""
     additional_request = False
+    reject_reason = None
 
 
 class SearchTerms(list):
@@ -184,12 +185,20 @@ class AI:
                    "existing_memories": memories}
         result = await self.json_answer(prompt, payload, timeout=16)
         if not isinstance(result, dict):
-            return []
+            empty = EditBatch()
+            empty.reject_reason = "model_invalid_response"
+            return empty
         if kind == "delete" or "scope" in result:
             # Do not let the first proposal bias the review. The bridge has a 25s budget.
             allowed = {"delete": ("fields", "single", "all"), "add": ("retain",)}
-            if not result.get("operations") or result.get("scope") not in allowed.get(kind, ()):
-                return []
+            if not result.get("operations"):
+                empty = EditBatch()
+                empty.reject_reason = "model_no_operations"
+                return empty
+            if result.get("scope") not in allowed.get(kind, ()):
+                empty = EditBatch()
+                empty.reject_reason = "proposal_invalid_scope"
+                return empty
             review = await self.json_answer(REVIEW, {
                 "utterance": utterance,
                 "facts": [{"id": m["id"], "fact": m["fact"]} for m in memories]

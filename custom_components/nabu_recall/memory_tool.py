@@ -50,7 +50,7 @@ class MemoryRead:
             self.stack = None
             _current.reset(token)
 
-    async def execute(self, name):
+    async def execute(self, name, args=None):
         """One selected mutation per turn, including failures and concurrent calls."""
         async with self.lock:
             if self.stack is None or self is not _current.get() or name not in self.actions:
@@ -61,7 +61,7 @@ class MemoryRead:
                 return self.outcome
             self.action = name
             self.outcome = {"status": "error", "message": "A művelet nem igazolt."}
-            value = await self.actions[name]()
+            value = await self.actions[name](args or {})
             if isinstance(value, dict) and isinstance(value.get("message"), str):
                 self.outcome = value
             return self.outcome

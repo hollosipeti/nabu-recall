@@ -30,9 +30,9 @@ class Bridge:
         self.obsolete_history_ids = result.get("obsolete_history_ids", [])
         return result["context"]
 
-    async def manage(self, utterance, conversation_id=""):
-        return await self.post("manage", {"utterance": utterance, "conversation_id": conversation_id}, timeout=25)
+    async def manage(self, utterance, conversation_id="", intent=None):
+        return await self.post("manage", {"utterance": utterance, "conversation_id": conversation_id, **({"intent": intent} if intent is not None else {})}, timeout=25)
 
-    async def log(self, user, assistant, conversation_id, *, native_only=False):
+    async def log(self, user, assistant, conversation_id, *, native_only=False, memory_action=None):
         return await self.post(
-            "turn", {"native_only": native_only, "user": user, "assistant": assistant, "conversation_id": conversation_id})
+            "turn", {"native_only": native_only, "user": user, "assistant": assistant, "conversation_id": conversation_id, **({"memory_action": memory_action} if memory_action else {})})

@@ -39,10 +39,22 @@ class TurnAction(Tool):
     async def async_call(self, hass, tool_input, llm_context):
         read = active_read(self.entry)
         if (read is None or llm_context.agent_id != self.entry.data["upstream"]
-                or type(tool_input.tool_args) is not dict or tool_input.tool_args):
+                or type(tool_input.tool_args) is not dict):
+            return ToolResult(data={"error": "Invalid tool request"}, error=True)
+        args = tool_input.tool_args
+        if self.name == "nabu_recall__memory_manage":
+            if (set(args) - {"action", "scope", "target"}
+                    or args.get("action") not in ("add", "update", "delete")
+                    or ("scope" in args and args["scope"] not in ("fields", "single", "all", "retain"))
+                    or ("target" in args and not isinstance(args["target"], str))
+                    or (args.get("action") == "delete" and
+                        (args.get("scope") not in ("fields", "single", "all")
+                         or not args.get("target")))):
+                return ToolResult(data={"error": "Invalid operation plan"}, error=True)
+        elif args:
             return ToolResult(data={"error": "Invalid tool request"}, error=True)
         try:
-            result = await read.execute(self.name)
+            result = await read.execute(self.name, args)
         except Exception as exc:
             _LOGGER.warning("Unverified tool operation: %s", type(exc).__name__)
             return ToolResult(data={"error": "Operation unverified. Do not retry."}, error=True)
@@ -53,8 +65,15 @@ class TurnAction(Tool):
 class ManageMemory(TurnAction):
     name = "nabu_recall__memory_manage"
     title = "Manage durable memory"
-    description = ("Use for explicit personal memory save, correction or forgetting. "
-                   "The server validates the original full request. No arguments.")
+    description = ("Choose add, update or delete from the complete user request. "
+                   "The server validates the original text, target and scope. "
+                   "For partial forgetting use scope fields. For all facts about one object "
+                   "use scope all. Never request a global reset.")
+    parameters = probatio.Schema({
+        probatio.Required("action"): probatio.In(["add", "update", "delete"]),
+        probatio.Optional("scope"): probatio.In(["fields", "single", "all", "retain"]),
+        probatio.Optional("target"): str,
+    })
 
 
 class ResolveSeries(TurnAction):

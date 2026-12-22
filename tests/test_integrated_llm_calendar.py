@@ -174,11 +174,11 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await invoke(manage, {"text":"other"})).error)
             self.assertTrue((await invoke(manage, {}, SimpleNamespace(agent_id="other"))).error)
             edit.assert_not_awaited()
-            for result in await asyncio.gather(invoke(manage, {}), invoke(manage, {})):
+            for result in await asyncio.gather(invoke(manage, {"action":"update"}), invoke(manage, {"action":"update"})):
                 self.assertEqual(result.data, {"status":"confirmed", "message":"OK"})
             self.assertTrue((await invoke(series, {})).error)
             resolve.assert_not_awaited()
-        self.assertTrue((await invoke(manage, {})).error)
+        self.assertTrue((await invoke(manage, {"action":"update"})).error)
         edit.assert_awaited_once()
 
     async def test_memory_failure_does_not_remove_calendar_or_retry(self):
