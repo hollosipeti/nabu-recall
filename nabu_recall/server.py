@@ -71,7 +71,7 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.12', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.13', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -95,7 +95,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.12"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.13"})
 
 async def log_turn(request):
     data = await request.json()
@@ -248,7 +248,7 @@ async def _manage(request, check_open):
             validation_started = time.monotonic()
             if scoped:
                 checked, detailed_reason = ((None, "candidate_truncated") if truncated else
-                                            validate_plan_detailed(operations, kind, utterance, memories))
+                                            validate_plan_detailed(operations, memories))
                 operations = operations.proposal.get("operations", [])
             else:
                 checked = validate_batch(kind, operations, memories)

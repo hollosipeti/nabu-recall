@@ -16,10 +16,11 @@ os.environ['DB_PATH'] = os.path.join(_GLOBAL_DB.name, 'server-import.sqlite3')
 import server
 
 def reviewed_delete(mid, target):
+    before = next(row["fact"] for row in server.store.memory_list() if row["id"] == mid)
     return server.Plan(
-        {"scope": "single", "object_ids": [mid], "removed": 1, "target": target, "operations": [{"action": "delete", "id": mid}]},
-        {"scope": "single", "object_ids": [mid], "removed": 1, "target": target, "attributes": 1,
-         "rows": [{"id": mid, "anchor": target, "after": None}]})
+        {"scope": "single", "operations": [{"action": "delete", "id": mid,
+         "before": before, "after": None}]},
+        {"approved": True, "anchors": [target]})
 
 
 class FakeAI:
@@ -89,10 +90,9 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_agent_and_planner_wording_may_differ(self):
         server.store.apply([{"action":"add","fact":"A zöld fúrógépemet a garázsban tartom."}])
         server.ai = FakeAI(server.Plan(
-            {"scope":"all", "target":"fúrógépemről", "object_ids":[1], "removed":2,
-             "operations":[{"action":"delete","id":1}]},
-            {"scope":"all", "target":"a zöld szerszám", "object_ids":[1], "removed":2,
-             "attributes":2, "rows":[{"id":1,"anchor":"fúrógépemet","after":None}]}))
+            {"scope":"all", "operations":[{"action":"delete","id":1,
+             "before":"A zöld fúrógépemet a garázsban tartom.", "after":None}]},
+            {"approved":True, "anchors":[3]}))
         _, result = await self.post("manage", {"utterance":"Felejts el mindent a fúrógépemről!",
                                                 "intent":{"action":"delete","scope":"single",
                                                           "target":"a fúrógépem"}})

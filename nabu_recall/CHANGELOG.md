@@ -1,3 +1,8 @@
+## 5.0.0-alpha.13 — helyi fejlesztés, nem telepítve
+
+- Egyetlen kanonikus törlési terv kerül a szemantikai audithoz és a végrehajtáshoz. A felülvizsgálat jóváhagyást és forrásjelölést ad.
+- A megtartott sor ugyanabban a tervben szerepel. A törlés és a nyelvtani rendezés a megmaradó tények szemantikai ellenőrzéséhez kötött.
+
 ## 5.0.0-alpha.12 — helyi fejlesztés, nem telepítve
 
 - A törlési validátor az ellenőrzött mezőaliasokat és az üres redundáns törlési mezőket egységesíti.

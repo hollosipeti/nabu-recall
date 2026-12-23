@@ -5,7 +5,7 @@ from itertools import count
 
 import aiohttp
 import json
-from scope import Plan, REVIEW, RULES
+from scope import Plan, REVIEW, RULES, canonical_plan
 
 LOG = logging.getLogger("nabu_recall.ai")
 CALL_IDS = count(1)
@@ -176,11 +176,9 @@ class AI:
                     "exact stored text. Never invent a match. "
                     "Exclusive retention is forgetting: only for an explicit instruction to keep "
                     "just specified existing attributes of ONE unambiguous object and owner, "
-                    "include scope=retain, object_ids (ALL matching IDs, even "
-                    "unchanged, excluding similar objects and other owners). "
-                    "One operation per changed row: update with id and remove "
-                    "containing exact original substrings, or delete with id only if nothing remains. Never add, rewrite or "
-                    "infer a value in retain mode. If uncertain return {}.")
+                    "Use scope=retain. Supply delete with after:null for empty rows, "
+                    "update with after for surviving facts, and keep for unchanged rows "
+                    "that contain kept facts. Never add or infer a value in retain mode.")
         payload = {"utterance": utterance, "requested_action": kind,
                    "recent_user_statement": recent_user_statement if isinstance(recent_user_statement, str) else None,
                    "conversation_context": recent_user_statement if isinstance(recent_user_statement, list) else [],
@@ -191,7 +189,6 @@ class AI:
             empty.reject_reason = "model_invalid_response"
             return empty
         if kind in ("delete", "retain") or "scope" in result:
-            allowed = {"delete": ("fields", "single", "all", "row"), "retain": ("retain",)}
             if not result.get("operations"):
                 empty = EditBatch()
                 empty.reject_reason = "model_no_operations"
@@ -199,10 +196,15 @@ class AI:
                 if isinstance(question, str) and 1 <= len(question.strip()) <= 220 and "?" in question:
                     empty.clarification = question.strip()
                 return empty
+            proposal, reason = canonical_plan(result, kind, memories)
+            if proposal is None:
+                empty = EditBatch()
+                empty.reject_reason = reason
+                return empty
             review = await self.json_answer(REVIEW, {
                 "utterance": utterance,
                 "requested_action": kind,
-                "proposal": result,
+                "proposal": proposal,
                 "conversation_context": payload["conversation_context"],
                 "recent_user_statement": payload["recent_user_statement"],
                 "facts": [{"id": m["id"], "fact": m["fact"]} for m in memories]
@@ -213,20 +215,7 @@ class AI:
                 if isinstance(review, dict) and review.get("approved") is False:
                     empty.clarification = review.get("clarification")
                 return empty
-            if kind in allowed and result.get("scope") not in allowed[kind]:
-                # The audit may confirm the scope without changing the operations.
-                scope = review.get("scope")
-                if scope in allowed[kind]:
-                    result = dict(result, scope=scope)
-                    ops = result["operations"]
-                    if (scope in ("all", "row") and "object_ids" not in result
-                            and isinstance(ops, list) and all(
-                                isinstance(op, dict) and op.get("action") == "delete"
-                                and type(op.get("id")) is int for op in ops)):
-                        result["object_ids"] = [op["id"] for op in ops]
-                    if scope == "single" and "removed" not in result:
-                        result["removed"] = review.get("removed")
-            return Plan(result, review)
+            return Plan(proposal, review)
         ops = result.get("operations")
         if not isinstance(ops, list):
             return []
