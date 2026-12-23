@@ -149,3 +149,28 @@ PYTHONPATH=nabu_recall python -B qa/manage_timeout.py bridge
 ```
 
 A próbák külön futnak az egységtesztektől. Ideiglenes SQLCipher-adatbázist, loopback HTTP-t és késleltetett, rögzített modellválaszt használnak. A várt eredmény hibaválasz változatlan adatbázissal. A külön olvasókapcsolat az összes tartós sor minden mezőjét összeveti az eredetivel a válasznál vagy a kliens lejáratakor, majd a szerver és a modellutánzat befejeződésekor, végül újranyitás után. A bridge eset a 25. másodpercnél külön is mintát vesz. Hibás eredmény esetén a program nem nulla kóddal lép ki.
+# Önálló R/M memóriaregresszió (ha-dev)
+
+`~/Development/.venv-nabu/bin/python ~/Development/nabu-recall/qa/ha_memory_auto.py`
+jóváhagyott R01–R11 és M01–M10 mondatokat listáz, HA-kérés nélkül. Az élő,
+felügyelet nélküli futás kapcsolója `--live`; `--groups R` vagy `--groups M`
+választható. A futtató csak a rögzített ha-dev UUID/IP és a HUN pipeline mellett
+indul. A teljes, ellenőrzött HA-mentés sikeréig nem ír tesztadatot.
+
+Az R-esetek egymásra épülnek. Az M-esetek mindegyike a validált adatbázisban
+megadott saját előfeltételből indul. A korábbi célzott tesztfordulók a titkosított
+adatbázis archív táblájába kerülnek, a célzott emlékek helyére szintetikus fixture
+lép. A más tárgyakhoz tartozó emlékeket a teljes sorok SHA-256 lenyomata védi.
+Minden kérés előtt és után közvetlen, kulcsot ki nem adó SQLCipher-lekérdezés
+fut. A következő kérés csak a pontos naplóbejegyzés feldolgozása, nulla függő
+forduló és tartósan stabil memóriaállapot után indul. A szünetet a válasz
+befejezésétől méri, Normal profil szerint.
+
+Az egyes kérdések, válaszok, eszközök, válaszidők és célzott adatváltozások
+0600 jogosultságú JSON-fájlba kerülnek a `~/Development/nabu-tools/RM-*`
+könyvtárban. A `summary.json` PASS / FAIL / BLOCKED / NOT_EVALUABLE számokat ad.
+Az utóbbi azt jelzi, hogy a strukturált adatállapot ellenőrizhető volt, de a
+természetes nyelvű válasz szemantikája önmagában nem minősíthető biztosan helyi
+szabállyal. A soronkénti `answer_status` a külön nem értékelhető válaszokat akkor
+is jelöli, ha az adatbázis alapján a művelet PASS. Nincs újabb AI-hívás a minősítéshez. A mentés és a korábbi napló
+megmarad; a futtató nem végez automatikus visszaállítást.
