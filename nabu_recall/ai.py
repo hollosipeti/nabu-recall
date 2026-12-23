@@ -155,9 +155,8 @@ class AI:
             "For ambiguous, incomplete, hypothetical, quoted or global requests, return no operations. "
             "Never store financial/banking/crypto secrets or passwords. ")
         if kind in ("delete", "retain"):
-            prompt += ("If ambiguous return {clarification: short question}. "
-                       "One operation per changed row: update with id and remove, "
-                       "or delete with id only. " + RULES)
+            prompt += ("One operation per changed row. "
+                       "If ambiguous return {clarification: short question}. " + RULES)
             if kind == "retain":
                 prompt += (" Use scope=retain only. Keep the requested existing attributes, "
                            "including when requested by category without restating the value. "

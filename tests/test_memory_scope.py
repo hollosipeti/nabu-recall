@@ -404,6 +404,69 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.model.json_answer.await_args.args[1]["proposal"], proposal)
         self.check({1: FULL.replace("piros, ", "")})
 
+    async def run_reviewed_delete(self, proposal, evidence, utterance):
+        self.model.json_answer = AsyncMock(side_effect=[proposal, dict(evidence, approved=True)])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": utterance, "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        return result
+
+    async def test_m09_fragment_with_harmless_aliases(self):
+        original = BASE + "Bosch gyártmányú, piros, és a kamrában van."
+        after = BASE + "a kamrában van."
+        self.seed(original)
+        evidence = {"scope": "fields", "evidence": [{"id": 1, "anchor": "csavarhúzóm"}]}
+        op = {"id": 1, "action": "update", "anchor": "csavarhúzóm",
+              "remove": ["Bosch gyártmányú, piros, és "], "after": after}
+        result = await self.run_reviewed_delete(
+            {"scope": "fields", "operations": [op]}, evidence,
+            "Felejtsd el a csavarhúzóm színét és márkáját!")
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: after})
+
+    async def test_m12_full_delete_accepts_only_empty_redundant_fields(self):
+        self.seed(PLACE)
+        review = {"scope": "all", "object_ids": [1], "evidence": [{"id": 1, "anchor": "csavarhúzóm"}]}
+        op = {"id": 1, "action": "delete", "fact": None, "after": None, "remove": []}
+        for extra, status in (({"remove": [" a garázsban"]}, "not_found"), ({}, "confirmed")):
+            result = await self.run_reviewed_delete(
+                {"scope": "all", "object_ids": [1], "operations": [dict(op, **extra)]},
+                review, f"Felejts el mindent a csavarhúzómról! {bool(extra)}")
+            self.assertEqual(result["status"], status)
+            self.check({1: PLACE} if extra else {})
+
+    async def test_partial_removes_factless_row_and_repairs_surviving_sentence(self):
+        self.seed("A zöld fúrógépemet a garázsban tartom.", "A fúrógépem a kamrában van.")
+        changed = {"id": 1, "action": "update", "remove": [" a garázsban tartom"],
+                   "fact": "A fúrógépem zöld."}
+        proposal = {"scope": "fields", "row_delete_ids": [2],
+                    "operations": [changed, {"id": 2, "action": "delete"}]}
+        review = {"scope": "fields", "row_delete_ids": [2], "polished_ids": [1],
+                  "evidence": [{"id": 1, "anchor": "fúrógépemet"}, {"id": 2, "anchor": "fúrógépem"}]}
+        for fact, attested, status in (("A fúrógépem kék.", [1], "not_found"),
+                                      ("A fúrógépem zöld.", [], "not_found"),
+                                      ("A fúrógépem zöld.", [1], "confirmed")):
+            modified = dict(proposal, operations=[dict(changed, fact=fact), proposal["operations"][1]])
+            result = await self.run_reviewed_delete(modified, dict(review, polished_ids=attested),
+                                                    f"Felejtsd el a fúrógépem helyét! {fact} {attested}")
+            self.assertEqual(result["status"], status)
+            self.check({1: fact} if status == "confirmed" else
+                       {1: "A zöld fúrógépemet a garázsban tartom.", 2: "A fúrógépem a kamrában van."})
+
+    async def test_partial_audit_rejects_bare_label_as_remaining_fact(self):
+        self.seed(PLACE)
+        proposal = {"scope": "fields", "operations": [
+            {"id": 1, "action": "update", "remove": [" a garázsban van"]}]}
+        self.model.json_answer = AsyncMock(side_effect=[proposal, {"approved": False}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm helyét!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["reason"], "semantic_review_rejected")
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        self.check({1: PLACE})
+
     async def test_review_evidence_for_full_object_checks_all_rows(self):
         self.seed(COLOR, BRAND)
         proposal = {"scope": "all", "object_ids": [1, 2], "operations": [

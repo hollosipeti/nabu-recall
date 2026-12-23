@@ -1,3 +1,8 @@
+## 5.0.0-alpha.12 — helyi fejlesztés, nem telepítve
+
+- A törlési validátor az ellenőrzött mezőaliasokat és az üres redundáns törlési mezőket egységesíti.
+- Részleges törlésnél a jóváhagyott, önálló tény nélküli sorok törlődnek. Nyelvtani rendezéshez külön auditjóváhagyás és a megmaradó szóanyag ellenőrzése szükséges.
+
 ## 5.0.0-alpha.11 — helyi fejlesztés, nem telepítve
 
 - A szemantikai audit műveletenként azonosítót és forráshorgonyt igazol. A Python az eredeti tervet ellenőrzi és hajtja végre.

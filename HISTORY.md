@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.12 törlési terv és megmaradó mondat
+
+Az alpha.11 M09 és M12 hibakódja szimulált tervekkel reprodukálható. A régi validátor a redundáns mezőket is tervütközésként kezelte. Az élő tervek nyers JSON-ja nem áll rendelkezésre. A validátor most az egyező aliasokat és az üres törlési mezőket normalizálja, az ellentmondó adatokat továbbra is elutasítja. A tervező teljes törlést jelöl, ha már nincs önálló tény, a szemantikai audit pedig ellenőrzi a megmaradt állítások teljességét és jelentését. Nyelvtani rendezés kizárólag érvényes forráskivonatból, változatlan szóanyaggal és értékekkel, külön soronkénti jóváhagyással történhet. A teljesség és a jelentés ellenőrzése szemantikai AI-döntés marad. Nem történt élő teszt vagy telepítés.
+
 ## 2026. december 23. – 5.0.0-alpha.11 auditválasz és törlési validáció
 
 Az alpha.10 élő futásában jelzett két hibakód helyi, SQLCipheres próbában reprodukálható. Az `operation_rows_mismatch` esetben a validátor műveletenként második műveleti leírást várt. Az `attribute_count` esetben a retain jóváhagyását a tulajdonságok száma nélkül elutasította. Az auditor az első tervet értékeli, műveleti sorazonosítót és forráshorgonyt igazol, retain esetén pedig külön igazolja a megmaradó sorazonosítókat. A Python ellenőrzi a pontos egyezést, a hatókört és az adatváltozást. A nyers élő modellválasz formátuma a rendelkezésre álló adatokból nem bizonyítható. A két AI-hívás kerete változatlan.
