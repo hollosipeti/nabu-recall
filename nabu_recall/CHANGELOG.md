@@ -1,3 +1,8 @@
+## 5.0.0-alpha.7 — helyi fejlesztés, nem telepítve
+
+- A törlési terv hiányzó hatókörét a független AI-felülvizsgálat tisztázhatja; a célazonosítók, a megmaradó tartalom és a tranzakció ellenőrzése kötelező.
+- Kifejezett emlékazonosító esetén egyetlen sor teljes törlése külön hatókört kapott.
+
 ## 5.0.0-alpha.6 — helyi fejlesztés, nem telepítve
 
 - A törlési terv mindkét AI-fázisa ugyanazt a friss párbeszédkörnyezetet kapja.

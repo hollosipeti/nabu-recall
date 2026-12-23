@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.7 helyi törlési javítás
+
+Az APP 12:52 és 12:55 UTC-kor `proposal_invalid_scope`, 12:56-kor `model_no_operations` okkal utasított el törlést. A hiányzó hatókört most független AI-felülvizsgálat pótolhatja; művelet nélküli vagy eltérő célazonosítójú terv továbbra sem hajtható végre. Kifejezett emlékazonosítóhoz `row` hatókör tartozik. A célzott SQLCipher-regresszió 52 tesztje sikeres. Élő AI-próba és telepítés nem történt; a 12:56-os nulla műveletes AI-válasz tényleges megoldása élőben nem igazolt.
+
 ## 2026. december 23. – 5.0.0-alpha.6 helyi memóriatörlési javítás
 
 A két törlési AI-fázis azonos, legfeljebb négy friss, azonos beszélgetésből származó kérdés–válasz párt kap. Így a rövid pontosító válasz értelmezéséhez rendelkezésre áll a kérdés és a visszakérdezés. Teljes tárgytörlésnél a két tervben egyező objektumazonosítók és az összes érintett sor törlése a feltétel; az attribútumszám eltérése önmagában nem akadály. Részleges törlésnél eltérő forrásszöveg-kijelölés elfogadható, ha a két terv pontosan ugyanazt a megmaradó tartalmat eredményezi. Az idegen objektumazonosítók eltérése továbbra is elutasítás. A helyi, szimulált AI- és SQLCipher-tesztek sikeresek; élő szemantikai eredmény nem bizonyított, telepítés nem történt.

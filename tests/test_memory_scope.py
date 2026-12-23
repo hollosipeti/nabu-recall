@@ -153,6 +153,56 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "confirmed")
         self.check({})
 
+    async def test_missing_scope_single_id_confirmed_by_review(self):
+        self.seed(COLOR)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"operations": [{"id": 1, "action": "delete"}]},
+            {"scope": "all", "object_ids": [1],
+             "rows": [{"id": 1, "anchor": "csavarhúzóm", "after": None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Töröld az 1-es emléket!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({})
+
+    async def test_missing_scope_cannot_delete_foreign_row(self):
+        self.seed(COLOR)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"operations": [{"id": 1, "action": "delete"}, {"id": 10, "action": "delete"}]},
+            {"scope": "all", "object_ids": [1],
+             "rows": [{"id": 1, "anchor": "csavarhúzóm", "after": None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Töröld az 1-es emléket!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "not_found")
+        self.check({1: COLOR})
+
+    async def test_explicit_id_deletes_only_that_row(self):
+        self.seed(COLOR, BRAND)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"operations": [{"id": 1, "action": "delete"}]},
+            {"scope": "row", "object_ids": [1],
+             "rows": [{"id": 1, "anchor": "csavarhúzóm", "after": None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Töröld az 1-es emléket!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({2: BRAND})
+
+    async def test_missing_scope_partial_keeps_independent_fact(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"object_ids": [1], "operations": [
+                {"id": 1, "action": "update", "remove": [", Bosch márkájú", ", és a garázsban van"]}]},
+            {"scope": "fields", "object_ids": [1], "attributes": 3, "removed": 2,
+             "rows": [{"id": 1, "anchor": "csavarhúzóm",
+                       "remove": [", Bosch márkájú", ", és a garázsban van"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a márkáját és a helyét!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: COLOR})
+
     async def test_full_object_deletion_rejects_foreign_id_disagreement(self):
         self.seed(COLOR, BRAND)
         self.model.json_answer = AsyncMock(side_effect=[
@@ -270,7 +320,7 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         request.json.return_value = {"utterance": M["M02"]}
         response = json.loads((await server.manage(request)).text)
         self.assertIn("?", response["message"])
-        self.assertEqual(self.model.json_answer.await_count, 1)
+        self.assertEqual(self.model.json_answer.await_count, 2)
         self.check({1: FULL})
 
     async def test_two_updates(self):
