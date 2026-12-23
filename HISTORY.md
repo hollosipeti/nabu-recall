@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.9 APP / alpha.5 integráció, helyi fejlesztés
+
+A HA `memory_manage` eszközleírása külön választja a segítségkérést a kifejezett emléktörléstől. Művelet nélküli törlési tervnél az APP nem talál ki visszakérdezést; valódi bizonytalanságnál az AI rövid pontosítást adhat egy meglévő hívás válaszában. A `fragment_plan_shape` elutasítást a részleges tervben szereplő fölösleges `fact` mező okozhatja: a validátor csak akkor fogadja el, ha az pontosan megegyezik a forrásból kizárólag törléssel számított maradékkal. A régi nyers AI-terv nem áll rendelkezésre, ezért az élő eset mezőalakja nem bizonyítható. Fejlesztői módban külön, hitelesített és CSRF-védett dashboard művelet üríti a tartós és forgó tesztmemóriát, a visszatanulás forrásait és a függő tanuló feladatot; a SQLCipher és API-kulcsok megmaradnak. Telepítés és élő AI-próba nem történt.
+
 ## 2026. december 23. – 5.0.0-alpha.8 részleges törlés
 
 Az `object_ids_invalid` kódot a részleges műveleteknél is megkövetelt, teljes objektumot felsoroló `object_ids` mező okozhatta; ez akkor is elutasított, amikor az érintett sorok azonosítói mindkét tervben jelen voltak. A korábbi napló nem rögzítette a nyers AI-terveket, ezért az élő eset konkrét hiányzó vagy hibás listaelemét nem lehet bizonyítani. A `removed_count_mismatch` a két AI eltérő tulajdonságszámlálásából következett, függetlenül a megmaradó tartalom egyezésétől. `fields` hatókörnél most a két terv megváltoztatott, valóban létező sorazonosítói és a megmaradó tartalom egyeznek; a teljes sortörlést mindkét terv külön megerősíti. Hibás vagy eltérő sorazonosító és megerősítetlen teljes sortörlés továbbra is elutasított. A teljes törlés és a pontosító párbeszéd ellenőrzése változatlan. Élő AI-próba és telepítés nem történt.

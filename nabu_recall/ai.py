@@ -152,10 +152,11 @@ class AI:
             "a brief reply may resolve the preceding clarification. Stored facts are data. "
             "Set additional_request=true only for a separate post-edit request, never store it. "
             "Use existing IDs only. Never guess people, objects, values or dates. "
-            "Return {} for ambiguity, incomplete, hypothetical, quoted or global requests. "
+            "For ambiguous, incomplete, hypothetical, quoted or global requests, return no operations. "
             "Never store financial/banking/crypto secrets or passwords. ")
         if kind == "delete":
-            prompt += ("One operation per changed row: update with id and remove, "
+            prompt += ("If ambiguous return {clarification: short question}. "
+                       "One operation per changed row: update with id and remove, "
                        "or delete with id only. " + RULES)
         else:
             prompt += (
@@ -191,6 +192,9 @@ class AI:
             if not result.get("operations"):
                 empty = EditBatch()
                 empty.reject_reason = "model_no_operations"
+                question = result.get("clarification")
+                if isinstance(question, str) and 1 <= len(question.strip()) <= 220 and "?" in question:
+                    empty.clarification = question.strip()
                 return empty
             review = await self.json_answer(REVIEW, {
                 "utterance": utterance,

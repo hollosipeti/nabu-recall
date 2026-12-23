@@ -113,6 +113,26 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "confirmed")
         self.check({1: "A zöld fúrógépemet."})
 
+    async def test_fragment_plan_accepts_only_matching_redundant_fact(self):
+        original = "A zöld fúrógépemet a garázsban tartom."
+        kept = "A zöld fúrógépemet."
+        for redundant_fact, confirmed in ((kept, True), ("A piros fúrógépemet.", False)):
+            with self.subTest(confirmed=confirmed):
+                server.store.db.execute("DELETE FROM memories")
+                self.seed(original)
+                self.model.json_answer = AsyncMock(side_effect=[
+                    {"scope": "fields", "operations": [{"id": 1, "action": "update",
+                     "remove": [" a garázsban tartom"], "fact": redundant_fact}]},
+                    {"scope": "fields", "rows": [{"id": 1, "anchor": "fúrógépemet",
+                     "remove": [" a garázsban tartom"]}]}])
+                request = AsyncMock()
+                request.json.return_value = {"utterance": ("Felejtsd el a fúrógépem helyét!" if confirmed
+                    else "Kérlek, felejtsd el a fúrógépem helyét!"),
+                                             "intent": {"action": "delete"}}
+                result = json.loads((await server.manage(request)).text)
+                self.assertEqual(result["status"], "confirmed" if confirmed else "not_found")
+                self.check({1: kept if confirmed else original})
+
     async def test_fragment_review_disagreement_is_rejected(self):
         self.seed("A zöld fúrógépemet a garázsban tartom.")
         self.model.json_answer = AsyncMock(side_effect=[
@@ -387,9 +407,53 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         request = AsyncMock()
         request.json.return_value = {"utterance": M["M02"]}
         response = json.loads((await server.manage(request)).text)
-        self.assertIn("?", response["message"])
+        self.assertNotIn("?", response["message"])
         self.assertEqual(self.model.json_answer.await_count, 2)
         self.check({1: FULL})
+
+    async def test_zero_operation_delete_does_not_invent_clarification(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(return_value={})
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Segíts megtalálni a csavarhúzómat!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["reason"], "model_no_operations")
+        self.assertNotIn("?", result["message"])
+        self.check({1: FULL})
+
+    async def test_explicit_ai_clarification_is_returned_without_write(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(return_value={
+            "clarification": "Melyik emlékre gondolsz?"})
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el az egyik adatot!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["message"], "Melyik emlékre gondolsz?")
+        self.assertEqual(self.model.json_answer.await_count, 1)
+        self.check({1: FULL})
+
+    async def test_developer_reset_cancels_waiting_learning(self):
+        self.seed(FULL)
+        server.store.add_turn("A tesztfúróm piros.", "Rendben.")
+        started = asyncio.Event()
+        async def late_learning(*_):
+            started.set()
+            await asyncio.Event().wait()
+            return [{"action": "add", "fact": "Late fact."}]
+        self.model.learn = AsyncMock(side_effect=late_learning)
+        with patch.object(server, "learning_lock", asyncio.Lock()):
+            task = asyncio.create_task(server.process_pending())
+            with patch.object(server, "_learning_task", task):
+                await asyncio.wait_for(started.wait(), 1)
+                calls_before = self.model.learn.await_count
+                counts = await server.clear_test_memory()
+        self.assertTrue(task.cancelled())
+        self.assertEqual(self.model.learn.await_count, calls_before)
+        self.assertEqual(counts["memories"], 3)
+        self.assertEqual(server.store.memory_list(), [])
+        self.assertEqual(server.store.pending(), [])
 
     async def test_two_updates(self):
         self.seed(BASE+"piros, és a garázsban van.", BASE+"Bosch márkájú, és könnyű.")

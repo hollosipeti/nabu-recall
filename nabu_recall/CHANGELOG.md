@@ -1,3 +1,10 @@
+## 5.0.0-alpha.9 — helyi fejlesztés, nem telepítve
+
+- A részleges törlési terv fölösleges `fact` mezője kizárólag a számított maradékkal egyezve fogadható el.
+- Művelet nélküli törlés nem vált ki kitalált visszakérdezést; valódi bizonytalanságnál az AI ugyanabban a hívásban kérdezhet.
+- Az alpha.5 HA-integráció eszközleírása megkülönbözteti a keresési segítséget a törléstől.
+- Alapból kikapcsolt fejlesztői dashboard művelet egy tranzakcióban törli a tesztmemóriát és a visszatanulási forrásokat.
+
 ## 5.0.0-alpha.8 — helyi fejlesztés, nem telepítve
 
 - Részleges törlésnél a két terv módosított sorazonosítóit és a megmaradó tartalmat ellenőrzi a számlálások és a külön objektumlista helyett.

@@ -60,9 +60,14 @@ class TurnAction(Tool):
 class ManageMemory(TurnAction):
     name = "nabu_recall__memory_manage"
     title = "Manage durable memory"
-    description = ("Choose add, update or delete from the complete user request. "
-                   "The server independently plans and verifies the affected memory rows "
-                   "and deletion scope. Never request a global reset.")
+    description = ("Use only for an explicit request to save, change or forget durable memory. "
+                   "Choose add, update or delete from the complete user request. "
+                   "Asking where a lost object is, or asking for help finding it, is a "
+                   "memory lookup, not a deletion instruction: use nabu_recall__memory_lookup. "
+                   "The server independently "
+                   "verifies affected rows and scope. If deletion is not confirmed, do not "
+                   "claim success or ask for clarification unless the target or scope is "
+                   "genuinely ambiguous. Never request a global reset.")
     parameters = probatio.Schema({
         probatio.Required("action"): probatio.In(["add", "update", "delete"]),
     })

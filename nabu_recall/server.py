@@ -46,12 +46,32 @@ def schedule_learning():
         _learning_task = asyncio.create_task(process_pending())
 
 
+async def clear_test_memory():
+    """Stop queued learning, then clear every memory source under both locks."""
+    global _learning_task
+    task = _learning_task
+    if task is not None and not task.done():
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+    _learning_task = None
+    async with learning_lock:
+        async with lock:
+            counts = store.clear_test_memory()
+    state["last_learn"] = "A fejlesztői tesztmemória törölve."
+    state["last_recall"] = "A fejlesztői tesztmemória törölve."
+    state["diagnostics"].clear()
+    return counts
+
+
 def activity():
     return (learning_lock.locked() or (_learning_task is not None and not _learning_task.done()),
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.8', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.9', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -75,7 +95,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.8"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.9"})
 
 async def log_turn(request):
     data = await request.json()
@@ -220,6 +240,9 @@ async def _manage(request, check_open):
             finally:
                 event["ai_ms"] = round((time.monotonic() - ai_started) * 1000, 1)
             scoped = isinstance(operations, Plan)
+            clarification = (operations.review.get("clarification") if scoped and
+                             isinstance(operations.review, dict) else
+                             getattr(operations, "clarification", None))
             additional = (operations.proposal.get("additional_request") if scoped
                           else getattr(operations, "additional_request", False)) is True
             validation_started = time.monotonic()
@@ -254,7 +277,14 @@ async def _manage(request, check_open):
                          [o.get("action") for o in operations[:2]
                           if isinstance(o, dict)] if isinstance(operations, list) else [], reason)
                 message = "Nem sikerült egyértelműen azonosítani az emléket."
-                if scoped or kind == "delete":
+                if kind == "delete":
+                    message = "Nem töröltem tartós emléket."
+                    if (isinstance(clarification, str) and
+                            1 <= len(clarification.strip()) <= 220 and "?" in clarification):
+                        message = clarification.strip()
+                    elif reason == "attribute_count":
+                        message = "Melyik adatot felejtsem el?"
+                elif scoped:
                     message = "Melyik adatot felejtsem el, és mi maradjon meg?"
                 if kind == "update":
                     message = "Melyik emléket mire módosítsam? Add meg a pontos új értéket."
@@ -531,7 +561,9 @@ async def startup(app):
         state['token_usage'] = ai.usage
     app["dash_runner"] = web.AppRunner(create_dashboard(
         store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock,
-        vault=vault, replace_key=replace_ai_key, ai_getter=lambda: ai))
+        vault=vault, replace_key=replace_ai_key, ai_getter=lambda: ai,
+        developer_mode=os.getenv("DEVELOPER_MODE") == "true",
+        clear_test_memory=clear_test_memory))
     await app["dash_runner"].setup()
     app["dash_site"] = web.TCPSite(app["dash_runner"], host="0.0.0.0", port=8766)
     await app["dash_site"].start()

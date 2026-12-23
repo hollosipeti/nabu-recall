@@ -1,4 +1,4 @@
-"""Read-only ingress diagnostics, with an independent password gate."""
+"""Ingress diagnostics with an independent password and gated maintenance."""
 import hashlib
 import hmac
 import os
@@ -83,13 +83,14 @@ def login_page(version, configured=True, failed=False):
                    "<button type='submit'>Belépés</button></form></article>" % message)
     return _page(content, version)
 
-def render(store, state, tab="memories"):
+def render(store, state, tab="memories", developer_mode=False):
     stats = store.statistics()
     title = "Nabu Recall — állapot"
     nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
            '<a href="./?tab=turns">45 napos napló</a> · '
            '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./?tab=diagnostics">Műveleti diagnosztika</a> · '
            '<a href="./?tab=key">API-kulcs</a> · <a href="./maintenance">Memóriakezelés</a> · '
+           + ('<a href="./developer/reset">Fejlesztői tesztmemória</a> · ' if developer_mode else '') +
            '<a href="./">Állapot</a></nav>'
            '<form action="./logout" method="post">'
            '<button type="submit">Kijelentkezés</button></form>')
@@ -230,7 +231,7 @@ def _valid_session(value, key, now=None):
         return False
 
 def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None, replace_key=None,
-                     ai_getter=None):
+                     ai_getter=None, developer_mode=False, clear_test_memory=None):
     """HA ingress restriction plus independent fail-closed password session."""
     password = password if password is not None else os.getenv("DASHBOARD_PASSWORD", "")
     key = secrets.token_bytes(32)  # Restart revokes all web sessions.
@@ -257,8 +258,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
         return bool(password) and _valid_session(
             request.cookies.get("recall_ui", ""), key)
 
-    def csrf(request):
-        return hmac.new(key, (request.cookies.get("recall_ui", "") + ":key").encode(),
+    def csrf(request, purpose="key"):
+        return hmac.new(key, (request.cookies.get("recall_ui", "") + ":" + purpose).encode(),
                         hashlib.sha256).hexdigest()
 
     async def home(request):
@@ -267,10 +268,43 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
                 text=login_page(state.get("version"), bool(password)),
                 content_type="text/html"))
         tab = request.query.get("tab", "")
-        page = render(store, state, tab)
+        page = render(store, state, tab, developer_mode)
         if tab == "key":
             page = page.replace("%CSRF%", csrf(request))
         return headers(web.Response(text=page, content_type="text/html"))
+
+    async def reset_page(request):
+        if not developer_mode or clear_test_memory is None or not authorized(request):
+            raise web.HTTPForbidden()
+        body = (
+            '<nav><a href="../">Vissza</a></nav>'
+            '<h2>Fejlesztői tesztmemória törlése</h2>'
+            '<article><p>A tartós és forgó memória, a függő tanulási adatok, '
+            'valamint a visszaállításhoz és ismétléshez tárolt emlékadatok '
+            'végleg törlődnek. A beállítások és kulcsok megmaradnak.</p>'
+            '<form method="post" action="./reset">'
+            '<input type="hidden" name="csrf" value="%s">'
+            '<input type="hidden" name="confirm" value="yes">'
+            '<button type="submit">Teljes tesztmemória törlése</button>'
+            '</form></article>' % escape(csrf(request, "reset"), quote=True))
+        return headers(web.Response(text=_page(body, state.get("version", "ismeretlen")),
+                                    content_type="text/html"))
+
+    async def reset_execute(request):
+        if not developer_mode or clear_test_memory is None or not authorized(request):
+            raise web.HTTPForbidden()
+        form = await request.post()
+        supplied = form.get("csrf", "")
+        if (not isinstance(supplied, str) or
+                not hmac.compare_digest(supplied, csrf(request, "reset")) or
+                form.get("confirm") != "yes"):
+            raise web.HTTPForbidden()
+        try:
+            await clear_test_memory()
+        except Exception:
+            raise web.HTTPInternalServerError(text="A tesztmemória törlése sikertelen.") from None
+        response = web.HTTPSeeOther(location="../../?tab=memories")
+        return headers(response)
 
     async def set_key(request):
         if not authorized(request) or vault is None or replace_key is None:
@@ -334,6 +368,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     app.router.add_post("/key", set_key)
+    app.router.add_get("/developer/reset", reset_page)
+    app.router.add_post("/developer/reset", reset_execute)
     from maintenance_ui import setup_maintenance
     setup_maintenance(app, store, state, key, authorized, headers, _page,
                       ai_getter if ai_getter is not None else ai, lock)

@@ -92,6 +92,17 @@ class Store:
         return [dict(r) for r in self.db.execute(
             "SELECT * FROM turns WHERE processed=0 ORDER BY id LIMIT ?", (limit,))]
 
+    def clear_test_memory(self):
+        """Atomically erase test memories and every replay/undo source, not keys."""
+        tables = ("memories", "turns", "journal_archive", "historical_only",
+                  "maintenance_history", "edit_receipts")
+        with self.db:
+            counts = {table: self.db.execute(
+                f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables}
+            for table in tables:
+                self.db.execute(f"DELETE FROM {table}")
+        return counts
+
     def processed(self, ids):
         if ids:
             with self.db:
