@@ -71,7 +71,7 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.10', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.11', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -95,7 +95,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.10"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.11"})
 
 async def log_turn(request):
     data = await request.json()

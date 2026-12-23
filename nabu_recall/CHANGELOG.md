@@ -1,3 +1,8 @@
+## 5.0.0-alpha.11 — helyi fejlesztés, nem telepítve
+
+- A szemantikai audit műveletenként azonosítót és forráshorgonyt igazol. A Python az eredeti tervet ellenőrzi és hajtja végre.
+- A retain művelet a ténylegesen megmaradó és az auditor által jóváhagyott sorokat egyezteti a tulajdonságok megszámolása helyett.
+
 ## 5.0.0-alpha.10 — helyi fejlesztés, nem telepítve
 
 - A második AI az első terv szemantikai helyességét és hatókörét ellenőrzi. Az elutasított terv nem írhat az adatbázisba.

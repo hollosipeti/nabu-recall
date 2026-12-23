@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.11 auditválasz és törlési validáció
+
+Az alpha.10 élő futásában jelzett két hibakód helyi, SQLCipheres próbában reprodukálható. Az `operation_rows_mismatch` esetben a validátor műveletenként második műveleti leírást várt. Az `attribute_count` esetben a retain jóváhagyását a tulajdonságok száma nélkül elutasította. Az auditor az első tervet értékeli, műveleti sorazonosítót és forráshorgonyt igazol, retain esetén pedig külön igazolja a megmaradó sorazonosítókat. A Python ellenőrzi a pontos egyezést, a hatókört és az adatváltozást. A nyers élő modellválasz formátuma a rendelkezésre álló adatokból nem bizonyítható. A két AI-hívás kerete változatlan.
+
 ## 2026. december 23. – 5.0.0-alpha.10 APP / alpha.6 integráció
 
 A felülvizsgáló AI az eredeti kérést, a párbeszédet, a tárolt tényeket és a teljes első tervet együtt kapja. Jóváhagyás után a Python továbbra is ellenőrzi az azonosítókat, a hatókört és az adatváltozásokat. A párbeszéd folytatásakor a pontosító válasz az eredeti művelethez tartozik. Az M10-hez az integráció külön retain műveletet ad. Az M13 korábbi téves bukását a változatlan kék mérőszalag „alsó polc” címkéje okozta. A QA most a ténylegesen változatlan állapotot és a célpontot tisztázó kérdést ellenőrzi, és az M14-et azonos beszélgetésben folytatja. A fejlesztői reset korábbi visszairányítása egy szinttel az Ingress gyökere fölé lépett. A javított útvonal a dashboardra visz vissza és megerősíti a törlést. A helyi ellenőrzés szimulált AI-val történt.

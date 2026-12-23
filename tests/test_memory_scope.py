@@ -387,6 +387,81 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.model.json_answer.await_count, 2)
         self.check({1: COLOR, 2: BRAND, 3: PLACE})
 
+    async def test_review_evidence_commits_only_first_plan(self):
+        self.seed(FULL, COLOR)
+        proposal = {"scope": "fields", "row_delete_ids": [2], "operations": [
+            {"id": 1, "action": "update", "remove": ["piros, "]},
+            {"id": 2, "action": "delete"}]}
+        review = {"approved": True, "scope": "fields", "row_delete_ids": [2],
+                  "evidence": [{"id": i, "anchor": "csavarhúzóm"} for i in (2, 1)]}
+        self.model.json_answer = AsyncMock(side_effect=[proposal, review])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm színét!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        self.assertEqual(self.model.json_answer.await_args.args[1]["proposal"], proposal)
+        self.check({1: FULL.replace("piros, ", "")})
+
+    async def test_review_evidence_for_full_object_checks_all_rows(self):
+        self.seed(COLOR, BRAND)
+        proposal = {"scope": "all", "object_ids": [1, 2], "operations": [
+            {"id": 1, "action": "delete"}, {"id": 2, "action": "delete"}]}
+        review = {"approved": True, "scope": "all", "object_ids": [2, 1],
+                  "evidence": [{"id": i, "anchor": "csavarhúzóm"} for i in (1, 2)]}
+        self.model.json_answer = AsyncMock(side_effect=[proposal, review])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejts el mindent a csavarhúzómról!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        self.check({})
+
+    async def test_retain_review_attests_surviving_rows_without_counts(self):
+        self.seed(COLOR, BRAND, PLACE)
+        proposal = {"scope": "retain", "object_ids": [1, 2, 3], "operations": [
+            {"id": i, "action": "delete"} for i in (1, 2)]}
+        review = {"approved": True, "scope": "retain", "object_ids": [1, 2, 3],
+                  "retained_ids": [3],
+                  "evidence": [{"id": i, "anchor": "csavarhúzóm"} for i in (1, 2)]}
+        self.model.json_answer = AsyncMock(side_effect=[proposal, dict(review, retained_ids=[2]), proposal, review])
+        for utterance, expected in (("Tartsd meg csak a csavarhúzóm helyét!", "not_found"),
+                                    ("A csavarhúzómról csak azt jegyezd meg, hogy hol van!", "confirmed")):
+            request = AsyncMock()
+            request.json.return_value = {"utterance": utterance, "intent": {"action": "retain"}}
+            result = json.loads((await server.manage(request)).text)
+            self.assertEqual(result["status"], expected)
+            if expected == "not_found":
+                self.assertEqual(result["reason"], "retain_remaining_ids_mismatch")
+                self.check({1: COLOR, 2: BRAND, 3: PLACE})
+        self.assertEqual(self.model.json_answer.await_count, 4)
+        self.check({3: PLACE})
+
+    async def test_review_evidence_does_not_authorize_unmatched_ids_or_new_values(self):
+        self.seed(FULL)
+        proposal = {"scope": "fields", "operations": [
+            {"id": 1, "action": "update", "fact": BASE + "lila."}]}
+        review = {"approved": True, "scope": "fields",
+                  "evidence": [{"id": 1, "anchor": "csavarhúzóm"}]}
+        cases = [
+            (dict(review, evidence=[]), "operation_rows_mismatch"),
+            (dict(review, evidence=[{"id": 11, "anchor": "csavarhúzója"}]), "partial_ids_disagree"),
+            (dict(review, evidence=[{"id": 1, "anchor": "not-in-source"}]), "review_anchor_source"),
+            (review, "rewrite_or_anchor_invalid"),
+        ]
+        for index, (evidence, reason) in enumerate(cases):
+            with self.subTest(reason=reason):
+                self.model.json_answer = AsyncMock(side_effect=[proposal, evidence])
+                request = AsyncMock()
+                request.json.return_value = {"utterance": f"Felejtsd el a csavarhúzóm helyét! ({index})",
+                                             "intent": {"action": "delete"}}
+                result = json.loads((await server.manage(request)).text)
+                self.assertEqual(result["reason"], reason)
+                self.assertEqual(self.model.json_answer.await_count, 2)
+                self.check({1: FULL})
+
     async def test_singular_ambiguous(self):
         self.seed(FULL)
         result = await self.ask("M06", {1: None}, "single")

@@ -162,7 +162,7 @@ class AI:
                 prompt += (" Use scope=retain only. Keep the requested existing attributes, "
                            "including when requested by category without restating the value. "
                            "Remove the other attributes of that object. Never add a fact. "
-                           "Supply removed as an integer. If the kept fact is unknown, make no edits.")
+                           "If the kept fact is unknown, make no edits.")
         else:
             prompt += (
                 "Use recent_user_statement only to resolve an unambiguous reference. "
@@ -178,8 +178,8 @@ class AI:
                     "Exclusive retention is forgetting: only for an explicit instruction to keep "
                     "just specified existing attributes of ONE unambiguous object and owner, "
                     "include scope=retain, object_ids (ALL matching IDs, even "
-                    "unchanged, excluding similar objects and other owners), removed (number of "
-                    "attributes removed). One operation per changed row: update with id and remove "
+                    "unchanged, excluding similar objects and other owners). "
+                    "One operation per changed row: update with id and remove "
                     "containing exact original substrings, or delete with id only if nothing remains. Never add, rewrite or "
                     "infer a value in retain mode. If uncertain return {}.")
         payload = {"utterance": utterance, "requested_action": kind,
