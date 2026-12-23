@@ -154,10 +154,15 @@ class AI:
             "Use existing IDs only. Never guess people, objects, values or dates. "
             "For ambiguous, incomplete, hypothetical, quoted or global requests, return no operations. "
             "Never store financial/banking/crypto secrets or passwords. ")
-        if kind == "delete":
+        if kind in ("delete", "retain"):
             prompt += ("If ambiguous return {clarification: short question}. "
                        "One operation per changed row: update with id and remove, "
                        "or delete with id only. " + RULES)
+            if kind == "retain":
+                prompt += (" Use scope=retain only. Keep the requested existing attributes, "
+                           "including when requested by category without restating the value. "
+                           "Remove the other attributes of that object. Never add a fact. "
+                           "Supply removed as an integer. If the kept fact is unknown, make no edits.")
         else:
             prompt += (
                 "Use recent_user_statement only to resolve an unambiguous reference. "
@@ -179,16 +184,15 @@ class AI:
                     "infer a value in retain mode. If uncertain return {}.")
         payload = {"utterance": utterance, "requested_action": kind,
                    "recent_user_statement": recent_user_statement if isinstance(recent_user_statement, str) else None,
-                   "conversation_context": recent_user_statement if kind == "delete" and isinstance(recent_user_statement, list) else [],
+                   "conversation_context": recent_user_statement if isinstance(recent_user_statement, list) else [],
                    "existing_memories": memories}
         result = await self.json_answer(prompt, payload, timeout=16)
         if not isinstance(result, dict):
             empty = EditBatch()
             empty.reject_reason = "model_invalid_response"
             return empty
-        if kind == "delete" or "scope" in result:
-            # Do not let the first proposal bias the review. The bridge has a 25s budget.
-            allowed = {"delete": ("fields", "single", "all", "row"), "add": ("retain",)}
+        if kind in ("delete", "retain") or "scope" in result:
+            allowed = {"delete": ("fields", "single", "all", "row"), "retain": ("retain",)}
             if not result.get("operations"):
                 empty = EditBatch()
                 empty.reject_reason = "model_no_operations"
@@ -198,20 +202,29 @@ class AI:
                 return empty
             review = await self.json_answer(REVIEW, {
                 "utterance": utterance,
+                "requested_action": kind,
+                "proposal": result,
                 "conversation_context": payload["conversation_context"],
+                "recent_user_statement": payload["recent_user_statement"],
                 "facts": [{"id": m["id"], "fact": m["fact"]} for m in memories]
             }, timeout=7)
-            if kind == "delete" and isinstance(review, dict) and result.get("scope") not in allowed[kind]:
-                # The independent interpretation supplies a missing scope. IDs
-                # still have to agree with the proposed operations and validator.
+            if not isinstance(review, dict) or review.get("approved") is not True:
+                empty = EditBatch()
+                empty.reject_reason = "semantic_review_rejected"
+                if isinstance(review, dict) and review.get("approved") is False:
+                    empty.clarification = review.get("clarification")
+                return empty
+            if kind in allowed and result.get("scope") not in allowed[kind]:
+                # The audit may confirm the scope without changing the operations.
                 scope = review.get("scope")
                 if scope in allowed[kind]:
                     result = dict(result, scope=scope)
-                    if scope in ("all", "row") and "object_ids" not in result:
-                        ids = [op.get("id") for op in result["operations"]]
-                        if all(isinstance(op, dict) and op.get("action") == "delete"
-                               and type(mid) is int for op, mid in zip(result["operations"], ids)):
-                            result["object_ids"] = ids
+                    ops = result["operations"]
+                    if (scope in ("all", "row") and "object_ids" not in result
+                            and isinstance(ops, list) and all(
+                                isinstance(op, dict) and op.get("action") == "delete"
+                                and type(op.get("id")) is int for op in ops)):
+                        result["object_ids"] = [op["id"] for op in ops]
                     if scope == "single" and "removed" not in result:
                         result["removed"] = review.get("removed")
             return Plan(result, review)

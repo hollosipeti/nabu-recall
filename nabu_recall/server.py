@@ -71,7 +71,7 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.9', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.10', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -95,7 +95,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.9"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.10"})
 
 async def log_turn(request):
     data = await request.json()
@@ -145,7 +145,7 @@ async def _manage(request, check_open):
     intent = data.get("intent")
     if intent is not None:
         if (type(intent) is not dict or set(intent) - {"action", "scope", "target"}
-                or intent.get("action") not in ("add", "update", "delete")
+                or intent.get("action") not in ("add", "update", "delete", "retain")
                 or ("scope" in intent and intent["scope"] not in ("fields", "single", "all", "retain"))
                 or ("target" in intent and (not isinstance(intent["target"], str)
                     or not 0 < len(intent["target"]) <= 200))
@@ -203,7 +203,7 @@ async def _manage(request, check_open):
                 memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
             context = None
             dialogue = []
-            if kind == "delete" and conversation_id:
+            if kind in ("delete", "retain") and conversation_id:
                 now = int(time.time())
                 dialogue = [
                     {"user": row["user_text"][:2000], "assistant": row["assistant_text"][:2000]}
@@ -224,14 +224,14 @@ async def _manage(request, check_open):
                 if kind == "add" and identical_existing_fact(context, memories):
                     return web.json_response({"status": "confirmed", "action": "add",
                                               "message": "Ezt már korábban megjegyeztem."})
-            if truncated and kind == "delete":
+            if truncated and kind in ("delete", "retain"):
                 return web.json_response({"status": "not_found",
                     "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?"})
             check_open()
             ai_started = time.monotonic()
             try:
                 operations = await ai.manage(utterance, kind, memories,
-                                             dialogue if kind == "delete" else context)
+                                             dialogue if kind in ("delete", "retain") else context)
             except asyncio.CancelledError:
                 event.update(validation="not_completed", reason="TimeoutOrCancellation",
                              execution="stopped")
@@ -277,8 +277,9 @@ async def _manage(request, check_open):
                          [o.get("action") for o in operations[:2]
                           if isinstance(o, dict)] if isinstance(operations, list) else [], reason)
                 message = "Nem sikerült egyértelműen azonosítani az emléket."
-                if kind == "delete":
-                    message = "Nem töröltem tartós emléket."
+                if kind in ("delete", "retain"):
+                    message = ("Nem töröltem tartós emléket." if kind == "delete"
+                               else "A tartós emlékek változatlanok maradtak.")
                     if (isinstance(clarification, str) and
                             1 <= len(clarification.strip()) <= 220 and "?" in clarification):
                         message = clarification.strip()
@@ -302,6 +303,8 @@ async def _manage(request, check_open):
                        "add": "A kért információt megjegyeztem."}[action]
             if scoped and len(checked) > 1:
                 message = "A kért adatokat elfelejtettem."
+            if scoped and kind == "retain":
+                message = "Csak a kért adatokat tartottam meg."
             db_started = time.monotonic()
             changed = store.apply_confirmed_batch(
                 checked, before_commit=check_open,

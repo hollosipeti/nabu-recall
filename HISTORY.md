@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.10 APP / alpha.6 integráció
+
+A felülvizsgáló AI az eredeti kérést, a párbeszédet, a tárolt tényeket és a teljes első tervet együtt kapja. Jóváhagyás után a Python továbbra is ellenőrzi az azonosítókat, a hatókört és az adatváltozásokat. A párbeszéd folytatásakor a pontosító válasz az eredeti művelethez tartozik. Az M10-hez az integráció külön retain műveletet ad. Az M13 korábbi téves bukását a változatlan kék mérőszalag „alsó polc” címkéje okozta. A QA most a ténylegesen változatlan állapotot és a célpontot tisztázó kérdést ellenőrzi, és az M14-et azonos beszélgetésben folytatja. A fejlesztői reset korábbi visszairányítása egy szinttel az Ingress gyökere fölé lépett. A javított útvonal a dashboardra visz vissza és megerősíti a törlést. A helyi ellenőrzés szimulált AI-val történt.
+
 ## 2026. december 23. – 5.0.0-alpha.9 APP / alpha.5 integráció, helyi fejlesztés
 
 A HA `memory_manage` eszközleírása külön választja a segítségkérést a kifejezett emléktörléstől. Művelet nélküli törlési tervnél az APP nem talál ki visszakérdezést; valódi bizonytalanságnál az AI rövid pontosítást adhat egy meglévő hívás válaszában. A `fragment_plan_shape` elutasítást a részleges tervben szereplő fölösleges `fact` mező okozhatja: a validátor csak akkor fogadja el, ha az pontosan megegyezik a forrásból kizárólag törléssel számított maradékkal. A régi nyers AI-terv nem áll rendelkezésre, ezért az élő eset mezőalakja nem bizonyítható. Fejlesztői módban külön, hitelesített és CSRF-védett dashboard művelet üríti a tartós és forgó tesztmemóriát, a visszatanulás forrásait és a függő tanuló feladatot; a SQLCipher és API-kulcsok megmaradnak. Telepítés és élő AI-próba nem történt.

@@ -44,7 +44,7 @@ class TurnAction(Tool):
         args = tool_input.tool_args
         if self.name == "nabu_recall__memory_manage":
             if (set(args) != {"action"}
-                    or args.get("action") not in ("add", "update", "delete")):
+                    or args.get("action") not in ("add", "update", "delete", "retain")):
                 return ToolResult(data={"error": "Invalid operation plan"}, error=True)
         elif args:
             return ToolResult(data={"error": "Invalid tool request"}, error=True)
@@ -61,7 +61,11 @@ class ManageMemory(TurnAction):
     name = "nabu_recall__memory_manage"
     title = "Manage durable memory"
     description = ("Use only for an explicit request to save, change or forget durable memory. "
-                   "Choose add, update or delete from the complete user request. "
+                   "Choose add, update, delete or retain from the complete user request. "
+                   "A direct answer to the immediately preceding memory clarification "
+                   "continues that pending request with the same action. "
+                   "Use retain when the user explicitly wants only specified existing "
+                   "attributes kept, even if they name the attribute without restating its value. "
                    "Asking where a lost object is, or asking for help finding it, is a "
                    "memory lookup, not a deletion instruction: use nabu_recall__memory_lookup. "
                    "The server independently "
@@ -69,7 +73,7 @@ class ManageMemory(TurnAction):
                    "claim success or ask for clarification unless the target or scope is "
                    "genuinely ambiguous. Never request a global reset.")
     parameters = probatio.Schema({
-        probatio.Required("action"): probatio.In(["add", "update", "delete"]),
+        probatio.Required("action"): probatio.In(["add", "update", "delete", "retain"]),
     })
 
 

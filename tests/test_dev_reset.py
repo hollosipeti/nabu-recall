@@ -5,6 +5,7 @@ import re
 import tempfile
 import unittest
 from types import SimpleNamespace
+from urllib.parse import urljoin, urlsplit, parse_qsl
 from unittest.mock import AsyncMock
 
 from aiohttp import web
@@ -93,10 +94,18 @@ class ResetDashboardTests(unittest.IsolatedAsyncioTestCase):
             await execute(SimpleNamespace(cookies={"recall_ui": cookie},
                                           post=AsyncMock(return_value={"csrf": "bad", "confirm": "yes"})))
         self.assertEqual(callback.await_count, 0)
-        await execute(SimpleNamespace(cookies={"recall_ui": cookie},
+        response = await execute(SimpleNamespace(cookies={"recall_ui": cookie},
                                       post=AsyncMock(return_value={"csrf": csrf, "confirm": "yes"})))
         callback.assert_awaited_once()
         self.assertEqual(self.store.memory_list(), [])
+        target = urlsplit(urljoin("http://ha/api/hassio_ingress/test/developer/reset",
+                                  response.headers["Location"]))
+        self.assertEqual(target.path, "/api/hassio_ingress/test/")
+        home = next(route.handler for route in app.router.routes()
+                    if route.method == "GET" and route.resource.canonical == "/")
+        dashboard = await home(SimpleNamespace(cookies={"recall_ui": cookie},
+                                               query=dict(parse_qsl(target.query))))
+        self.assertIn("A tesztmemória törlése sikerült.", dashboard.text)
 
 
 if __name__ == "__main__":

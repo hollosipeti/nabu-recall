@@ -1,3 +1,9 @@
+## 5.0.0-alpha.10 — helyi fejlesztés, nem telepítve
+
+- A második AI az első terv szemantikai helyességét és hatókörét ellenőrzi. Az elutasított terv nem írhat az adatbázisba.
+- Az alpha.6 integráció külön retain műveletet kínál a már tárolt tulajdonságok kizárólagos megtartásához.
+- A fejlesztői memóriaürítés az Ingress alatt a dashboardra irányít vissza, sikerüzenettel.
+
 ## 5.0.0-alpha.9 — helyi fejlesztés, nem telepítve
 
 - A részleges törlési terv fölösleges `fact` mezője kizárólag a számított maradékkal egyezve fogadható el.

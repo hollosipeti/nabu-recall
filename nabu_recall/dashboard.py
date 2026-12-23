@@ -269,6 +269,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
                 content_type="text/html"))
         tab = request.query.get("tab", "")
         page = render(store, state, tab, developer_mode)
+        if developer_mode and request.query.get("reset") == "done":
+            page = page.replace("<main>", '<main><p role="status">A tesztmemória törlése sikerült.</p>', 1)
         if tab == "key":
             page = page.replace("%CSRF%", csrf(request))
         return headers(web.Response(text=page, content_type="text/html"))
@@ -303,7 +305,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
             await clear_test_memory()
         except Exception:
             raise web.HTTPInternalServerError(text="A tesztmemória törlése sikertelen.") from None
-        response = web.HTTPSeeOther(location="../../?tab=memories")
+        response = web.HTTPSeeOther(location="../?tab=memories&reset=done")
         return headers(response)
 
     async def set_key(request):
