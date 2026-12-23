@@ -23,6 +23,7 @@ Minden munka elején olvasd el a [qa/validated_requests.json](qa/validated_reque
 10. Kötelező adatmegőrzési és monoton verziókapu: a telepített main és recovery APP-ot soha ne kelljen törölni alacsonyabb verzió miatt. Az előző éles main tényleges archivált kódjával előállított SQLCipher adatbázison teljes sor-, kulcs-, napló-, beállítás- és újraindítás-ellenőrzés szükséges az új APP konténerben. Éles adat csak tulajdonosi ellenőrzéssel; frissítés előtt visszaállítható APP- és Core-mentés, azonos repository/slug/hostname, változatlan kulcs. Tilos az éles APP törlése vagy telepítése másik csatornán migrációként. A 4.2.0 adatmegőrzési kapuja sikeres, a tulajdonos a MAIN kiadást jóváhagyta; a recovery csatorna külön változatlan. Lásd docs/UPGRADE_410_HU.md.
 
 ## Architektúra és határok
+- Fejlesztői segédprogram API-kulcsot, tokent, jelszót vagy teljes konfigurációt soha nem jeleníthet meg eszközkimenetben, naplóban, jelentésben vagy kivételüzenetben. Csak előre engedélyezett konfigurációs mezőket olvass és adj vissza. A távoli hibaüzenetet ne továbbítsd nyersen; engedélyezett hibakódot vagy általános hibatípust használj. A VM-konzol pufferét és a teljes API-választ kivételbe illeszteni tilos. A mentésfájlok jogosultsága legfeljebb 0600; ellenőrzéskor csak lenyomatot vagy szűkített állapotot közölj. A kimeneti határt szintetikus titokkal teszteld.
 - HA-integráció: custom_components/nabu_recall; APP: nabu_recall. Két külön telepített komponens. Az eredeti HA OpenAI Conversation upstream ügynök és natív eszközvezérlés megmarad.
 - Általános viselkedés, stílus, háztartási és eszközvezérlési utasítások kizárólag a HA OpenAI Instructions mezőben; ne duplikáld a kódban. Nabu-specifikus memória- és naptárszabályok a repóban; lásd NABU_RECALL_PROMPT.md.
 - Kettős memória: 45 napos verbatim, kereshető forgó napló és lejárat nélküli tartós tények, preferenciák, tervek. A történeti napló nem igazol aktuális törölt/módosított tényt. Törölt tartós emlék nem tanulható újra korábbi asszisztensválaszból; új felhasználói állítás viszont új tényt alapozhat meg. A napló történeti visszakeresése maradjon használható.
@@ -70,3 +71,10 @@ A Recallhoz érkező teljes eredeti mondatot és az aktív beszélgetési kontex
 Az ügynök előtt tilos Pythonban szándékot vagy memóriaigényt felismerni, kulcsszóval vagy regexszel útvonalat választani, a mondatot darabolni vagy rövidíteni, illetve helyi relevancia alapján bármit kizárni. Ez a naptárra, pontos azonosítókra, preferenciákra, írásra, megerősítésre és vegyes kérésekre is vonatkozik. A konfigurációs, hozzáférési és adatvédelmi feltételek szövegtől függetlenek.
 
 A Python a kiválasztott eszközt ellenőrzi és hajtja végre. Helyi emlékkeresés csak az ügynök által kezdeményezett memóriaeszközben megengedett. A háttértanulás nem lehet előzetes útválasztó. A HA korlátait dokumentálni kell. Az útvonalteszt bizonyítsa a műveletek sorrendjét és az eredeti bemenet azonosságát.
+
+## Hatékony, önálló fejlesztés
+
+- Kommunikálj röviden, és takarékoskodj a kontextussal; a megállapításokhoz szükséges fájlrészleteket olvasd célzottan, ne egész konfigurációkat vagy naplókat.
+- Automatizált helyi teszteket önállóan futtass: előbb a hibát reprodukáló és érintett komponens tesztjeit, majd csak konkrét kockázat vagy kiadási kapu esetén bővítsd a futtatást. Élő, fizetős AI-kérést csak külön jóváhagyással indíts.
+- A korábbi hibákat és azok tesztjeit őrizd meg. Javítás előtt azonosítsd a gyökérokot; ugyanazt a hibát új nyelvi kivétellel, elnémított diagnosztikával vagy gyengített teszttel ne hozd vissza.
+- Titkot és teljes konfigurációt sem normál, sem hibakimenetben ne jeleníts meg. A tesztadat mesterséges legyen, a kimenetet szűkítsd előre engedélyezett mezőkre.

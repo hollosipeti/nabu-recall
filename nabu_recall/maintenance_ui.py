@@ -122,7 +122,7 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
             body += form_button("restart-analysis", "Újrakezdés az első emléktől", csrf)
         duplicate_cursor = duplicate_progress.get(
             request.cookies.get("recall_ui", ""), 0)
-        if ai is None:
+        if (ai() if callable(ai) else ai) is None:
             body += '<p>AI API-kulcs nélkül a javaslatkészítés nem elérhető.</p>'
         else:
             body += form_button(
@@ -231,7 +231,8 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                 count = cleanup_restore(store, int(form.get("history_id", 0)))
                 notice = "%d naplóbejegyzés visszaállítva." % count
             elif name in ("analyze", "scan-duplicates"):
-                if ai is None:
+                current_ai = ai() if callable(ai) else ai
+                if current_ai is None:
                     raise MaintenanceConflict("AI API is unavailable")
                 cursor = int(form.get("after_id", 0))
                 if cursor < 0:
@@ -253,7 +254,7 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                 async with preview_lock:
                     if revision != store.edit_revision():
                         raise MaintenanceConflict("Stale preview")
-                    raw = await ai.optimize_memories(memories)
+                    raw = await current_ai.optimize_memories(memories)
                     if revision != store.edit_revision():
                         raise MaintenanceConflict("Stale preview")
                 candidates = []

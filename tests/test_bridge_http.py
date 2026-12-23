@@ -73,7 +73,7 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["ok"])
         self.assertFalse(server.store.pending())
 
-    async def test_zero_operations_and_rejected_scope_have_distinct_codes(self):
+    async def test_zero_operations_and_independent_scope_validation(self):
         server.store.apply([{"action":"add","fact":"A zöld fúrógépemet a pincében tartom."}])
         original = server.store.memory_list()
         server.ai = FakeAI([])
@@ -83,8 +83,21 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         server.ai = FakeAI(reviewed_delete(1, "drill"))
         _, conflict = await self.post("manage", {"utterance":"Forget the drill location.",
                                                   "intent":{"action":"delete","scope":"fields","target":"drill"}})
-        self.assertEqual(conflict["reason"], "plan_conflict")
+        self.assertEqual(conflict["reason"], "review_anchor_source")
         self.assertEqual(server.store.memory_list(), original)
+
+    async def test_agent_and_planner_wording_may_differ(self):
+        server.store.apply([{"action":"add","fact":"A zöld fúrógépemet a garázsban tartom."}])
+        server.ai = FakeAI(server.Plan(
+            {"scope":"all", "target":"fúrógépemről", "object_ids":[1], "removed":2,
+             "operations":[{"action":"delete","id":1}]},
+            {"scope":"all", "target":"a zöld szerszám", "object_ids":[1], "removed":2,
+             "attributes":2, "rows":[{"id":1,"anchor":"fúrógépemet","after":None}]}))
+        _, result = await self.post("manage", {"utterance":"Felejts el mindent a fúrógépemről!",
+                                                "intent":{"action":"delete","scope":"single",
+                                                          "target":"a fúrógépem"}})
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(server.store.memory_list(), [])
 
     async def test_native_event_is_durable_without_learning(self):
         from unittest.mock import patch

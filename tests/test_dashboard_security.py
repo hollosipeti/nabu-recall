@@ -1,6 +1,7 @@
 """Ingress dashboard independent-password tests; no changes to SQLite content."""
 import asyncio
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -63,6 +64,30 @@ class DashboardAuthTests(unittest.IsolatedAsyncioTestCase):
         response=await client.get("/",headers={"Cookie":"recall_ui=12345.abcdef"})
         self.assertNotIn("confidential memory",await response.text())
 
+    async def test_authenticated_key_rotation_requires_csrf_and_never_reads_back(self):
+        saved = []
+        app = create_dashboard(self.store, self.state, "test password", vault=object(),
+                               replace_key=saved.append)
+        client = TestClient(TestServer(app), cookie_jar=None)
+        await client.start_server()
+        self.clients.append(client)
+        login = await client.post("/login", data={"password": "test password"},
+                                  allow_redirects=False)
+        cookie = "recall_ui=" + login.cookies["recall_ui"].value
+        page = await (await client.get("/?tab=key", headers={"Cookie": cookie})).text()
+        csrf = re.search(r"name='csrf' value='([^']+)'", page).group(1)
+        secret = "sk-synthetic-dashboard-secret"
+        denied = await client.post("/key", data={"new_key": secret, "csrf": "wrong"},
+                                   headers={"Cookie": cookie})
+        self.assertEqual(denied.status, 400)
+        self.assertEqual(saved, [])
+        accepted = await client.post("/key", data={"new_key": secret, "csrf": csrf},
+                                     headers={"Cookie": cookie}, allow_redirects=False)
+        self.assertEqual(accepted.status, 303)
+        self.assertEqual(saved, [secret])
+        page = await (await client.get("/?tab=key", headers={"Cookie": cookie})).text()
+        self.assertNotIn(secret, page)
+
     async def test_no_sensitive_state_mutation(self):
         before=self.store.statistics()
         page=render(self.store,self.state,"storage")
@@ -71,6 +96,19 @@ class DashboardAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Adatbázis + WAL/SHM",page)
         self.assertEqual(before,self.store.statistics())
         self.assertGreater(storage_metrics(self.store)["database"],0)
+
+    def test_key_and_diagnostic_page_hide_secret_content(self):
+        secret = "sk-synthetic-never-display"
+        self.state["key_configured"] = True
+        self.state["diagnostics"] = [{"operation": "update", "validation": "rejected",
+            "reason": "fragment_review_disagree", "execution": "not_started",
+            "lock_ms": 1.0, "ai_ms": 2.0, "validation_ms": 3.0, "db_ms": 0.0}]
+        self.state["token_usage"] = {}
+        key_page = render(self.store, self.state, "key")
+        diagnostics = render(self.store, self.state, "diagnostics")
+        self.assertIn("nem olvasható vissza", key_page)
+        self.assertIn("fragment_review_disagree", diagnostics)
+        self.assertNotIn(secret, key_page + diagnostics)
 
     def test_expiry_and_signature(self):
         key=b"test secret"

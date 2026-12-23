@@ -1,4 +1,4 @@
-# Nabu Recall 4.2.3-alpha.2 (helyi fejlesztői változat)
+# Nabu Recall 5.0.0-alpha.6 (helyi fejlesztői változat, nem telepítve)
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
@@ -14,13 +14,15 @@ Az APP a 4.2.1-es integrációval tesztelendő. A pontosan megjelölt objektum a
 
 ## Beállítás
 
-Az APP konfigurációjában: `openai_api_key`, `openai_model` (alapérték `gpt-4.1-mini`), legalább 32 karakteres `bridge_token`, `dashboard_password`. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra. Az OPEN WEB UI gombbal ellenőrizd az APP-ot (10 percig érvényes bejelentkezés).
+Az APP Supervisor konfigurációjában: `openai_model` (alapérték `gpt-4.1-mini`), legalább 32 karakteres `bridge_token`, `dashboard_password`. Az OpenAI API-kulcsot a jelszóval védett APP Web UI **API-kulcs** fülén add meg vagy cseréld; a felület csak a beállítottságot mutatja, az értéket soha. Régi telepítésnél az APP induláskor titkosított helyi tárba migrálja a kulcsot, majd a Supervisor saját API-ján törli a régi options mezőt. Ha ezt nem tudja igazolni, az indulás leáll. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra.
 
 ## Frissítés és mentés
 
+A migráció előtti mentésekben a régi Supervisor options mező még tartalmazhatja a korábbi kulcsot; a mentések önmaguktól nem tisztulnak meg.
+
 A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az elfogadott alfa páros újratelepítés nélkül is használható.
 
-A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt és a konfigurációt. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A proaktív feladatok nem futnak a 4.2.0-ban.
+A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt, a `/data/key_vault/openai.sqlite3` titkosított kulcstárat és a külön, 0600 jogosultságú `/data/key_vault/openai.key` titkosítókulcsot. A kulcstár és a kulcs együtt állítható vissza; bármelyik hiányánál az APP nem hozhat létre üres helyettesítőt. A teljes APP-mentés birtokosa mindkettőhöz hozzáférhet, ezért a mentés is titkos adatként kezelendő. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A proaktív feladatok nem futnak a 4.2.0-ban.
 
 Az integráció külön frissítendő HA Terminalból a [README pontos utasításai](https://github.com/hollosipeti/nabu-recall#32-ha-integráció) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
 

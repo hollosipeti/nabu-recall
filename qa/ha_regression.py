@@ -31,6 +31,16 @@ MEMORY_CHECKPOINTS = {"M01", "M02", "M05", "M08", "M10"}
 CLARIFICATION_CASES = {"C01", "S06"}
 
 
+def public_speech(value):
+    if not isinstance(value, str) or len(value) > 4000:
+        return "[Szöveg visszatartva]"
+    if re.search(r"sk-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9_]{10,}|Bearer\s+\S+|"
+                 r"(?:api[_ -]?key|token|password|jelszó|secret)\s*[:=]\s*\S+",
+                 value, re.I) or value.lstrip().startswith(("{", "[", "options:", "config:")):
+        return "[Érzékeny szöveg elrejtve]"
+    return value
+
+
 @dataclass(frozen=True)
 class Case:
     id: str
@@ -465,9 +475,10 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
                 finished = end_call
                 item["background_after"] = sample()
                 item["probe_after_ms"] = round(probe_cost * 1000, 3)
-            item["response"] = raw
             response = raw.get("response") or {}
             speech = ((response.get("speech") or {}).get("plain") or {}).get("speech")
+            item["response"] = {"response_type": public_speech(response.get("response_type")),
+                                "speech": public_speech(speech)}
             previous_chat = raw.get("conversation_id")
             errors = []
             if (not isinstance(speech, str) or not speech.strip() or response.get("response_type") == "error"
@@ -505,7 +516,7 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
                     item["memory_store_review"] = "NOT_CHECKED"
             item["status"] = "FAIL" if errors else ("PASS" if case.exact_reply and case.title else "REVIEW")
             item["errors"] = errors
-            log(f"{case.id}: {item['status']} — {speech or '[nincs válasz]'}")
+            log(f"{case.id}: {item['status']} — {public_speech(speech)}")
             save()
             if errors:
                 raise RuntimeError(f"{case.id}: eltérés, további kéréseket nem futtatok.")
@@ -514,7 +525,8 @@ def execute(ha, cases, cfg, today, tz, checkpoint, log=print, now=None, memory_c
         if report["cases"] and report["cases"][-1]["status"] == "RUNNING":
             report["cases"][-1]["status"] = "ERROR"
         report["status"] = "ABORTED"
-        report["error"] = str(exc) if isinstance(exc, RuntimeError) else f"Nem igazolt végrehajtás ({type(exc).__name__})."
+        # Remote exception text can include URLs, headers or configuration.
+        report["error"] = f"Nem igazolt végrehajtás ({type(exc).__name__})."
         log(report["error"])
     finally:
         times = sorted(c["elapsed_ms"] for c in report["cases"] if "elapsed_ms" in c)
@@ -661,7 +673,7 @@ def main():
                 json.dump(reviewed, f, ensure_ascii=False, indent=2)
                 f.write("\n")
         except (OSError, ValueError, TypeError, KeyError) as exc:
-            p.error(f"Nem rögzíthető az értékelés ({type(exc).__name__}): {exc}")
+            p.error(f"Nem rögzíthető az értékelés ({type(exc).__name__}).")
         print(f"Felülvizsgált jelentés: {args.output} — {reviewed['status']}")
         return {"PASS": 0, "REVIEW": 2}.get(reviewed["status"], 1)
     if args.compare:
@@ -715,7 +727,7 @@ def main():
     try:
         ha = HA(args.url, token)
     except ValueError as exc:
-        p.error(str(exc))
+        p.error(f"A HA-kapcsolat beállítása hibás ({type(exc).__name__}).")
     calendar_ids = []
     try:
         config = ha.request("/api/config")
@@ -748,7 +760,7 @@ def main():
             if state.get("attributes", {}).get("unit_of_measurement") not in ("°C", "°C "):
                 p.error("A referencia-érzékelőnek Celsius-fokban kell mérnie.")
     except RuntimeError as exc:
-        p.error(str(exc))
+        p.error(f"A HA-kérés nem ellenőrizhető ({type(exc).__name__}).")
     cfg = vars(args).copy()
     cfg.update(tag=tag, ha_version=config.get("version"), guard_calendar_ids=calendar_ids)
     cases = [c for c in build_cases(tag, today, tz, args.calendar_name or "Nabu QA", args.spotify, args.default_calendar) if c.group in groups]

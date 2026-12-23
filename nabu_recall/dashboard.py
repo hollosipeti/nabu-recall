@@ -88,7 +88,8 @@ def render(store, state, tab="memories"):
     title = "Nabu Recall — állapot"
     nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
            '<a href="./?tab=turns">45 napos napló</a> · '
-           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./maintenance">Memóriakezelés</a> · '
+           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./?tab=diagnostics">Műveleti diagnosztika</a> · '
+           '<a href="./?tab=key">API-kulcs</a> · <a href="./maintenance">Memóriakezelés</a> · '
            '<a href="./">Állapot</a></nav>'
            '<form action="./logout" method="post">'
            '<button type="submit">Kijelentkezés</button></form>')
@@ -154,6 +155,23 @@ def render(store, state, tab="memories"):
                ", ".join("#%d" % x for x in preview["unlinked"]["sample_ids"]) or "—",
                ", ".join("#%d" % x for x in audit["sample_referenced_ids"]) or "—")
         )
+    elif tab == "diagnostics":
+        events = state.get("diagnostics", [])[-30:]
+        body = "<h2>Műveleti diagnosztika</h2>" + (
+            "".join("<article><p>AI művelet: %s · Python: %s · ok: %s · végrehajtás: %s</p>"
+                    "<p>Várakozás: %.1f ms · AI: %.1f ms · ellenőrzés: %.1f ms · DB: %.1f ms</p></article>" %
+                    (escape(str(e["operation"])), escape(str(e["validation"])),
+                     escape(str(e["reason"])), escape(str(e["execution"])),
+                     e["lock_ms"], e["ai_ms"], e["validation_ms"], e["db_ms"])
+                    for e in reversed(events)) or "<p>Még nincs művelet.</p>")
+    elif tab == "key":
+        body = ("<h2>APP API-kulcs</h2><p>%s</p>"
+                "<form method='post' action='./key'><label for='new_key'>Új API-kulcs</label>"
+                "<input type='password' id='new_key' name='new_key' autocomplete='new-password' required>"
+                "<input type='hidden' name='csrf' value='%%CSRF%%'>"
+                "<button type='submit'>Kulcs mentése / cseréje</button></form>" %
+                ("Beállítva; az érték nem olvasható vissza." if state.get("key_configured")
+                 else "Még nincs beállítva."))
     elif tab == "storage":
         disk = storage_metrics(store)
         body = ("<h2>Memória és tárhely</h2><div class='metrics'>"
@@ -211,7 +229,8 @@ def _valid_session(value, key, now=None):
     except (TypeError, ValueError, AttributeError):
         return False
 
-def create_dashboard(store, state, password=None, ai=None, lock=None):
+def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None, replace_key=None,
+                     ai_getter=None):
     """HA ingress restriction plus independent fail-closed password session."""
     password = password if password is not None else os.getenv("DASHBOARD_PASSWORD", "")
     key = secrets.token_bytes(32)  # Restart revokes all web sessions.
@@ -238,14 +257,41 @@ def create_dashboard(store, state, password=None, ai=None, lock=None):
         return bool(password) and _valid_session(
             request.cookies.get("recall_ui", ""), key)
 
+    def csrf(request):
+        return hmac.new(key, (request.cookies.get("recall_ui", "") + ":key").encode(),
+                        hashlib.sha256).hexdigest()
+
     async def home(request):
         if not authorized(request):
             return headers(web.Response(
                 text=login_page(state.get("version"), bool(password)),
                 content_type="text/html"))
         tab = request.query.get("tab", "")
-        return headers(web.Response(
-            text=render(store, state, tab), content_type="text/html"))
+        page = render(store, state, tab)
+        if tab == "key":
+            page = page.replace("%CSRF%", csrf(request))
+        return headers(web.Response(text=page, content_type="text/html"))
+
+    async def set_key(request):
+        if not authorized(request) or vault is None or replace_key is None:
+            raise web.HTTPForbidden()
+        form = await request.post()
+        value = form.get("new_key", "")
+        supplied = form.get("csrf", "")
+        if (not isinstance(supplied, str) or not hmac.compare_digest(supplied, csrf(request))
+                or not isinstance(value, str) or not 1 <= len(value) <= 4096):
+            raise web.HTTPBadRequest(text="Hibás űrlap.")
+        try:
+            if lock is None:
+                replace_key(value)
+            else:
+                async with lock:
+                    replace_key(value)
+            state["key_configured"] = True
+        except Exception:
+            raise web.HTTPInternalServerError(text="A kulcs mentése sikertelen.") from None
+        response = web.HTTPSeeOther(location="./?tab=key")
+        return headers(response)
 
     async def login(request):
         if not password:
@@ -287,6 +333,8 @@ def create_dashboard(store, state, password=None, ai=None, lock=None):
     app.router.add_get("/", home)
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
+    app.router.add_post("/key", set_key)
     from maintenance_ui import setup_maintenance
-    setup_maintenance(app, store, state, key, authorized, headers, _page, ai, lock)
+    setup_maintenance(app, store, state, key, authorized, headers, _page,
+                      ai_getter if ai_getter is not None else ai, lock)
     return app

@@ -16,6 +16,7 @@ DEV = QA.parents[1]
 sys.path.insert(0, str(DEV / "nabu-tools"))
 from check_memory import BASE, ingress
 from virtual_home import identify, require
+from safe_output import public_text, remote_error_code
 
 CFG = Path.home() / ".config/nabu-dev"
 clock = time.monotonic
@@ -70,11 +71,16 @@ async def conversation(ws, number, pipeline, question):
             data = event.get("data") or {}
             delta = data.get("chat_log_delta") or {}
             for tool in delta.get("tool_calls") or []:
-                result["tools"].append(tool.get("tool_name") or tool.get("name"))
+                name = tool.get("tool_name") or tool.get("name")
+                require(isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,80}", name),
+                        "Érvénytelen eszközazonosító")
+                result["tools"].append(name)
             for obj in (data, delta):
                 for key in ("usage", "token_usage"):
-                    if key in obj:
-                        result["usage"].append(obj[key])
+                    if key in obj and isinstance(obj[key], dict):
+                        result["usage"].append({name: value for name, value in obj[key].items()
+                            if name in ("input_tokens", "output_tokens", "total_tokens")
+                            and type(value) is int and value >= 0})
             if event["type"] == "intent-start":
                 require(data["engine"] == DEFAULT_AGENT and data["intent_input"] == question
                         and not data["prefer_local_intents"] and data["language"] == "hu-HU",
@@ -82,9 +88,10 @@ async def conversation(ws, number, pipeline, question):
                 result["chat"] = data["conversation_id"]
             if event["type"] == "intent-end":
                 require(data.get("processed_locally") is False, "Helyi feldolgozás")
-                result["answer"] = data["intent_output"]["response"]["speech"]["plain"]["speech"]
+                result["answer"] = public_text(
+                    data["intent_output"]["response"]["speech"]["plain"]["speech"])
             if event["type"] == "error":
-                raise RuntimeError(data.get("code", "Assist hiba"))
+                raise RuntimeError("Assist hiba: " + remote_error_code(data))
             if event["type"] == "run-end":
                 end = clock()
                 result["seconds"] = round(end - start, 4)
@@ -117,7 +124,8 @@ async def run(plan, output):
                 "Már van fúrógépes emlék. Nem indult kérés és nem történt törlés.")
         def evidence(s):
             require(all(s["rows"].get(k) == v for k, v in controls.items()), "Kontrollemlék változott")
-            return dict(bg=s["bg"], facts={k:v for k,v in s["rows"].items() if k not in controls})
+            return dict(bg=s["bg"], facts={k:public_text(v) for k,v in s["rows"].items()
+                                           if k not in controls})
         old = await journal(client, url)
         previous = old[0][0] if old else 0
         chats = set()
@@ -147,7 +155,7 @@ async def run(plan, output):
                     item, = recent
                     require(item[2] == row["request"], "Váratlan naplóbejegyzés")
                     row.update(journal_id=item[0], processed=item[1]=="feldolgozva",
-                               answer_match=item[3]==row["answer"])
+                               answer_match=public_text(item[3])==row["answer"])
                     if row["processed"] and not any(sample["bg"].values()):
                         break
                 require(clock()-end < 120, "Nem igazolt háttérbefejezés")
@@ -167,4 +175,7 @@ if __name__ == "__main__":
         sys.exit("Élő futtatáshoz --live szükséges." if len(sys.argv)>1 else 0)
     folder = DEV / "nabu-tools" / ("R-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
     folder.mkdir(mode=0o700)
-    asyncio.run(run(plan, folder))
+    try:
+        asyncio.run(run(plan, folder))
+    except Exception as error:
+        raise SystemExit(f"A HA-teszt nem ellenőrizhető ({type(error).__name__}).") from None

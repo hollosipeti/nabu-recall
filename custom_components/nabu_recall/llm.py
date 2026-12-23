@@ -43,13 +43,8 @@ class TurnAction(Tool):
             return ToolResult(data={"error": "Invalid tool request"}, error=True)
         args = tool_input.tool_args
         if self.name == "nabu_recall__memory_manage":
-            if (set(args) - {"action", "scope", "target"}
-                    or args.get("action") not in ("add", "update", "delete")
-                    or ("scope" in args and args["scope"] not in ("fields", "single", "all", "retain"))
-                    or ("target" in args and not isinstance(args["target"], str))
-                    or (args.get("action") == "delete" and
-                        (args.get("scope") not in ("fields", "single", "all")
-                         or not args.get("target")))):
+            if (set(args) != {"action"}
+                    or args.get("action") not in ("add", "update", "delete")):
                 return ToolResult(data={"error": "Invalid operation plan"}, error=True)
         elif args:
             return ToolResult(data={"error": "Invalid tool request"}, error=True)
@@ -66,13 +61,10 @@ class ManageMemory(TurnAction):
     name = "nabu_recall__memory_manage"
     title = "Manage durable memory"
     description = ("Choose add, update or delete from the complete user request. "
-                   "The server validates the original text, target and scope. "
-                   "For partial forgetting use scope fields. For all facts about one object "
-                   "use scope all. Never request a global reset.")
+                   "The server independently plans and verifies the affected memory rows "
+                   "and deletion scope. Never request a global reset.")
     parameters = probatio.Schema({
         probatio.Required("action"): probatio.In(["add", "update", "delete"]),
-        probatio.Optional("scope"): probatio.In(["fields", "single", "all", "retain"]),
-        probatio.Optional("target"): str,
     })
 
 

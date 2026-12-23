@@ -1,3 +1,19 @@
+## 5.0.0-alpha.6 — helyi fejlesztés, nem telepítve
+
+- A törlési terv mindkét AI-fázisa ugyanazt a friss párbeszédkörnyezetet kapja.
+- Egyértelmű teljes tárgytörlésnél a két tervben egyező adatbázis-azonosítók számítanak, nem a tulajdonságszám.
+- Részleges törlésnél az ellenőrzés a két terv által meghagyott tartalmat veti össze; az idegen sorok és tranzakciók védelme megmarad.
+
+## 5.0.0-alpha.5 — helyi fejlesztés, nem telepítve
+
+- Titkosított SQLCipher kulcstár az APP API-kulcsához, külön 0600-as kulcsfájllal; Supervisor options migráció és vissza nem olvasható Web UI mező.
+- Műveleti diagnosztika típusokkal, elutasítási kóddal és szakaszonkénti időkkel, tartalmi adatok nélkül.
+- Részleges törlésnél az AI által kétszer, egymástól függetlenül kijelölt pontos forrásrészletek eltávolítása; a Python állítja elő a maradékot.
+
+## 5.0.0-alpha.4 — helyi fejlesztés
+
+A memóriaeszköz csak a műveletfajtát adja át; az APP az eredeti teljes kérésből készíttet tervet és független felülvizsgálatot. A természetes nyelvű célpontok szó szerinti összevetése és a négyszeres szótöredék-egyezés megszűnt. A strukturált hatókör, az objektumhoz rendelt sorazonosítók, a módosítások pontos egyezése, az eltávolítási korlát, az SQLCipher-tranzakció és az ismétlésvédelem megmaradt. Élő telepítés és AI-próba függőben van.
+
 ## 5.0.0-alpha.3 — helyi fejlesztés
 
 Strukturált memóriaeszköz, ellenőrzött műveletfajta, elutasított írás tanulásának kizárása. A modellből származó tervet a Python továbbra is ellenőrzi.

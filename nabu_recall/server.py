@@ -9,8 +9,9 @@ import os
 import time
 from aiohttp import web
 from store import Store
-from scope import Plan, removal_only, validate_plan
+from scope import Plan, removal_only, validate_plan_detailed
 from ai import AI, OpenAIRequestError
+from key_vault import KeyVault
 from dashboard import create_dashboard
 from policy import filter_memory_operations
 from shopping_filter import is_shopping_list_action
@@ -24,8 +25,8 @@ from current_facts import HISTORY
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
 store = Store(os.getenv("DB_PATH", "/data/recall.sqlite3"))
-key = os.getenv("OPENAI_API_KEY", "")
-ai = AI(key, os.getenv("OPENAI_MODEL", "gpt-4.1-mini")) if key else None
+vault = KeyVault(os.getenv("DB_PATH", "/data/recall.sqlite3").rsplit("/", 1)[0])
+ai = None
 token = os.getenv("BRIDGE_TOKEN", "")
 lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
@@ -50,7 +51,22 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': ai.usage if ai else {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.3'}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.6', 'diagnostics': []}
+
+
+def record_diagnostic(event):
+    """Only fixed categories and numeric timings; never model text or IDs."""
+    allowed = {"add", "update", "delete", "mixed", "none"}
+    event["operation"] = event["operation"] if event["operation"] in allowed else "none"
+    state["diagnostics"].append(event)
+    del state["diagnostics"][:-30]
+
+
+def replace_ai_key(value):
+    global ai
+    vault.set(value)
+    ai = AI(value, os.getenv("OPENAI_MODEL", "gpt-4.1-mini"))
+    state['token_usage'] = ai.usage
 
 @web.middleware
 async def authorization(request, handler):
@@ -59,7 +75,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.3"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.6"})
 
 async def log_turn(request):
     data = await request.json()
@@ -113,9 +129,8 @@ async def _manage(request, check_open):
                 or ("scope" in intent and intent["scope"] not in ("fields", "single", "all", "retain"))
                 or ("target" in intent and (not isinstance(intent["target"], str)
                     or not 0 < len(intent["target"]) <= 200))
-                or (intent.get("action") == "delete" and
-                    (intent.get("scope") not in ("fields", "single", "all")
-                     or not intent.get("target")))):
+                or (intent.get("action") == "delete" and "scope" in intent
+                    and intent["scope"] not in ("fields", "single", "all"))):
             return web.json_response({"status": "error", "message": "Hibás műveleti terv."})
         kind = intent["action"]
     else:
@@ -139,6 +154,10 @@ async def _manage(request, check_open):
                                           [utterance, conversation_id, intent], sort_keys=True).encode()).digest()
     queued = time.monotonic()
     async with lock:
+        event = {"operation": kind if kind in ("add", "update", "delete") else "none",
+                 "validation": "pending", "reason": "none", "execution": "pending",
+                 "lock_ms": round((time.monotonic() - queued) * 1000, 1),
+                 "ai_ms": 0.0, "validation_ms": 0.0, "db_ms": 0.0}
         try:
             LOG.info("Memory lock wait_ms=%.1f", (time.monotonic() - queued) * 1000)
             check_open()
@@ -163,6 +182,15 @@ async def _manage(request, check_open):
                 truncated = len(relevant) > 120
                 memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
             context = None
+            dialogue = []
+            if kind == "delete" and conversation_id:
+                now = int(time.time())
+                dialogue = [
+                    {"user": row["user_text"][:2000], "assistant": row["assistant_text"][:2000]}
+                    for row in store.recent_turns(30)
+                    if row["conversation_id"] == conversation_id
+                    and type(row["created"]) is int and 0 <= now - row["created"] <= 300
+                ][:4][::-1]
             if kind in ("add", "update"):
                 context = previous_context(store.current_turns(store.recent_turns(30)),
                                            conversation_id, int(time.time()))
@@ -180,17 +208,24 @@ async def _manage(request, check_open):
                 return web.json_response({"status": "not_found",
                     "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?"})
             check_open()
-            operations = await ai.manage(utterance, kind, memories, context)
+            ai_started = time.monotonic()
+            try:
+                operations = await ai.manage(utterance, kind, memories,
+                                             dialogue if kind == "delete" else context)
+            except asyncio.CancelledError:
+                event.update(validation="not_completed", reason="TimeoutOrCancellation",
+                             execution="stopped")
+                record_diagnostic(event)
+                raise
+            finally:
+                event["ai_ms"] = round((time.monotonic() - ai_started) * 1000, 1)
             scoped = isinstance(operations, Plan)
-            if intent is not None and scoped and (
-                    ("scope" in intent and operations.proposal.get("scope") != intent["scope"])
-                    or ("target" in intent and operations.proposal.get("target") != intent["target"])):
-                return web.json_response({"status":"not_found", "reason":"plan_conflict",
-                    "message":"A memóriaművelet célpontja vagy hatóköre nem igazolt."})
             additional = (operations.proposal.get("additional_request") if scoped
                           else getattr(operations, "additional_request", False)) is True
+            validation_started = time.monotonic()
             if scoped:
-                checked = None if truncated else validate_plan(operations, kind, utterance, memories)
+                checked, detailed_reason = ((None, "candidate_truncated") if truncated else
+                                            validate_plan_detailed(operations, kind, utterance, memories))
                 operations = operations.proposal.get("operations", [])
             else:
                 checked = validate_batch(kind, operations, memories)
@@ -201,9 +236,15 @@ async def _manage(request, check_open):
                            removal_only(original[op["id"]], op["fact"]) for op in checked):
                         return web.json_response({"status": "not_found",
                             "message": "Mely adatokat tartsam meg, és mit felejtsek el?"})
+            event["validation_ms"] = round((time.monotonic() - validation_started) * 1000, 1)
+            if isinstance(operations, list):
+                actions = {op.get("action") for op in operations if isinstance(op, dict)}
+                event["operation"] = next(iter(actions)) if len(actions) == 1 else ("mixed" if actions else "none")
             if checked is None:
                 reason = (getattr(operations, "reject_reason", None)
-                          or ("validation_rejected" if scoped or operations else "model_no_operations"))
+                          or (detailed_reason if scoped else ("batch_validation_rejected" if operations else "model_no_operations")))
+                event.update(validation="rejected", reason=reason, execution="not_started")
+                record_diagnostic(event)
                 # Only non-sensitive diagnostics: never log utterances, fact
                 # bodies, identifiers, or raw model JSON.
                 LOG.info("Memory edit not confirmed: requested=%s, candidate_count=%d, "
@@ -231,9 +272,13 @@ async def _manage(request, check_open):
                        "add": "A kért információt megjegyeztem."}[action]
             if scoped and len(checked) > 1:
                 message = "A kért adatokat elfelejtettem."
+            db_started = time.monotonic()
             changed = store.apply_confirmed_batch(
                 checked, before_commit=check_open,
                 receipt=(operation_id, fingerprint, supplied is None, action, message))
+            event.update(validation="accepted", execution="committed" if changed else "unchanged",
+                         db_ms=round((time.monotonic() - db_started) * 1000, 1))
+            record_diagnostic(event)
             LOG.info("Confirmed memory operations: %d, changed=%d id=%s", len(checked), changed, operation_id)
             if not changed and kind == "update":
                 return web.json_response({"status": "not_found", "message": "Mire módosítsam az emléket? Add meg az új értéket."})
@@ -254,6 +299,8 @@ async def _manage(request, check_open):
                                       "message": message, "effects": effects, "operation_id": operation_id,
                                       "additional_request": additional})
         except Exception as exc:
+            event.update(execution="error", reason=type(exc).__name__)
+            record_diagnostic(event)
             LOG.warning("Synchronous memory operation failed: %s", type(exc).__name__)
             return web.json_response({"status": "error", "message": "A memóriaműveletet nem sikerült megerősíteni."})
 
@@ -471,8 +518,20 @@ async def cleanup_task(app):
         await asyncio.sleep(900)
 
 async def startup(app):
-    # The read-only dashboard is on a separate ingress-only HTTP port.
-    app["dash_runner"] = web.AppRunner(create_dashboard(store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock))
+    # Do not expose the bridge until the Supervisor has removed any legacy
+    # plaintext option. A failed cleanup stops startup and leaves the vault intact.
+    await vault.migrate_supervisor_option(
+        os.getenv("OPTIONS_PATH", "/data/options.json"),
+        os.getenv("SUPERVISOR_TOKEN", ""))
+    sealed = vault.get()
+    state['key_configured'] = bool(sealed)
+    if sealed:
+        global ai
+        ai = AI(sealed, os.getenv("OPENAI_MODEL", "gpt-4.1-mini"))
+        state['token_usage'] = ai.usage
+    app["dash_runner"] = web.AppRunner(create_dashboard(
+        store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock,
+        vault=vault, replace_key=replace_ai_key, ai_getter=lambda: ai))
     await app["dash_runner"].setup()
     app["dash_site"] = web.TCPSite(app["dash_runner"], host="0.0.0.0", port=8766)
     await app["dash_site"].start()

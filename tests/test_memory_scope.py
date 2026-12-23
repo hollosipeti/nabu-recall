@@ -78,6 +78,117 @@ class Scope(unittest.IsolatedAsyncioTestCase):
                        count=2, target="próbakábelem", anchor="próbakábelem")
         self.check(change)
 
+    async def test_semantic_object_names_do_not_require_shared_word_prefix(self):
+        self.seed("A zöld fúrógépemet a garázsban tartom.")
+        before = server.store.memory_list()
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope":"fields", "target":"fúrógépem", "object_ids":[1], "removed":1,
+             "operations":[{"action":"update", "id":1, "fact":"A zöld fúrógépemet."}]},
+            {"scope":"fields", "target":"a szerszámom", "object_ids":[1],
+             "attributes":2, "removed":1,
+             "rows":[{"id":1, "anchor":"fúrógépemet", "after":"A zöld fúrógépemet."}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance":"Felejtsd el, hol tartom a fúrógépemet!"}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1:"A zöld fúrógépemet."})
+        self.assertEqual(next(row["id"] for row in before if "fúrógép" in row["fact"]),
+                         next(row["id"] for row in server.store.memory_list()
+                              if "fúrógép" in row["fact"]))
+
+    async def test_r07_exact_fragment_plan_preserves_other_attributes(self):
+        self.seed("A zöld fúrógépemet a garázsban tartom.")
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "object_ids": [1], "removed": 1,
+             "operations": [{"id": 1, "action": "update", "remove": [" a garázsban tartom"]}]},
+            {"scope": "fields", "object_ids": [1], "attributes": 2, "removed": 1,
+             "rows": [{"id": 1, "anchor": "fúrógépemet",
+                       "remove": [" a garázsban tartom"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el, hol tartom a fúrógépemet!"}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: "A zöld fúrógépemet."})
+
+    async def test_fragment_review_disagreement_is_rejected(self):
+        self.seed("A zöld fúrógépemet a garázsban tartom.")
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "object_ids": [1], "removed": 1,
+             "operations": [{"id": 1, "action": "update", "remove": [" a garázsban tartom"]}]},
+            {"scope": "fields", "object_ids": [1], "attributes": 2, "removed": 1,
+             "rows": [{"id": 1, "anchor": "fúrógépemet", "remove": [" zöld"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el, hol tartom a fúrógépemet!"}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "not_found")
+        self.assertEqual(result["reason"], "remaining_content_disagree")
+        self.check({1: "A zöld fúrógépemet a garázsban tartom."})
+
+    async def test_same_remaining_content_accepts_different_source_fragments(self):
+        self.seed("A zöld fúrógépemet a garázsban tartom.")
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope":"fields","object_ids":[1],"removed":1,
+             "operations":[{"id":1,"action":"update","remove":[" a garázsban tartom"]}]},
+            {"scope":"fields","object_ids":[1],"attributes":2,"removed":1,
+             "rows":[{"id":1,"anchor":"fúrógépemet",
+                      "remove":[" a garázsban"," tartom"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance":"Felejtsd el a helyét!", "intent":{"action":"delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1:"A zöld fúrógépemet."})
+
+    async def test_full_object_deletion_uses_agreed_ids_not_attribute_count(self):
+        self.seed(COLOR, BRAND)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope":"all","object_ids":[1,2],"removed":99,
+             "operations":[{"id":1,"action":"delete"},{"id":2,"action":"delete"}]},
+            {"scope":"all","object_ids":[2,1],"attributes":1,"removed":0,
+             "rows":[{"id":1,"anchor":"csavarhúzóm","after":None},
+                     {"id":2,"anchor":"csavarhúzóm","after":None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance":"Felejts el mindent a csavarhúzómról!",
+                                     "intent":{"action":"delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({})
+
+    async def test_full_object_deletion_rejects_foreign_id_disagreement(self):
+        self.seed(COLOR, BRAND)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope":"all","object_ids":[1,2],
+             "operations":[{"id":1,"action":"delete"},{"id":2,"action":"delete"}]},
+            {"scope":"all","object_ids":[1,10],
+             "rows":[{"id":1,"anchor":"csavarhúzóm","after":None},
+                     {"id":10,"anchor":"csavarhúzókészletem","after":None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance":"Felejts el mindent a csavarhúzómról!",
+                                     "intent":{"action":"delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "not_found")
+        self.assertEqual(result["reason"], "object_ids_disagree")
+        self.check({1:COLOR, 2:BRAND})
+
+    async def test_both_interpreters_receive_same_current_dialogue(self):
+        self.seed("A zöld fúrógépemet a garázsban tartom.")
+        server.store.add_turn("Felejtsd el a fúrógépem egyik adatát!",
+                              "Melyik adatot felejtsem el?", "same-conversation")
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope":"fields","object_ids":[1],"removed":1,
+             "operations":[{"id":1,"action":"update","remove":[" a garázsban tartom"]}]},
+            {"scope":"fields","object_ids":[1],"attributes":2,"removed":1,
+             "rows":[{"id":1,"anchor":"fúrógépemet","remove":[" a garázsban tartom"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance":"Csak a helyét.", "conversation_id":"same-conversation",
+                                     "intent":{"action":"delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        first = self.model.json_answer.await_args_list[0].args[1]["conversation_context"]
+        second = self.model.json_answer.await_args_list[1].args[1]["conversation_context"]
+        self.assertEqual(first, second)
+        self.assertEqual(first[0]["assistant"], "Melyik adatot felejtsem el?")
+        self.check({1:"A zöld fúrógépemet."})
+
     async def test_multiple_attributes(self):
         self.seed(FULL)
         await self.ask("M05", {1: PLACE})

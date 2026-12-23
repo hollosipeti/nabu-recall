@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import statistics
 import subprocess
 import sys
@@ -149,6 +150,15 @@ def run(selected, model, key, repeats, caller=call_model):
             try:
                 answer, usage = caller(case,model,key)
                 status = "PASS" if answer == case["expected"] else "FAIL"
+                if (not isinstance(answer, str) or len(answer) > 4000
+                        or re.search(r"sk-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9_]{10,}|"
+                                     r"Bearer\s+\S+|openai_api_key|access_token|bridge_token|"
+                                     r"\b(?:api[_ -]?key|token|password|jelszó|secret)\b",
+                                     answer, re.I)):
+                    answer = "[Érzékeny szöveg elrejtve]"
+                usage = {name: value for name, value in usage.items()
+                         if name in ("prompt_tokens", "completion_tokens", "total_tokens")
+                         and type(value) is int and value >= 0} if isinstance(usage, dict) else {}
             except Exception as exc:
                 answer, usage, status = type(exc).__name__, {}, "ERROR"
             rows.append({"id":case["id"],"category":case["category"],"repeat":repeat,
@@ -244,7 +254,9 @@ def main():
     if baseline_root:
         baseline=run(selected,args.model,key,args.repeats,caller=lambda c,m,k: call_model(c,m,k,composer=baseline_composer,profile="stable"))
         result.update(baseline_commit=baseline_commit,baseline_rows=baseline,comparison=compare(baseline,rows))
-    pathlib.Path(args.output).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
+    with os.fdopen(os.open(args.output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600),
+                   'w', encoding='utf-8') as output:
+        output.write(json.dumps(result,ensure_ascii=False,indent=2))
     print(json.dumps(result["summary"],ensure_ascii=False))
     return int(any(r["status"]!="PASS" for r in rows) or bool(result.get("comparison",{}).get("inconclusive_errors")))
 
