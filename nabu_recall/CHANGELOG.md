@@ -1,3 +1,8 @@
+## 5.0.0-alpha.8 — helyi fejlesztés, nem telepítve
+
+- Részleges törlésnél a két terv módosított sorazonosítóit és a megmaradó tartalmat ellenőrzi a számlálások és a külön objektumlista helyett.
+- Részleges hatókörű teljes sortörléshez két, azonos sorazonosítós AI-megerősítés kell.
+
 ## 5.0.0-alpha.7 — helyi fejlesztés, nem telepítve
 
 - A törlési terv hiányzó hatókörét a független AI-felülvizsgálat tisztázhatja; a célazonosítók, a megmaradó tartalom és a tranzakció ellenőrzése kötelező.

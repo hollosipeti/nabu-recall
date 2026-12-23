@@ -46,7 +46,7 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({m["id"]: m["fact"] for m in server.store.memory_list()}, {**rows, **OTHER})
 
     async def ask(self, case, changes, mode="fields", *, expected=None, count=3,
-                  target="csavarhúzó", anchor="csavarhúzóm"):
+                  target="csavarhúzó", anchor="csavarhúzóm", row_delete_ids=None):
         ops = [dict(action="delete", id=i) if v is None else dict(action="update", id=i, fact=v)
                for i, v in changes.items()]
         removed = count if mode in ("all", "single") else (2 if case in ("M05", "M08") else 1)
@@ -55,6 +55,9 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         review = dict(scope=mode, target=target, attributes=count, removed=removed, object_ids=ids,
                       rows=[dict(id=i, anchor=anchor, after=v) for i, v in
                             (changes if expected is None else expected).items()])
+        if row_delete_ids is not None:
+            plan["row_delete_ids"] = row_delete_ids
+            review["row_delete_ids"] = row_delete_ids
         self.model.json_answer = AsyncMock(side_effect=[plan, review])
         request = AsyncMock()
         request.json.return_value = {"utterance": M.get(case, case)}
@@ -203,6 +206,71 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "confirmed")
         self.check({1: COLOR})
 
+    async def test_partial_composite_ignores_attribute_counts_and_object_lists(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "removed": 2,
+             "operations": [{"id": 1, "action": "update", "remove": [", és a garázsban van"]}]},
+            {"scope": "fields", "attributes": 7, "removed": 1,
+             "rows": [{"id": 1, "anchor": "csavarhúzóm", "remove": [", és a garázsban van"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm helyét!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: KEEP})
+
+    async def test_partial_separate_rows_checks_changed_ids(self):
+        self.seed(COLOR, BRAND, PLACE)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "removed": 3,
+             "row_delete_ids": [2, 3],
+             "operations": [{"id": 2, "action": "delete"}, {"id": 3, "action": "delete"}]},
+            {"scope": "fields", "attributes": 9, "removed": 2,
+             "row_delete_ids": [2, 3],
+             "rows": [{"id": 2, "anchor": "csavarhúzóm", "after": None},
+                      {"id": 3, "anchor": "csavarhúzóm", "after": None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm márkáját és helyét!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: COLOR})
+
+    async def test_partial_rejects_unknown_changed_id_without_object_lists(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "operations": [{"id": 999, "action": "delete"}]},
+            {"scope": "fields", "rows": [{"id": 999, "anchor": "csavarhúzóm", "after": None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm helyét!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "not_found")
+        self.check({1: FULL})
+
+    async def test_partial_uses_changed_ids_when_optional_object_lists_are_bad(self):
+        self.seed(FULL)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "object_ids": [999],
+             "operations": [{"id": 1, "action": "update", "remove": [", és a garázsban van"]}]},
+            {"scope": "fields", "object_ids": [],
+             "rows": [{"id": 1, "anchor": "csavarhúzóm", "remove": [", és a garázsban van"]}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm helyét!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.check({1: KEEP})
+
+    async def test_partial_rejects_changed_id_disagreement(self):
+        self.seed(COLOR, BRAND)
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"scope": "fields", "operations": [{"id": 1, "action": "delete"}]},
+            {"scope": "fields", "rows": [{"id": 2, "anchor": "csavarhúzóm", "after": None}]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm színét!", "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "not_found")
+        self.assertEqual(result["reason"], "partial_ids_disagree")
+        self.check({1: COLOR, 2: BRAND})
+
     async def test_full_object_deletion_rejects_foreign_id_disagreement(self):
         self.seed(COLOR, BRAND)
         self.model.json_answer = AsyncMock(side_effect=[
@@ -246,12 +314,12 @@ class Scope(unittest.IsolatedAsyncioTestCase):
 
     async def test_separate_rows(self):
         self.seed(COLOR, BRAND, PLACE)
-        await self.ask("M05", {1: None, 2: None})
+        await self.ask("M05", {1: None, 2: None}, row_delete_ids=[1, 2])
         self.check({3: PLACE})
 
     async def test_mixed(self):
         self.seed(BASE+"piros, és a garázsban van.", BRAND)
-        await self.ask("M05", {1: PLACE, 2: None})
+        await self.ask("M05", {1: PLACE, 2: None}, row_delete_ids=[2])
         self.check({1: PLACE})
 
     async def test_all_one_object(self):
@@ -298,7 +366,7 @@ class Scope(unittest.IsolatedAsyncioTestCase):
         self.seed(COLOR, BRAND, PLACE)
         server.store.db.execute("""CREATE TRIGGER stop BEFORE DELETE ON memories WHEN OLD.id=2
             BEGIN SELECT RAISE(ABORT,'interrupt'); END""")
-        result = await self.ask("M05", {1: None, 2: None})
+        result = await self.ask("M05", {1: None, 2: None}, row_delete_ids=[1, 2])
         self.assertEqual(result["status"], "error")
         self.check({1: COLOR, 2: BRAND, 3: PLACE})
 
@@ -397,7 +465,7 @@ class Scope(unittest.IsolatedAsyncioTestCase):
     async def test_unique_conflict_rolls_back_history(self):
         self.seed(COLOR, FULL, KEEP)
         old = server.store.add_turn(FULL, "Ok")
-        result = await self.ask("M05", {1: None, 2: KEEP}, count=4)
+        result = await self.ask("M05", {1: None, 2: KEEP}, count=4, row_delete_ids=[1])
         self.assertEqual(result["status"], "error")
         self.check({1: COLOR, 2: FULL, 3: KEEP})
         self.assertEqual([t["id"] for t in server.store.current_turns(server.store.pending())], [old])

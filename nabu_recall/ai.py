@@ -208,7 +208,7 @@ class AI:
                         if all(isinstance(op, dict) and op.get("action") == "delete"
                                and type(mid) is int for op, mid in zip(result["operations"], ids)):
                             result["object_ids"] = ids
-                    if scope != "all" and "removed" not in result:
+                    if scope == "single" and "removed" not in result:
                         result["removed"] = review.get("removed")
             return Plan(result, review)
         ops = result.get("operations")

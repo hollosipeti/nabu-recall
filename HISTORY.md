@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.8 részleges törlés
+
+Az `object_ids_invalid` kódot a részleges műveleteknél is megkövetelt, teljes objektumot felsoroló `object_ids` mező okozhatta; ez akkor is elutasított, amikor az érintett sorok azonosítói mindkét tervben jelen voltak. A korábbi napló nem rögzítette a nyers AI-terveket, ezért az élő eset konkrét hiányzó vagy hibás listaelemét nem lehet bizonyítani. A `removed_count_mismatch` a két AI eltérő tulajdonságszámlálásából következett, függetlenül a megmaradó tartalom egyezésétől. `fields` hatókörnél most a két terv megváltoztatott, valóban létező sorazonosítói és a megmaradó tartalom egyeznek; a teljes sortörlést mindkét terv külön megerősíti. Hibás vagy eltérő sorazonosító és megerősítetlen teljes sortörlés továbbra is elutasított. A teljes törlés és a pontosító párbeszéd ellenőrzése változatlan. Élő AI-próba és telepítés nem történt.
+
 ## 2026. december 23. – 5.0.0-alpha.7 helyi törlési javítás
 
 Az APP 12:52 és 12:55 UTC-kor `proposal_invalid_scope`, 12:56-kor `model_no_operations` okkal utasított el törlést. A hiányzó hatókört most független AI-felülvizsgálat pótolhatja; művelet nélküli vagy eltérő célazonosítójú terv továbbra sem hajtható végre. Kifejezett emlékazonosítóhoz `row` hatókör tartozik. A célzott SQLCipher-regresszió 52 tesztje sikeres. Élő AI-próba és telepítés nem történt; a 12:56-os nulla műveletes AI-válasz tényleges megoldása élőben nem igazolt.
