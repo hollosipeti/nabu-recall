@@ -519,6 +519,10 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             body[key]["date"] = None
         if key in body and "dateTime" in body[key] and item[key].get("timeZone"):
             body[key]["timeZone"] = item[key]["timeZone"]
+        if key in body and "date" in body[key] and item[key].get("dateTime"):
+            body[key]["dateTime"] = None
+            if item[key].get("timeZone"):
+                body[key]["timeZone"] = None
     if not body:
         raise ValueError("Hiányzik a módosítandó mező")
     reserve_calendar_write()
@@ -544,7 +548,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             "ha_sync_confirmed": synced}
 
 
-async def create_google_event(hass, target, title, start, end):
+async def create_google_event(hass, target, title, start, end, *, location=""):
     """One single-event insert, with exact-ID readback on uncertain outcome."""
     from aiohttp import ClientTimeout
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -555,6 +559,8 @@ async def create_google_event(hass, target, title, start, end):
     def bound(value):
         return {"dateTime": value.isoformat()} if isinstance(value, datetime) else {"date": value.isoformat()}
     body = {"id": event_id, "summary": title, "start": bound(start), "end": bound(end)}
+    if location:
+        body["location"] = location
     session = async_get_clientsession(hass)
     async def request(method, address, **kwargs):
         headers = {"Authorization": "Bearer " + await auth.async_get_access_token()}
@@ -567,7 +573,8 @@ async def create_google_event(hass, target, title, start, end):
         if (item.get("id") != event_id or item.get("summary") != title
                 or item.get("status") != "confirmed" or item.get("recurrence")
                 or item.get("recurringEventId") or item.get("eventType", "default") != "default"
-                or _bound(item["start"]) != start or _bound(item["end"]) != end):
+                or _bound(item["start"]) != start or _bound(item["end"]) != end
+                or (location and item.get("location") != location)):
             raise ValueError("A létrehozás visszaigazolása eltér")
     reserve_calendar_write()
     recovered = False

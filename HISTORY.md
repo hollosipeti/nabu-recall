@@ -2,6 +2,14 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 24. – 5.0.0-alpha.20 naptár
+
+Az alpha.19-ben a C01 és C12 dátumhiba miatt elmaradt, az I01 és I12 ismétlődési, az I14 hatóköri ellenőrzésbe ütközött. A P esetekben több kérésnél a helyszín vagy a jóváhagyás előtt történt mentés. Az E03-nál a fordított eseménytípus-átalakítás hiányzott.
+
+Az integráció 5.0.0-alpha.8 verziója ISO-dátumot, strukturált ismétlődési szabályt és műveleti hatókört ellenőriz. Az AI értelmezi a kérést. A függő létrehozás és szerkesztés a beszélgetéshez, felhasználóhoz és eszközhöz kötött tervezetben marad, ötperces lejárattal. A hiányzó adatok, a kért várakozás és az azonosítóeltérés megállítja az írást. A létrehozás átadja a helyszínt. Az azonosított, egyszeri, egynapos esemény típusa ugyanarra a napra mindkét irányban módosítható. A sorozatszintű törlés külön megerősítése és a szolgáltató állapotellenőrzése megmaradt.
+
+A [23 valódi modellpróba](qa/ALPHA20_CALENDAR_API_PROBES_HU.md) 19 különböző mesterséges helyzetet fedett le. A C12 első kísérletének túlzott óvatosságát az eszközleírás pontosítása oldotta meg. A végleges próbákban a kinyert strukturált argumentumokat rögzítettük. A próbák nem futottak élő HA naptáron. Két izolált SQLCipher-frissítési ellenőrzésben egyenként 252/252 tartós sor megmaradt, tiszta és aktív WAL-os mintából. Az APP memóriakódja változatlan. Telepítés nem történt.
+
 ## 2026. december 24. – 5.0.0-alpha.19 kiadásjelölt
 
 A [134 esetes konszolidált mérés](qa/QA_134_CONSOLIDATED_HU.md) 71 PASS, 13 FAIL és 50 BLOCKED eredményt adott az alpha.18 pároson. A történeti ág külön kezeli az AI által azonosított múltbeli kérdést. Forráshivatkozás hiányában a napló védőjelöléséhez azonos normalizálást használunk a keresett és a tárolt szóalakokon. A tényalapú adattárolás és végrehajtás nem változott.

@@ -90,7 +90,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
         args = {"action":"update", "scope":"single", "calendar":"calendar.test",
                 "title":event.summary, "date":tomorrow, "observed_start":tomorrow,
-                "event_uid":event.uid, "convert_to_timed":True, "new_start":start.isoformat()}
+                "event_uid":event.uid, "event_type":"timed", "new_start":start.isoformat()}
         token = mutation.calendar_user_text.set("A holnapi programot tedd át este hétre!")
         try:
             with patch.object(google, "patch_google_event", new_callable=AsyncMock) as backend:
@@ -138,7 +138,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         finally:
             mutation.calendar_user_text.reset(token)
 
-    async def test_explicit_original_start_allowed(self):
+    async def test_observed_event_id_can_disambiguate(self):
         e,_=fixture()
         later=types.SimpleNamespace(**vars(e))
         later.uid="other"
@@ -146,7 +146,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         later.end=e.end+timedelta(hours=7)
         entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e,later]))
         args={"action":"update","title":"Test","date":"2026-12-01",
-              "original_start":later.start.isoformat(),"new_title":"New"}
+              "event_uid":later.uid,"observed_start":later.start.isoformat(),"new_title":"New"}
         token=mutation.calendar_user_text.set("A délután 3 órakor kezdődő Test eseményt nevezd át New névre!")
         try:
             with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
@@ -179,7 +179,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         try:
             with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
                 await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-01",
-                    "new_start":start.isoformat(),"new_end":end.isoformat()},NOW,google=object())
+                    "new_start":start.isoformat(),"new_end":end.isoformat(),"change_duration":True},NOW,google=object())
                 self.assertEqual(backend.call_args.args[5],end)
         finally:
             mutation.calendar_user_text.reset(token)
@@ -193,6 +193,19 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class HTTPTests(unittest.IsolatedAsyncioTestCase):
+    async def test_conversion_to_all_day_clears_timed_bounds_and_keeps_identity(self):
+        begin = self.event.start.date()
+        end = begin + timedelta(days=1)
+        self.item["start"]["timeZone"] = "Europe/Budapest"
+        self.item["end"]["timeZone"] = "Europe/Budapest"
+        self.plan(self.reply(200, {"items":[self.item]}), self.reply(200, {**self.item,
+                  "start":{"date":begin.isoformat()}, "end":{"date":end.isoformat()}}))
+        result = await self.execute({"new_start":begin.isoformat()},begin,end,"Test")
+        self.assertEqual(result["status"],"updated")
+        payload = self.session.request.call_args.kwargs["json"]
+        self.assertEqual(payload["start"],{"date":begin.isoformat(),"dateTime":None,"timeZone":None})
+        self.assertEqual(payload["end"],{"date":end.isoformat(),"dateTime":None,"timeZone":None})
+
     async def test_conversion_clears_dates(self):
         self.event.start=NOW.date()
         self.event.end=NOW.date()+timedelta(days=1)
@@ -766,29 +779,27 @@ class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("COUNT=2",before[0])
         self.assertIn("COUNT=6",after[0])
 
-    async def test_wrong_split_date_rejected_before_provider_read(self):
+    async def test_missing_split_identity_rejected_before_provider_read(self):
         e,_=fixture()
         entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
         token=mutation.calendar_user_text.set("December 24-től kezdve nevezd át a Test eseménysorozatot Új névre a naptárban!")
         try:
-            with self.assertRaisesRegex(ValueError,"dátuma eltér"):
+            with self.assertRaisesRegex(ValueError,"alkalomazonosítás"):
                 await mutation.edit_event(None,entity,{"action":"update","scope":"following",
                     "title":"Test","date":"2026-12-31","new_title":"Új"},NOW,google=object())
             entity.async_get_events.assert_not_awaited()
         finally:
             mutation.calendar_user_text.reset(token)
 
-    async def test_delete_scope_not_promoted(self):
-        e,_=fixture()
-        entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
-        token=mutation.calendar_user_text.set("December 24-től töröld a Test eseményeket a naptárból!")
-        try:
-            with self.assertRaises(ValueError):
-                await mutation.edit_event(None,entity,{"action":"delete","scope":"single",
-                    "title":"Test","date":"2026-12-24"},NOW,google=object())
-            entity.async_get_events.assert_not_awaited()
-        finally:
-            mutation.calendar_user_text.reset(token)
+    async def test_recurring_delete_without_structured_scope_has_no_write(self):
+        event,_ = fixture()
+        event.recurrence_id = "instance"
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        with patch.object(google, "patch_google_event", new_callable=AsyncMock) as backend:
+            with self.assertRaisesRegex(ValueError, "strukturált hatókört"):
+                await mutation.edit_event(None, entity, {"action":"delete",
+                    "title":"Test","date":"2026-12-01"}, NOW, google=object())
+            backend.assert_not_awaited()
 
     def test_literal_named_question_and_compound_exclusion(self):
         self.assertEqual(agenda.agenda_args("Mikor lesznek a Recall teszt események a naptárban?",NOW),
@@ -1071,36 +1082,21 @@ if __name__ == "__main__":
     unittest.main(verbosity=2)
 
 class MainCalendarRegression(unittest.IsolatedAsyncioTestCase):
-    def test_create_date(self):
-        for raw, expected in (("23-án","2026-12-23"),("1-jén","2027-01-01"),("holnap","holnap")):
-            self.assertEqual(logic.creation_day(raw,NOW.replace(day=20)),expected)
-        with self.assertRaises(ValueError):
-            logic.creation_day("32-én",NOW)
-        with self.assertRaises(ValueError):
-            logic.event_bounds(logic.creation_day("1-jén",NOW),7,0,NOW)
-
-    async def test_only_explicit_same_day_conversion(self):
-        event,_=fixture()
-        event.start=date(2026,12,2)
-        event.end=date(2026,12,3)
-        entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
-        args=dict(action="update",scope="single",title="Test",date="2026-12-02",
-                  new_start="2026-12-02T19:00:00+01:00")
-        for phrase in ("A Test eseményt tedd át 19 órára, nem egész napos!",
-                       "A Test eseményt tedd át 18 órára, nem egész napos!",
-                       "A Test eseményt tedd át 19 órára!",
-                       "A másik eseményt tedd át 19 órára, nem egész napos!"):
-            token=mutation.calendar_user_text.set(phrase)
-            try:
-                with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
-                    if phrase.startswith("A Test eseményt tedd át 19 órára,"):
-                        await mutation.edit_event(None,entity,args,NOW,google=object())
-                        start,end=backend.await_args.args[4:6]
-                        self.assertEqual(end-start,timedelta(minutes=30))
-                        self.assertEqual(start.isoformat(),args["new_start"])
-                    else:
-                        with self.assertRaises(ValueError):
-                            await mutation.edit_event(None,entity,args,NOW,google=object())
-                        backend.assert_not_awaited()
-            finally:
-                mutation.calendar_user_text.reset(token)
+    async def test_only_grounded_same_day_conversion(self):
+        event,_ = fixture()
+        event.start = date(2026,12,2)
+        event.end = date(2026,12,3)
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        args = dict(action="update",scope="single",title="Test",date="2026-12-02",
+                    calendar="calendar.test",event_uid=event.uid,event_type="timed",
+                    new_start="2026-12-02T19:00:00+01:00")
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+            await mutation.edit_event(None,entity,args,NOW,google=object())
+            start,end=backend.await_args.args[4:6]
+            self.assertEqual(end-start,timedelta(minutes=30))
+            backend.reset_mock()
+            for overrides in ({"event_type":"all_day"}, {"event_uid":"other"},
+                              {"new_start":"2026-12-03T19:00:00+01:00"}):
+                with self.assertRaises(ValueError):
+                    await mutation.edit_event(None,entity,{**args,**overrides},NOW,google=object())
+            backend.assert_not_awaited()

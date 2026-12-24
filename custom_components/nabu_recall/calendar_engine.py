@@ -6,12 +6,13 @@ from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.components.calendar.const import CalendarEntityFeature, DATA_COMPONENT
 from homeassistant.helpers import entity_registry as er, intent
 from homeassistant.util import dt as dt_util
-from .calendar_logic import creation_day, event_bounds, event_overlaps, present_event, query_window, resolve_day
+from .calendar_logic import event_bounds, event_overlaps, present_event, query_window
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
 from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
-    calendar_write_lock, validate_recurrence, recurrence_requested, calendar_user_text,
+    calendar_write_lock, validate_recurrence, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
 from .google_calendar import create_google_event, google_target, delete_confirmed_series
+from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key
 
 def available_calendars(hass, llm_context, default_id):
     """Explicitly configured default plus calendars exposed to this assistant."""
@@ -108,6 +109,9 @@ class CalendarEngine:
         return available_calendars(self.hass, self.context, self.default_id)
 
     async def edit(self, values):
+        return await self._with_draft(edit_plan, self._edit, values)
+
+    async def _edit(self, values):
         hass = self.hass
         ensure_calendar_write_allowed(values["action"])
         calendars = self.calendars()
@@ -115,9 +119,7 @@ class CalendarEngine:
         values = dict(values)
         if ("event_uid" in values or "observed_start" in values) and "calendar" not in values:
             raise ValueError("Az ellenőrzött eseményhez add meg a találat naptárát")
-        date_value = values["date"].casefold().strip()
-        date_value = {"mai":"ma", "holnapi":"holnap", "holnaputáni":"holnapután"}.get(date_value, date_value)
-        values["date"] = resolve_day(date_value, now).isoformat()
+        values["date"] = iso_day(values["date"]).isoformat()
         if "calendar" in values:
             target = select_calendar(calendars, values["calendar"])
             async with calendar_write_lock(hass, target):
@@ -209,13 +211,14 @@ class CalendarEngine:
         now = dt_util.now()
         end_date = None
         if period == "range":
-            from .calendar_ranges import iso_day
             last_day = values.get("last_day_inclusive")
             if not last_day:
                 raise ValueError("Hiányzik az utolsó kért nap")
             end_date = (iso_day(last_day) + timedelta(days=1)).isoformat()
         elif "last_day_inclusive" in values:
             raise ValueError("Érvénytelen dátumtartomány")
+        if "date" in values:
+            iso_day(values["date"])
         start, end = query_window(period, now, values.get("date"),
                                   values.get("start_date"), end_date)
         result = await read_calendars(hass, llm_context, ids, start, end)
@@ -252,13 +255,36 @@ class CalendarEngine:
         }
 
     async def create(self, values):
+        return await self._with_draft(create_plan, self._create, values)
+
+    async def _with_draft(self, planner, execute, values):
+        key = draft_key()
+        # Bound lock count even if the same assistant starts many conversations.
+        lock_key = ("draft", hash(key) % 64)
+        async with calendar_write_lock(self.hass, lock_key):
+            ensure_calendar_write_allowed()
+            values, staged = planner(self.hass, values)
+            turn = calendar_turn.get()
+            if staged is not None:
+                if turn is not None:
+                    turn["calendar_draft_pending"] = staged["status"] == "pending"
+                    block_calendar_write()
+                return staged
+            try:
+                result = await execute(values)
+            finally:
+                if turn is not None and (turn.get("write_attempted") or turn.get("series_confirmation_prompt")):
+                    clear_draft(self.hass)
+            return result
+
+    async def _create(self, values):
         hass, llm_context = self.hass, self.context
         ensure_calendar_write_allowed("create")
         title = values["title"].strip()
         if not title:
             raise ValueError("Hiányzó eseménynév")
         now = dt_util.now()
-        values = dict(values, date=creation_day(values["date"], now))
+        date = iso_day(values["date"])
         all_day = values.get("all_day", False)
         calendars = self.calendars()
         target = select_calendar(calendars, values["calendar"]) if "calendar" in values else self.default_id
@@ -268,15 +294,19 @@ class CalendarEngine:
         if not info or not info["available"] or not info["writable"]:
             raise ValueError("A kért naptár nem elérhető vagy nem írható")
         payload = {"entity_id": target, "summary": title}
+        location = values.get("location", "").strip()
+        if location:
+            if len(location) > 1024:
+                raise ValueError("A naptári helyszín túl hosszú")
+            payload["location"] = location
         if all_day:
             if any(k in values for k in ("start_hour", "start_minute", "end_hour", "end_minute", "duration_minutes")):
                 raise ValueError("Egész napos eseményhez ne adj meg időpontot vagy időtartamot")
             if "end_date" in values:
                 raise ValueError("Egész napos eseményhez az utolsó befoglalt napot add meg")
-            from .calendar_ranges import iso_day
             last = values.get("last_day_inclusive")
             exclusive = (iso_day(last) + timedelta(days=1)).isoformat() if last is not None else None
-            start, end = all_day_bounds(values["date"], exclusive, now, resolve_day)
+            start, end = all_day_bounds(date.isoformat(), exclusive, now, lambda value, _: iso_day(value))
             payload.update(start_date=start.isoformat(), end_date=end.isoformat())
             actual = {"all_day": True, "date": start.isoformat(),
                       "last_day_inclusive": (end - timedelta(days=1)).isoformat()}
@@ -288,7 +318,7 @@ class CalendarEngine:
             if ("end_date" in values or "end_minute" in values) and "end_hour" not in values:
                 raise ValueError("Érvénytelen időzített esemény paraméterei")
             start, end = event_bounds(
-                values["date"], values["start_hour"],
+                date.isoformat(), values["start_hour"],
                 values.get("start_minute", 0), now,
                 duration=values.get("duration_minutes"),
                 end_hour=values.get("end_hour"),
@@ -298,14 +328,11 @@ class CalendarEngine:
             payload.update(start_date_time=start.isoformat(), end_date_time=end.isoformat())
             actual = {"all_day": False, "start": start.isoformat(), "end": end.isoformat()}
         rule = values.get("rrule")
-        utterance = calendar_user_text.get()
-        if utterance is not None and recurrence_requested(utterance) != (rule is not None):
-            raise ValueError("Pontosítsd az ismétlődést; egyetlen esemény vagy sorozat?")
         async with calendar_write_lock(hass, target):
             await check_control(hass, llm_context.context, target)
             google = self.google_resolver(hass, target, self.google_enabled)
             if rule is None and google is not None:
-                result = await create_google_event(hass, google, title, start, end)
+                result = await create_google_event(hass, google, title, start, end, location=location)
                 return {**result, "calendar": target, "title": title, **actual}
             if rule is not None:
                 # Use the same HA native entity interface and validator as the calendar UI.
@@ -314,7 +341,8 @@ class CalendarEngine:
                     raise ValueError("Az ismétlődő létrehozáshoz Google Naptár bővítés szükséges")
                 entity = hass.data[DATA_COMPONENT].get_entity(target)
                 rule = validate_recurrence(rule, start)
-                event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule})
+                event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule,
+                                                **({"location": location} if location else {})})
                 entity.async_set_context(llm_context.context)
                 reserve_calendar_write()
                 await entity.async_create_event(**event)

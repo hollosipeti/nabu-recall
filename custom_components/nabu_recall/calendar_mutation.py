@@ -96,25 +96,6 @@ def calendar_write_lock(hass, entity_id):
     # Adopted design principle: ha-calendar-actions, per-calendar async lock.
     return hass.data.setdefault('nabu_recall_calendar_locks', {}).setdefault(entity_id, asyncio.Lock())
 
-def explicit_original_time(text, start, tz):
-    if not text or not isinstance(start, datetime):
-        return False
-    local = start.astimezone(tz)
-    normalized = normalize_title(text)
-    # Only a time explicitly connected to the original event, not its new destination.
-    pattern = r'(?:(delelot[t]?|delutan|reggel|este)\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:orakor|orai|oras|kor)?\s*(?:kezdodo|kezdodott|kezdodik|kezdodot)'
-    for period, hour, minute in re.findall(pattern, normalized):
-        h = int(hour)
-        if period in ('delutan', 'este') and 1 <= h < 12:
-            h += 12
-        if h == local.hour and int(minute or 0) == local.minute:
-            return True
-    return False
-
-def explicit_duration_change(text):
-    return bool(text and re.search(r'\b(?:idotartam\w*|hosszat|hosszabbitsd|rovidebb|roviditsd|meddig|vege\w*|befejez\w*|\d+\s*(?:ora|perc)\s*(?:hosszu|tartson))\b', normalize_title(text)))
-
-
 def parse_bound(value, day=None, tz=None):
     """Accept an unambiguous local clock time only with an explicit date.
     
@@ -145,33 +126,6 @@ def parse_bound(value, day=None, tz=None):
         raise ValueError("Időzóna szükséges")
     return dt
 
-
-
-def recurrence_requested(text):
-    """Recognize common explicit Hungarian recurrence expressions, not date ranges."""
-    return bool(re.search(r'\b(?:ismetlod\w*|ismetl\w*|naponta|hetente|havonta|evente|mindennap|minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*))\b', normalize_title(text or '')))
-
-
-def recurrence_change_requested(text):
-    """A recurring event's name or scope is not a request to change its rule."""
-    text = normalize_title(text or '')
-    return bool(re.search(
-        r'\b(?:ismetlodese\w*|ismetlesi szabaly\w*|ismetlodesi szabaly\w*|gyakorisag\w*|'
-        r'naponta|(?:ket|harom|negy)?hetente|havonta|evente|mindennap|'
-        r'minden\s+(?:nap\w*|het\w*|honap\w*|ev\w*|hetfo\w*|kedd\w*|szerda\w*|csutortok\w*|pentek\w*|szombat\w*|vasarnap\w*)|'
-        r'(?:\d+|egy|ket|ketto|harom|negy|ot|hat|het|nyolc|kilenc|tiz)\s+alkalommal)\b', text))
-
-
-def following_date(text, now):
-    """Resolve an explicit Hungarian split date; never infer from an AI result."""
-    from .calendar_ranges import MONTHS, hungarian_month_day
-    months = '|'.join(normalize_title(m) for m in MONTHS)
-    match = re.search(r'\b(?:(\d{4})[.]?\s+)?(' + months + r')\s+(\d{1,2})[- ]?(?:atol|etol|jatol|jetol|tol)\b', text)
-    if not match:
-        return None
-    year, month, day = match.groups()
-    original_month = MONTHS[[normalize_title(m) for m in MONTHS].index(month)]
-    return hungarian_month_day((year + '. ' if year else '') + original_month + ' ' + day, now)
 
 
 def validate_recurrence(rule, start):
@@ -241,11 +195,7 @@ def find_event_candidates(events, values, now):
 
 def select_event_candidate(matches, values, now):
     day = iso_day(values["date"])
-    if len(matches) > 1 and "original_start" in values:
-        requested = parse_bound(values["original_start"], day, now.tzinfo)
-        if explicit_original_time(calendar_user_text.get(), requested, now.tzinfo):
-            matches = [event for event in matches if event.start == requested]
-    elif len(matches) == 1 and "original_start" in values:
+    if "original_start" in values and len(matches) == 1:
         matches = [event for event in matches if event.start == parse_bound(values["original_start"], day, now.tzinfo)]
     if len(matches) != 1:
         raise ValueError("Az esemény nem található vagy nem egyértelmű; pontosíts")
@@ -254,30 +204,13 @@ def select_event_candidate(matches, values, now):
 
 async def edit_event(hass, entity, values, now, google=None, expected_identity=None):
     ensure_calendar_write_allowed(values.get('action'))
-    scope = values.get('scope', 'single')
-    text = normalize_title(calendar_user_text.get() or '')
-    series_requested = bool(re.search(r'\b(?:osszes|teljes|egesz(?!\s+nap\w*\b)|minden alkalom|valamennyi)\b', text))
-    split_day = following_date(text, now)
-    following = split_day is not None or bool(re.search(r'\b(?:mostantol|ettol kezdve|ettol az alkalomtol|ettol az idoponttol|innentol|ezentul|jovoben)\b', text))
-    if following:
-        requested_scope = 'following'
-    elif series_requested:
-        requested_scope = 'series'
-    else:
-        requested_scope = 'single'
+    scope = values.get("scope", "single")
     values = dict(values)
-    # Correct a model's wrong scope only for a clear, dated update with the
-    # actual title present in the utterance. Never promote a deletion.
-    if (requested_scope == 'following' and values.get('action') == 'update'
-            and split_day is not None and not series_requested
-            and normalize_title(values.get('title', '')) in text
-            and normalize_title(values.get('title', ''))):
-        scope = values['scope'] = 'following'
-    if scope != requested_scope:
-        block_calendar_write()
-        raise ValueError('Pontosítsd: egy alkalom, ettől az alkalomtól, vagy a teljes sorozat?')
-    if scope == 'following' and split_day is not None and iso_day(values["date"]) != split_day:
-        raise ValueError('A sorozat kettéválasztásának dátuma eltér a kérésben megadott naptól')
+    if scope not in ("single", "series", "following"):
+        raise ValueError("Érvénytelen naptári hatókör")
+    if scope == "following" and not (values.get("calendar")
+                                    and (values.get("event_uid") or values.get("observed_start"))):
+        raise ValueError("A sorozat kettéválasztásához ellenőrzött alkalomazonosítás szükséges")
     if scope in ('series', 'following') and google is None:
         raise ValueError('A teljes sorozat kezeléséhez Google Naptár bővítés szükséges')
     day = iso_day(values["date"])
@@ -292,7 +225,11 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
     if event.rrule and not event.recurrence_id:
         raise ValueError("Ismétlődő sorozat módosítása vagy törlése nem támogatott")
     if values["action"] == "delete":
-        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule", "convert_to_timed")):
+        if event.recurrence_id and "scope" not in values:
+            block_calendar_write()
+            raise ValueError("Ismétlődő törléshez add meg a strukturált hatókört")
+        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule",
+                                     "event_type", "change_duration", "replace_recurrence")):
             raise ValueError("Törléshez nem adható új érték")
         if google is not None and (event.recurrence_id or scope in ("series", "following")):
             from .google_calendar import patch_google_event
@@ -306,43 +243,36 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         raise ValueError("Ismeretlen művelet")
     if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
         raise ValueError("Hiányzik az új érték")
-    # Ignore an invented RRULE only when another requested edit can proceed.
-    # The Google backend computes the remaining COUNT from the real parent.
-    intent_text = text
-    for key in ("title", "new_title", "new_location"):
-        literal = normalize_title(values.get(key, ""))
-        if literal:
-            intent_text = intent_text.replace(literal, " ")
-    if "new_rrule" in values and (scope not in ("series", "following") or google is None or not recurrence_change_requested(intent_text)):
+    replace_rule = values.pop("replace_recurrence", False)
+    if "new_rrule" in values and not replace_rule:
         values.pop("new_rrule")
-        if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
-            raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
+    if replace_rule and ("new_rrule" not in values or scope not in ("series", "following") or google is None):
+        raise ValueError("Ismétlődési szabály csak sorozatműveletben módosítható")
     new_start = parse_bound(values["new_start"], day, now.tzinfo) if "new_start" in values else event.start
-    conversion = not isinstance(event.start, datetime) and isinstance(new_start, datetime)
-    if "convert_to_timed" in values and (values["convert_to_timed"] is not True or not conversion):
-        raise ValueError("Érvénytelen egész napos átalakítás")
-    if conversion:
-        # Only convert a named, one-day, non-recurring Google event in place.
-        local = new_start.astimezone(now.tzinfo)
-        name = normalize_title(event.summary)
-        clocks = re.findall(r"(?<![\d:])(\d{1,2})(?::(\d{2})\b|\s*ora(?:ra|kor)\b|-(?:ra|re)\b)", text)
-        grounded = bool(values.get("calendar") and (values.get("event_uid") or values.get("observed_start"))
-                        and values.get("convert_to_timed") is True)
-        supported = (google is not None and scope == "single" and not event.rrule and not event.recurrence_id
-                     and event.end == event.start + timedelta(days=1) and local.date() == event.start
-                     and local > now and not local.second and not local.microsecond
-                     and not any(k in values for k in ("new_title", "new_location", "new_rrule")))
-        if not supported:
-            raise ValueError("Csak egyszeri, egynapos Google-esemény alakítható át ugyanazon a napon")
-        if not grounded and (not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
-                or not re.search(r"\bnem egesz nap\w*", intent_text)
-                or [(int(h), int(m or 0)) for h,m in clocks] != [(local.hour,local.minute)]
-                or explicit_duration_change(text)):
-            raise ValueError("Pontosítsd az egynapos esemény nevét és az új kezdési időpontot.")
-        values["new_end"] = (local.astimezone(timezone.utc) + timedelta(minutes=30)).astimezone(now.tzinfo).isoformat()
-    elif isinstance(new_start, datetime) != isinstance(event.start, datetime):
-        raise ValueError("Az időzített esemény egész napossá alakítása nem támogatott")
-    elif "new_start" in values and "new_end" in values and calendar_user_text.get() is not None and not explicit_duration_change(calendar_user_text.get()):
+    old_timed = isinstance(event.start, datetime)
+    new_timed = isinstance(new_start, datetime)
+    if "event_type" in values and values["event_type"] != ("timed" if new_timed else "all_day"):
+        raise ValueError("Az eseménytípus és a dátumformátum eltér")
+    if old_timed != new_timed:
+        old_day = event.start.astimezone(now.tzinfo).date() if old_timed else event.start
+        new_day = new_start.astimezone(now.tzinfo).date() if new_timed else new_start
+        old_end_day = event.end.astimezone(now.tzinfo).date() if old_timed else event.end - timedelta(days=1)
+        if (scope != "single" or event.rrule or event.recurrence_id
+                or old_day != old_end_day or old_day != new_day or new_day < now.date()
+                or (new_timed and (new_start <= now or new_start.second or new_start.microsecond))
+                or not values.get("event_type") or not values.get("calendar")
+                or not (values.get("event_uid") or values.get("observed_start"))
+                or any(k in values for k in ("new_title", "new_location", "new_rrule"))):
+            raise ValueError("Csak azonosított egyszeri, egynapos esemény alakítható át ugyanazon a napon")
+        if "new_end" not in values:
+            if new_timed:
+                values["new_end"] = (new_start.astimezone(timezone.utc) + timedelta(minutes=30)).isoformat()
+            else:
+                values["new_end"] = (new_start + timedelta(days=1)).isoformat()
+        elif not new_timed and iso_day(values["new_end"]) != new_day + timedelta(days=1):
+            raise ValueError("Az átalakítás kizáró végdátuma a következő nap")
+    if (old_timed == new_timed and "new_start" in values and "new_end" in values
+            and not values.pop("change_duration", False)):
         values.pop("new_end")
     if "new_end" in values:
         new_end = parse_bound(values["new_end"], new_start.astimezone(now.tzinfo).date() if isinstance(new_start, datetime) else new_start, now.tzinfo)

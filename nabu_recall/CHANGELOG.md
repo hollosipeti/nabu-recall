@@ -1,3 +1,7 @@
+## 5.0.0-alpha.20 — helyi kiadásjelölt
+
+- Az integráció megőrzi a függő naptártervezetet a pontosítás és a korrekció alatt, a lemondás eldobja. A naptári eszközök strukturált dátumot, hatókört és helyszínt kezelnek. Az azonosított egynapos esemény típusa mindkét irányban, helyben módosítható.
+
 ## 5.0.0-alpha.19 — helyi kiadásjelölt
 
 - A történeti lekérdezés elkülöníti a korábbi állapotot az aktuális tényektől. A törölt forrásnapló védelme forráshivatkozás hiányában azonos normalizálást használ a jelölthöz és a naplóhoz.

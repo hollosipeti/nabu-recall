@@ -15,6 +15,7 @@ from .repo_instructions import compose_instructions
 from .calendar_mutation import (calendar_user_text, calendar_turn,
     take_series_delete_confirmation, discard_series_delete_confirmation)
 from .calendar_engine import confirm_series_delete
+from .calendar_draft import bind_draft
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
 import re
 
@@ -210,11 +211,16 @@ class RecallAgent(ConversationEntity):
         except (ImportError, LookupError):
             chat = None
         state = {'conversation_id': getattr(chat, 'conversation_id', None) or user_input.conversation_id,
+                 'entry_id': getattr(self.entry, 'entry_id', None),
                  'user_id': getattr(user_input.context, 'user_id', None),
                  'device_id': user_input.device_id}
         turn_token = calendar_turn.set(state)
         try:
             result = await self._process_turn(user_input)
+            if "unbound_calendar_draft" in state:
+                bind_draft(self.hass, state, result.conversation_id)
+            if state.get("calendar_draft_pending"):
+                result.continue_conversation = True
             prompt = state.get("series_confirmation_prompt")
             if prompt:
                 if extract_spoken_answer(result) == prompt:

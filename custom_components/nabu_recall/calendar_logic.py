@@ -15,26 +15,6 @@ WEEKDAYS = {
 }
 
 
-def creation_day(value, now):
-    """Accept an inflected day number only on create, never to identify an edit."""
-    match = re.fullmatch(r"(\d{1,2})\s*[-–‑]?\s*(?:an|en|jen|je|ara|ere|jere)", normalize_title(value))
-    if not match:
-        return value
-    day = int(match[1])
-    if not 1 <= day <= 31:
-        raise ValueError("Melyik napra írjam be?")
-    today = now.date()
-    for offset in range(3):
-        year, month = divmod(today.month - 1 + offset, 12)
-        try:
-            candidate = today.replace(year=today.year + year, month=month+1, day=day)
-        except ValueError:
-            continue
-        if candidate >= today:
-            return candidate.isoformat()
-    raise ValueError("Melyik hónapra gondoltál?")
-
-
 def resolve_day(value: str, now: datetime, hour: int = 0, minute: int = 0) -> date:
     """Resolve a supported calendar date without inferring a missing year."""
     key = value.casefold().strip()
