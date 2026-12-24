@@ -55,7 +55,13 @@ class Store:
         self.db.commit()
         from maintenance import init_schema
         init_schema(self)
+        self.fact_bridge = None
         self._appends = 0
+
+    def enable_fact_memory(self):
+        from fact_bridge import FactBridge
+        if self.fact_bridge is None:
+            self.fact_bridge = FactBridge(self)
 
     def edit_revision(self):
         """Detect changed inputs across awaits, ignoring newly appended journal rows."""

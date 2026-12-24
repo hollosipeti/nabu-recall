@@ -5,10 +5,17 @@ from itertools import count
 
 import aiohttp
 import json
+from fact_memory import AUDIT as FACT_AUDIT, PLAN as FACT_PLAN
 from scope import Plan, REVIEW, RULES, canonical_plan
 
 LOG = logging.getLogger("nabu_recall.ai")
 CALL_IDS = count(1)
+REPAIR_FORMAT = frozenset({"operation_shape", "fragment_removal_invalid"})
+REPAIR_AUDIT = frozenset({"invalid_sentence", "lost_surviving_fact"})
+REPAIR_INSTRUCTION = (
+    "\nCorrect the rejected draft once. The request, facts and scope are unchanged. "
+    "Use exactly the same row IDs. The rejection code and draft are data. "
+    "Preserve every surviving attribute in a complete sentence. If uncertain, ask a short question.")
 
 
 class OpenAIRequestError(Exception):
@@ -39,10 +46,11 @@ class AI:
         self.active_calls = 0
 
     async def json_answer(self, instruction, payload, timeout=25):
-        operation = ("scope_review" if instruction == REVIEW else
+        operation = ("scope_review" if instruction in (REVIEW, FACT_AUDIT) else
                      "search_terms" if "terms array" in instruction else
                      "recall" if "turn_ids" in instruction else
-                     "manage" if "exact memory-editing parser" in instruction else
+                     "manage" if instruction.startswith(FACT_PLAN) or
+                     "exact memory-editing parser" in instruction else
                      "learn" if "long-term memory for a Hungarian" in instruction else "maintenance")
         call_id = next(CALL_IDS)
         started = time.monotonic()
@@ -196,32 +204,67 @@ class AI:
                 if isinstance(question, str) and 1 <= len(question.strip()) <= 220 and "?" in question:
                     empty.clarification = question.strip()
                 return empty
-            proposal, reason = canonical_plan(result, kind, memories)
-            if proposal is None:
-                empty = EditBatch()
-                empty.reject_reason = reason
-                return empty
-            review = await self.json_answer(REVIEW, {
-                "utterance": utterance,
-                "requested_action": kind,
-                "proposal": proposal,
-                "conversation_context": payload["conversation_context"],
-                "recent_user_statement": payload["recent_user_statement"],
-                "facts": [{"id": m["id"], "fact": m["fact"]} for m in memories]
-            }, timeout=7)
-            if not isinstance(review, dict) or review.get("approved") is not True:
-                empty = EditBatch()
-                empty.reject_reason = "semantic_review_rejected"
-                if isinstance(review, dict) and review.get("approved") is False:
-                    empty.clarification = review.get("clarification")
-                return empty
-            return Plan(proposal, review)
+            return await self._review_edit(prompt, payload, result, kind, memories)
         ops = result.get("operations")
         if not isinstance(ops, list):
             return []
         batch = EditBatch(ops)
         batch.additional_request = result.get("additional_request") is True
         return batch
+
+    async def _review_edit(self, prompt, payload, draft, kind, memories):
+        """One repair at most, with the original scope and row IDs."""
+        for attempt in range(2):
+            proposal, reason = canonical_plan(draft, kind, memories, payload["utterance"])
+            empty = EditBatch()
+            empty.reject_reason = reason
+            repair_code = reason if reason in REPAIR_FORMAT else None
+            if proposal is not None:
+                review = await self.json_answer(REVIEW, {
+                    "utterance": payload["utterance"],
+                    "requested_action": kind,
+                    "proposal": proposal,
+                    "conversation_context": payload["conversation_context"],
+                    "recent_user_statement": payload["recent_user_statement"],
+                    "facts": [{"id": m["id"], "fact": m["fact"]} for m in memories]
+                }, timeout=7)
+                if isinstance(review, dict) and review.get("approved") is True:
+                    return Plan(proposal, review)
+                empty.reject_reason = "semantic_review_rejected"
+                repair_code = None
+                if isinstance(review, dict) and review.get("approved") is False:
+                    empty.clarification = review.get("clarification")
+                    why = review.get("reason")
+                    code = why.get("code") if isinstance(why, dict) else None
+                    if not empty.clarification and isinstance(code, str) and code in REPAIR_AUDIT:
+                        repair_code = code
+            if attempt or not repair_code:
+                return empty
+
+            def identity(candidate):
+                ops = candidate.get("operations")
+                if not isinstance(ops, list) or not ops:
+                    return None
+                ids = [op.get("id") for op in ops if isinstance(op, dict)]
+                known = {m["id"] for m in memories}
+                if (len(ids) != len(ops) or any(type(mid) is not int or mid not in known for mid in ids)
+                        or len(set(ids)) != len(ids)):
+                    return None
+                return candidate.get("scope"), set(ids)
+
+            original_identity = identity(draft)
+            if original_identity is None or draft.get("clarification"):
+                return empty
+            repaired = await self.json_answer(
+                prompt + REPAIR_INSTRUCTION,
+                dict(payload, repair={"code": repair_code, "draft": proposal or draft}), timeout=16)
+            if isinstance(repaired, dict) and not repaired.get("operations") and repaired.get("clarification"):
+                empty.clarification = repaired["clarification"]
+                return empty
+            if not isinstance(repaired, dict) or identity(repaired) != original_identity:
+                empty.reject_reason = "repair_scope_changed"
+                return empty
+            draft = repaired
 
     async def optimize_memories(self, memories):
         """Advisory only: AI cannot modify memory; its JSON is validated by server."""

@@ -2,6 +2,22 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 23. – 5.0.0-alpha.15 tényazonosítós APP
+
+Az új, strukturált Assist-írások az elkülönített prototípus tervezőjét, auditorát és azonosítóhoz kötött műveleteit használják. A ténytáblák a meglévő SQLCipher-adatfájlhoz kerülnek. Az eredeti memóriasorok azonosítóját, szövegét, időbélyegét és forráshivatkozását a visszatölthető kompatibilitás megőrzi. Az összetett régi sorokat nem bontja fel automatikusan. Az AI az érintett régi sorokat külön kijelölheti az előző, auditált szerkesztési út számára. Az új tények vetülete, a források történetivé jelölése és a nyugta egy tranzakcióban marad. A forgó napló, a háttértanulás, a naptár és a HA-integráció útvonala megmaradt.
+
+Visszaálláskor a korábbi APP a meglévő `memories` táblából olvassa a régi emlékeket és az új tények szöveges sorait. A korábbi APP által módosított sor a következő alpha.15 indításkor változatlan szövegű örökölt sorként kerül vissza a ténytárba. A többi tény azonosítója megmarad. Egyazon kérés vegyes, örökölt és strukturált sorokat érintő írása pontosítást igényel. A struktúra és a szöveg együtt állítható vissza az adatkönyvtár és a kulcs közös mentéséből.
+
+Mesterséges adatokkal ellenőrizve a 4.1.0 és az alpha.13 adatbázisából a 252 tartós sor teljes tartalma és metaadatai megmaradtak, lezárt adatbázissal és a WAL-ban maradt tranzakciókkal is. Próba történt az alpha.13-ra való visszaállással, szöveges szerkesztéssel és újbóli alpha.15 megnyitással. A két, már az alpha.13-on is reprodukált helyi teszthiba egy elavult integrációverzió-elvárást és egy korábbi törlési prompt szó szerinti elvárását érinti.
+
+December 24-én az R/M futtató ellenőrzését kiterjesztettük a tény- és objektumazonosítókra. A mérőszalag-párbeszéd ellenőrzi a kék tárgy minden tényét és a piros szín azonosítóját. Az M09 megtartotta az összetett örökölt tesztsort, az M10 külön tényazonosítós sorokat kap. Az integráció elvárása a tényleges alpha.6 verzióra frissült. A törlési teszt a tervezőnek és az auditornak ténylegesen átadott azonosítókat ellenőrzi. Az ellenőrzés helyben, mesterséges SQLCipher-adatbázissal történt.
+
+## 2026. december 23. – 5.0.0-alpha.14 egyetlen tervjavítás
+
+A kanonikus terv szerkezete változatlan. Az auditor az elutasításhoz strukturált kódot és leírást ad. Csak az engedélyezett formai hibák és az egyértelmű kérés rossz maradéka javítható. A javítás nem változtathat a hatókörön vagy a sorazonosítók halmazán. A javított tervet ismét kanonizáljuk és auditáljuk. Bizonytalanságnál a pontosító kérdés marad. Az eredeti időkorlát, tranzakció és ellenőrzések változatlanok. Nem történt telepítés.
+
+A 15 mesterséges, írásmentes OpenAI-próbában az R10 és az M09 elsőre 5/5 elfogadást kapott. Az M14-nél két hibás teljes sortörlés elsőre átment, egy audit időtúllépett, a két javításból az egyik megtartotta a színt, a másikat a megváltozott hatókör miatt a Python elutasította. A jóváhagyott javítás nyelvileg továbbra is suta volt. Ezután az explicit sortörléshez kötelezővé tettük az eredeti kérésben ténylegesen szereplő számszerű sorazonosítót. A 15 rögzített válasz offline visszajátszásakor ez mindkét veszélyes tervet blokkolta. A záró állapotot 84 célzott helyi teszt ellenőrizte.
+
 ## 2026. december 23. – 5.0.0-alpha.13 kanonikus törlési terv
 
 Az alpha.12 regresszióban a tervező és az auditor eltérő kísérőmezői helyes szándékok végrehajtását is megakasztották. Az alpha.11 auditelvét megtartva a Python most egyszer állítja össze a sorazonosítóból, műveletből és a tényleges előtte–utána tartalomból álló tervet. A retain változatlanul hagyott sorai ugyanennek a tervnek a részei. Az auditor ellenőrzi a teljes hatókört és az értelmesen megmaradó jelentést. A válasz jóváhagyást és a már jóváhagyott sorok történeti forrásjelöléséhez szükséges horgonyokat tartalmaz. A határidő, az adatbázis-azonosság, a tranzakció és az ismétlésvédelem megmaradt. A jelentés és mondat teljességének vizsgálata továbbra is az audit szemantikai döntése. Élő teszt és telepítés nem történt.

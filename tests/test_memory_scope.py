@@ -64,6 +64,107 @@ def audited_answers(side_effect):
 
 
 class Scope(unittest.IsolatedAsyncioTestCase):
+    async def test_delete_repairs_form_then_audits_and_commits(self):
+        self.seed(FULL)
+        malformed = {"scope": "fields", "operations": [
+            {"id": 1, "action": "update", "remove": ["not in source"]}]}
+        repaired = {"scope": "fields", "operations": [
+            {"id": 1, "action": "update", "after": KEEP}]}
+        self.model.json_answer = AsyncMock(side_effect=[
+            malformed, repaired, {"approved": True, "anchors": [2]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm helyét!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(self.model.json_answer.await_count, 3)
+        self.assertEqual(self.model.json_answer.await_args_list[1].args[1]["repair"]["code"],
+                         "fragment_removal_invalid")
+        self.assertEqual(self.model.json_answer.await_args.args[1]["proposal"]["operations"][0]["after"], KEEP)
+        self.check({1: KEEP})
+
+    async def test_delete_semantic_repair_preserves_color_and_is_audited_again(self):
+        red = "A piros mérőszalagom a kamra felső polcán van."
+        blue = "A kék mérőszalagom a garázs alsó polcán van."
+        self.seed(red, blue)
+        first = {"scope": "fields", "operations": [{"id": 1, "action": "delete"}]}
+        repaired = {"scope": "fields", "operations": [
+            {"id": 1, "action": "update", "remove": [" a kamra felső polcán van"],
+             "after": "A mérőszalagom piros."}]}
+        self.model.json_answer = AsyncMock(side_effect=[
+            first, {"approved": False, "reason": {"code": "lost_surviving_fact"}},
+            repaired, {"approved": True, "anchors": [3]}])
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a piros mérőszalag helyét!",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(self.model.json_answer.await_count, 4)
+        self.assertEqual(self.model.json_answer.await_args_list[1].args[1]["proposal"]["operations"][0]["after"], None)
+        self.assertEqual(self.model.json_answer.await_args.args[1]["proposal"]["operations"][0]["after"],
+                         "A mérőszalagom piros.")
+        self.check({1: "A mérőszalagom piros.", 2: blue})
+
+    async def test_delete_repair_ambiguity_scope_and_attempt_limits(self):
+        self.seed(FULL, COLOR)
+        plan = {"scope": "fields", "operations": [{"id": 1, "action": "update", "after": KEEP}]}
+        wrong_scope = dict(plan, scope="all")
+        wrong_id = dict(plan, operations=[{"id": 2, "action": "delete"}])
+        rejected = {"approved": False, "reason": {"code": "invalid_sentence"}}
+        ambiguous = {"approved": False, "reason": {"code": "ambiguous"},
+                     "clarification": "Melyikre gondolsz?"}
+        for index, (responses, reason) in enumerate((
+            ([plan, ambiguous], "semantic_review_rejected"),
+            ([plan, {"approved": False, "reason": {"code": "unauthorized"}}], "semantic_review_rejected"),
+            ([plan, rejected, wrong_scope], "repair_scope_changed"),
+            ([plan, rejected, wrong_id], "repair_scope_changed"),
+            ([plan, rejected, plan, rejected], "semantic_review_rejected"),
+            ([plan, rejected, plan, {"approved": True, "anchors": [999]}], "review_anchor_source"),
+        )):
+            self.model.json_answer = AsyncMock(side_effect=responses)
+            request = AsyncMock()
+            request.json.return_value = {"utterance": f"Felejtsd el a csavarhúzó helyét! ({index})",
+                                         "intent": {"action": "delete"}}
+            result = json.loads((await server.manage(request)).text)
+            self.assertEqual(result["reason"], reason)
+            self.assertEqual(self.model.json_answer.await_count, len(responses))
+            if index == 0:
+                self.assertEqual(result["message"], "Melyikre gondolsz?")
+            self.check({1: FULL, 2: COLOR})
+
+    async def test_delete_repair_cannot_extend_request_deadline(self):
+        self.seed(FULL)
+        first = {"scope": "fields", "operations": [
+            {"id": 1, "action": "update", "remove": ["not in source"]}]}
+
+        async def answer(prompt, payload, **_):
+            if "repair" not in payload:
+                return first
+            await asyncio.Event().wait()
+
+        self.model.json_answer = AsyncMock(side_effect=answer)
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "Felejtsd el a csavarhúzóm helyét!",
+                                     "intent": {"action": "delete"}}
+        with patch.object(server, "MANAGE_BUDGET", .05):
+            result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        self.check({1: FULL})
+
+    async def test_delete_row_scope_requires_user_to_name_the_numeric_id(self):
+        red = "A piros mérőszalagom a kamra felső polcán van."
+        self.seed(red)
+        self.model.json_answer = AsyncMock(return_value={
+            "scope": "row", "operations": [{"id": 1, "action": "delete", "after": None}]})
+        request = AsyncMock()
+        request.json.return_value = {"utterance": "A piros mérőszalagra gondolok.",
+                                     "intent": {"action": "delete"}}
+        result = json.loads((await server.manage(request)).text)
+        self.assertEqual(result["reason"], "row_requires_explicit_id")
+        self.assertEqual(self.model.json_answer.await_count, 1)
+        self.check({1: red})
+
     async def asyncSetUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

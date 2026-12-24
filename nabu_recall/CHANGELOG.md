@@ -1,3 +1,14 @@
+## 5.0.0-alpha.15 — helyi fejlesztés, nem telepítve
+
+- Az explicit memóriaeszköz az önálló, azonosított tényeket az auditált prototípus műveleteivel kezeli.
+- A meglévő szöveges sorok eredeti formában maradnak olvashatóak. A ténynézet és a kompatibilis memóriasorok egy tranzakcióban frissülnek.
+
+## 5.0.0-alpha.14 — helyi fejlesztés, nem telepítve
+
+- Javítható memóriatervhez legfeljebb egy új tervezés engedélyezett, azonos sorokkal és hatókörrel.
+- A javított tervet a Python és az auditor teljesen újraellenőrzi. Az audit strukturált elutasítási okot közöl.
+- Az explicit sortörléshez a felhasználói kérésben ténylegesen szereplő számszerű sorazonosító kell.
+
 ## 5.0.0-alpha.13 — helyi fejlesztés, nem telepítve
 
 - Egyetlen kanonikus törlési terv kerül a szemantikai audithoz és a végrehajtáshoz. A felülvizsgálat jóváhagyást és forrásjelölést ad.

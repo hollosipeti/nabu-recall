@@ -71,7 +71,7 @@ def activity():
             lock.locked(), ai.active_calls if ai else 0)
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.13', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.15', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -95,7 +95,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.13"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.15"})
 
 async def log_turn(request):
     data = await request.json()
@@ -191,6 +191,9 @@ async def _manage(request, check_open):
             if ai is None:
                 return web.json_response({"status": "error", "message": "A memória API nem elérhető."})
             operation_id = supplied or uuid.uuid4().hex
+            fact_bridge = store.fact_bridge if intent is not None else None
+            if fact_bridge is not None:
+                fact_bridge.sync()
             edit_revision = store.edit_revision()
             # Present the complete small store. In larger stores include
             # inflected matches even when the target predates the recent window.
@@ -203,7 +206,7 @@ async def _manage(request, check_open):
                 memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
             context = None
             dialogue = []
-            if kind in ("delete", "retain") and conversation_id:
+            if conversation_id and (kind in ("delete", "retain") or fact_bridge is not None):
                 now = int(time.time())
                 dialogue = [
                     {"user": row["user_text"][:2000], "assistant": row["assistant_text"][:2000]}
@@ -214,8 +217,54 @@ async def _manage(request, check_open):
             if kind in ("add", "update"):
                 context = previous_context(store.current_turns(store.recent_turns(30)),
                                            conversation_id, int(time.time()))
+            if fact_bridge is not None:
+                if truncated:
+                    return web.json_response({"status": "not_found",
+                        "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?"})
+                check_open()
+                ai_started = time.monotonic()
+                try:
+                    result, snapshot, links, legacy_ids = await fact_bridge.prepare(
+                        ai, utterance, intent, memories, dialogue)
+                except asyncio.CancelledError:
+                    event.update(validation="not_completed", reason="TimeoutOrCancellation",
+                                 execution="stopped")
+                    record_diagnostic(event)
+                    raise
+                finally:
+                    event["ai_ms"] = round((time.monotonic() - ai_started) * 1000, 1)
+                if legacy_ids is None:
+                    if result["mode"] != "write":
+                        event.update(validation="rejected", execution="not_started",
+                                     reason=result.get("reason", result["mode"]))
+                        record_diagnostic(event)
+                        message = (result["answer"] if result["mode"] == "clarify"
+                                   else "A tartós emlékek változatlanok maradtak.")
+                        return web.json_response({"status": "not_found", "message": message,
+                                                  "reason": event["reason"]})
+                    check_open()
+                    if store.edit_revision() != edit_revision:
+                        raise ValueError("Stale edit")
+                    action = "delete" if kind in ("delete", "retain") else kind
+                    message = {"delete": "A kért tartós emléket töröltem.",
+                               "retain": "Csak a kért adatokat tartottam meg.",
+                               "add": "A kért információt megjegyeztem.",
+                               "update": "A kért tartós emléket módosítottam."}[kind]
+                    db_started = time.monotonic()
+                    effects = fact_bridge.commit(
+                        result["plan"], snapshot, links, check_open,
+                        (operation_id, fingerprint, supplied is None, action, message))
+                    event.update(validation="accepted", reason="accepted", execution="committed",
+                                 db_ms=round((time.monotonic() - db_started) * 1000, 1))
+                    record_diagnostic(event)
+                    return web.json_response({"status": "confirmed", "action": action,
+                        "message": message, "effects": effects, "operation_id": operation_id,
+                        "additional_request": result["additional_request"]})
+                # Legacy rows remain verbatim and use their existing audited path.
+                legacy_set = set(legacy_ids)
+                memories = [row for row in memories if row["id"] in legacy_set]
             if context_needed(utterance):
-                if context is not None:
+                if context is not None and fact_bridge is None:
                     context_matches = store.memory_search(store.memory_query_terms(context), limit=120)
                     memories = list({m["id"]: m for m in (context_matches + memories)}.values())[:160]
                 if context is None:
@@ -557,6 +606,7 @@ async def startup(app):
         os.getenv("OPTIONS_PATH", "/data/options.json"),
         os.getenv("SUPERVISOR_TOKEN", ""))
     sealed = vault.get()
+    store.enable_fact_memory()
     state['key_configured'] = bool(sealed)
     if sealed:
         global ai

@@ -1,0 +1,198 @@
+"""Transactional bridge between fact IDs and the existing APP memory projection."""
+import re
+import time
+
+from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected
+
+SPEAKER = "shared-assist-speaker"
+MAX_CANDIDATES = 160
+BRIDGE_RULES = """
+The HA conversation agent already selected a memory action. Respect that
+requested_action. The speaker identifier denotes the shared Assist speaker,
+not an authenticated personal identity. Never store credentials or personal
+secrets. Opaque legacy rows have not been decomposed: their IDs are listed in
+legacy_fact_ids. When a request targets only these rows, return exactly
+{"mode":"legacy","fact_ids":[...]} selecting the opaque rows to handle using
+the compatibility protocol. Never create a structured duplicate of a legacy
+row, or combine a legacy mutation with a structured one. Clarify uncertainty.
+For a separate non-memory request, include additional_request:true in the plan.
+"""
+
+
+class FactBridge:
+    """The legacy table remains a live, backwards-compatible text projection."""
+
+    def __init__(self, store):
+        self.store = store
+        self.db = store.db
+        self.engine = FactStore(connection=self.db)
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS fact_projection(
+                fact_id INTEGER PRIMARY KEY REFERENCES fact(id) ON DELETE CASCADE,
+                memory_id INTEGER NOT NULL UNIQUE,
+                rendered TEXT NOT NULL,
+                opaque INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TRIGGER IF NOT EXISTS fact_projection_delete
+            AFTER DELETE ON memories BEGIN
+                DELETE FROM fact WHERE id=(SELECT fact_id FROM fact_projection WHERE memory_id=OLD.id);
+                DELETE FROM fact_projection WHERE memory_id=OLD.id;
+                DELETE FROM entity WHERE NOT EXISTS (SELECT 1 FROM fact WHERE entity_id=entity.id);
+            END;
+            CREATE TRIGGER IF NOT EXISTS fact_projection_update
+            AFTER UPDATE OF fact ON memories
+            WHEN EXISTS (SELECT 1 FROM fact_projection WHERE memory_id=NEW.id AND rendered<>NEW.fact)
+            BEGIN
+                DELETE FROM fact WHERE id=(SELECT fact_id FROM fact_projection WHERE memory_id=NEW.id);
+                DELETE FROM fact_projection WHERE memory_id=NEW.id;
+                DELETE FROM entity WHERE NOT EXISTS (SELECT 1 FROM fact WHERE entity_id=entity.id);
+            END;
+        """)
+        self.sync()
+
+    def sync(self):
+        """Lossless, idempotent backfill, including rows written by older APPs."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            rows = self.db.execute(
+                "SELECT m.id,m.fact FROM memories m LEFT JOIN fact_projection p ON p.memory_id=m.id "
+                "WHERE p.fact_id IS NULL ORDER BY m.id").fetchall()
+            for mid, text in rows:
+                eid = self.db.execute("INSERT INTO entity(label,owner) VALUES('',NULL)").lastrowid
+                fid = self.db.execute("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)",
+                                      (eid, "legacy_text", text)).lastrowid
+                self.db.execute("INSERT INTO fact_projection VALUES(?,?,?,1)", (fid, mid, text))
+
+    def candidates(self, memory_ids):
+        snapshot = self.engine.snapshot()
+        links = {r["fact_id"]: dict(r) for r in self.db.execute("SELECT * FROM fact_projection")}
+        wanted = set(memory_ids)
+        selected_entities = {f["entity_id"] for f in snapshot["facts"]
+                             if links[f["id"]]["memory_id"] in wanted}
+        selected = {
+            "entities": [e for e in snapshot["entities"] if e["id"] in selected_entities],
+            "facts": [f for f in snapshot["facts"] if f["entity_id"] in selected_entities],
+        }
+        if len(selected["facts"]) > MAX_CANDIDATES:
+            raise Rejected("candidate_truncated")
+        return snapshot, selected, links
+
+    async def prepare(self, ai, utterance, intent, memories, dialogue):
+        kind = intent["action"]
+        full, snapshot, links = self.candidates([m["id"] for m in memories])
+        opaque = {r["id"] for r in snapshot["facts"] if links[r["id"]]["opaque"]}
+        legacy = None
+        additional = False
+
+        async def ask(prompt, payload):
+            nonlocal legacy, additional
+            result = await ai.json_answer(
+                prompt + (BRIDGE_RULES if prompt == PLAN else ""),
+                {**payload, "requested_action": kind, "upstream_intent": intent,
+                 "legacy_fact_ids": sorted(opaque),
+                 "additional_request": additional},
+                timeout=7 if prompt == AUDIT else 16)
+            if prompt != PLAN or not isinstance(result, dict):
+                return result
+            if result.get("mode") == "legacy":
+                ids = result.get("fact_ids")
+                if (isinstance(ids, list) and ids and all(type(i) is int and i in opaque for i in ids)
+                        and len(set(ids)) == len(ids)):
+                    legacy = [links[i]["memory_id"] for i in ids]
+                return {}
+            # Never execute unsplit legacy text as an atomic mutation.
+            if result.get("mode") == "write" and isinstance(result.get("operations"), list):
+                result = dict(result)
+                additional = result.pop("additional_request", False) is True
+                allowed = {"add": ("create", "add", "update"), "update": ("update",),
+                           "delete": ("delete",), "retain": ("delete",)}[kind]
+                legacy_entities = {f["entity_id"] for f in snapshot["facts"] if f["id"] in opaque}
+                for op in result["operations"]:
+                    if not isinstance(op, dict):
+                        return {}
+                    fid, eid = op.get("fact_id"), op.get("entity_id")
+                    if (type(fid) is int and fid in opaque or type(eid) is int and eid in legacy_entities):
+                        return {}
+                    if op.get("op") not in allowed:
+                        return {}
+            return result
+
+        result = await Memory(self.engine, ask, SPEAKER).turn(
+            utterance, dialogue, snapshot=snapshot, execute=False)
+        result["additional_request"] = additional
+        return result, full, links, legacy
+
+    def projection(self, fact, entity, existing_id):
+        owner = entity["owner"]
+        label = entity["label"]
+        if owner and owner != SPEAKER:
+            label = f"{owner}: {label}"
+        base = f"{label} — {fact['property']}: {fact['value']}"
+        text = base
+        # Older binaries require unique text even for independent identical facts.
+        index = 0
+        while self.db.execute("SELECT 1 FROM memories WHERE fact=? AND id IS NOT ?",
+                              (text, existing_id)).fetchone():
+            index += 1
+            text = f"{base} [#{fact['id']}.{index}]"
+        return text
+
+    def commit(self, plan, snapshot, links, check_open, receipt):
+        """One commit for facts, legacy projection, history shielding and receipt."""
+        rows = {f["id"]: f for f in snapshot["facts"]}
+        entities = {e["id"]: e for e in snapshot["entities"]}
+        now = int(time.time())
+        effects = []
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            check_open()
+            if self.engine.snapshot() != snapshot:
+                raise Rejected("stale_snapshot")
+            retire = []
+            for op in plan:
+                if op["op"] not in ("update", "delete"):
+                    continue
+                fact = rows[op["id"]]
+                link = links[fact["id"]]
+                words = re.findall(r"\w+", entities[fact["entity_id"]]["label"])
+                if not words or link["opaque"]:
+                    raise Rejected("unstructured_source")
+                retire.append({"id": link["memory_id"], "before": link["rendered"],
+                               "anchor": max(words, key=len)})
+            if retire:
+                self.store._retire_sources(retire)
+            self.engine.apply_operations(plan)
+            current = self.engine.snapshot()
+            current_ids = {f["id"] for f in current["facts"]}
+            current_entities = {e["id"]: e for e in current["entities"]}
+            for fid in rows.keys() - current_ids:
+                link = links[fid]
+                cursor = self.db.execute("DELETE FROM memories WHERE id=? AND fact=?",
+                                         (link["memory_id"], link["rendered"]))
+                if cursor.rowcount != 1:
+                    raise Rejected("stale_projection")
+                effects.append({"action": "delete", "before": link["rendered"], "after": None})
+            for fact in current["facts"]:
+                fid = fact["id"]
+                if fid in rows and fact == rows[fid]:
+                    continue
+                link = links.get(fid)
+                text = self.projection(fact, current_entities[fact["entity_id"]],
+                                       link["memory_id"] if link else None)
+                if fid in rows:
+                    self.db.execute("UPDATE fact_projection SET rendered=? WHERE fact_id=?", (text, fid))
+                    cursor = self.db.execute("UPDATE memories SET fact=?,updated=? WHERE id=? AND fact=?",
+                                             (text, now, link["memory_id"], link["rendered"]))
+                    if cursor.rowcount != 1:
+                        raise Rejected("stale_projection")
+                    effects.append({"action": "update", "before": link["rendered"], "after": text})
+                else:
+                    cursor = self.db.execute("INSERT INTO memories(created,updated,fact) VALUES(?,?,?)",
+                                             (now, now, text))
+                    self.db.execute("INSERT INTO fact_projection VALUES(?,?,?,0)",
+                                    (fid, cursor.lastrowid, text))
+            self.db.execute(
+                "INSERT INTO edit_receipts(operation_id,fingerprint,legacy,created,action,message) VALUES(?,?,?,?,?,?)",
+                (*receipt[:3], now, *receipt[3:]))
+            check_open()
+        return effects

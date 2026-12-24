@@ -60,18 +60,27 @@ class LearningSourceTests(unittest.TestCase):
 
 class ModelGuidanceTests(unittest.IsolatedAsyncioTestCase):
     async def test_explicit_update_and_delete_are_requested_by_id(self):
-        prompts = []
+        requests = []
         ai = AI("synthetic")
         async def mocked(instruction, payload, timeout=25):
-            prompts.append(instruction)
-            return {"operations": []}
+            requests.append((instruction, payload))
+            return next(responses)
         ai.json_answer = mocked
-        await ai.manage("Javítsd ki: Próba Áron kedvenc itala almalé.",
-                        "update", [{"id": 1, "fact": "Próba Áron kedvenc itala körtejuice."}])
-        self.assertIn("NOT add, NOT a history record", prompts[-1])
-        await ai.manage("Töröld Próba Ágnes kedvenc italát.", "delete",
-                        [{"id": 2, "fact": "Próba Ágnes kedvenc itala limonádé."}])
-        self.assertIn("delete its ID", prompts[-1])
+        responses = iter([{"operations": [{"action": "update", "id": 1,
+                                          "fact": "Próba Áron kedvenc itala almalé."}]}])
+        update = await ai.manage("Javítsd ki: Próba Áron kedvenc itala almalé.",
+                                 "update", [{"id": 1, "fact": "Próba Áron kedvenc itala körtejuice."}])
+        self.assertIn("NOT add, NOT a history record", requests[-1][0])
+        self.assertEqual((update[0]["action"], update[0]["id"]), ("update", 1))
+        responses = iter([{"scope": "single", "operations": [{"action": "delete", "id": 2, "after": None}]},
+                          {"approved": True, "anchors": ["Ágnes"]}])
+        facts = [{"id": 2, "fact": "Próba Ágnes kedvenc itala limonádé."}]
+        await ai.manage("Töröld Próba Ágnes kedvenc italát.", "delete", facts)
+        planner, audit = requests[-2:]
+        self.assertIn("Use existing IDs only", planner[0])
+        self.assertEqual(planner[1]["existing_memories"], facts)
+        self.assertEqual(audit[1]["proposal"]["operations"][0]["id"], 2)
+        self.assertEqual(audit[1]["facts"], facts)
 
 
 if __name__ == "__main__":

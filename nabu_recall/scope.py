@@ -42,8 +42,13 @@ If scope is unspecified, approve only a clearly authorized single-row effect.
 A deleted row must have no independent authorized remainder. Every surviving
 after must be a complete meaningful sentence with exactly the surviving facts.
 Check grammatical changes for ownership, identity, roles, negation and values.
-Return {"approved":false} on any flaw. Include a short clarification only when the
-request is ambiguous. Never propose changes, repeat the plan or repair it.
+Preserve attributes expressed as modifiers, even when they identify the target.
+On rejection return {"approved":false,"reason":{"code":"...","detail":"..."}}.
+Use invalid_sentence or lost_surviving_fact only when the request, target, owner
+and scope are clear and the same rows can be repaired. Use ambiguous for real
+uncertainty and include a short clarification question. Use unauthorized,
+scope_conflict or other for all other cases. If in doubt, reject as ambiguous.
+Never propose changes, repeat the plan or repair it. Detail describes the flaw.
 On approval return {"approved":true,"anchors":[...]}. For each changed row in
 plan order (skip keep), choose one distinctive original object word for source
 retirement. Supply a verbatim word or its 1-based position among word tokens
@@ -97,7 +102,7 @@ def grammatical_repair(remainder, after):
     return sum(before.values()) > 1 and before == repaired
 
 
-def canonical_plan(proposal, kind, memories):
+def canonical_plan(proposal, kind, memories, utterance):
     """Build the only executable plan from the first proposal and trusted rows."""
     scope = proposal.get("scope")
     if scope is None and kind == "delete":
@@ -153,6 +158,8 @@ def canonical_plan(proposal, kind, memories):
 
     if scope in ("single", "row", "unspecified") and len(rows) != 1:
         return None, "single_row_scope"
+    if scope == "row" and str(rows[0]["id"]) not in re.findall(r"(?<!\w)[0-9]+(?!\w)", utterance):
+        return None, "row_requires_explicit_id"
     if scope == "retain" and not any(row["after"] is not None for row in rows):
         return None, "retain_would_remove_all"
     if all(row["action"] == "keep" for row in rows):

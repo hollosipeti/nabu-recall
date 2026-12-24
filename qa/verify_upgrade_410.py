@@ -16,7 +16,7 @@ import time
 
 TABLES = ("turns", "memories", "journal_archive", "maintenance_history")
 HEADER = b"SQLite format 3\x00"
-VERSION = "5.0.0-alpha.3"
+VERSION = "5.0.0-alpha.15"
 
 
 def require(condition, message):
@@ -39,9 +39,20 @@ def seed(root, legacy, candidate, legacy_version="4.1.0"):
     new_config = yaml.safe_load((candidate / "config.yaml").read_text())
     require(old_config["version"] == legacy_version, "Unexpected legacy APP version")
     require(new_config["version"] == VERSION, "Unexpected candidate APP version")
-    for field in ("slug", "name", "arch", "options", "schema", "ports", "ingress", "ingress_port"):
-        require(old_config[field] == new_config[field], f"APP identity/options changed: {field}")
-    require((legacy / "run.sh").read_bytes() == (candidate / "run.sh").read_bytes(),
+    for field in ("slug", "name", "arch", "ports", "ingress", "ingress_port"):
+        require(old_config[field] == new_config[field], f"APP identity changed: {field}")
+    old_run = (legacy / "run.sh").read_text()
+    if legacy_version == "4.1.0":
+        # Account for the previously introduced key vault and developer toggle.
+        del old_config["options"]["openai_api_key"]
+        del old_config["schema"]["openai_api_key"]
+        old_config["options"]["developer_mode"] = False
+        old_config["schema"]["developer_mode"] = "bool"
+        old_run = old_run.replace('export OPENAI_API_KEY="$(jq -r \'.openai_api_key // ""\' /data/options.json)"\n', "")
+        old_run = old_run.replace("export DB_PATH=", 'export DEVELOPER_MODE="$(jq -r \'.developer_mode // false\' /data/options.json)"\nexport DB_PATH=')
+    for field in ("options", "schema"):
+        require(old_config[field] == new_config[field], f"APP options changed: {field}")
+    require(old_run == (candidate / "run.sh").read_text(),
             "APP run configuration/data path changed")
     require((legacy / "encryption.py").read_bytes() == (candidate / "encryption.py").read_bytes(),
             "Encryption implementation changed")
@@ -117,10 +128,17 @@ def verify(root, source):
     import server
     store = server.store
     try:
+        store.enable_fact_memory()
         require(server.state["version"] == VERSION, "Incorrect runtime version")
         require(server.ai is None, "Network AI must be disabled")
         require(store.db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "Database integrity failure")
         require(snapshot(store) == expected["rows"], "Rows changed during candidate startup")
+        mapped = list(store.db.execute(
+            "SELECT p.memory_id, f.value FROM fact_projection p JOIN fact f ON f.id=p.fact_id "
+            "WHERE p.opaque=1 ORDER BY p.memory_id"))
+        require([tuple(row) for row in mapped] ==
+                [(row["id"], row["fact"]) for row in expected["rows"]["memories"]],
+                "Lossy fact migration")
         require(sha(path.with_suffix(".key")) == expected["key_sha256"], "Legacy key changed")
         require(sha(root / "data" / "options.json") == expected["options_sha256"], "APP options changed")
         # Confirm both old and oldest durable rows are accessible, including
@@ -152,6 +170,7 @@ def verify(root, source):
         store.db.close()
     reopened = Store(path)
     try:
+        reopened.enable_fact_memory()
         require(snapshot(reopened) == new_rows, "Data changed after restart")
         require(reopened.db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "Restart integrity failure")
         require(sha(path.with_suffix(".key")) == expected["key_sha256"], "Key changed after restart")

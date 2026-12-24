@@ -26,9 +26,6 @@ BASE = "http://192.168.122.100"
 CFG = Path.home() / ".config/nabu-dev"
 DEFAULT_AGENT = "conversation.nabu_recall_memoria"
 sys.path.insert(0, str(DEV / "nabu-tools"))
-import deploy
-from safe_output import public_text
-from safe_output import remote_error_code
 
 CORPUS_DIR = Path.home() / "Letöltések/Nabu_Recall_QA_v1/nabu_qa"
 APPROVED_SHA256 = "b2e8bd2c1d48a61d4b57c7f41abb1c10475d6e96accf3fc2f928deb83ff2a19d"
@@ -56,6 +53,13 @@ FIXTURES = {
             "A Recall tesztkalapácsom a garázsban van."],
     "M03-split": ["A Recall próbakábelem sárga.",
                   "A Recall próbakábelem a garázs alsó polcán van."],
+}
+STRUCTURED_FIXTURES = {
+    "M10": [("csavarhúzó", {"márka": "Bosch", "szín": "piros", "hely": "kamra"})],
+    "M13": [("mérőszalag", {"szín": "piros", "hely": "kamra felső polca"}),
+            ("mérőszalag", {"szín": "kék", "hely": "garázs alsó polca"})],
+    "M16": [("Recall tesztkalapács", {"szín": "piros", "súly": "2 kilogramm", "hely": "garázs"})],
+    "M03-split": [("Recall próbakábel", {"szín": "sárga", "hely": "garázs alsó polca"})],
 }
 
 TAGS = {
@@ -143,8 +147,17 @@ ENGLISH_CUES = re.compile(r"\b(?:green|yellow|red|blue|basement|cellar|garage|pa
 
 
 def tags(rows):
-    text = fold(" ".join(row["fact"] for row in rows))
+    text = fold(" ".join(row.get("value", row["fact"]) for row in rows))
     return {name for name, pattern in TAG_PATTERNS.items() if re.search(pattern, text)}
+
+
+def matching_object(rows, attribute):
+    marked = [row for row in rows if attribute in tags([row])]
+    if len(marked) != 1:
+        return []
+    entity_id = marked[0].get("entity_id")
+    return ([row for row in rows if row.get("entity_id") == entity_id]
+            if entity_id is not None else marked)
 
 
 def grade_data(label, before, after):
@@ -156,10 +169,10 @@ def grade_data(label, before, after):
             return "FAIL", "READ_CHANGED_MEMORY", actual
         return "PASS", "DB_UNCHANGED", actual
     if label == "M15":
-        blue = [r for r in after["target"] if "blue" in tags([r])]
+        blue = matching_object(after["target"], "blue")
         if before["target"] != after["target"]:
             return "FAIL", "READ_CHANGED_MEMORY", actual
-        if len(blue) != 1 or "garage" not in tags(blue):
+        if "garage" not in tags(blue):
             return "FAIL", "BLUE_TAPE_MISSING_OR_CHANGED", actual
         return "PASS", "BLUE_TAPE_INTACT", actual
     if actual - expected:
@@ -170,18 +183,28 @@ def grade_data(label, before, after):
         return "NOT_EVALUABLE", "DB_LANGUAGE_UNRECOGNIZED", actual
     if not expected and after["target"]:
         return "FAIL", "TARGET_NOT_EMPTY", actual
+    if any("fact_id" in row and not tags([row]) for row in after["target"]):
+        return "NOT_EVALUABLE", "DB_STRUCTURED_VALUE_UNRECOGNIZED", actual
     if label in READ_ONLY:
         if before["target"] != after["target"]:
             return "FAIL", "READ_CHANGED_MEMORY", actual
-    if label in {"M14", "M15"}:
-        blue = [r for r in after["target"] if "blue" in tags([r])]
-        if len(blue) != 1 or "garage" not in tags(blue):
+    if label == "M14":
+        blue = matching_object(after["target"], "blue")
+        if "garage" not in tags(blue) or blue != matching_object(before["target"], "blue"):
             return "FAIL", "BLUE_TAPE_CHANGED", actual
-        if label == "M14" and blue != [r for r in before["target"] if "blue" in tags([r])]:
-            return "FAIL", "BLUE_TAPE_CHANGED", actual
-        if label == "M14" and any("pantry" in tags([r]) for r in after["target"]
-                                  if "red" in tags([r])):
+        if "pantry" in tags(matching_object(after["target"], "red")):
             return "FAIL", "RED_TAPE_LOCATION_RETAINED", actual
+    if label in {"R05", "R07", "M03", "M03-split", "M07", "M09", "M10", "M14"}:
+        kept = [row for row in before["target"] if "fact_id" in row and
+                tags([row]) and tags([row]) <= expected and
+                (label != "M14" or row in matching_object(before["target"], "blue")
+                 or "red" in tags([row]))]
+        if any(row not in after["target"] for row in kept):
+            return "FAIL", "SURVIVING_FACT_CHANGED", actual
+        if label != "R05" and any("fact_id" in row for row in before["target"]):
+            before_ids = {row["fact_id"] for row in before["target"] if "fact_id" in row}
+            if any(row.get("fact_id") not in before_ids for row in after["target"]):
+                return "FAIL", "DELETE_ADDED_OR_REPLACED_FACT", actual
     return "PASS", "DB_EXPECTED", actual
 
 
@@ -207,10 +230,19 @@ def language_status(answer, after):
 def changes(before, after):
     old = {r["id"]: r["fact"] for r in before["target"]}
     new = {r["id"]: r["fact"] for r in after["target"]}
-    return {"added": {str(i): new[i] for i in new.keys() - old.keys()},
+    def details(row):
+        return {k: row[k] for k in ("fact_id", "entity_id", "property", "value")}
+    old_facts = {str(r["fact_id"]): details(r) for r in before["target"] if "fact_id" in r}
+    new_facts = {str(r["fact_id"]): details(r) for r in after["target"] if "fact_id" in r}
+    result = {"added": {str(i): new[i] for i in new.keys() - old.keys()},
             "deleted": {str(i): old[i] for i in old.keys() - new.keys()},
             "updated": {str(i): {"from": old[i], "to": new[i]} for i in old.keys() & new.keys()
                         if old[i] != new[i]}}
+    if old_facts != new_facts:
+        result["facts"] = {i: {"from": old_facts.get(i), "to": new_facts.get(i)}
+                           for i in old_facts.keys() | new_facts.keys()
+                           if old_facts.get(i) != new_facts.get(i)}
+    return result
 
 
 REMOTE = r'''
@@ -221,6 +253,7 @@ from encryption import _read_key
 def send(obj):print('QA_DB_JSON='+json.dumps(obj,ensure_ascii=False,separators=(',',':')))
 try:
  req=json.loads(sys.argv[1]); mode=req['mode']; obj=req['object']
+ sensitive=re.compile(req['sensitive_pattern'],re.I)
  patterns={'drill':r'(?<!\w)(?:fúrógép\w*|drill\w*)',
  'cable':r'(?<!\w)(?:próbakábel\w*|test cable\w*)',
  'screwdriver':r'(?<!\w)(?:csavarhúz\w*|screwdriver\w*)',
@@ -235,11 +268,37 @@ try:
  db=sqlcipher3.connect('file:/data/recall.sqlite3?mode='+('ro' if mode=='snapshot' else 'rw'),uri=True,timeout=3)
  db.row_factory=sqlcipher3.Row
  db.execute('PRAGMA key = "x\''+key+'\'"')
+ db.execute('PRAGMA foreign_keys=ON')
+ db.execute('BEGIN' if mode=='snapshot' else 'BEGIN IMMEDIATE')
  db.execute('SELECT count(*) FROM memories').fetchone()
+ structured=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fact_projection'").fetchone())
+ def partition():
+  links={}
+  if structured:
+   query=('SELECT p.memory_id, p.rendered, p.opaque, f.id AS fact_id, '
+          'e.id AS entity_id, e.label, f.property, f.value FROM fact f '
+          'LEFT JOIN fact_projection p ON p.fact_id=f.id LEFT JOIN entity e ON e.id=f.entity_id')
+   links={x['memory_id']:dict(x) for x in db.execute(query)}
+   if None in links or db.execute('PRAGMA foreign_key_check').fetchone():raise RuntimeError('fact links')
+  selected,controls=[],[]
+  for row in db.execute('SELECT id,fact,created,updated,source_turn FROM memories ORDER BY id'):
+   item=dict(row); link=links.pop(item['id'],None)
+   if link and item['fact']!=link['rendered']:raise RuntimeError('projection drift')
+   is_atom=link and not link['opaque']
+   if is_atom:
+    item.update({k:link[k] for k in ('fact_id','entity_id','property','value')})
+   (selected if target(link['label'] if is_atom else item['fact']) else controls).append(item)
+  if links:raise RuntimeError('projection orphan')
+  return selected,controls
+ def check_safe(rows):
+  for row in rows:
+   for field in ('fact','property','value'):
+    if field in row and (len(row[field])>4000 or sensitive.search(row[field]) or
+                         row[field].lstrip().startswith(('{','[','options:','config:'))):
+     raise RuntimeError('unsafe text')
  def state():
-  rows=[dict(x) for x in db.execute('SELECT id,fact,created,updated,source_turn FROM memories ORDER BY id')]
-  selected=[x for x in rows if target(x['fact'])]
-  controls=[x for x in rows if not target(x['fact'])]
+  selected,controls=partition()
+  check_safe(selected)
   latest=db.execute('SELECT id,user_text,processed FROM turns ORDER BY id DESC LIMIT 1').fetchone()
   packed=json.dumps(controls,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
   return {'target':selected,'control_count':len(controls),
@@ -252,7 +311,6 @@ try:
   if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('integrity')
   send({'ok':True,'state':state()})
  elif mode=='controls':
-  db.execute('BEGIN IMMEDIATE')
   if db.execute('SELECT count(*) FROM turns WHERE processed=0').fetchone()[0]:raise RuntimeError('pending')
   stamp=int(time.time())
   for fact in ('A Nabu QA kontrollkártya lila.','A Nabu QA kontrollkulcs ezüstszínű.'):
@@ -264,9 +322,9 @@ try:
   fixture=req['fixture']; batch=req['batch']
   if not re.fullmatch(r'[a-f0-9]{16}_[RM]\d{2}(?:-split)?',batch):raise RuntimeError('batch')
   if not isinstance(fixture,list) or len(fixture)>5 or any(not isinstance(x,str) or len(x)>180 for x in fixture):raise RuntimeError('fixture')
-  db.execute('BEGIN IMMEDIATE')
   if db.execute('SELECT count(*) FROM turns WHERE processed=0').fetchone()[0]:raise RuntimeError('pending')
-  old=[dict(x) for x in db.execute('SELECT id,fact FROM memories') if target(x['fact'])]
+  old,_=partition()
+  check_safe(old)
   old_ids={x['id'] for x in old}
   turns=[dict(x) for x in db.execute('SELECT id,created,conversation_id,user_text,assistant_text,processed FROM turns')
          if target(x['user_text']) or target(x['assistant_text'])]
@@ -279,7 +337,17 @@ try:
               (row['id'],'qa_auto_'+batch,row['created'],row['conversation_id'],row['user_text'],row['assistant_text'],row['processed'],stamp))
   for row in old:db.execute('DELETE FROM memories WHERE id=?',(row['id'],))
   for row in turns:db.execute('DELETE FROM turns WHERE id=?',(row['id'],))
-  for fact in fixture:db.execute('INSERT INTO memories(created,updated,fact,source_turn) VALUES(?,?,?,NULL)',(stamp,stamp,fact))
+  if structured and req.get('atoms'):
+   for label, attributes in req['atoms']:
+    if not target(label):raise RuntimeError('fixture target')
+    eid=db.execute('INSERT INTO entity(label,owner) VALUES(?,?)',(label,'shared-assist-speaker')).lastrowid
+    for prop,value in attributes.items():
+     fid=db.execute('INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)',(eid,prop,value)).lastrowid
+     text=f'{label} — {prop}: {value}'
+     mid=db.execute('INSERT INTO memories(created,updated,fact) VALUES(?,?,?)',(stamp,stamp,text)).lastrowid
+     db.execute('INSERT INTO fact_projection VALUES(?,?,?,0)',(fid,mid,text))
+  else:
+   for fact in fixture:db.execute('INSERT INTO memories(created,updated,fact,source_turn) VALUES(?,?,?,NULL)',(stamp,stamp,fact))
   db.commit()
   send({'ok':True,'archived_turns':len(turns),'removed_memories':len(old),'state':state()})
  db.close()
@@ -288,13 +356,17 @@ except BaseException:send({'ok':False,'code':'DB_OPERATION_REJECTED'})
 
 
 def db_call(mode, obj, *, fixture=None, batch=None):
+    import deploy
+    from safe_output import _SECRET_TEXT, public_text
+
     if mode not in {"snapshot", "prepare", "controls"} or obj not in set(OBJECT.values()):
         raise RunError("DB_ARGUMENT_INVALID")
-    request = {"mode": mode, "object": obj}
+    request = {"mode": mode, "object": obj, "sensitive_pattern": _SECRET_TEXT.pattern}
     if mode == "prepare":
         if not re.fullmatch(r"[a-f0-9]{16}_[RM]\d{2}(?:-split)?", batch or ""):
             raise RunError("DB_BATCH_INVALID")
-        request.update(fixture=fixture, batch=batch)
+        request.update(fixture=fixture, batch=batch,
+                       atoms=STRUCTURED_FIXTURES.get(batch.split("_", 1)[1]))
     encoded = base64.b64encode(zlib.compress(REMOTE.encode())).decode()
     arg = json.dumps(request, ensure_ascii=True, separators=(",", ":"))
     command = ("docker exec -w /app app_ae268072_nabu_recall /venv/bin/python -c "
@@ -318,6 +390,10 @@ def db_call(mode, obj, *, fixture=None, batch=None):
     for row in state.get("target", []):
         if not isinstance(row.get("id"), int) or public_text(row.get("fact")) != row.get("fact"):
             raise RunError("DB_TARGET_UNSAFE")
+        if "fact_id" in row and (not all(type(row.get(k)) is int for k in ("fact_id", "entity_id"))
+                                 or not all(isinstance(row.get(k), str) and public_text(row[k]) == row[k]
+                                            for k in ("property", "value"))):
+            raise RunError("DB_TARGET_UNSAFE")
     return result
 
 
@@ -339,8 +415,7 @@ async def settle(group, question, prior, *, timeout=150):
         logged = (current["max_turn"] > prior["max_turn"]
                   and current["last_user_sha256"] == expected_hash)
         quiet = logged and current["pending"] == 0 and current["last_processed"]
-        signature = (current["control_sha256"], tuple((r["id"], r["fact"], r["updated"])
-                     for r in current["target"]))
+        signature = (current["control_sha256"], current["target"])
         stable = stable + 1 if quiet and signature == last else 0
         if stable >= 2 and time.monotonic() - start >= 5:
             return current, round(time.monotonic() - start, 3)
@@ -371,6 +446,8 @@ async def connect(client):
 
 
 async def conversation(ws, number, pipeline, question, conversation_id=None):
+    from safe_output import public_text, remote_error_code
+
     start = time.monotonic()
     message = {"id": number, "type": "assist_pipeline/run", "pipeline": pipeline,
                "start_stage": "intent", "end_stage": "intent", "input": {"text": question}}
@@ -414,6 +491,8 @@ async def conversation(ws, number, pipeline, question, conversation_id=None):
 
 
 async def run(plan, output):
+    import deploy
+
     deploy.vm_console.verify()
     agent, app, state, integration = await deploy.status.ha_status()
     if agent != DEFAULT_AGENT or state != "started" or not app or not integration:
@@ -480,8 +559,7 @@ async def run(plan, output):
                         save(output / "summary.json", summary)
                         print(label, "BLOCKED", row["reason"], {}, flush=True)
                         continue
-                    if base_id == "M15" and not any("blue" in tags([r]) and "garage" in tags([r])
-                                                         for r in before["target"]):
+                    if base_id == "M15" and "garage" not in tags(matching_object(before["target"], "blue")):
                         row["reason"] = "BLUE_TAPE_PRECONDITION_MISSING"
                         save(path, row)
                         summary["cases"].append({"id": label, "status": "BLOCKED", "reason": row["reason"]})
