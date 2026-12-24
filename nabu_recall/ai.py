@@ -6,6 +6,7 @@ from itertools import count
 import aiohttp
 import json
 from fact_memory import AUDIT as FACT_AUDIT, PLAN as FACT_PLAN
+from legacy_conversion import AUDIT as CONVERSION_AUDIT
 from scope import Plan, REVIEW, RULES, canonical_plan
 
 LOG = logging.getLogger("nabu_recall.ai")
@@ -46,7 +47,7 @@ class AI:
         self.active_calls = 0
 
     async def json_answer(self, instruction, payload, timeout=25):
-        operation = ("scope_review" if instruction in (REVIEW, FACT_AUDIT) else
+        operation = ("scope_review" if instruction in (REVIEW, FACT_AUDIT, CONVERSION_AUDIT) else
                      "search_terms" if "terms array" in instruction else
                      "recall" if "turn_ids" in instruction else
                      "manage" if instruction.startswith(FACT_PLAN) or

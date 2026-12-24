@@ -1,3 +1,11 @@
+## 5.0.0-alpha.18 — helyi fejlesztés, nem telepítve
+
+- Az örökölt átalakítás auditja külön ellenőrzi a teljes felbontást és a kért módosítást. Az érintetlen emlékek csak összehasonlítási háttérként szerepelnek. Végrehajtáshoz mindkét jóváhagyás szükséges.
+
+## 5.0.0-alpha.17 — helyi fejlesztés, nem telepítve
+
+- Részleges szerkesztéskor az auditált örökölt összetett emlék önálló tényekké alakulhat. Az átalakítás, a kért módosítás és a történeti forrásjelölés egy tranzakcióban véglegesül.
+
 ## 5.0.0-alpha.16 — helyi fejlesztés, nem telepítve
 
 - A háttértanulás a tényt és a szöveges nézetet együtt frissíti. A meglévő tény és objektum azonosítója megmarad.

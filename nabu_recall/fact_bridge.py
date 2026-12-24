@@ -4,6 +4,7 @@ import time
 
 from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected, canonical
 from learning_source import credible_extracted_fact
+import legacy_conversion
 
 SPEAKER = "shared-assist-speaker"
 MAX_CANDIDATES = 160
@@ -12,7 +13,8 @@ The HA conversation agent already selected a memory action. Respect that
 requested_action. The speaker identifier denotes the shared Assist speaker,
 not an authenticated personal identity. Never store credentials or personal
 secrets. Opaque legacy rows have not been decomposed: their IDs are listed in
-legacy_fact_ids. When a request targets only these rows, return exactly
+legacy_fact_ids. When a request targets only these rows and the conversion
+rules do not apply, return exactly
 {"mode":"legacy","fact_ids":[...]} selecting the opaque rows to handle using
 the compatibility protocol. Never create a structured duplicate of a legacy
 row, or combine a legacy mutation with a structured one. Clarify uncertainty.
@@ -84,17 +86,32 @@ class FactBridge:
         opaque = {r["id"] for r in snapshot["facts"] if links[r["id"]]["opaque"]}
         legacy = None
         additional = False
+        conversion = None
+        may_convert = bool(opaque) and kind in ("delete", "retain", "update")
 
         async def ask(prompt, payload):
-            nonlocal legacy, additional
+            nonlocal legacy, additional, conversion
+            if prompt == PLAN:
+                prompt_text = prompt + BRIDGE_RULES + (legacy_conversion.RULES if may_convert else "")
+            else:
+                prompt_text = prompt
+            context = {**payload, "requested_action": kind, "upstream_intent": intent,
+                       "legacy_fact_ids": sorted(opaque), "additional_request": additional}
             result = await ai.json_answer(
-                prompt + (BRIDGE_RULES if prompt == PLAN else ""),
-                {**payload, "requested_action": kind, "upstream_intent": intent,
-                 "legacy_fact_ids": sorted(opaque),
-                 "additional_request": additional},
+                prompt_text, context,
                 timeout=7 if prompt == AUDIT else 16)
             if prompt != PLAN or not isinstance(result, dict):
                 return result
+            if result.get("mode") == "convert" and may_convert:
+                draft = dict(result)
+                additional = draft.pop("additional_request", False) is True
+                try:
+                    plan = legacy_conversion.canonical(draft, kind, snapshot, opaque)
+                except Rejected as error:
+                    conversion = {"mode": "rejected", "reason": str(error)}
+                else:
+                    conversion = await legacy_conversion.review(ai, plan, context)
+                return {}
             if result.get("mode") == "legacy":
                 ids = result.get("fact_ids")
                 if (isinstance(ids, list) and ids and all(type(i) is int and i in opaque for i in ids)
@@ -120,8 +137,13 @@ class FactBridge:
 
         result = await Memory(self.engine, ask, SPEAKER).turn(
             utterance, dialogue, snapshot=snapshot, execute=False)
+        if conversion is not None:
+            result = conversion
         result["additional_request"] = additional
         return result, full, links, legacy
+
+    def commit_conversion(self, plan, snapshot, links, check_open, receipt):
+        return legacy_conversion.commit(self, plan, snapshot, links, check_open, receipt)
 
     def projection(self, fact, entity, existing_id):
         owner = entity["owner"]

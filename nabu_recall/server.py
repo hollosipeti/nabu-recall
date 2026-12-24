@@ -76,7 +76,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.16', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.0-alpha.18', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -100,7 +100,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.16"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.0-alpha.18"})
 
 async def log_turn(request):
     data = await request.json()
@@ -239,7 +239,7 @@ async def _manage(request, check_open):
                 finally:
                     event["ai_ms"] = round((time.monotonic() - ai_started) * 1000, 1)
                 if legacy_ids is None:
-                    if result["mode"] != "write":
+                    if result["mode"] not in ("write", "convert"):
                         event.update(validation="rejected", execution="not_started",
                                      reason=result.get("reason", result["mode"]))
                         record_diagnostic(event)
@@ -256,7 +256,8 @@ async def _manage(request, check_open):
                                "add": "A kért információt megjegyeztem.",
                                "update": "A kért tartós emléket módosítottam."}[kind]
                     db_started = time.monotonic()
-                    effects = fact_bridge.commit(
+                    commit = fact_bridge.commit_conversion if result["mode"] == "convert" else fact_bridge.commit
+                    effects = commit(
                         result["plan"], snapshot, links, check_open,
                         (operation_id, fingerprint, supplied is None, action, message))
                     event.update(validation="accepted", reason="accepted", execution="committed",

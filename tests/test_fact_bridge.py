@@ -11,6 +11,23 @@ from ai import AI
 from fact_bridge import FactBridge
 from store import Store
 
+LEGACY_M09 = "A csavarhúzóm Bosch gyártmányú, piros, és a kamrában van."
+REQUEST_M09 = "Felejtsd el a csavarhúzóm színét és márkáját!"
+CONVERSION_APPROVAL = {"decomposition_ok": True, "deletion_ok": True}
+
+
+def m09_draft(fact_id=1):
+    return {"mode": "convert", "label": "csavarhúzó", "owner": "shared-assist-speaker",
+            "rows": [{"fact_id": fact_id, "subject_quote": "csavarhúzóm", "facts": [
+                {"property": "márka", "value": "Bosch", "quote": "Bosch gyártmányú",
+                 "action": "delete", "after": None},
+                {"property": "szín", "value": "piros", "quote": "piros",
+                 "action": "delete", "after": None},
+                {"property": "hely", "value": "kamra", "quote": "a kamrában van",
+                 "action": "keep", "after": None},
+            ]}]}
+
+
 _IMPORT = tempfile.TemporaryDirectory()
 with patch.dict(os.environ, DB_PATH=str(Path(_IMPORT.name)/"import.db")):
     import server
@@ -124,6 +141,112 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         result = await self.request("Felejtsd el a részletet.", "delete")
         self.assertEqual(result["status"],"not_found")
         self.assertEqual(self.store.memory_list()[0]["fact"],"Összetett régi emlék.")
+
+    async def test_legacy_m09_converts_and_retires_historical_sources_in_one_commit(self):
+        source = self.store.add_turn(LEGACY_M09, "Rendben.", processed=True)
+        pending = self.store.add_turn("A csavarhúzóm piros és Bosch.", "Rendben.")
+        self.store.apply([{"action": "add", "fact": LEGACY_M09}], source_turn=source)
+        self.store.apply([{"action": "add", "fact": "Független kontroll."}])
+        self.store.enable_fact_memory()
+        self.model.json_answer = AsyncMock(side_effect=[m09_draft(), CONVERSION_APPROVAL])
+        turns = self.store.recent_turns(10)
+        original = self.store.memory_list()
+        self.assertEqual((await self.request(REQUEST_M09, "delete"))["status"], "confirmed")
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        audit = self.model.json_answer.await_args.args[1]
+        self.assertNotIn("snapshot", audit)
+        self.assertEqual(audit["plan"]["original_sources"][0]["text"], LEGACY_M09)
+        self.assertEqual([fact["property"] for fact in audit["plan"]["decomposed_before_edit"]],
+                         ["márka", "szín", "hely"])
+        self.assertEqual([fact["property"] for fact in audit["plan"]["surviving_after_edit"]], ["hely"])
+        self.assertEqual([fact["property"] for fact in audit["plan"]["requested_edit"]], ["márka", "szín"])
+        self.assertEqual([fact["source_fact_id"] for fact in audit["plan"]["original_sources"]], [1])
+        self.assertEqual([(fact["source_fact_id"], fact["fact"], fact["action"])
+                          for fact in audit["unchanged_context"]], [(2, "Független kontroll.", "keep_unmodified")])
+        remaining = self.store.memory_list()
+        self.assertEqual(remaining, [original[0], {**original[1], "fact": "csavarhúzó — hely: kamra"}])
+        self.assertEqual(self.store.recent_turns(10), turns)
+        self.assertEqual(self.store.current_turns(turns), [])
+        self.assertEqual([row["id"] for row in self.store.pending()], [pending])
+        await server.process_pending()
+        self.assertEqual(self.store.memory_list(), remaining)
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        self.assertIn("shared-assist-speaker", {e["owner"] for e in self.store.fact_bridge.engine.snapshot()["entities"]})
+
+    async def test_legacy_conversion_audit_rejection_preserves_state(self):
+        self.store.apply([{"action": "add", "fact": LEGACY_M09}])
+        self.store.enable_fact_memory()
+        before = self.archive_state()
+        snapshot = self.store.fact_bridge.engine.snapshot()
+        cases = [
+            ({"decomposition_ok": False, "deletion_ok": True}, "conversion_decomposition_rejected"),
+            ({"decomposition_ok": True, "deletion_ok": False}, "conversion_deletion_rejected"),
+            ({"decomposition_ok": False, "deletion_ok": False}, "conversion_both_rejected"),
+            ({"approved": True}, "conversion_audit_invalid"),
+            ({"decomposition_ok": 1, "deletion_ok": True}, "conversion_audit_invalid"),
+            ({"decomposition_ok": True}, "conversion_audit_invalid"),
+        ]
+        for reply, reason in cases:
+            with self.subTest(reply=reply):
+                self.model.json_answer = AsyncMock(side_effect=[m09_draft(), reply])
+                result = await self.request(REQUEST_M09, "delete")
+                self.assertEqual(result["reason"], reason)
+                self.assertEqual(self.archive_state(), before)
+                self.assertEqual(self.store.fact_bridge.engine.snapshot(), snapshot)
+
+    async def test_legacy_conversion_write_failure_rolls_back_history_and_receipt(self):
+        source = self.store.add_turn(LEGACY_M09, "", processed=True)
+        self.store.apply([{"action": "add", "fact": LEGACY_M09}], source_turn=source)
+        self.store.enable_fact_memory()
+        before = self.archive_state()
+        snapshot = self.store.fact_bridge.engine.snapshot()
+        self.store.db.executescript("""
+            CREATE TRIGGER reject_conversion_projection BEFORE INSERT ON fact_projection
+            WHEN NEW.opaque=0 BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END;
+        """)
+        self.model.json_answer = AsyncMock(side_effect=[m09_draft(), CONVERSION_APPROVAL])
+        self.assertEqual((await self.request(REQUEST_M09, "delete"))["status"], "error")
+        self.assertEqual(self.archive_state(), before)
+        self.assertEqual(self.store.fact_bridge.engine.snapshot(), snapshot)
+
+    async def test_legacy_conversion_invalid_evidence_never_reaches_audit(self):
+        self.store.apply([{"action": "add", "fact": LEGACY_M09}])
+        self.store.enable_fact_memory()
+        draft = m09_draft()
+        draft["rows"][0]["facts"][2]["quote"] = "a garázsban van"
+        self.model.json_answer = AsyncMock(return_value=draft)
+        result = await self.request(REQUEST_M09, "delete")
+        self.assertEqual(result["reason"], "conversion_quote_not_in_source")
+        self.assertEqual(self.model.json_answer.await_count, 1)
+        self.assertEqual(self.store.memory_list()[0]["fact"], LEGACY_M09)
+
+    async def test_legacy_conversion_keeps_a_qualified_fact_and_owner_across_source_rows(self):
+        north = "Éva fúrógépe zöld, és általában a kamrában van."
+        south = "Éva fúrógépe csak fémhez használható."
+        self.store.apply([{"action": "add", "fact": north}, {"action": "add", "fact": south}])
+        self.store.enable_fact_memory()
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"mode": "convert", "label": "fúrógép", "owner": "Éva", "rows": [
+                {"fact_id": 1, "subject_quote": "fúrógépe", "facts": [
+                    {"property": "szín", "value": "zöld", "quote": "zöld", "action": "keep", "after": None},
+                    {"property": "szokásos hely", "value": "általában a kamrában", "quote": "általában a kamrában",
+                     "action": "update", "after": "általában a műhelyben"},
+                ]},
+                {"fact_id": 2, "subject_quote": "fúrógépe", "facts": [
+                    {"property": "anyag", "value": "csak fémhez", "quote": "csak fémhez",
+                     "action": "keep", "after": None},
+                ]},
+            ]},
+            CONVERSION_APPROVAL,
+        ])
+        result = await self.request("Éva fúrógépe mostantól általában a műhelyben van.", "update")
+        self.assertEqual(result["status"], "confirmed")
+        snapshot = self.store.fact_bridge.engine.snapshot()
+        self.assertEqual(len(snapshot["entities"]), 1)
+        self.assertEqual(snapshot["entities"][0]["owner"], "Éva")
+        self.assertEqual({f["property"]: f["value"] for f in snapshot["facts"]},
+                         {"szín": "zöld", "szokásos hely": "általában a műhelyben", "anyag": "csak fémhez"})
+        self.assertEqual({row["id"] for row in self.store.memory_list()} & {1, 2}, {1, 2})
 
     async def test_transaction_rolls_back_fact_projection_and_receipt(self):
         self.store.enable_fact_memory()

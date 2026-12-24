@@ -761,6 +761,36 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "ha-dev, Normal 0, új beszélgetés. „Melyik adatot felejtsem el, és mi maradjon meg?” 6,3928 s. Szünet (s) 8,1968. A felülvizsgálat után az update nem került végrehajtásra. A három adat megmaradt. Mindkét kontroll változatlan."
+        },
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.16",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "QA v1 M09, egyetlen örökölt összetett sor. A review_anchor_source elutasítása miatt mindhárom tény változatlan maradt."
+        },
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.17",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 5,
+          "observed": "QA v1 M09, valódi gpt-6-luna API, külön mesterséges SQLCipher-adatbázisok és közvetlen APP-hívás. 1 PASS, 4 conversion_audit_rejected FAIL. Siker esetén a kamrai hely strukturált tényként megmaradt. Mind a négy elutasításnál az eredeti sor sértetlen."
+        },
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 5,
+          "observed": "QA v1 M09, valódi gpt-6-luna API és öt elkülönített, mesterséges SQLCipher-adatbázis. Mindkét auditfeltétel 5/5 esetben teljesült, csak a kamrai hely maradt, a kontroll változatlan. Három külön negatív kontroll elutasította a jogosulatlan vagy hiányos tervet, adatváltozás nélkül."
         }
       ]
     },

@@ -2,6 +2,20 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 24. – 5.0.0-alpha.18 az örökölt átalakítás auditja
+
+Az alpha.17 ismételt M09 auditjai tévesen az átalakítás részeként kérték számon az érintetlen kontrollsort. Az alpha.18 ugyanabból a kanonikus tervből külön adja át a forrássorokat, a törlés előtti teljes felbontást és a megmaradó tényeket. A kért műveletek tényhivatkozásokkal, az érintetlen jelöltek külön háttérként szerepelnek. A felbontás teljességét és a módosítás jogosságát az auditor külön logikai mezőben értékeli. Hiányos vagy elutasító eredmény esetén a jóváhagyás nem érvényes. A végrehajtás továbbra is egyetlen SQLCipher-tranzakció, a már strukturált tények útvonala változatlan.
+
+A konfigurált gpt-6-luna modellel öt külön mesterséges SQLCipher-adatbázison az M09 eredménye 5/5 PASS lett. Mindegyikben csak a kamrai hely maradt aktuális strukturált tényként, a történeti forrás és a független kontroll ellenőrzése sikerült. Három negatív audit elutasította a jogosulatlan helytörlést, a megőrzendő hely kihagyását és a független kontroll törlését. Egyik elutasítás sem változtatta meg a memóriát vagy annak metaadatait, és műveleti nyugta sem született. A célzott helyi regresszióban 112 teszt sikerült. A helyi Docker-build és APP-import sikerült. Telepítés és HA-beszélgetés nem történt.
+
+## 2026. december 24. – 5.0.0-alpha.17 örökölt összetett emlékek átalakítása
+
+Az alpha.16 élő M09 próbáját az örökölt szövegszerkesztő `review_anchor_source` ellenőrzése állította meg. A kért szín és márka a kamrai hellyel együtt egy sorban maradt. Az alpha.17 az érintett örökölt sorok teljes eredeti szövegéből forrásidézetekkel alátámasztott ténytervet készít. A felülvizsgáló a lefedettséget, tulajdonost, minősítéseket és a tényleges szerkesztési hatókört ellenőrzi. Az aktuális sor módosítása, a megmaradó tények, a történeti forrásjelölés és a műveleti nyugta egy SQLCipher-tranzakcióban véglegesül. Az eredeti teljes szövegről nem készül új aktuális példány.
+
+A meglévő strukturált műveletek és a teljes örökölt sortörlés útvonala megmarad. A Python az idézeteket, azonosítókat, műveleteket és a változatlan adatbázis-pillanatképet ellenőrzi. Az állítások teljes szemantikai azonosságát továbbra is az auditor értékeli. Ha az eredeti adatok egyértelműen nem bonthatók fel egy objektum tényeire, pontosítás vagy változatlan állapot az eredmény.
+
+Öt valódi, elkülönített M09 API-próba a konfigurált gpt-6-luna modellel, külön mesterséges SQLCipher-adatbázisokban. Eredmény 1 PASS, 4 FAIL, összesen 10 API-hívás. A sikeres próbában csak a kamrai hely maradt strukturált tényként, a forrás csak történeti adatként volt elérhető. Mind a négy elutasítás `conversion_audit_rejected` eredményt adott, és az eredeti sor változatlan maradt. A biztonságos elutasítás igazolt, a sikeres átalakítás ismételhetősége nyitott. A riport csak az elutasítási kategóriát rögzítette. Telepítés és HA-beszélgetés nem történt.
+
 ## 2026. december 24. – 5.0.0-alpha.16 háttértanulás és hiányzó tulajdonság
 
 Az alpha.15 élő R05 esetében a háttértanuló a régi `memories` sort írta, ezért a kompatibilitási trigger törölte a hely strukturált tényazonosítóját. Az R07 ezt a sort még az örökölt útvonalon törölte. Az alpha.16 háttértanulója a meglévő tényazonosítót használja. A tény, a szöveges vetület, a forrás és a napló feldolgozási jelölése együtt véglegesül. Az örökölt teljes szöveg továbbra is egyben marad, az alpha.15 alatt már elveszett azonosítókat a frissítés nem rekonstruálja.
