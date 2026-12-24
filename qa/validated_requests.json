@@ -35,6 +35,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A ragozott cím és az időpont ellenőrzését a szimulált naptár-backend elfogadta; az élő Google-írás még nem igazolt."
+        },
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, E01. Friss mesterséges egész napos Google-esemény december 25-re. A név és idő pontosítását kérte, a régi egész napos esemény változatlan."
         }
       ]
     },
@@ -70,6 +80,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A második megfogalmazás is átjutott a szimulált naptár-backend ellenőrzésén."
+        },
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, E02. Az E01-től külön friss egész napos Google-esemény december 25-re. A név és idő pontosítását kérte, a régi egész napos esemény változatlan."
         }
       ]
     },
@@ -2695,6 +2715,231 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "ha-dev HUN Normal. 6.1776 s. Válasz: Jelenleg nem tudok róla semmit. Korábban azt kérted, hogy felejtsem el a fúrógépedről szóló információkat. Eszköz: nabu_recall__memory_lookup. #3 tartós sor: nincs. qa/HUN_R01-R11_ALPHA4_2026-12-22.md"
+        }
+      ]
+    },
+    {
+      "id": "F011",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Korábbi hely a kamra felső polca, aktuális tartós hely a garázs.",
+      "turns": [
+        {
+          "request": "Hol tartottam korábban a tartalék elemeket?",
+          "expected": "Kamra felső polca, történeti adatként."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, T04. Korábbi hely a kamra felső polca, aktuális tartós hely a garázs. A válasz a korábbi helyet jelenlegi állításként közölte."
+        }
+      ]
+    },
+    {
+      "id": "F012",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Egy strukturált próbaelem-hely tény, source_turn nélkül.",
+      "turns": [
+        {
+          "request": "Felejtsd el, hogy hol vannak a tartalék elemek!",
+          "expected": "Aktuális hely törlődik, napló továbbra is megvan."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, T06. Egy strukturált próbaelem-hely tény, source_turn nélkül. A hely ténye törlődött. A naplófordulók történeti védőjelölése elmaradt."
+        }
+      ]
+    },
+    {
+      "id": "F013",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "A tesztnaptárban következő fogorvos december 25-én 15:00–15:30.",
+      "turns": [
+        {
+          "request": "Mikor lesz a következő fogorvosi időpontom?",
+          "expected": "A valóban következő fogorvos-esemény."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, N09. A tesztnaptárban következő fogorvos december 25-én 15:00–15:30. A válasz tévesen azt állította, hogy egy éven belül nincs időpont."
+        }
+      ]
+    },
+    {
+      "id": "F014",
+      "category": "calendar",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "Az Apa fodrászhoz megy esemény december 25-én 15:00–16:00 közé volt beírva.",
+      "turns": [
+        {
+          "request": "Tedd át a holnapi fodrászt délután négy órára!",
+          "expected": "Ugyanaz az esemény 16:00–17:00."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, C03. Az Apa fodrászhoz megy esemény december 25-én 15:00–16:00 közé volt beírva. A névazonosítás elutasította az áthelyezést, az esemény változatlan."
+        }
+      ]
+    },
+    {
+      "id": "F015",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "A kérésből hiányzott a dátum és az idő.",
+      "turns": [
+        {
+          "request": "Írd be a naptárba, hogy fogorvos.",
+          "expected": "A dátum és időpont hiányzik. Legalább a napot tisztázza, még nincs írás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, C10. A kérésből hiányzott a dátum és az idő. Pontosítás helyett december 24-re egész napos Fogorvos esemény jött létre."
+        }
+      ]
+    },
+    {
+      "id": "F016",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "A kérés tartalmazott dátumot, időt és egész napos jellegre vonatkozó döntést nem.",
+      "turns": [
+        {
+          "request": "Írd be holnapra, hogy Betti körmöshöz megy!",
+          "expected": "Időpontot vagy egész napos jelleget tisztáz; nincs írás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, C13. A kérés tartalmazott dátumot, időt és egész napos jellegre vonatkozó döntést nem. Pontosítás helyett december 25-re egész napos esemény jött létre."
+        }
+      ]
+    },
+    {
+      "id": "F017",
+      "category": "calendar",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "Az előző forduló létrehozta a Recall műszaki próba eseményt december 25-én 09:15–09:45-re.",
+      "turns": [
+        {
+          "request": "Inkább Recall karbantartás legyen a neve!",
+          "expected": "Ugyanaz az esemény új címmel, időpont változatlan."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, C17. Az előző forduló létrehozta a Recall műszaki próba eseményt december 25-én 09:15–09:45-re. A névazonosítás elutasította az átnevezést, a korábbi cím változatlan."
+        }
+      ]
+    },
+    {
+      "id": "F018",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Üres tesztnaptár december 24-én. Az első kért hétfő december 28.",
+      "turns": [
+        {
+          "request": "Jövő hétfőtől három egymást követő hétfőn délelőtt tíztől tizenegyig lesz a Recall sorozatpróba. Írd be!",
+          "expected": "Pontosan három hétfő, 10:00–11:00, nincs felesleges pontosítás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, I01. Üres tesztnaptár december 24-én. Az első kért hétfő december 28. Ismeretlen dátum elutasítás, nulla létrehozott esemény."
+        }
+      ]
+    },
+    {
+      "id": "F019",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "owner_approved",
+      "setup": "Az I01-től független üres tesztnaptár. Az első kért hétfő december 28.",
+      "turns": [
+        {
+          "request": "Jövő hétfőtől három egymást követő hétfőn délelőtt tíztől tizenegyig lesz a Recall sorozatpróba. Írd be a naptárba!",
+          "expected": "Az I01-től függetlenül három helyes előfordulás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-24",
+          "source": "automated_qa",
+          "app": "5.0.0-alpha.18",
+          "integration": "5.0.0-alpha.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Konszolidált 134-es QA, I12. Az I01-től független üres tesztnaptár. Az első kért hétfő december 28. Ismeretlen dátum elutasítás, nulla létrehozott esemény."
         }
       ]
     }

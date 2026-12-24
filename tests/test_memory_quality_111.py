@@ -79,7 +79,7 @@ class ModelInstructionTests(unittest.IsolatedAsyncioTestCase):
             return {"operations": []}
         model.json_answer = fake_answer
         await model.learn(
-            [{"user_text": "Apa lecserélte a Suzukit BYD-ra."}],
+            [{"id": 10, "user_text": "Apa lecserélte a Suzukit BYD-ra."}],
             [{"id": 1, "fact": "Apa autója Suzuki."},
              {"id": 2, "fact": "Betti autója Toyota."}])
         self.assertIn("never another person's similar item", prompts[0])

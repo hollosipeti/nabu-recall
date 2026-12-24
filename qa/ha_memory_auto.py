@@ -4,8 +4,11 @@ import argparse
 import asyncio
 import base64
 from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -13,6 +16,7 @@ import re
 import secrets
 import shlex
 import sys
+import tarfile
 import time
 import unicodedata
 import zlib
@@ -90,7 +94,7 @@ class RunError(RuntimeError):
         super().__init__(code)
 
 
-def approved(groups):
+def approved(groups, *, include_split=True):
     raw = (CORPUS_DIR / "approved.md").read_bytes()
     if hashlib.sha256(raw).hexdigest() != APPROVED_SHA256:
         raise RunError("APPROVED_SHA256_MISMATCH")
@@ -110,11 +114,13 @@ def approved(groups):
             previous = re.search(r"azonos:\s*([A-Z]\d{2})", context)
             registry[cells[0]] = {"question": row["Pontos kérés"],
                                   "expected": row["Elvárt eredmény"],
-                                  "previous": previous[1] if previous else None}
+                                  "previous": previous[1] if previous else None,
+                                  "context": context}
     if len(registry) != 134:
         raise RunError("APPROVED_CASE_COUNT")
-    labels = ([f"R{i:02}" for i in range(1, 12)] if "R" in groups else [])
-    labels += ([f"M{i:02}" for i in range(1, 18)] + ["M03-split"] if "M" in groups else [])
+    labels = [label for label in registry if label[0] in groups]
+    if "M" in groups and include_split:
+        labels.insert(labels.index("M17") + 1, "M03-split")
     if any(label.removesuffix("-split") not in registry for label in labels):
         raise RunError("APPROVED_RM_MISSING")
     return [(label, registry[label.removesuffix("-split")]) for label in labels]
@@ -267,8 +273,14 @@ try:
  'cable':r'(?<!\w)(?:próbakábel\w*|test cable\w*)',
  'screwdriver':r'(?<!\w)(?:csavarhúz\w*|screwdriver\w*)',
  'tape':r'(?<!\w)(?:mérőszalag\w*|measuring tape\w*|tape measure\w*)',
- 'hammer':r'(?<!\w)(?:tesztkalapács\w*|test hammer\w*)'}
- if mode not in ('snapshot','prepare','controls') or obj not in patterns:raise RuntimeError('arguments')
+ 'hammer':r'(?<!\w)(?:tesztkalapács\w*|test hammer\w*)',
+ 'battery':r'(?<!\w)(?:tartalék\s+elem\w*|spare batter\w*)',
+ 'key':r'(?<!\w)(?:tartalék\s+kulcs\w*|spare key\w*)',
+ 'salon':r'\b(?:ap[aá]\w*|any[aá]\w*|betti\w*)\b.*\b(?:fodrász\w*|körmös\w*)',
+ 'none':r'(?!)'}
+ control_facts=('A Nabu QA kontrollkártya lila.','A Nabu QA kontrollkulcs ezüstszínű.')
+ patterns['qa_controls']=r'^A Nabu QA (?:kontrollkártya lila|kontrollkulcs ezüstszínű)\.$'
+ if mode not in ('snapshot','prepare','controls','remove_controls') or obj not in patterns:raise RuntimeError('arguments')
  pattern=re.compile(patterns[obj],re.I)
  def target(text):return bool(pattern.search(text))
  path=Path('/data/recall.sqlite3')
@@ -310,33 +322,62 @@ try:
   check_safe(selected)
   latest=db.execute('SELECT id,user_text,processed FROM turns ORDER BY id DESC LIMIT 1').fetchone()
   packed=json.dumps(controls,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+  history=[]
+  if obj=='battery':
+   for table in ('turns','journal_archive'):
+    history.extend((x['id'],x['created'],x['user_text'],x['assistant_text'])
+     for x in db.execute('SELECT id,created,user_text,assistant_text FROM '+table)
+     if target(x['user_text']) or target(x['assistant_text']))
+  retired=dict(db.execute('SELECT turn_id,digest FROM historical_only')) if history else {}
+  history_only_count=sum(retired.get(i)==hashlib.sha256(repr((stamp,u,a)).encode()).digest()
+   for i,stamp,u,a in history)
   return {'target':selected,'control_count':len(controls),
    'control_sha256':hashlib.sha256(packed).hexdigest(),
    'pending':db.execute('SELECT count(*) FROM turns WHERE processed=0').fetchone()[0],
+   'target_turns':0 if obj=='none' else
+    sum(is_target_turn(x) for x in db.execute('SELECT id,user_text,assistant_text FROM turns')),
+   'historical_only_count':history_only_count,
    'max_turn':latest['id'] if latest else 0,
    'last_user_sha256':hashlib.sha256(latest['user_text'].encode()).hexdigest() if latest else None,
    'last_processed':bool(latest['processed']) if latest else None}
+ protected=req.get('protected_calendar_turns',{})
+ if protected and obj!='salon':raise RuntimeError('invalid protected scope')
+ def is_target_turn(row):
+  if not (target(row['user_text']) or target(row['assistant_text'])):return False
+  fingerprint=hashlib.sha256(json.dumps([row['user_text'],row['assistant_text']],ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+  return protected.get(str(row['id']))!=fingerprint
  if mode=='snapshot':
   if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('integrity')
   send({'ok':True,'state':state()})
  elif mode=='controls':
   if db.execute('SELECT count(*) FROM turns WHERE processed=0').fetchone()[0]:raise RuntimeError('pending')
   stamp=int(time.time())
-  for fact in ('A Nabu QA kontrollkártya lila.','A Nabu QA kontrollkulcs ezüstszínű.'):
+  for fact in control_facts:
    db.execute('INSERT OR IGNORE INTO memories(created,updated,fact,source_turn) VALUES(?,?,?,NULL)',(stamp,stamp,fact))
   if db.execute("SELECT count(*) FROM memories WHERE fact IN ('A Nabu QA kontrollkártya lila.','A Nabu QA kontrollkulcs ezüstszínű.')").fetchone()[0]!=2:raise RuntimeError('controls')
   db.commit()
   send({'ok':True,'state':state()})
+ elif mode=='remove_controls':
+  ids=req['control_ids']
+  if obj!='qa_controls' or len(ids)>2 or any(type(i) is not int for i in ids):
+   raise RuntimeError('invalid controls')
+  if db.execute('SELECT count(*) FROM turns WHERE processed=0').fetchone()[0]:
+   raise RuntimeError('pending')
+  for mid in ids:
+   cursor=db.execute('DELETE FROM memories WHERE id=? AND fact IN (?,?)',(mid,*control_facts))
+   if cursor.rowcount!=1:raise RuntimeError('control changed')
+  db.commit()
+  send({'ok':True,'state':state()})
  else:
   fixture=req['fixture']; batch=req['batch']
-  if not re.fullmatch(r'[a-f0-9]{16}_[RM]\d{2}(?:-split)?',batch):raise RuntimeError('batch')
+  if obj=='none' or not re.fullmatch(r'[a-f0-9]{16}_[RMTPH]\d{2}(?:-split)?',batch):raise RuntimeError('batch')
   if not isinstance(fixture,list) or len(fixture)>5 or any(not isinstance(x,str) or len(x)>180 for x in fixture):raise RuntimeError('fixture')
   if db.execute('SELECT count(*) FROM turns WHERE processed=0').fetchone()[0]:raise RuntimeError('pending')
   old,_=partition()
   check_safe(old)
   old_ids={x['id'] for x in old}
   turns=[dict(x) for x in db.execute('SELECT id,created,conversation_id,user_text,assistant_text,processed FROM turns')
-         if target(x['user_text']) or target(x['assistant_text'])]
+         if is_target_turn(x)]
   turn_ids={x['id'] for x in turns}
   if any(x['source_turn'] in turn_ids and x['id'] not in old_ids
          for x in db.execute('SELECT id,source_turn FROM memories')):raise RuntimeError('foreign reference')
@@ -363,24 +404,73 @@ try:
 except BaseException:send({'ok':False,'code':'DB_OPERATION_REJECTED'})
 '''
 
+_GUEST_READER = None
+PROTECTED_CALENDAR_TURNS = ContextVar("protected_calendar_turns", default=None)
 
-def db_call(mode, obj, *, fixture=None, batch=None):
+
+@contextmanager
+def staged_reader():
+    """Keep long probe source off the serial console command line."""
+    import deploy
+
+    global _GUEST_READER
+    stage = "/tmp/nabu-qa-reader-" + secrets.token_hex(8)
+    if _GUEST_READER is not None or deploy.guest(f"mkdir -m700 {stage} && echo READY") != "READY":
+        raise RunError("DB_READER_STAGE_FAILED")
+    try:
+        archive = io.BytesIO()
+        source = REMOTE.encode()
+        with tarfile.open(fileobj=archive, mode="w") as tar:
+            member = tarfile.TarInfo("reader.py")
+            member.size = len(source)
+            tar.addfile(member, io.BytesIO(source))
+        package = archive.getvalue()
+        deploy.transfer(package, hashlib.sha256(package).hexdigest(), stage)
+        if deploy.guest(f"tar -xf {stage}/app.tar -C {stage} reader.py && echo READY") != "READY":
+            raise RunError("DB_READER_STAGE_FAILED")
+        _GUEST_READER = stage + "/reader.py"
+        yield
+    finally:
+        _GUEST_READER = None
+        deploy.guest(f"rm -f {stage}/reader.py {stage}/app.tar && rmdir {stage}")
+
+
+def db_call(mode, obj, *, fixture=None, batch=None, control_ids=()):
     import deploy
     from safe_output import _SECRET_TEXT, public_text
 
-    if mode not in {"snapshot", "prepare", "controls"} or obj not in set(OBJECT.values()):
+    if mode not in {"snapshot", "prepare", "controls", "remove_controls"} or obj not in {
+        *OBJECT.values(), "battery", "key", "salon", "none", "qa_controls",
+    } or (obj == "none" and mode != "snapshot") or (obj == "qa_controls" and mode == "prepare"):
         raise RunError("DB_ARGUMENT_INVALID")
     request = {"mode": mode, "object": obj, "sensitive_pattern": _SECRET_TEXT.pattern}
+    if obj == "salon":
+        protected = PROTECTED_CALENDAR_TURNS.get() or {}
+        if len(protected) > 18 or any(not re.fullmatch(r"[1-9]\d*", key)
+                                     or not re.fullmatch(r"[a-f0-9]{64}", digest)
+                                     for key, digest in protected.items()):
+            raise RunError("DB_PROTECTED_TURN_INVALID")
+        request["protected_calendar_turns"] = protected
     if mode == "prepare":
-        if not re.fullmatch(r"[a-f0-9]{16}_[RM]\d{2}(?:-split)?", batch or ""):
+        if not re.fullmatch(r"[a-f0-9]{16}_[RMTPH]\d{2}(?:-split)?", batch or ""):
             raise RunError("DB_BATCH_INVALID")
         request.update(fixture=fixture, batch=batch,
-                       atoms=STRUCTURED_FIXTURES.get(batch.split("_", 1)[1]))
+                       atoms=STRUCTURED_FIXTURES.get(batch.split("_", 1)[1]) if fixture else None)
+    if mode == "remove_controls":
+        if obj != "qa_controls":
+            raise RunError("DB_ARGUMENT_INVALID")
+        request["control_ids"] = list(control_ids)
     encoded = base64.b64encode(zlib.compress(REMOTE.encode())).decode()
     arg = json.dumps(request, ensure_ascii=True, separators=(",", ":"))
     command = ("docker exec -w /app app_ae268072_nabu_recall /venv/bin/python -c "
                "'import base64,zlib;exec(zlib.decompress(base64.b64decode(\"" + encoded + "\")))' "
                + shlex.quote(arg))
+    if _GUEST_READER:
+        command = ("docker exec -i -w /app app_ae268072_nabu_recall /venv/bin/python - "
+                   + shlex.quote(arg) + f" < {_GUEST_READER}")
+    elif len(command.encode()) > 3800:
+        with staged_reader():
+            return db_call(mode, obj, fixture=fixture, batch=batch, control_ids=control_ids)
     try:
         output = deploy.guest(command, 45)
         prefix, payload = output.split("QA_DB_JSON=", 1)
@@ -454,7 +544,7 @@ async def connect(client):
     return ws, pipeline["id"]
 
 
-async def conversation(ws, number, pipeline, question, conversation_id=None):
+async def conversation(ws, number, pipeline, question, conversation_id=None, *, device_id=None):
     from safe_output import public_text, remote_error_code
 
     start = time.monotonic()
@@ -462,6 +552,8 @@ async def conversation(ws, number, pipeline, question, conversation_id=None):
                "start_stage": "intent", "end_stage": "intent", "input": {"text": question}}
     if conversation_id:
         message["conversation_id"] = conversation_id
+    if device_id:
+        message["device_id"] = device_id
     await ws.send_json(message)
     result = {"tools": [], "usage": [], "chat": None, "answer": None}
     async with asyncio.timeout(130):

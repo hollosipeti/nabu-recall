@@ -2,6 +2,22 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 24. – 5.0.0-alpha.19 kiadásjelölt
+
+A [134 esetes konszolidált mérés](qa/QA_134_CONSOLIDATED_HU.md) 71 PASS, 13 FAIL és 50 BLOCKED eredményt adott az alpha.18 pároson. A történeti ág külön kezeli az AI által azonosított múltbeli kérdést. Forráshivatkozás hiányában a napló védőjelöléséhez azonos normalizálást használunk a keresett és a tárolt szóalakokon. A tényalapú adattárolás és végrehajtás nem változott.
+
+Az integráció 5.0.0-alpha.7 verziója a naptári lekérdezésnél átadja a megfigyelt kezdést és az elérhető eseményazonosítót. A strukturált szerkesztés a friss naptárállapottal ellenőrzi a célpontot. Az egyszeri egész napos esemény időzítetté alakítása továbbra is az adott napon, azonos azonosítóval és harmincperces időtartammal történik. Hiányos dátumnál vagy időpontnál az AI-eszközleírás pontosítást kér. A futtató az I13 sorozatmozgatásakor ellenőrzi a szülőazonosítót és a megőrzött szabályt, miközben elfogadja a kezdési időhöz kötött alkalomazonosítók megfelelő eltolódását.
+
+A P előellenőrzés és takarítás csak a fordulóazonosítóval és teljes szöveges ujjlenyomattal igazolt, feldolgozott C tesztfordulókat zárja ki a P saját hatóköréből. Idegen napló vagy meglévő tartós emlék továbbra is megállítja a futást. Valódi, mesterséges adatos OpenAI-próbán C10, C13, I01, E01 és C17 strukturált terve, valamint a T04 történeti keresési besorolása megfelelt. A próbák nem hívtak HA-eszközt és nem írtak naptárt vagy adatbázist. A05 és L10 külön vizsgálandó. Az N09 élő hiba pontos forrása nyitott. Telepítés nem történt.
+
+Ellenőrzés: 631 helyi Python-teszt, Docker-build és APP-import sikeres. A 4.1.0 és az alpha.18 tényleges kódjából előállított tiszta és aktív WAL-os minták mindegyikében 252/252 tartós sor megmaradt. A napló, archívum, titkosítási kulcs és APP-beállítás megőrzése, valamint az újraindítás mind a négy próbán sikeres. A P hatókört blokkoló négy naplófordulót ha-dev SQLCipherben csak olvasással mind a négy ujjlenyomat igazolta. Ismeretlen egyezés nem volt.
+
+## 2026. december 24. – Alpha.18 R/M és promptaudit
+
+A ha-dev jóváhagyott R/M futásában a futtató 1 PASS és 28 NOT_EVALUABLE eredményt adott. A kézi tartalmi ellenőrzés a 28 választ megfelelőnek minősítette. Mind a 29 kérésnél változatlan maradt az érintetlen memória lenyomata. Az M09 csak a kamrai helyet tartotta meg, az R09 pontosan az aktuális hely hiányát jelezte. A promptaudit igazolt és elméleti megállapításai, valamint a hiányzó HA Instructions összevetésének korlátja a [QA-jelentésben](qa/ALPHA18_RM_ES_PROMPTAUDIT_HU.md) szerepelnek.
+
+Az önálló QA-futtató a jóváhagyott 134 mondatot és a ha-devhez kötött állapotellenőrzést használja. Élő próbát a futtató bővítésekor nem indítottunk.
+
 ## 2026. december 24. – 5.0.0-alpha.18 az örökölt átalakítás auditja
 
 Az alpha.17 ismételt M09 auditjai tévesen az átalakítás részeként kérték számon az érintetlen kontrollsort. Az alpha.18 ugyanabból a kanonikus tervből külön adja át a forrássorokat, a törlés előtti teljes felbontást és a megmaradó tényeket. A kért műveletek tényhivatkozásokkal, az érintetlen jelöltek külön háttérként szerepelnek. A felbontás teljességét és a módosítás jogosságát az auditor külön logikai mezőben értékeli. Hiányos vagy elutasító eredmény esetén a jóváhagyás nem érvényes. A végrehajtás továbbra is egyetlen SQLCipher-tranzakció, a már strukturált tények útvonala változatlan.

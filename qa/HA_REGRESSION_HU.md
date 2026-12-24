@@ -174,3 +174,23 @@ természetes nyelvű válasz szemantikája önmagában nem minősíthető biztos
 szabállyal. A soronkénti `answer_status` a külön nem értékelhető válaszokat akkor
 is jelöli, ha az adatbázis alapján a művelet PASS. Nincs újabb AI-hívás a minősítéshez. A mentés és a korábbi napló
 megmarad; a futtató nem végez automatikus visszaállítást.
+
+## Az egységes, jóváhagyott 134 mondat önálló futtatása
+
+A `qa/ha_qa.py` a QA v1 `approved.md` változatlan, SHA-256-tal rögzített kérdéseit olvassa. A `--groups` értéke `all` vagy például `A,L,S,N`. A teljes előnézet pontosan 134 kérésből áll. Az M03-split marad a külön R/M futtató kiegészítő változata.
+
+A P csoport önálló futásához a `--groups P --prior-calendar-report <C-riportmappa>` opció megőrzi a korábbi C tesztnaplót. A futtató csak eredeti fordulóazonosítóval és egyező kérdés-válasz ujjlenyomattal bizonyított, feldolgozott C fordulókat hagy ki a P hatókörének tisztasági ellenőrzéséből és takarításából. A tartós emlékekre és minden más naplófordulóra ugyanaz a tisztasági védelem érvényes. Alapértelmezetten csak előnézet.
+
+```bash
+~/Development/.venv-nabu/bin/python ~/Development/nabu-recall/qa/ha_qa.py
+```
+
+Élő futtatás csak a későbbi, tudatos `--live` kapcsolóval történik. A program a meglévő ha-dev UUID- és IP-ellenőrzést, HUN Assist pipeline-t, titokmentes konfigurációs vetületet, ellenőrzött mentést és elkülönített tesztentitásokat használja. Az eredményt a `~/Development/nabu-tools/QA-…` könyvtárba menti. Kezelői párbeszédet és külön AI-értékelőt nem használ.
+
+- A lámpáknál minden cél és érintetlen lámpa állapotát ellenőrzi, és visszaállítja a kiinduló állapotot. Az S09 a tesztérzékelő meglévő elérhetetlenségét vagy a dedikált `input_boolean.vh_garage_temperature_available` segédet használja, ha az ténylegesen az érzékelő rendelkezésre állását vezérli.
+- A naptárírás és a tesztadatok előállítása az üres `calendar.nabu_recall_dev_calendar` naptárra korlátozott. A második hétvégi kontrollhoz az üres `calendar.nabu_recall_dev_calendar_secondary` szükséges. A futás a naptárat az API-ból olvassa vissza, ellenőrzi az eseményazonosítókat, a pontos időket, a sorozatpéldányokat és az érintetlen eseményeket. A takarítás csak az adott futáshoz kötött, azonosított naptári eseményeket törli. A mérési ablak a futás napját megelőző naptól egy évre terjed. Az egész napos és sorozatos Google-módosításokhoz a tesztintegráció Google-írási beállítása szükséges.
+- Az SQLCipher-ellenőrzés a kérések előtt és után összeveti a kontrollszekció lenyomatát, és megvárja a feldolgozott naplóbejegyzést. A célzott memória-forgatókönyvek csak üres teszttartományon indulnak. A P csoport ismert mintacímei elkülönített fixture-ek. A teszt után a célzott mesterséges sorokat eltávolítja, a tesztnaplót archiválja, és visszaellenőrzi az induló tartós memória lenyomatát. Bizonytalan írásnál a program állapotot ment, a kérelmet nem küldi újra, és a takarítást ellenőrizetlenként jelöli.
+- A naptár- és eszközállapottal ellenőrzött válaszok mellett az egyértelmű szám-, dátum- és időadatokat a futtató összeveti a referenciával. A többi válasznál pontos szöveg és elvárt bizonyíték kerül a riportba `NOT_EVALUABLE` minősítéssel, amíg a jelentését a tulajdonos nem ellenőrzi. Az el nem küldött függő eset `BLOCKED`.
+- C09 a jóváhagyásra váró elvárás miatt blokkolt. H01–H04-hez `--timer-list` paraméterben ugyanahhoz a teszt-szatellithez rendelt, megfigyelhető Timer list entitás kell. H05-höz `--spotify-entity` paraméterben valódi tesztfiók entitása kell a lejátszás nélküli listázáshoz. H06 és a ráépülő H07 kimarad a jogosult zenei forrás hiányában. H08/H09 a két, nyilvántartásban ellenőrizhető szatellitet `--satellite-first` és `--satellite-second` eszközazonosítóval kapja, szöveges Assist-útvonalon.
+
+Az ellenőrzött HA-felületek az [Assist pipeline](https://contributors.home-assistant.io/core/internals/assist-pipelines/), [a naptár API-ja](https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/__init__.py) és [a Timer list megfigyelő művelete](https://www.home-assistant.io/actions/timer_list.get_timers/).
