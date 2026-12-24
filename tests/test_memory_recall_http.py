@@ -44,6 +44,31 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         server.store, server.ai, server.token = self.old
         self.tmp.cleanup()
 
+    async def test_past_state_uses_journal_without_relabeling_current_fact(self):
+        from ai import SearchTerms
+
+        class PastAI:
+            async def search_terms(self, query):
+                result = SearchTerms(["próbatáska"])
+                result.historical = True
+                return result
+
+            async def recall(self, query, turns, memories, active_history=None, *, historical=False):
+                if not historical or memories:
+                    raise AssertionError("Prior state must not be answered from current durable facts")
+                return {"turn_ids": [row["id"] for row in turns]}
+
+        server.ai = PastAI()
+        server.store.add_turn("A próbatáska az előszobában volt.", "Értem.")
+        server.store.apply([{"action": "add", "fact": "A próbatáska most az autóban van."}])
+        response = await self.client.post("/bridge/recall", json={"query":"Hol volt a próbatáska?",
+                                                                    "on_demand":True},
+                                          headers={"X-Recall-Token":"test-bridge-token"})
+        context = (await response.json())["context"]
+        self.assertIn("EXPLICIT PAST-STATE LOOKUP", context)
+        self.assertIn("előszobában", context)
+        self.assertNotIn("autóban", context)
+
     async def test_two_distinct_durable_identifier_facts_both_reach_context(self):
         """Even if AI picks one memory, structured recall includes the other."""
         class FirstOnlyAI:

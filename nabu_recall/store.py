@@ -391,13 +391,12 @@ class Store:
             if row is None or row["fact"] != op["before"]:
                 raise ValueError("Stale memory plan")
             sources.add(row["source_turn"])
-        pattern = re.compile(r"\b(?:" + "|".join(map(re.escape, stems)) + r")\w*")
         for table in ("turns", "journal_archive"):
             for turn in self.db.execute(
                     f"SELECT id,created,user_text,assistant_text FROM {table}"):
                 text = (turn["user_text"] + " " + turn["assistant_text"]).casefold()
                 if turn["id"] in sources or any(
-                        stemmer.stemWord(word) in stems for word in pattern.findall(text)):
+                        stemmer.stemWord(word) in stems for word in re.findall(r"\w+", text)):
                     self.db.execute("INSERT OR REPLACE INTO historical_only VALUES(?,?,?)",
                                     (turn["id"], turn["created"], self._fingerprint(turn)))
 

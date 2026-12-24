@@ -329,13 +329,17 @@ class AI:
         terms.historical = output.get("historical") is True
         return terms
 
-    async def recall(self, query, turns, memories, active_history=None):
+    async def recall(self, query, turns, memories, active_history=None, *, historical=False):
         history = active_history or []
         extra = {}
         if history:
             extra["active_history"] = history
+        objective = ("Select evidence answering the question about the earlier state. "
+                     "Use the chronology and correction in the user's question. "
+                     "A newer replacement is not an answer about its predecessor. "
+                     if historical else "")
         output = await self.json_answer(
-            "Select useful factual snippets relevant to the question. Never invent information. "
+            objective + "Select useful factual snippets relevant to the question. Never invent information. "
             "Preserve who owns each item and prefer current, unambiguous facts; do not "
             "mix different people's objects, colors, models or old and new values. "
             "If multiple distinct matching facts answer the question, select each relevant ID. "

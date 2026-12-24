@@ -1,3 +1,7 @@
+## 5.0.0-alpha.19 — helyi kiadásjelölt
+
+- A történeti lekérdezés elkülöníti a korábbi állapotot az aktuális tényektől. A törölt forrásnapló védelme forráshivatkozás hiányában azonos normalizálást használ a jelölthöz és a naplóhoz.
+
 ## 5.0.0-alpha.18 — helyi fejlesztés, nem telepítve
 
 - Az örökölt átalakítás auditja külön ellenőrzi a teljes felbontást és a kért módosítást. Az érintetlen emlékek csak összehasonlítási háttérként szerepelnek. Végrehajtáshoz mindkét jóváhagyás szükséges.

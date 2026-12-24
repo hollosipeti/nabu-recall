@@ -16,6 +16,17 @@ class StoreTests(unittest.TestCase):
         self.store.db.close()
         self.tmp.cleanup()
 
+    def test_retirement_matches_inflected_sources_without_a_link(self):
+        source = self.store.add_turn("A tartalék elemeket a polcon tartom.", "Értem.", processed=True)
+        other = self.store.add_turn("A fényképezőgép a fiókban van.", "Értem.", processed=True)
+        before = "A tartalék elemek a polcon vannak."
+        self.store.apply([{"action": "add", "fact": before}])
+        row = self.store.memory_list()[0]
+        self.assertIsNone(row["source_turn"])
+        self.store._retire_sources([{"id": row["id"], "before": before, "anchor": "tartalék"}])
+        self.assertEqual([r["id"] for r in self.store.current_turns(self.store.recent_turns())], [other])
+        self.assertIn(source, [r["id"] for r in self.store.recent_turns()])
+
     def test_verbatim(self):
         turn_id = self.store.add_turn("Jegyezd meg!", "Rendben.", "abc")
         row = self.store.pending()[0]
