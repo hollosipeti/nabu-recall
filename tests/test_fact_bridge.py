@@ -24,7 +24,7 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.store = Store(self.path)
         self.model = AI("synthetic")
         self.enterContext(patch.multiple(server, store=self.store, ai=self.model,
-                                         lock=asyncio.Lock()))
+                                         lock=asyncio.Lock(), learning_lock=asyncio.Lock()))
         self.addCleanup(lambda: self.store.db.close())
 
     def archive_state(self):
@@ -186,3 +186,102 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.recent_turns(10), original_turns)
         self.assertEqual(self.store.current_turns(original_turns), [])
         self.assertEqual([f["id"] for f in self.store.fact_bridge.engine.snapshot()["facts"]], [1])
+
+    async def test_background_correction_keeps_fact_and_object_ids_then_explicit_delete_uses_id(self):
+        self.store.enable_fact_memory()
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"mode": "write", "operations": [{"op": "create", "label": "fúrógép", "owner": None,
+              "facts": [{"property": "szín", "value": "zöld"}, {"property": "hely", "value": "pince"}]}]},
+            {"approved": True},
+            {"plans": [{"source_turn": 1, "operations": [{"op": "update", "fact_id": 2, "value": "garázs"}]}]},
+            {"mode": "write", "operations": [{"op": "delete", "fact_id": 2}]},
+            {"approved": True},
+        ])
+        self.assertEqual((await self.request("Jegyezd meg, hogy a fúrógép zöld és a pincében van.",
+                                            "add"))["status"], "confirmed")
+        bridge = self.store.fact_bridge
+        original = bridge.engine.snapshot()
+        location = self.store.memory_search(["pince"])[0]
+        turn = self.store.add_turn("Átvittem a fúrógépemet a garázsba.", "Rendben, a garázsban van.")
+        await server.process_pending()
+        after = bridge.engine.snapshot()
+        self.assertEqual(after["entities"], original["entities"])
+        self.assertEqual(after["facts"], [original["facts"][0], {**original["facts"][1], "value": "garázs"}])
+        self.assertEqual(self.store.memory_search(["pince"]), [])
+        stored = self.store.memory_search(["garázs"])[0]
+        self.assertEqual((stored["id"], stored["source_turn"]), (location["id"], turn))
+        self.assertEqual(self.store.pending(), [])
+        self.assertEqual(self.model.json_answer.await_args.args[1]["snapshot"], original)
+        self.assertEqual((await self.request("Felejtsd el, hogy hol tartom a fúrógépemet!",
+                                            "delete"))["status"], "confirmed")
+        self.assertEqual(bridge.engine.snapshot()["facts"], [original["facts"][0]])
+        self.assertEqual(self.store.memory_search(["garázs"]), [])
+        self.assertEqual(self.store.current_turns(self.store.recent_turns(10)), [])
+
+    async def test_background_adds_structured_facts_and_rolls_back_if_text_write_fails(self):
+        self.store.enable_fact_memory()
+        turn = self.store.add_turn("A próbadoboz kék.", "Rendben.")
+        self.model.json_answer = AsyncMock(return_value={
+            "plans": [{"source_turn": turn, "operations": [{"op": "create",
+                "label": "próbadoboz", "owner": None, "facts": [{"property": "szín", "value": "kék"}]}]}]})
+        self.store.db.executescript("""
+            CREATE TRIGGER reject_test_projection BEFORE INSERT ON memories
+            BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END;
+        """)
+        await server.process_pending()
+        self.assertEqual(self.store.fact_bridge.engine.snapshot(), {"entities": [], "facts": []})
+        self.assertEqual(self.store.memory_list(), [])
+        self.assertEqual([row["id"] for row in self.store.pending()], [turn])
+        self.store.db.execute("DROP TRIGGER reject_test_projection")
+        await server.process_pending()
+        self.assertEqual(self.store.fact_bridge.engine.snapshot()["facts"][0]["value"], "kék")
+        self.assertEqual(self.store.memory_list()[0]["source_turn"], turn)
+        self.assertEqual(self.store.pending(), [])
+
+    async def test_learning_rejects_deletion_and_an_unrelated_source(self):
+        self.store.apply([{"action": "add", "fact": "A próbadoboz kék, és a pincében van."}])
+        self.store.enable_fact_memory()
+        bridge = self.store.fact_bridge
+        before = bridge.engine.snapshot()
+        fid = before["facts"][0]["id"]
+        earlier = self.store.add_turn("Átvittem a próbadobozt a garázsba.", "Rendben.")
+        turn = self.store.add_turn("Átvittem a próbadobozt a kamrába.", "Rendben.")
+        self.model.json_answer = AsyncMock(return_value={"plans": [
+            {"source_turn": earlier, "operations": [{"op": "update", "fact_id": fid,
+                                                      "value": "A próbadoboz kék, és a garázsban van."}]},
+            {"source_turn": turn + 1, "operations": [{"op": "update", "fact_id": fid, "value": "másik adat"}]},
+            {"source_turn": turn, "operations": [{"op": "delete", "fact_id": fid}]},
+            {"source_turn": turn, "operations": [{"op": "update", "fact_id": fid,
+                                                   "value": "A próbadoboz kék, és a kamrában van."}]},
+        ]})
+        await server.process_pending()
+        fact = bridge.engine.snapshot()["facts"][0]
+        self.assertEqual(fact, {**before["facts"][0], "value": "A próbadoboz kék, és a kamrában van."})
+        self.assertEqual(self.store.memory_list()[0]["fact"], fact["value"])
+        self.assertEqual(self.store.memory_list()[0]["source_turn"], turn)
+        self.assertEqual(self.store.pending(), [])
+
+    async def test_lookup_distinguishes_missing_property_from_missing_subject(self):
+        self.store.enable_fact_memory()
+        bridge = self.store.fact_bridge
+        snapshot, _, links = bridge.candidates([])
+        bridge.commit([{"op": "create", "label": "fúrógép", "owner": None,
+                        "facts": [{"property": "szín", "value": "zöld"}]}],
+                      snapshot, links, lambda: None, ("fixture", b"key", 0, "add", "ok"))
+        mid = self.store.memory_list()[0]["id"]
+        self.model.search_terms = AsyncMock(return_value=["fúrógép"])
+        self.model.json_answer = AsyncMock(return_value={
+            "memory_ids": [], "turn_ids": [], "related_memory_id": mid})
+        req = AsyncMock()
+        req.json.return_value = {"query": "Hol van a fúrógépem?", "on_demand": True}
+        context = json.loads((await server.recall(req)).text)["context"]
+        self.assertIn("REQUESTED CURRENT PROPERTY UNKNOWN", context)
+        self.assertIn("A different durable fact exists for the same subject", context)
+        self.assertNotIn("zöld", context)
+        self.assertIn("related_memory_id", self.model.json_answer.await_args.args[0])
+        self.model.json_answer.return_value["related_memory_id"] = mid + 1
+        context = json.loads((await server.recall(req)).text)["context"]
+        self.assertNotIn("A different durable fact exists for the same subject", context)
+        self.store.clear_test_memory()
+        context = json.loads((await server.recall(req)).text)["context"]
+        self.assertEqual(context, "")

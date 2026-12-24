@@ -75,6 +75,19 @@ class MemoryRunnerTests(unittest.TestCase):
         self.assertEqual(qa.grade_data("R05", state, state)[:2],
                          ("NOT_EVALUABLE", "DB_LANGUAGE_UNRECOGNIZED"))
 
+    def test_r05_rejects_projection_only_update_even_if_the_location_text_is_correct(self):
+        color = {"id": 3, "fact_id": 3, "entity_id": 3, "property": "color",
+                 "fact": "Drill — color: green", "value": "green"}
+        location = {"id": 4, "fact_id": 4, "entity_id": 3, "property": "location",
+                    "fact": "Drill — location: basement", "value": "basement"}
+        before = {"control_sha256": "same", "target": [color, location]}
+        fixed = {**location, "fact": "Drill — location: garage", "value": "garage"}
+        self.assertEqual(qa.grade_data("R05", before, {**before, "target": [color, fixed]})[:2],
+                         ("PASS", "DB_EXPECTED"))
+        legacy = {"id": 4, "fact": fixed["fact"]}
+        self.assertEqual(qa.grade_data("R05", before, {**before, "target": [color, legacy]})[:2],
+                         ("FAIL", "LOCATION_FACT_ID_LOST"))
+
     def test_guest_output_rejects_sensitive_text_before_serializing(self):
         self.store.apply([{"action": "add", "fact": "Test hammer token: synthetic"}])
         self.assertEqual(self.run_db("hammer"), {"ok": False, "code": "DB_OPERATION_REJECTED"})

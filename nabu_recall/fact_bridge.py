@@ -2,7 +2,8 @@
 import re
 import time
 
-from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected
+from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected, canonical
+from learning_source import credible_extracted_fact
 
 SPEAKER = "shared-assist-speaker"
 MAX_CANDIDATES = 160
@@ -137,6 +138,75 @@ class FactBridge:
             text = f"{base} [#{fact['id']}.{index}]"
         return text
 
+    def write_projection(self, fact, entity, link, now, source=None):
+        memory_id = link["memory_id"] if link else None
+        text = (fact["value"] if link and link["opaque"]
+                else self.projection(fact, entity, memory_id))
+        if link:
+            # Keep the compatibility trigger from invalidating the fact ID.
+            self.db.execute("UPDATE fact_projection SET rendered=? WHERE fact_id=?",
+                            (text, fact["id"]))
+            cursor = self.db.execute(
+                "UPDATE memories SET fact=?,updated=?,source_turn=COALESCE(?,source_turn) "
+                "WHERE id=? AND fact=?", (text, now, source, memory_id, link["rendered"]))
+            if cursor.rowcount != 1:
+                raise Rejected("stale_projection")
+        else:
+            cursor = self.db.execute("INSERT INTO memories(created,updated,fact,source_turn) VALUES(?,?,?,?)",
+                                     (now, now, text, source))
+            self.db.execute("INSERT INTO fact_projection VALUES(?,?,?,0)",
+                            (fact["id"], cursor.lastrowid, text))
+        return text
+
+    def commit_learning(self, proposals, snapshot, candidate_snapshot, links, source_ids, pending_ids):
+        """Validate user-backed additions/corrections and acknowledge the journal atomically."""
+        opaque_entities = {fact["entity_id"] for fact in candidate_snapshot["facts"]
+                           if links[fact["id"]]["opaque"]}
+        supported = [
+            proposal for proposal in proposals[:24]
+            if isinstance(proposal, dict) and set(proposal) == {"source_turn", "operations"}
+            and type(proposal["source_turn"]) is int and proposal["source_turn"] in source_ids
+        ]
+        touched = set()
+        properties = set()
+        changed = 0
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if self.engine.snapshot() != snapshot:
+                raise Rejected("stale_snapshot")
+            before = {fact["id"]: fact for fact in snapshot["facts"]}
+            for proposal in sorted(supported, key=lambda item: item["source_turn"], reverse=True):
+                source = proposal["source_turn"]
+                try:
+                    plan = canonical({"mode": "write", "operations": proposal["operations"]},
+                                     candidate_snapshot)
+                except Rejected:
+                    continue
+                updates = {op["id"] for op in plan if op["op"] == "update"}
+                additions = {(op["entity_id"], op["property"].casefold()) for op in plan if op["op"] == "add"}
+                values = [op["after"] if op["op"] == "update" else op["value"]
+                          for op in plan if op["op"] in ("add", "update")]
+                values.extend(fact["value"] for op in plan if op["op"] == "create" for fact in op["facts"])
+                if (any(op["op"] == "delete" for op in plan)
+                        or any(eid in opaque_entities for eid, _ in additions)
+                        or updates & touched or additions & properties
+                        or not all(credible_extracted_fact(value) for value in values)):
+                    continue
+                self.engine.apply_operations(plan)
+                after = self.engine.snapshot()
+                entities = {entity["id"]: entity for entity in after["entities"]}
+                now = int(time.time())
+                for fact in after["facts"]:
+                    if before.get(fact["id"]) != fact:
+                        self.write_projection(fact, entities[fact["entity_id"]],
+                                              links.get(fact["id"]), now, source)
+                        changed += 1
+                before = {fact["id"]: fact for fact in after["facts"]}
+                touched.update(updates)
+                properties.update(additions)
+            self.db.executemany("UPDATE turns SET processed=1 WHERE id=?", [(i,) for i in pending_ids])
+        return changed
+
     def commit(self, plan, snapshot, links, check_open, receipt):
         """One commit for facts, legacy projection, history shielding and receipt."""
         rows = {f["id"]: f for f in snapshot["facts"]}
@@ -177,20 +247,9 @@ class FactBridge:
                 if fid in rows and fact == rows[fid]:
                     continue
                 link = links.get(fid)
-                text = self.projection(fact, current_entities[fact["entity_id"]],
-                                       link["memory_id"] if link else None)
+                text = self.write_projection(fact, current_entities[fact["entity_id"]], link, now)
                 if fid in rows:
-                    self.db.execute("UPDATE fact_projection SET rendered=? WHERE fact_id=?", (text, fid))
-                    cursor = self.db.execute("UPDATE memories SET fact=?,updated=? WHERE id=? AND fact=?",
-                                             (text, now, link["memory_id"], link["rendered"]))
-                    if cursor.rowcount != 1:
-                        raise Rejected("stale_projection")
                     effects.append({"action": "update", "before": link["rendered"], "after": text})
-                else:
-                    cursor = self.db.execute("INSERT INTO memories(created,updated,fact) VALUES(?,?,?)",
-                                             (now, now, text))
-                    self.db.execute("INSERT INTO fact_projection VALUES(?,?,?,0)",
-                                    (fid, cursor.lastrowid, text))
             self.db.execute(
                 "INSERT INTO edit_receipts(operation_id,fingerprint,legacy,created,action,message) VALUES(?,?,?,?,?,?)",
                 (*receipt[:3], now, *receipt[3:]))

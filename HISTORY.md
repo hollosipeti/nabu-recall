@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 24. – 5.0.0-alpha.16 háttértanulás és hiányzó tulajdonság
+
+Az alpha.15 élő R05 esetében a háttértanuló a régi `memories` sort írta, ezért a kompatibilitási trigger törölte a hely strukturált tényazonosítóját. Az R07 ezt a sort még az örökölt útvonalon törölte. Az alpha.16 háttértanulója a meglévő tényazonosítót használja. A tény, a szöveges vetület, a forrás és a napló feldolgozási jelölése együtt véglegesül. Az örökölt teljes szöveg továbbra is egyben marad, az alpha.15 alatt már elveszett azonosítókat a frissítés nem rekonstruálja.
+
+Az R09-ben hiányzó helyre az asszisztens úgy is érthető választ adott, mintha magáról a tárgyról sem lenne tartós emlék. A visszakereső most azonosítóval jelölheti a tárgy egy másik tényét, és az APP külön közli a kért tulajdonság hiányát. A megtalált másik tény tartalmát emiatt nem adja át automatikusan. Éles vagy élő AI-próba nem történt.
+
 ## 2026. december 23. – 5.0.0-alpha.15 tényazonosítós APP
 
 Az új, strukturált Assist-írások az elkülönített prototípus tervezőjét, auditorát és azonosítóhoz kötött műveleteit használják. A ténytáblák a meglévő SQLCipher-adatfájlhoz kerülnek. Az eredeti memóriasorok azonosítóját, szövegét, időbélyegét és forráshivatkozását a visszatölthető kompatibilitás megőrzi. Az összetett régi sorokat nem bontja fel automatikusan. Az AI az érintett régi sorokat külön kijelölheti az előző, auditált szerkesztési út számára. Az új tények vetülete, a források történetivé jelölése és a nyugta egy tranzakcióban marad. A forgó napló, a háttértanulás, a naptár és a HA-integráció útvonala megmaradt.

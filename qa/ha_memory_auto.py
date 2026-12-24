@@ -194,6 +194,15 @@ def grade_data(label, before, after):
             return "FAIL", "BLUE_TAPE_CHANGED", actual
         if "pantry" in tags(matching_object(after["target"], "red")):
             return "FAIL", "RED_TAPE_LOCATION_RETAINED", actual
+    if label == "R05":
+        after_by_id = {row["fact_id"]: row for row in after["target"] if "fact_id" in row}
+        for old in before["target"]:
+            if "fact_id" not in old or "basement" not in tags([old]):
+                continue
+            new = after_by_id.get(old["fact_id"])
+            if (new is None or any(new[key] != old[key] for key in ("id", "entity_id", "property"))
+                    or "garage" not in tags([new])):
+                return "FAIL", "LOCATION_FACT_ID_LOST", actual
     if label in {"R05", "R07", "M03", "M03-split", "M07", "M09", "M10", "M14"}:
         kept = [row for row in before["target"] if "fact_id" in row and
                 tags([row]) and tags([row]) <= expected and

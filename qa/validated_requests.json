@@ -2369,6 +2369,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "ha-dev HUN Normal. 11.9320 s. Válasz: A kért tartós emléket módosítottam. Eszköz: nabu_recall__memory_lookup, nabu_recall__memory_manage. #3 tartós sor: A zöld fúrógépemet a garázsban tartom.. qa/HUN_R01-R11_ALPHA4_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-24",
+          "source": "local_reproduction",
+          "app": "5.0.0-alpha.16",
+          "integration": "5.0.0-alpha.6",
+          "outcome": "PASS",
+          "step": 1,
+          "attempts": 1,
+          "observed": "Helyi SQLCipher és szimulált AI. Pince → garázs, a hely tény- és objektumazonosítója, valamint a zöld szín változatlan. Az ezt követő törlés a hely eredeti tényazonosítóját használta."
         }
       ]
     },
@@ -2553,6 +2563,16 @@
           "outcome": "BLOCKED",
           "attempts": 1,
           "observed": "ha-dev HUN Normal. 6.6217 s. Válasz: Az emlékeim szerint a zöld fúrógéped a garázsban van. Eszköz: nabu_recall__memory_lookup. #3 tartós sor: A zöld fúrógépemet a garázsban tartom.. qa/HUN_R01-R11_ALPHA4_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-24",
+          "source": "local_reproduction",
+          "app": "5.0.0-alpha.16",
+          "integration": "5.0.0-alpha.6",
+          "outcome": "PASS",
+          "step": 1,
+          "attempts": 1,
+          "observed": "Helyi SQLCipher és szimulált AI. Ha a szín megmaradt, az APP a hiányzó helyadatot külön jelöli. Ismeretlen vagy eltérő azonosítójú tárgyhoz nem állít meglévő másik tényt. Élő hangválasz nem volt."
         }
       ]
     },

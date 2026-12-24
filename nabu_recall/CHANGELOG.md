@@ -1,3 +1,8 @@
+## 5.0.0-alpha.16 — helyi fejlesztés, nem telepítve
+
+- A háttértanulás a tényt és a szöveges nézetet együtt frissíti. A meglévő tény és objektum azonosítója megmarad.
+- A visszakeresés külön jelzi a keresett tulajdonság hiányát, ha az objektumhoz más tartós tény tartozik.
+
 ## 5.0.0-alpha.15 — helyi fejlesztés, nem telepítve
 
 - Az explicit memóriaeszköz az önálló, azonosított tényeket az auditált prototípus műveleteivel kezeli.
