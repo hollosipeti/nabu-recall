@@ -228,7 +228,13 @@ def find_event_candidates(events, values, now):
     title = normalize_title(values["title"])
     if not title:
         raise ValueError("Hiányzó eseménynév")
+    uid = values.get("event_uid")
+    if "event_uid" in values and (not uid or not uid.strip()):
+        raise ValueError("Hiányzó eseményazonosító")
+    observed = parse_bound(values["observed_start"], day, now.tzinfo) if "observed_start" in values else None
     return [event for event in events if normalize_title(event.summary) == title
+            and (uid is None or uid == event.uid)
+            and (observed is None or observed == event.start)
             and (event.start.astimezone(now.tzinfo).date()
                  if isinstance(event.start, datetime) else event.start) == day]
 
@@ -286,7 +292,7 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
     if event.rrule and not event.recurrence_id:
         raise ValueError("Ismétlődő sorozat módosítása vagy törlése nem támogatott")
     if values["action"] == "delete":
-        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
+        if any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule", "convert_to_timed")):
             raise ValueError("Törléshez nem adható új érték")
         if google is not None and (event.recurrence_id or scope in ("series", "following")):
             from .google_calendar import patch_google_event
@@ -312,18 +318,25 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location")):
             raise ValueError("Az ismétlődési szabály csak kifejezett sorozatmódosítással változtatható")
     new_start = parse_bound(values["new_start"], day, now.tzinfo) if "new_start" in values else event.start
-    if not isinstance(event.start, datetime) and isinstance(new_start, datetime):
+    conversion = not isinstance(event.start, datetime) and isinstance(new_start, datetime)
+    if "convert_to_timed" in values and (values["convert_to_timed"] is not True or not conversion):
+        raise ValueError("Érvénytelen egész napos átalakítás")
+    if conversion:
         # Only convert a named, one-day, non-recurring Google event in place.
         local = new_start.astimezone(now.tzinfo)
         name = normalize_title(event.summary)
         clocks = re.findall(r"(?<![\d:])(\d{1,2})(?::(\d{2})\b|\s*ora(?:ra|kor)\b|-(?:ra|re)\b)", text)
-        if (google is None or scope != "single" or event.rrule or event.recurrence_id
-                or event.end != event.start + timedelta(days=1) or local.date() != event.start
-                or local <= now or local.second or local.microsecond
-                or not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
+        grounded = bool(values.get("calendar") and (values.get("event_uid") or values.get("observed_start"))
+                        and values.get("convert_to_timed") is True)
+        supported = (google is not None and scope == "single" and not event.rrule and not event.recurrence_id
+                     and event.end == event.start + timedelta(days=1) and local.date() == event.start
+                     and local > now and not local.second and not local.microsecond
+                     and not any(k in values for k in ("new_title", "new_location", "new_rrule")))
+        if not supported:
+            raise ValueError("Csak egyszeri, egynapos Google-esemény alakítható át ugyanazon a napon")
+        if not grounded and (not name or not re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text)
                 or not re.search(r"\bnem egesz nap\w*", intent_text)
                 or [(int(h), int(m or 0)) for h,m in clocks] != [(local.hour,local.minute)]
-                or any(k in values for k in ("new_title", "new_location", "new_rrule"))
                 or explicit_duration_change(text)):
             raise ValueError("Pontosítsd az egynapos esemény nevét és az új kezdési időpontot.")
         values["new_end"] = (local.astimezone(timezone.utc) + timedelta(minutes=30)).astimezone(now.tzinfo).isoformat()

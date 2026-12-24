@@ -113,6 +113,8 @@ class CalendarEngine:
         calendars = self.calendars()
         now = dt_util.now()
         values = dict(values)
+        if ("event_uid" in values or "observed_start" in values) and "calendar" not in values:
+            raise ValueError("Az ellenőrzött eseményhez add meg a találat naptárát")
         date_value = values["date"].casefold().strip()
         date_value = {"mai":"ma", "holnapi":"holnap", "holnaputáni":"holnapután"}.get(date_value, date_value)
         values["date"] = resolve_day(date_value, now).isoformat()
@@ -243,6 +245,8 @@ class CalendarEngine:
             "calendars_failed": failed,
             "range_start": start.isoformat(), "range_end": end.isoformat(), "period": period,
             "events": [{**present_event(event), "calendar": eid,
+                        "observed_start": event["start"],
+                        **({"event_uid": event["uid"]} if event.get("uid") else {}),
                         "calendar_name": calendars[eid]["name"]} for event, eid in events],
             "event_count": len(events),
         }

@@ -124,8 +124,14 @@ class EditCalendarTool(Tool):
     name = "nabu_recall__calendar_edit"
     title = "Modify or delete one existing calendar event"
     description = (
-        "Only for an explicit edit or delete request. Supply the exact original title "
-        "and original day. Omit calendar unless the user names it; the engine finds one exact match across exposed calendars. Do not invent original_start; provide it only if the user specifies the original time. Ambiguous matches are rejected. "
+        "Only for an explicit edit or delete request. For an update, use a fresh calendar query "
+        "to resolve the target, including corrections and follow-ups. Copy calendar, event_uid "
+        "if returned, observed_start, exact original title and original date from the same result. "
+        "Never invent identifiers or resolve ambiguity silently. When the user explicitly wants "
+        "a one-day all-day event changed to timed, set convert_to_timed=true and supply the new "
+        "timezone-aware start; omit new_end for the 30-minute default. "
+        "For title-based fallback, provide original_start only if the user specifies it. "
+        "For a deletion without a verified result, omit calendar unless named by the user. "
         "For update supply new_title, new_location, new_start and/or new_end (ISO dates or timezone-aware datetimes); "
         "moving start alone preserves duration. All-day new_end is exclusive. "
         "Use scope single for one occurrence, series ONLY when the user explicitly requests the entire recurring series. Never emulate series operations by repeating single calls. Series updates support title, location and explicitly requested new_rrule (RRULE without prefix). Time changes are limited to supported simple rules. Use scope following for an explicit request to change or remove occurrences from the selected date onward. It supports simple series without detached instances, using the original selected occurrence. For a split without a user-requested recurrence change omit new_rrule: the backend derives the remaining COUNT from the real parent, not query results. Hungarian date phrases like december 24-től kezdve indicate following scope. Never retry a partially completed split. For an explicit full-series deletion, call this tool with action delete and scope series in the initial request, before asking for confirmation; use the actual date of a matching occurrence (query first if needed). This call only prepares a verified pending confirmation and does NOT delete the series; the backend asks the question. Never ask for yes/no confirmation on your own instead of calling the tool. Once it returns a confirmation question, never call a write again in this turn. Nabu Recall handles the next human reply directly. A rejected pre-write validation may be corrected once using fresh data; never retry a write with an unknown outcome. "
@@ -140,6 +146,9 @@ class EditCalendarTool(Tool):
         probatio.Required("title"): str,
         probatio.Required("date"): str,
         probatio.Optional("original_start"): str,
+        probatio.Optional("observed_start"): str,
+        probatio.Optional("event_uid"): str,
+        probatio.Optional("convert_to_timed"): bool,
         probatio.Optional("new_title"): str,
         probatio.Optional("new_location"): str,
         probatio.Optional("new_start"): str,
@@ -170,6 +179,9 @@ class QueryCalendarTool(Tool):
         "Read live events from all exposed calendars, or one explicitly requested calendar. "
         "Use period today or tomorrow for those relative days; date is for day with the user's exact date expression. Use range with inclusive ISO dates for a specified month or interval; next_week for next Monday through Sunday. "
         "Use next only for the first unfiltered event; upcoming for semantic categories or synonyms (45 days, all candidates). "
+        "For the next event of a category, call upcoming without a title and select the "
+        "earliest matching event yourself. An empty literal-title search does not show "
+        "that a semantic category is absent; inspect unfiltered candidates first. "
         "Use search for named events (literal title substring, 365 days). Upcoming is for unfiltered semantic candidates; a title with upcoming is treated as search. For explicit time limits use range. Never report unrelated events. "
         "Use actual event meaning, not calendar name. Report complete display_time and partial failures. Multi-day events last from date through last_day_inclusive, not the whole month. "
         "For calendar discovery use calendars. Never infer absence outside the returned interval."
@@ -228,9 +240,14 @@ class CreateCalendarTool(Tool):
     title = "Create event in selected Nabu Recall calendar"
     description = (
         "Create an event in the default calendar unless another is explicitly requested. "
+        "Do not call this tool when the intended date is missing. If the time is missing, "
+        "ask for it or whether the event is all-day. Set all_day=true only when the user explicitly asks for all-day. "
         "Pass the user's exact relative date expression or ISO date. Timed events require start_hour; specify end_hour/end_minute or duration_minutes (default 30). "
         "For overnight timed events supply actual end_date and end time. All-day events omit time fields; use last_day_inclusive exactly as requested (the last occupied date), never end_date. "
-        "For an explicitly requested recurring event, supply rrule without RRULE: prefix, e.g. FREQ=WEEKLY;BYDAY=TH or FREQ=DAILY;COUNT=5. Use the actual first occurrence. Ask for missing or ambiguous date/time or recurrence. Report success only when the tool confirms it."
+        "For an explicitly requested recurring event, supply rrule without RRULE: prefix, e.g. FREQ=WEEKLY;BYDAY=TH or FREQ=DAILY;COUNT=5. "
+        "Resolve relative recurrence phrases yourself and supply the first occurrence as YYYY-MM-DD. "
+        "Do not pass the relative recurrence phrase as the date. Ask for genuinely missing or ambiguous "
+        "date/time or recurrence. Report success only when the tool confirms it."
     )
     annotations = _WRITE
     integration = _DOMAIN

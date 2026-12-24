@@ -81,6 +81,30 @@ class GoogleTests(unittest.TestCase):
         self.assertEqual(body,{"start":{"date":"2026-12-02"},"end":{"date":"2026-12-04"}})
 
 class MutationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_structured_conversion_requires_the_observed_source_and_preserves_uid(self):
+        event,_ = fixture()
+        event.start = NOW.date() + timedelta(days=1)
+        event.end = event.start + timedelta(days=1)
+        tomorrow = event.start.isoformat()
+        start = datetime.combine(event.start, datetime.min.time(), TZ).replace(hour=19)
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        args = {"action":"update", "scope":"single", "calendar":"calendar.test",
+                "title":event.summary, "date":tomorrow, "observed_start":tomorrow,
+                "event_uid":event.uid, "convert_to_timed":True, "new_start":start.isoformat()}
+        token = mutation.calendar_user_text.set("A holnapi programot tedd át este hétre!")
+        try:
+            with patch.object(google, "patch_google_event", new_callable=AsyncMock) as backend:
+                await mutation.edit_event(None, entity, args, NOW, google=object())
+                self.assertEqual(backend.call_args.args[2].uid, event.uid)
+                self.assertEqual(backend.call_args.args[5], start + timedelta(minutes=30))
+                backend.reset_mock()
+                for stale in ({"event_uid":"foreign"}, {"observed_start":NOW.date().isoformat()}):
+                    with self.assertRaises(ValueError):
+                        await mutation.edit_event(None, entity, {**args, **stale}, NOW, google=object())
+                backend.assert_not_awaited()
+        finally:
+            mutation.calendar_user_text.reset(token)
+
     async def test_move_preserves_duration(self):
         e,_=fixture()
         entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
