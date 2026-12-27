@@ -379,9 +379,13 @@ class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
                 db_calls.append(mode)
                 return db(mode, obj, **kwargs)
 
+            async def isolated_thread(target, *args):
+                return target(*args)
+
             with (
                 patch.dict(sys.modules,{"deploy":deploy,"virtual_home":SimpleNamespace(entities={})}),
                 patch("calendar_isolated.execute", side_effect=isolated) as run_isolated,
+                patch.object(ha_qa.asyncio, "to_thread", side_effect=isolated_thread),
                 patch.multiple(ha_qa,CFG=path,snapshot=memory,db_call=tracked_db,
                                staged_reader=contextlib.nullcontext,conversation=ask,
                                wait_for_background=observed,wait_plan=lambda profile,seed,count:[0]*count,
