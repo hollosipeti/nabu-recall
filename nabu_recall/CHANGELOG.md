@@ -1,3 +1,12 @@
+## 5.0.0 — helyi kiadási előkészítés
+
+- Az OpenAI Conversation ügynök a teljes kérésből választ Recall- vagy natív Assist-eszközt. A Recall ellenőrzi és hajtja végre a strukturált műveletet.
+- SQLCipherben tárolt, önálló azonosítójú tartós tények, auditált részleges törlés és igény szerinti átalakítás a régi összetett emlékekből. A 45 napos napló történeti keresése megmarad.
+- Titkosított APP-kulcstár és titokmentes diagnosztika. A memóriaírásokhoz tranzakció, határidő és ismétlésvédelem tartozik.
+- A naptári tervezet megőrzi a pontosítás és korrekció adatait. Az időzítés egyetlen strukturált mezővel választható ki. A Google eseménytípus-váltás mindkét időhatárt együtt módosítja, az eredeti eseményazonosítóval.
+- Az ismétlődő esemény törlésének megerősítése a tényleges célponthoz és hatókörhöz kötött. A beszélgetés támogatja a jóváhagyást, a visszavonást és a bizonytalanságot.
+- A közzététel előtti állapotot, a nyitott hibákat és a külső szolgáltatások ellenőrzését a [kiadási lap](../docs/RELEASE_500_HU.md) rögzíti.
+
 ## 5.0.0-alpha.20 — helyi kiadásjelölt
 
 - Az integráció megőrzi a függő naptártervezetet a pontosítás és a korrekció alatt, a lemondás eldobja. A naptári eszközök strukturált dátumot, hatókört és helyszínt kezelnek. Az azonosított egynapos esemény típusa mindkét irányban, helyben módosítható.

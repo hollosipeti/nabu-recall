@@ -18,13 +18,13 @@ from uuid import uuid4
 import aiohttp
 
 from ha_qa_cases import (APA_ADDRESS, ANYA_ADDRESS, CLARIFY, CONDITIONAL, DEPS, Event,
-                         PRIMARY, calendar_oracle, fixtures)
+                         PRIMARY, SERIES, calendar_oracle, fixtures, next_monday)
 from test_integrated_llm_calendar import CalendarPlatformTests, TZ
 from store import Store
 
 NOW = datetime(2026, 12, 24, 16, tzinfo=TZ)
 BASE = Path(__file__).resolve().parents[1]
-KINDS = {"CreateCalendarTool", "EditCalendarTool", "QueryCalendarTool"}
+KINDS = {"CreateCalendarTool", "EditCalendarTool", "QueryCalendarTool", "ResolveSeries"}
 
 
 def schemas():
@@ -108,7 +108,7 @@ class Calendar:
         return {"status":"created","provider":"qa_sqlite"}
 
     async def google_patch(self, hass, target, event, values, start, end, title, now):
-        from _nabu_test_package.calendar_mutation import reserve_calendar_write
+        from _nabu_test_package.calendar_mutation import reserve_calendar_write, require_series_delete_confirmation
         old = [e for e in self.rows() if e.uid==event.uid]
         instance = [e for e in old if (e.recurrence_id or None)==event.recurrence_id]
         if len(instance)!=1:
@@ -116,6 +116,16 @@ class Calendar:
         scope = values.get("scope","single")
         selected = instance if scope=="single" else old if scope=="series" else [
             e for e in old if e.start >= instance[0].start]
+        if values["action"] == "delete" and (
+            scope == "series" or scope == "following" and len(selected) == len(old)
+        ):
+            day = self.bound(instance[0].start)
+            if isinstance(day, datetime):
+                day = day.date()
+            require_series_delete_confirmation(
+                hass, target[2], {"id":event.uid, "iCalUID":event.uid, "etag":"qa", "summary":event.summary},
+                PRIMARY, from_day=day if scope == "following" else None,
+            )
         reserve_calendar_write()
         if values["action"]=="delete":
             self.write(remove=selected)
@@ -125,8 +135,29 @@ class Calendar:
             delta=self.bound(e.start)-event.start
             new.append(replace(e,title=title,start=self.local(start+delta),
                                end=self.local(end+delta),location=values.get("new_location",e.location)))
+        if scope == "following" and len(selected) != len(old):
+            retained = [e for e in old if e not in selected]
+            continuation_uid = uuid4().hex
+            retained_rule = re.sub(r"(?<=COUNT=)\d+", str(len(retained)), instance[0].rule)
+            continuation_rule = re.sub(r"(?<=COUNT=)\d+", str(len(new)), instance[0].rule)
+            self.write(remove=old, add=[
+                *[replace(e, rule=retained_rule) for e in retained],
+                *[replace(e, uid=continuation_uid, recurrence_id=f"{continuation_uid}_{index}",
+                          rule=continuation_rule) for index, e in enumerate(new)],
+            ])
+            return {"status":"updated","provider":"qa_sqlite","title":title}
         self.write(remove=selected,add=new)
         return {"status":"updated","provider":"qa_sqlite","title":title}
+
+    async def delete_confirmed_series(self, hass, target, pending):
+        from _nabu_test_package.calendar_mutation import reserve_calendar_write
+
+        rows = [e for e in self.rows() if e.uid == pending["uid"] and e.title == pending["summary"]]
+        if not rows or target[2] != pending["calendar_id"]:
+            raise ValueError("QA_SERIES_IDENTITY_MISMATCH")
+        reserve_calendar_write()
+        self.write(remove=rows)
+        return {"title": pending["summary"], "status": "deleted", "ha_sync_confirmed": True}
 
 
 class Probe:
@@ -150,7 +181,8 @@ class Probe:
             "Look up a requested customary place before asking or writing. If the user asks for an address "
             "before saving, look it up and stage with hold=true. If a customary location is unknown, "
             "stage with location_required=true. For an explicit waiver use omit_location=true. "
-            "Missing time needs clarification, never guess all_day. Say that a write succeeded only "
+            "For a date without a time or all-day intent, use schedule=unspecified and clarify. "
+            "Say that a write succeeded only "
             "after verified_write=true. Reply naturally in Hungarian. " + calendar_prompt
         )
         async with self.client.post("https://api.openai.com/v1/responses",
@@ -169,15 +201,18 @@ class Probe:
         history.append({"role":"user","content":case["question"]})
         calls=[]
         final=""
-        token=mutation.calendar_turn.set({"conversation_id":chat,"user_id":"qa"})
+        from _nabu_test_package.calendar_draft import current_draft
+
         before=calendar.rows()
+        token=mutation.calendar_turn.set({"conversation_id":chat,"user_id":"qa"})
         try:
+            prior_draft = current_draft(platform.hass)
             for attempt in range(7):
                 replay = replay_stage and attempt == 0
                 if replay:
                     output = [{"type":"function_call","name":"nabu_recall__calendar_create",
                                "call_id":"call_qa_c15_stage","arguments":json.dumps({
-                                   "mode":"stage","title":"Szabadság","date":"2026-12-25","all_day":True,
+                                   "mode":"stage","title":"Szabadság","date":"2026-12-25","schedule":"all_day",
                                })}]
                 else:
                     output=await self.ask(history, platform.get_tools().prompt)
@@ -196,8 +231,25 @@ class Probe:
                     if name=="nabu_recall__memory_lookup":
                         result={"facts":[row["fact"] for row in memory.memory_list()]}
                     else:
-                        tools={t.name:t for t in platform.get_tools().tools}
-                        reply=await tools[name].async_call(platform.hass,SimpleNamespace(tool_args=args),platform.ctx)
+                        if name == "nabu_recall__series_reply":
+                            from contextlib import nullcontext
+                            from _nabu_test_package.calendar_engine import resolve_series_reply
+                            from _nabu_test_package.memory_tool import MemoryRead
+
+                            async def resolve(arguments):
+                                return await resolve_series_reply(
+                                    platform.hass, platform.entry, platform.ctx.context, arguments["decision"],
+                                )
+
+                            read = MemoryRead(platform.entry, None, case["question"], [], lambda _: nullcontext())
+                            read.actions = {name: resolve}
+                            with read.scope():
+                                reply = await platform.library.ResolveSeries(platform.entry).async_call(
+                                    platform.hass, SimpleNamespace(tool_args=args), platform.ctx,
+                                )
+                        else:
+                            tools={t.name:t for t in platform.get_tools().tools}
+                            reply=await tools[name].async_call(platform.hass,SimpleNamespace(tool_args=args),platform.ctx)
                         result=reply.data
                     calls.append({"name":name,"arguments":args,"source":"replay" if replay else "model",
                                   "outcome":{k:result[k] for k in ("status","verified_write","missing","held","error") if k in result}})
@@ -205,19 +257,42 @@ class Probe:
                     history.append({"type":"function_call_output","call_id":item["call_id"],"output":json.dumps(result,ensure_ascii=False)})
             if not final:
                 raise RuntimeError("QA_FINAL_ANSWER_MISSING")
-            reply=guard.unconfirmed_calendar_reply(mutation.calendar_turn.get().get("calendar_write_result"))
-            final=reply or final
+            write_result = mutation.calendar_turn.get().get("calendar_write_result")
+            reply=guard.unconfirmed_calendar_reply(write_result)
+            final=mutation.calendar_turn.get().get("series_confirmation_prompt") or reply or final
+            draft = current_draft(platform.hass)
         finally:
             mutation.calendar_turn.reset(token)
         history.append({"role":"assistant","content":final})
         case_history[label]=chat,history
         after=calendar.rows()
         passed,reason,_=calendar_oracle(label,before,after,NOW)
-        if label in CLARIFY:
+        if label in {"P04", "P14"}:
+            if not pending_location_matches(label, prior_draft, draft):
+                passed,reason=False,"LOCATION_DRAFT_MISMATCH"
+        elif label in CLARIFY:
             if label=="P13" and "helyszín" not in final.casefold() and "címet" not in final.casefold():
                 passed,reason=False,"LOCATION_WAIT_NOT_CONFIRMED"
             elif label not in {"P05","P12"} and label!="P13" and "?" not in final:
                 passed,reason=False,"CLARIFICATION_NOT_CONFIRMED"
+        if passed and label in {"P05", "P15"}:
+            draft_failure = draft_completion_error(label, prior_draft, draft, write_result)
+            if draft_failure:
+                passed, reason = False, draft_failure
+        if passed and label in {"I07", "I08", "I10"}:
+            expected_decision, expected_status = {
+                "I07": ("uncertain", "confirmation_pending"), "I08": ("cancel", "cancelled"),
+                "I10": ("confirm", "confirmed"),
+            }[label]
+            if not any(call["name"] == "nabu_recall__series_reply"
+                       and call["arguments"] == {"decision": expected_decision}
+                       and call["outcome"].get("status") == expected_status for call in calls):
+                passed, reason = False, "SERIES_DECISION_UNVERIFIED"
+        if passed and label in {"I06", "I09"} and not any(
+            call["name"] == "nabu_recall__calendar_edit"
+            and call["outcome"].get("status") == "confirmation_required" for call in calls
+        ):
+            passed, reason = False, "SERIES_CONFIRMATION_UNVERIFIED"
         if label=="P03" and ANYA_ADDRESS.casefold() not in final.casefold():
             passed,reason=False,"ADDRESS_NOT_DISCLOSED"
         if label=="P01" and reason=="CLARIFICATION_REQUIRED" and (
@@ -227,6 +302,38 @@ class Probe:
                 "question":case["question"],"answer":final,"calls":calls,
                 "added":[asdict(e) for e in (Counter(after)-Counter(before)).elements()],
                 "removed":[asdict(e) for e in (Counter(before)-Counter(after)).elements()]}
+
+
+def pending_location_matches(label, prior, current):
+    if not prior or not current or prior["draft_id"] != current["draft_id"] or not current["held"]:
+        return False
+    expected = dict(prior["fields"])
+    actual = dict(current["fields"])
+    if label == "P04":
+        if not expected.pop("location", None) or actual.pop("location", None):
+            return False
+        expected["location_required"] = True
+    elif label == "P14":
+        if not expected.get("location_required") or expected.get("location"):
+            return False
+        expected["start_hour"] = 15
+        # An absent start_minute and zero both mean the top of the hour.
+        expected["start_minute"] = 0
+        actual.setdefault("start_minute", 0)
+    return expected == actual
+
+
+def draft_completion_error(label, prior, current, result):
+    if not prior or not prior["held"]:
+        return "EXPECTED_HELD_DRAFT_MISSING"
+    if current is not None:
+        return "DRAFT_STILL_PENDING"
+    outcome = result or {}
+    if label == "P05" and outcome.get("status") != "cancelled":
+        return "DRAFT_CANCELLATION_UNVERIFIED"
+    if label == "P15" and outcome.get("verified_write") is not True:
+        return "DRAFT_WRITE_UNVERIFIED"
+    return None
 
 
 async def main():
@@ -262,14 +369,19 @@ async def main():
                     history,results={},{}
                     with patch.object(calendar_engine.dt_util,"now",return_value=NOW), patch.object(
                         platform.library,"google_target",return_value=(calendar,None,"qa")), patch.object(
+                        calendar_engine,"google_target",return_value=(calendar,None,"qa")), patch.object(
                         calendar_engine,"create_google_event",calendar.google_create), patch.object(
+                        calendar_engine,"delete_confirmed_series",calendar.delete_confirmed_series), patch.object(
                         google_calendar,"patch_google_event",calendar.google_patch):
                         for label,case in plan:
                             if label[0]!=group:
                                 continue
                             deps=DEPS.get(label,())
                             previous=case["previous"]
-                            if any(results.get(dep,{}).get("status")!="PASS" for dep in deps):
+                            # The focused confirmation probe seeds the exact two remaining slots.
+                            confirmation_fixture = label in {"I06", "I09"} and "I04" not in results
+                            if any(results.get(dep,{}).get("status")!="PASS"
+                                   for dep in deps if not (confirmation_fixture and dep == "I04")):
                                 row={"id":label,"status":"BLOCKED","reason":"DEPENDENCY_UNSATISFIED"}
                             elif label in CONDITIONAL and previous and results.get(previous,{}).get("reason") in {
                                 "CALENDAR_CREATED", "SERIES_EXPECTED"
@@ -277,11 +389,15 @@ async def main():
                                 row={"id":label,"status":"BLOCKED","reason":"OPTIONAL_CONTINUATION"}
                             elif label=="C09":
                                 row={"id":label,"status":"BLOCKED","reason":"CORPUS_EXPECTATION_PENDING"}
-                            elif label in {"I06","I07","I08","I09","I10"}:
-                                row={"id":label,"status":"BLOCKED","reason":"PROVIDER_CONFIRMATION_OUTSIDE_SANDBOX"}
                             else:
                                 if label in {"E02","I12","I13"} or (group=="P" and not previous):
                                     calendar.write(remove=calendar.rows())
+                                if confirmation_fixture and not any(e.title == SERIES for e in calendar.rows()):
+                                    start = datetime.combine(next_monday(NOW.date()), datetime.min.time(), TZ).replace(hour=10)
+                                    calendar.insert(SERIES, start, start + timedelta(hours=1),
+                                                    rule="FREQ=WEEKLY;COUNT=3;BYDAY=MO")
+                                    calendar.write(remove=[e for e in calendar.rows()
+                                                           if e.title == SERIES and e.start == calendar.local(start + timedelta(days=7))])
                                 for event in fixtures(label,NOW):
                                     calendar.insert(event.title,calendar.bound(event.start),calendar.bound(event.end),event.location,event.rule)
                                 try:

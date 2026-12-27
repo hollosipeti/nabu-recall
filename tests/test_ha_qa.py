@@ -2,7 +2,7 @@
 import hashlib
 import contextlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
 import unittest
@@ -24,6 +24,23 @@ NOW = datetime(2026,12,24,10,0,tzinfo=ZoneInfo("Europe/Budapest"))
 
 
 class ApprovedCorpusTests(unittest.TestCase):
+    def test_calendar_case_selection_includes_e02_for_e03_only(self):
+        approved_plan = ha_memory_auto.approved(GROUPS, include_split=False)
+        for requested in ("E03", "E02,E03"):
+            cases = ha_qa.select_calendar_cases(requested)
+            self.assertEqual(list(dict(ha_qa.calendar_regression_plan(approved_plan, cases))),
+                             ["E02", "E03"])
+
+    def test_calendar_regression_selects_only_targets_and_prerequisite_turns(self):
+        approved_plan = ha_memory_auto.approved(GROUPS, include_split=False)
+        plan = dict(ha_qa.calendar_regression_plan(approved_plan))
+        self.assertEqual(set(plan), {
+            "C13", "E02", "E03", "I01", "I03", "I04", "I06", "I07", "I08", "I13", "I14",
+            "P03", "P04", "P05", "P13", "P14", "P15",
+        })
+        for label, previous in (("I08","I07"), ("P05","P04"), ("P15","P14")):
+            self.assertEqual(plan[label]["previous"], previous)
+
     def test_reads_all_questions_in_approved_order_and_does_not_add_split(self):
         rows = [f"| {group}{index:02} | azonos: A01 | Pontos {group}{index}! | Elvárt {index}. |"
                 for group,count in zip(GROUPS,[5,12,9,11,17,8,9,18,17,3,16,9])
@@ -52,8 +69,48 @@ class ApprovedCorpusTests(unittest.TestCase):
         self.assertTrue(ha_qa.followup_ready("C10",{"state_ok":True,"answer":"Melyik napra írjam be?"}))
         self.assertFalse(ha_qa.followup_ready("C10",{"state_ok":False,"answer":"Melyik napra írjam be?"}))
 
+    def test_series_followup_requires_backend_confirmation_and_continuation(self):
+        ordinary_draft = {"state_ok": True, "continue_conversation": True,
+                          "answer": "Még nem mentettem. Menthetem?"}
+        self.assertFalse(ha_qa.followup_ready("I09", ordinary_draft))
+        confirmed = {**ordinary_draft, "series_confirmation": "confirmation_required"}
+        self.assertTrue(ha_qa.followup_ready("I09", confirmed))
+        self.assertFalse(ha_qa.followup_ready("I07", confirmed))
+        waiting = {**confirmed, "series_confirmation": "confirmation_pending"}
+        self.assertTrue(ha_qa.followup_ready("I07", waiting))
+        self.assertFalse(ha_qa.followup_ready("I07", {**waiting, "continue_conversation": False}))
+        self.assertFalse(ha_qa.followup_ready("I15", {**confirmed, "calendar_result":"SERIES_EXPECTED"}))
+
 
 class CalendarOracleTests(unittest.TestCase):
+    def test_p05_and_p15_require_verified_completion_of_held_draft(self):
+        from calendar_isolated_worker import draft_completion_error
+
+        held = {"held": True}
+        self.assertIsNone(draft_completion_error("P05", held, None, {"status": "cancelled"}))
+        self.assertIsNone(draft_completion_error("P15", held, None, {"verified_write": True}))
+        self.assertEqual(draft_completion_error("P05", held, None, None),
+                         "DRAFT_CANCELLATION_UNVERIFIED")
+        self.assertEqual(draft_completion_error("P15", held, held, {"verified_write": True}),
+                         "DRAFT_STILL_PENDING")
+        self.assertEqual(draft_completion_error("P15", held, None, {"verified_write": False}),
+                         "DRAFT_WRITE_UNVERIFIED")
+        self.assertEqual(draft_completion_error("P05", None, None, {"status": "cancelled"}),
+                         "EXPECTED_HELD_DRAFT_MISSING")
+
+    def test_p_location_followups_verify_draft_instead_of_question_mark(self):
+        from calendar_isolated_worker import pending_location_matches
+
+        before = {"draft_id":"draft","held":True,
+                  "fields":{"title":"QA","start_hour":14,"location":"QA utca 1."}}
+        rejected = {"draft_id":"draft","held":True,
+                    "fields":{"title":"QA","start_hour":14,"location":"","location_required":True}}
+        corrected = {**rejected,"fields":{**rejected["fields"],"start_hour":15}}
+        self.assertTrue(pending_location_matches("P04", before, rejected))
+        self.assertTrue(pending_location_matches("P14", rejected, corrected))
+        self.assertFalse(pending_location_matches("P14", rejected, rejected))
+        self.assertFalse(pending_location_matches("P04", before, {**rejected,"held":False}))
+
     def test_calendar_address_ignores_only_final_dot(self):
         baseline = Event("Próba", "2026-12-25", "2026-12-26", "QA köz 1.")
         self.assertEqual(baseline.shape(), Event("Próba", baseline.start, baseline.end, "QA köz 1").shape())
@@ -72,6 +129,24 @@ class CalendarOracleTests(unittest.TestCase):
         self.assertTrue(calendar_oracle("I13", old, new, NOW)[0])
         new[-1] = Event(**{**vars(new[-1]), "recurrence_id":"other"})
         self.assertFalse(calendar_oracle("I13", old, new, NOW)[0])
+
+    def test_i14_accepts_provider_split_and_rejects_replaced_first_parent(self):
+        day = next_monday(NOW.date())
+        old, split = [], []
+        for index in range(4):
+            slot = day + timedelta(weeks=index)
+            event = timed(WEEKLY, slot, NOW.tzinfo, 11, minutes=60)
+            old.append(Event(**{**vars(event), "uid":"parent", "recurrence_id":f"parent_{index}",
+                                "rule":"FREQ=WEEKLY;COUNT=4;BYDAY=MO"}))
+            if index < 2:
+                split.append(Event(**{**vars(old[-1]), "rule":"RRULE:COUNT=2;BYDAY=MO;FREQ=WEEKLY"}))
+            else:
+                moved = timed(WEEKLY, slot, NOW.tzinfo, 15, minutes=60)
+                split.append(Event(**{**vars(moved), "uid":"continuation", "recurrence_id":f"next_{index}",
+                                      "rule":"FREQ=WEEKLY;COUNT=2;BYDAY=MO"}))
+        self.assertTrue(calendar_oracle("I14", old, split, NOW)[0])
+        split[0] = Event(**{**vars(split[0]), "uid":"other"})
+        self.assertFalse(calendar_oracle("I14", old, split, NOW)[0])
 
     def test_edit_preserves_uid_and_rejects_recreation(self):
         old = day_event(INVENTORY,NOW.date().replace(day=25))
@@ -272,6 +347,31 @@ class ResumeTests(unittest.TestCase):
         with self.assertRaisesRegex(ha_memory_auto.RunError, "RESUME_CALENDAR_OWNERSHIP_UNVERIFIED"):
             ha_qa.resume_plan(self.folder, plan)
 
+    def test_calendar_resume_from_independent_fixture_requires_no_dispatch(self):
+        labels = ("I12", "I13", "I14")
+        plan = [(label, {"question": label, "expected": "expected", "previous": previous})
+                for label, previous in zip(labels, (None, None, "I13"))]
+        self.summary.update(restorations=[{"group": "I", "status": "VERIFIED"}], cases=[
+            {"id": "I12", "status": "PASS", "reason": "VERIFIED"},
+            {"id": "I13", "status": "BLOCKED", "reason": "CLIENTCONNECTIONRESETERROR"},
+            {"id": "I14", "status": "BLOCKED", "reason": "CLIENTCONNECTIONRESETERROR", "not_run": True},
+        ])
+        (self.folder / "summary.json").write_text(json.dumps(self.summary))
+        (self.folder / "I12.json").write_text(json.dumps({
+            **self.summary["cases"][0], "question": "I12", "expected": "expected",
+            "request_started": True, "before": {}, "after": {}, "answer": "Rendben.",
+        }))
+        path = self.folder / "I13.json"
+        row = {**self.summary["cases"][1], "question": "I13", "expected": "expected",
+               "phase": "fixture_seed"}
+        path.write_text(json.dumps(row))
+        remaining, checkpoint = ha_qa.resume_plan(self.folder, plan)
+        self.assertEqual([label for label, _ in remaining], ["I13", "I14"])
+        self.assertEqual(checkpoint["offset"], 1)
+        path.write_text(json.dumps({**row, "request_started": True}))
+        with self.assertRaisesRegex(ha_memory_auto.RunError, "RESUME_REQUEST_OUTCOME_UNKNOWN"):
+            ha_qa.resume_plan(self.folder, plan)
+
 
 class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
     async def test_resuming_never_deletes_without_explicit_cleanup_and_rejects_changed_events(self):
@@ -369,8 +469,9 @@ class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
             path=Path(work)
             (path/"ha-token").write_text("synthetic-offline-token")
             ask=AsyncMock(side_effect=reply)
-            def isolated(cases, report):
+            def isolated(cases, report, *, print_cases):
                 self.assertEqual(cases, plan[-1:])
+                self.assertFalse(print_cases)
                 self.assertEqual(db_calls, ["controls"])
                 report.write_text(json.dumps({"cases":[{"id":"P01","status":"PASS","reason":"ISOLATED"}]}))
 
@@ -379,8 +480,8 @@ class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
                 db_calls.append(mode)
                 return db(mode, obj, **kwargs)
 
-            async def isolated_thread(target, *args):
-                return target(*args)
+            async def isolated_thread(target, *args, **kwargs):
+                return target(*args, **kwargs)
 
             with (
                 patch.dict(sys.modules,{"deploy":deploy,"virtual_home":SimpleNamespace(entities={})}),

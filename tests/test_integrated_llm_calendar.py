@@ -164,7 +164,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.entry.options = {"calendar_entity": ""}
         read = MemoryRead(self.entry, None, "Original", [], lambda _: nullcontext())
         edit = AsyncMock(return_value={"status":"confirmed", "message":"OK", "effects":["private"]})
-        resolve = AsyncMock()
+        resolve = AsyncMock(return_value={"status":"cancelled", "scope":"series", "message":"Cancelled"})
         read.actions = {"nabu_recall__memory_manage": edit, "nabu_recall__series_reply": resolve}
         async def invoke(tool, args, ctx=None):
             return await tool.async_call(self.hass, SimpleNamespace(tool_args=args), ctx or self.ctx)
@@ -177,7 +177,15 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             for result in await asyncio.gather(invoke(manage, {"action":"update"}), invoke(manage, {"action":"update"})):
                 self.assertEqual(result.data, {"status":"confirmed", "message":"OK"})
             self.assertTrue((await invoke(series, {})).error)
+            self.assertTrue((await invoke(series, {"decision":"cancel","target":"other"})).error)
+            self.assertTrue((await invoke(series, {"decision":"cancel"})).error)
             resolve.assert_not_awaited()
+        followup = MemoryRead(self.entry, None, "Cancel", [], lambda _: nullcontext())
+        followup.actions = {"nabu_recall__series_reply": resolve}
+        with followup.scope():
+            self.assertEqual((await invoke(series, {"decision":"cancel"})).data,
+                             {"status":"cancelled", "scope":"series", "message":"Cancelled"})
+            resolve.assert_awaited_once_with({"decision":"cancel"})
         self.assertTrue((await invoke(manage, {"action":"update"})).error)
         edit.assert_awaited_once()
 
@@ -319,11 +327,32 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         finally:
             calendar_turn.reset(token)
 
+    async def test_unspecified_schedule_cannot_write_until_clarified(self):
+        from _nabu_test_package.calendar_mutation import calendar_turn
+        tool = self.library.CreateCalendarTool("calendar.test")
+        turn = calendar_turn.set({"conversation_id":"qa"})
+        try:
+            args = {"mode":"commit","title":"QA próba","date":"2026-11-24","schedule":"unspecified"}
+            result = await tool.async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
+            self.assertEqual(result.data["status"], "pending")
+            self.assertEqual(result.data["missing"], ["time"])
+            self.assertEqual(self.services.calls, [])
+        finally:
+            calendar_turn.reset(turn)
+        turn = calendar_turn.set({"conversation_id":"qa"})
+        try:
+            approval = {"mode":"commit","draft_id":result.data["draft_id"],"schedule":"all_day"}
+            result = await tool.async_call(self.hass, SimpleNamespace(tool_args=approval), self.ctx)
+            self.assertFalse(result.error)
+            self.assertEqual(self.services.calls[-1][2]["start_date"], "2026-11-24")
+        finally:
+            calendar_turn.reset(turn)
+
     async def test_complete_stage_allows_one_exact_commit_and_never_acks_a_pending_write(self):
         from _nabu_test_package.calendar_guard import unconfirmed_calendar_reply
         from _nabu_test_package.calendar_mutation import calendar_turn
         tool = self.library.CreateCalendarTool("calendar.test")
-        args = {"mode":"stage","title":"QA próba","date":"2026-11-24","all_day":True}
+        args = {"mode":"stage","title":"QA próba","date":"2026-11-24","schedule":"all_day"}
         for chat in ("valid", "tampered", "held"):
             turn = calendar_turn.set({"conversation_id":chat})
             try:
@@ -351,6 +380,51 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(result.error)
             finally:
                 calendar_turn.reset(turn)
+
+    async def test_series_stage_opens_scoped_confirmation_without_commit(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_engine import CalendarEngine, resolve_series_reply
+        from _nabu_test_package.calendar_mutation import calendar_turn, require_series_delete_confirmation
+        from _nabu_test_package import calendar_engine
+
+        engine = CalendarEngine(self.hass, self.ctx, "calendar.test", True, None)
+        identity = {"conversation_id":"qa", "user_id":"user", "device_id":"device"}
+        parent = {"id":"parent","etag":"original","iCalUID":"uid","summary":"QA sorozat"}
+        args = {"mode":"stage","action":"delete","scope":"series","title":"QA sorozat",
+                "calendar":"calendar.test","date":"2026-11-24","observed_start":"2026-11-24"}
+        for following_day in (None, datetime(2026, 11, 24).date()):
+            def provider(values):
+                require_series_delete_confirmation(self.hass, "provider", parent, "calendar.test",
+                                                   from_day=following_day)
+            stage = AsyncMock(side_effect=provider)
+            token = calendar_turn.set(dict(identity))
+            try:
+                with patch.object(engine, "_edit", stage):
+                    opened = await engine.edit(args)
+                self.assertEqual(opened["status"], "confirmation_required")
+                self.assertEqual(opened["scope"], "following" if following_day else "series")
+                stage.assert_awaited_once()
+                with self.assertRaisesRegex(ValueError, "No pending confirmation"):
+                    await resolve_series_reply(self.hass, self.entry, None, "confirm")
+            finally:
+                calendar_turn.reset(token)
+            for decision, status in (("uncertain", "confirmation_pending"),
+                                     ("cancel" if following_day is None else "confirm",
+                                      "cancelled" if following_day is None else "confirmed")):
+                token = calendar_turn.set(dict(identity))
+                try:
+                    deletion = AsyncMock(return_value={"title": "QA sorozat", "ha_sync_confirmed": True})
+                    with patch.object(calendar_engine, "confirm_series_delete", deletion):
+                        result = await resolve_series_reply(self.hass, self.entry, None, decision)
+                    self.assertEqual(result["status"], status)
+                    if decision == "confirm":
+                        self.assertIn("2026-11-24-i és későbbi", result["message"])
+                        self.assertEqual(deletion.await_args.args[-1]["etag"], "original")
+                        deletion.assert_awaited_once()
+                    else:
+                        deletion.assert_not_awaited()
+                finally:
+                    calendar_turn.reset(token)
 
     async def test_date_only_query_normalized(self):
         tool = self.get_tools().tools[0]
@@ -486,7 +560,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_day_inclusive_creation(self):
         tool = self.get_tools().tools[1]
-        args={"title":"Test","date":"2026-12-10","all_day":True,"last_day_inclusive":"2026-12-12"}
+        args={"title":"Test","date":"2026-12-10","schedule":"all_day","last_day_inclusive":"2026-12-12"}
         result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
         self.assertFalse(result.error)
         self.assertEqual(self.services.calls[-1][2]["end_date"],"2026-12-13")
@@ -545,7 +619,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         result = await tools[0].async_call(self.hass, SimpleNamespace(tool_args={"period":"calendars"}), self.ctx)
         self.assertNotIn("calendar.hidden",result.data["calendars"])
         self.assertFalse(self.services.calls)
-        args={"title":"Vivi névnap","date":"2026-11-24","all_day":True}
+        args={"title":"Vivi névnap","date":"2026-11-24","schedule":"all_day"}
         for target in ("Private","Read only","missing"):
             result = await tools[1].async_call(self.hass, SimpleNamespace(tool_args={**args,"calendar":target}), self.ctx)
             self.assertTrue(result.error)
@@ -663,7 +737,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         tools = self.get_tools().tools
         result = await tools[0].async_call(self.hass, SimpleNamespace(tool_args={"period":"week"}), self.ctx)
         self.assertFalse(result.error)
-        args={"title":"Test","date":"2026-11-24","all_day":True}
+        args={"title":"Test","date":"2026-11-24","schedule":"all_day"}
         result = await tools[1].async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
         self.assertTrue(result.error)
         self.assertEqual(len(self.services.calls),1)
@@ -715,7 +789,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                 result=await tool.async_call(self.hass,SimpleNamespace(tool_args={**args,"scope":"series"}),self.ctx)
                 self.assertTrue(result.error)
                 result=await self.library.CreateCalendarTool("calendar.test").async_call(
-                    self.hass,SimpleNamespace(tool_args={"title":"Test","date":"2026-11-26","all_day":True}),self.ctx)
+                    self.hass,SimpleNamespace(tool_args={"title":"Test","date":"2026-11-26","schedule":"all_day"}),self.ctx)
                 self.assertTrue(result.error)
                 entity.async_get_events.assert_awaited_once()
                 entity.async_delete_event.assert_not_awaited()

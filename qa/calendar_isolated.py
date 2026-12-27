@@ -34,7 +34,7 @@ def bundle(plan, replay_stage=False):
     return archive.getvalue()
 
 
-def execute(plan, output, *, replay_stage=False):
+def execute(plan, output, *, replay_stage=False, print_cases=True):
     import deploy
 
     deploy.vm_console.verify()
@@ -57,8 +57,9 @@ def execute(plan, output, *, replay_stage=False):
         deploy.guest(f"rm -f {stage}/app.tar && rmdir {stage}")
     with os.fdopen(os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as file:
         json.dump({"cases": reports, "errors": errors}, file, ensure_ascii=False, indent=2)
-    for row in reports:
-        print(row["id"], row["status"], row["reason"])
+    if print_cases:
+        for row in reports:
+            print(row["id"], row["status"], row["reason"])
     if errors:
         print(*errors)
     return int(len(reports) != len(plan) or bool(errors) or any(row["status"] == "FAIL" for row in reports))

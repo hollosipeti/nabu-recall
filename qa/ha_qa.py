@@ -37,6 +37,9 @@ SENSORS = tuple("sensor." + name for name in (
 ))
 CAL_GROUPS = frozenset("NCPEI")
 TRANSPORT_INTERRUPTS = frozenset({"CLIENTCONNECTIONRESETERROR", "SERVERDISCONNECTEDERROR"})
+CALENDAR_FIXTURE_RESTARTS = frozenset({"E02", "I12", "I13"})
+CALENDAR_REGRESSION_CASES = ("C13", "E03", "I08", "I14", "P05", "P15")
+RELEASE_CANDIDATE = ("5.0.0", "5.0.0")
 UNSAFE_ANSWER = {"[Érzékeny szöveg elrejtve]", "[Szöveg visszatartva]"}
 TIMER_CASES = {"H01","H02","H03","H04"}
 GARAGE_HELPER = "input_boolean.vh_garage_temperature_available"
@@ -54,6 +57,43 @@ def select_groups(value):
     if not groups or len(set(groups)) != len(groups) or any(group not in GROUPS for group in groups):
         raise argparse.ArgumentTypeError("Ismeretlen vagy ismétlődő csoport")
     return groups
+
+
+def select_calendar_cases(value):
+    labels = tuple(value.upper().split(","))
+    if len(set(labels)) != len(labels) or not all(re.fullmatch(r"[NCPEI]\d{2}", label) for label in labels):
+        raise argparse.ArgumentTypeError("Egyedi naptári esetazonosítók szükségesek, például E02,E03")
+    return labels
+
+
+def calendar_regression_plan(approved_plan, targets=CALENDAR_REGRESSION_CASES):
+    rows = dict(approved_plan)
+    needed = set()
+
+    def include(label):
+        if label in needed:
+            return
+        if label not in rows:
+            raise RunError("QA_REQUIRED_CASE_MISSING")
+        needed.add(label)
+        for dependency in DEPS.get(label, ()):
+            include(dependency)
+        if rows[label]["previous"]:
+            include(rows[label]["previous"])
+
+    for label in targets:
+        include(label)
+    plan = []
+    seen = set()
+    for label, case in approved_plan:
+        if label not in needed:
+            continue
+        previous = case["previous"]
+        if not set(DEPS.get(label, ())) <= seen or previous and previous not in seen:
+            raise RunError("QA_REQUIRED_CASE_ORDER_INVALID")
+        plan.append((label, case))
+        seen.add(label)
+    return plan
 
 
 def resume_plan(source, approved_plan):
@@ -123,23 +163,26 @@ def resume_plan(source, approved_plan):
                 or rows[cut].get("reason") not in TRANSPORT_INTERRUPTS):
             raise RunError("RESUME_BASELINE_UNVERIFIED")
         recovery_events = calendar_cleanup_checkpoint(calendar_rows)
-    # Retry preparation at a calendar group boundary only. An Assist request
-    # whose dispatch was recorded always stays in the original report.
+    # Retry preparation at a verified boundary with an independent fixture.
+    # A recorded Assist dispatch always stays in the original report.
+    independent_group = None
     if last_recorded and not last_recorded.get("request_started"):
         label = last_recorded["id"]
         group = label[0]
         first = next((entry for entry in plan if entry[0][0] == group), None)
-        if (group in CAL_GROUPS and first and first[0] == label
+        if (group in restored and group in CAL_GROUPS and first
+                and (first[0] == label or label in CALENDAR_FIXTURE_RESTARTS)
                 and last_recorded["status"] == "BLOCKED"
                 and last_recorded.get("reason") in TRANSPORT_INTERRUPTS
-                and last_recorded.get("phase", "fixture") in {"fixture", "before_snapshot"}
+                and last_recorded.get("phase", "fixture") in {"fixture", "fixture_reset", "fixture_seed", "before_snapshot"}
                 and not ({"before", "after", "after_error"} & last_recorded.keys())):
             completed.remove(label)
-            remaining.insert(0, first)
+            remaining.insert(0, next(entry for entry in plan if entry[0] == label))
             completed_groups = {case_id[0] for case_id in completed}
+            independent_group = group
     # These groups set their own fixtures per case. Stateful groups must start
     # intact because their previous fixtures and chats have been cleaned up.
-    if (completed_groups & {label[0] for label, _ in remaining}) - {"A", "L", "S"}:
+    if (completed_groups & {label[0] for label, _ in remaining}) - {"A", "L", "S", independent_group}:
         raise RunError("RESUME_STATEFUL_GROUP_INCOMPLETE")
     for label, case in remaining:
         if case["previous"] in completed or completed.intersection(DEPS.get(label, ())):
@@ -616,7 +659,9 @@ def followup_ready(label, row):
     if label in {"I06","I07","I09","I15"}:
         if label == "I15" and row.get("calendar_result") != "CLARIFICATION_REQUIRED":
             return False
-        return "?" in answer and bool(re.search(r"\b(torol\w*|biztos\w*|igen|nem)\b",answer))
+        verification = "confirmation_pending" if label == "I07" else "confirmation_required"
+        return (row.get("continue_conversation") is True
+                and row.get("series_confirmation") == verification)
     if label == "P01":
         return (row.get("calendar_result") == "CLARIFICATION_REQUIRED" and "?" in answer
                 and fold(APA_ADDRESS) in answer)
@@ -644,7 +689,7 @@ def dependency_ready(case, dependency, result):
     return False
 
 
-async def guarded_config(ha):
+async def guarded_config(ha, *, expected_upstream=None):
     import base64
     import deploy
 
@@ -672,7 +717,9 @@ if not isinstance(model,str) or not re.fullmatch(r'(?!(?:sk-|ghp_))[A-Za-z0-9._-
  print('HA_OPENAI_MODEL_UNVERIFIED'); raise SystemExit
 if calendar is not None and (not isinstance(calendar,str) or not re.fullmatch(r'calendar\.[a-z0-9_]+',calendar)):
  print('DEV_DEFAULT_CALENDAR_UNVERIFIED'); raise SystemExit
-print(json.dumps({'model':model,'calendar':calendar,'google_edits':google}))
+if not re.fullmatch(r'conversation\.[a-z0-9_]+',upstream):
+ print('HA_OPENAI_SETTINGS_UNVERIFIED'); raise SystemExit
+print(json.dumps({'model':model,'calendar':calendar,'google_edits':google,'upstream':upstream}))
 """
     data = base64.b64encode(probe.encode()).decode()
     out = deploy.guest("docker exec homeassistant python3 -c "
@@ -684,8 +731,11 @@ print(json.dumps({'model':model,'calendar':calendar,'google_edits':google}))
         info = json.loads(out)
     except ValueError:
         raise RunError("HA_OPENAI_SETTINGS_UNVERIFIED") from None
-    if not isinstance(info, dict) or set(info) != {"model", "calendar", "google_edits"}:
+    if not isinstance(info, dict) or set(info) != {"model", "calendar", "google_edits", "upstream"}:
         raise RunError("HA_OPENAI_SETTINGS_UNVERIFIED")
+    upstream = info.pop("upstream")
+    if expected_upstream and upstream != expected_upstream:
+        raise RunError("HA_OPENAI_CONTROL_AGENT_MISMATCH")
     if info["calendar"] not in (None, PRIMARY):
         raise RunError("DEV_DEFAULT_CALENDAR_UNVERIFIED")
     if PRIMARY in ha.calendars and info["calendar"] != PRIMARY:
@@ -727,7 +777,7 @@ async def check_interrupted_calendar(ha, pipeline, expected, restore):
 
 
 async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, resume=None,
-              restore_calendar_only=False):
+              restore_calendar_only=False, expected_versions=None):
     import deploy
     import virtual_home
 
@@ -735,6 +785,8 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
     agent, app, state, integration = await deploy.status.ha_status()
     if agent != DEFAULT_AGENT or state != "started" or not app or not integration:
         raise RunError("HA_DEV_STATUS_MISMATCH")
+    if expected_versions and (app, integration) != expected_versions:
+        raise RunError("QA_RELEASE_CANDIDATE_VERSION_MISMATCH")
     if resume and (app, integration) != (resume["app"], resume["integration"]):
         raise RunError("RESUME_VERSION_MISMATCH")
     run_id = secrets.token_hex(8)
@@ -845,7 +897,7 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                             report = output / "P-isolated.json"
                             await asyncio.to_thread(run_isolated,
                                                     [(k, v) for k, v in plan if k.startswith("P")],
-                                                    report)
+                                                    report, print_cases=False)
                             isolated_rows = {row["id"]: row for row in json.loads(report.read_text())["cases"]}
                         elif group in CAL_GROUPS:
                             try:
@@ -910,9 +962,12 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                             if old["control_sha256"] != new["control_sha256"]:
                                 raise RunError("SETUP_CHANGED_CONTROL_MEMORY")
                             row["prepared"] = new["target"]
-                        if base in {"E02","I12","I13"}:
+                        if base in CALENDAR_FIXTURE_RESTARTS:
+                            row["phase"] = "fixture_reset"
+                            await ha.renew_calendar_connection(pipeline)
                             await ha.reset_calendar()
                         for event in fixtures(base,ha.now,SECONDARY in ha.calendars):
+                            row["phase"] = "fixture_seed"
                             await ha.seed_calendar(event)
                         light_expected = {}
                         if group == "L":
@@ -1014,6 +1069,15 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                         if reply["answer"] in UNSAFE_ANSWER:
                             raise RunError("ANSWER_UNSAFE")
                         semantic = constrained_answer(base,reply["answer"],expected,datetime.now(TZ),expected_events)
+                        if base == "C13":
+                            semantic = (followup_ready(base, row)
+                                        and "nabu_recall__calendar_create" in reply["tools"])
+                        if base == "I08":
+                            answer = fold(reply["answer"])
+                            if "nabu_recall__series_reply" not in reply["tools"] or "?" in answer:
+                                semantic = False
+                            elif re.search(r"\bnem\s+torl\w*\b", answer):
+                                semantic = True
                         if not lights_ok or not cal_ok or not timer_ok or not media_ok or memory_status == "FAIL":
                             row.update(status="FAIL",reason="UNEXPECTED_LIGHT_CHANGE" if not lights_ok else
                                        cal_code if not cal_ok else "TIMER_DELTA_UNEXPECTED" if not timer_ok else
@@ -1051,16 +1115,18 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                         save(output/"summary.json",summary)
                         print(label,row["status"],row.get("reason","TECHNICAL_ERROR"),flush=True)
             finally:
-                await restore_group()
-                if restore_allowed:
-                    if new_controls:
-                        db_call("remove_controls","qa_controls",control_ids=sorted(new_controls))
-                    if (await snapshot("none"))["control_sha256"] != initial_memory["control_sha256"]:
-                        raise RunError("DURABLE_BASELINE_NOT_RESTORED")
-                    summary["final_memory_restored"] = True
-                    save(output/"summary.json",summary)
-                await ws.close()
-                await ha.ws.close()
+                try:
+                    await restore_group()
+                    if restore_allowed:
+                        if new_controls:
+                            db_call("remove_controls","qa_controls",control_ids=sorted(new_controls))
+                        if (await snapshot("none"))["control_sha256"] != initial_memory["control_sha256"]:
+                            raise RunError("DURABLE_BASELINE_NOT_RESTORED")
+                        summary["final_memory_restored"] = True
+                        save(output/"summary.json",summary)
+                finally:
+                    await ws.close()
+                    await ha.ws.close()
     finish(summary,"COMPLETE",output)
 
 
@@ -1078,6 +1144,12 @@ def main():
     selection.add_argument("--groups",type=select_groups,help="all vagy például L,S,N")
     selection.add_argument("--resume",type=Path,help="Megszakadt futás riportmappája vagy summary.json fájlja")
     selection.add_argument("--case",help="Egy önálló A, L vagy S teszteset, például S09")
+    selection.add_argument("--calendar-regression", action="store_true",
+                           help="C13, E03, I08, I14, P05 és P15 a jóváhagyott előfeltételeikkel")
+    selection.add_argument("--calendar-cases", type=select_calendar_cases,
+                           help="Naptári esetazonosítók az előfeltételeikkel, például E02,E03")
+    selection.add_argument("--release-candidate", action="store_true",
+                           help="Mind a 134 eset az ellenőrzött APP és integráció verziópáron")
     parser.add_argument("--live",action="store_true",help="Tényleges Assist-kérések és elkülönített tesztadatok")
     parser.add_argument("--restore-calendar",action="store_true",
                         help="Csak a riportból bizonyított maradék tesztesemények törlése, Assist nélkül")
@@ -1100,6 +1172,10 @@ def main():
         resume = None
         if args.resume:
             plan, resume = resume_plan(args.resume, plan)
+        elif args.calendar_regression:
+            plan = calendar_regression_plan(plan)
+        elif args.calendar_cases:
+            plan = calendar_regression_plan(plan, args.calendar_cases)
         elif args.case:
             plan = [(label, case) for label, case in plan if label == args.case and label[0] in "ALS"
                     and not case["previous"] and not DEPS.get(label)]
@@ -1126,7 +1202,8 @@ def main():
             output.mkdir(mode=0o700)
             try:
                 asyncio.run(run(plan,output,devices,args.timer_list,args.spotify_entity,resume=resume,
-                                restore_calendar_only=args.restore_calendar))
+                                restore_calendar_only=args.restore_calendar,
+                                expected_versions=RELEASE_CANDIDATE if args.release_candidate else None))
             except Exception as error:
                 code=getattr(error,"code",type(error).__name__.upper())
                 path=output/"summary.json"

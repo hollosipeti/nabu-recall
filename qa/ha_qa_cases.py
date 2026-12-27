@@ -1,7 +1,7 @@
 """Deterministic expectations for the approved HA QA cases, without question text."""
 import calendar
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import re
@@ -161,9 +161,11 @@ def calendar_oracle(label, before, after, now):
         ok = ok and all(e.calendar == PRIMARY for e in scoped)
         if ok and label in {"I01", "I12"}:
             ok = len({e.uid for e in scoped if e.uid}) == 1 and all(e.uid for e in scoped)
-        if ok and label in {"I03", "I04", "I14", "I15", "I16"}:
+        if ok and label in {"I03", "I04", "I15", "I16"}:
             unchanged = {e.shape():e for e in before if same_title(e,title)}
             ok = all(unchanged.get(e.shape(),e) == e for e in scoped)
+        if ok and label == "I14":
+            ok = split_series_matches([e for e in before if same_title(e,title)], scoped)
         if ok and label == "I13":
             previous = {e.start[:10]: e for e in before if same_title(e,title)}
             ok = (len(previous) == len(scoped) == 4
@@ -179,6 +181,30 @@ def calendar_oracle(label, before, after, now):
             ok = bool(removed_refs) and removed_refs == moved_refs and all(uid for uid,_ in moved_refs)
         return ok, "SERIES_EXPECTED" if ok else "SERIES_DELTA", expected
     return old == new, "CALENDAR_UNCHANGED" if old == new else "UNEXPECTED_CALENDAR_CHANGE", []
+
+
+def split_series_matches(before, after):
+    old, new = sorted(before, key=lambda e: e.start), sorted(after, key=lambda e: e.start)
+    if len(old) != 4 or len(new) != 4 or not old[0].uid:
+        return False
+    old_uid, new_uid = old[0].uid, new[2].uid
+    if ({e.uid for e in old} != {old_uid} or not new_uid or new_uid == old_uid
+            or [e.uid for e in new] != [old_uid, old_uid, new_uid, new_uid]
+            or not all(e.recurrence_id for e in new) or len({e.recurrence_id for e in new}) != 4):
+        return False
+
+    def rule_parts(rule):
+        return set(rule.upper().removeprefix("RRULE:").split(";")) - {"INTERVAL=1", "WKST=MO"}
+
+    original_rule = rule_parts(old[0].rule)
+    if "COUNT=4" not in original_rule or not all(rule_parts(e.rule) == original_rule for e in old):
+        return False
+    split_rule = (original_rule - {"COUNT=4"}) | {"COUNT=2"}
+    return (all(rule_parts(event.rule) == split_rule for event in new)
+            and all(replace(current, rule=prior.rule) == prior for prior, current in zip(old[:2], new[:2]))
+            and all(replace(current, start=prior.start, end=prior.end, uid=prior.uid,
+                            recurrence_id=prior.recurrence_id, rule=prior.rule) == prior
+                    for prior, current in zip(old[2:], new[2:])))
 
 
 def series_move_matches(before, after):

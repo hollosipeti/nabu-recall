@@ -2,6 +2,14 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 27. – 5.0.0-alpha.12 integrációs naptárjavítás
+
+A létrehozó eszköz egyetlen `schedule` mezőben különbözteti meg az egész napos, az időzített és a pontosítandó eseményt. Egy dátum óra és egész napos szándék nélkül függőben marad. A C15 egész napos eseményéhez megszűnt a két logikai jelző együttes megkövetelése.
+
+A teljes, nem visszatartott sorozattörlési terv közvetlenül elindítja a célponthoz és hatókörhöz kötött megerősítést. Az indító forduló szolgáltatói írás nélkül zárul. Bizonytalan válasznál megmarad az eredeti célpont és határidő, visszavonáskor törlődik a függő megerősítés. A tényleges törlés külön fordulóban, friss jogosultság- és azonosítóellenőrzéssel történik. A visszaigazolás a teljes sorozatot vagy a kiválasztott dátumtól kezdődő alkalmakat nevezi meg. A QA csak a strukturált megerősítést és a folytatható beszélgetést fogadja el.
+
+Célzott regresszió: 237 helyi PASS. A 13 valódi OpenAI-próba eldobható naptárban ellenőrizte a C06, C13, C15, I06–I11 és I13–I16 eseteket. Mind átment. A szolgáltatói írások HTTP-szerződését a helyi tesztek vizsgálták. Telepítés nem történt.
+
 ## 2026. december 27. – 5.0.0-alpha.10 integrációs naptárjavítás
 
 A mentett élő I13 válasza tartalmilag helyes. Az eredeti négy alkalom ugyanazon napokon 11:00–12:00-ra került, a sorozatazonosító és a szabály megmaradt. Az I14 a harmadik alkalomtól kért 15 órai kezdést, de a naptár ugyanazzal a szülőazonosítóval és négy alkalommal a harmadik dátumtól indult újra. Az első két alkalom eltűnt, a sorozat végén két új alkalom jött létre. A naptárállapot teljes sorozatátütemezést igazol; az élő eszközargumentumok nem állnak rendelkezésre. A `following` útvonal utasítása a kiválasztott alkalom azonosítását kéri. A teljes sorozat óraátállítása külön kért dátummódosítás nélkül nem mozgathatja az alkalmak napját.

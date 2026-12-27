@@ -198,27 +198,40 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
         end = begin + timedelta(days=1)
         self.item["start"]["timeZone"] = "Europe/Budapest"
         self.item["end"]["timeZone"] = "Europe/Budapest"
-        self.plan(self.reply(200, {"items":[self.item]}), self.reply(200, {**self.item,
-                  "start":{"date":begin.isoformat()}, "end":{"date":end.isoformat()}}))
-        result = await self.execute({"new_start":begin.isoformat()},begin,end,"Test")
-        self.assertEqual(result["status"],"updated")
-        payload = self.session.request.call_args.kwargs["json"]
-        self.assertEqual(payload["start"],{"date":begin.isoformat(),"dateTime":None,"timeZone":None})
-        self.assertEqual(payload["end"],{"date":end.isoformat(),"dateTime":None,"timeZone":None})
+        await self.assert_type_conversion(
+            "all_day", begin, end,
+            {"date":begin.isoformat(),"dateTime":None,"timeZone":None},
+            {"date":end.isoformat(),"dateTime":None,"timeZone":None},
+        )
 
     async def test_conversion_clears_dates(self):
         self.event.start=NOW.date()
         self.event.end=NOW.date()+timedelta(days=1)
         self.item.update(start={"date":self.event.start.isoformat()},end={"date":self.event.end.isoformat()})
         end=NOW+timedelta(minutes=30)
-        self.plan(self.reply(200,{"items":[self.item]}),self.reply(200,{**self.item,
-                  "start":{"dateTime":NOW.isoformat()},"end":{"dateTime":end.isoformat()}}))
-        result=await self.execute({"new_start":NOW.isoformat()},NOW,end,"Test")
-        self.assertEqual(result["status"],"updated")
-        body=self.session.request.call_args.kwargs["json"]
-        for key in ("start","end"):
-            self.assertIsNone(body[key]["date"])
-            self.assertIn("dateTime",body[key])
+        await self.assert_type_conversion(
+            "timed", NOW, end,
+            {"dateTime":NOW.isoformat(),"date":None},
+            {"dateTime":end.isoformat(),"date":None},
+        )
+
+    async def assert_type_conversion(self, event_type, start, end, expected_start, expected_end):
+        self.item.update(description="Fixture notes", location="Fixture address", colorId="5")
+        key = "date" if event_type == "all_day" else "dateTime"
+        updated = {**self.item, "start": {key: start.isoformat()}, "end": {key: end.isoformat()}}
+        for fields in ({}, {"new_end": end.isoformat()}, {"new_start": start.isoformat()},
+                       {"new_start": start.isoformat(), "new_end": end.isoformat()}):
+            with self.subTest(fields=fields):
+                self.session.request.reset_mock()
+                self.plan(self.reply(200, {"items": [self.item]}), self.reply(200, updated))
+                result = await self.execute({"event_type": event_type, **fields}, start, end, "Test")
+                self.assertEqual(result["status"], "updated")
+                self.assertEqual([call.args[0] for call in self.session.request.call_args_list],
+                                 ["GET", "PATCH"])
+                request = self.session.request.call_args
+                self.assertTrue(request.args[1].endswith("/events/" + self.item["id"]))
+                self.assertEqual(request.kwargs["headers"]["If-Match"], self.item["etag"])
+                self.assertEqual(request.kwargs["json"], {"start": expected_start, "end": expected_end})
 
     async def test_timezone_preserved(self):
         start=self.event.start+timedelta(days=1)
@@ -456,15 +469,14 @@ class RecurrenceRuleTests(unittest.TestCase):
             with patch.object(mutation,"monotonic",return_value=now):
                 with self.assertRaisesRegex(ValueError,"Igen vagy nem"):
                     mutation.require_series_delete_confirmation(hass,"cal",parent,"calendar.test")
-        def take(text="Igen!",now=101,**changes):
-            mutation.calendar_user_text.set(text)
+        def take(decision="confirm",now=101,**changes):
             mutation.calendar_turn.set({**identity,**changes})
             with patch.object(mutation,"monotonic",return_value=now):
-                return mutation.take_series_delete_confirmation(hass)
+                return mutation.take_series_delete_confirmation(hass, decision)
         try:
             self.assertIsNone(take())
             start()
-            for change in ({"conversation_id":"other"},{"device_id":"other"},{"user_id":"other"}):
+            for change in ({"conversation_id":"other"},{"device_id":"other"},{"user_id":"other"},{"entry_id":"other"}):
                 self.assertIsNone(take(**change))
             pending,accepted=take()
             self.assertTrue(accepted)
@@ -473,27 +485,23 @@ class RecurrenceRuleTests(unittest.TestCase):
             start()
             self.assertIsNone(take(now=220))
             self.assertIsNone(take(now=221))
-            for text in ("Nem!", "Mégsem!", "Ne töröld!"):
-                start()
-                self.assertFalse(take(text)[1])
-                self.assertIsNone(take())
-            for text in ("Persze, törölheted!", "Milyen idő van?", "Igen, de ne töröld!", "Igen, a másikat töröld!"):
-                start()
-                waiting,accepted=take(text)
-                self.assertIsNone(accepted)
-                self.assertEqual(waiting["expires"],220)
-                self.assertEqual(waiting["parent_id"],"master")
-                self.assertTrue(take()[1])
-                self.assertIsNone(take())
+            start()
+            self.assertFalse(take("cancel")[1])
+            self.assertIsNone(take())
+            start()
+            self.assertIsNone(take("invalid"))
+            waiting, accepted = take("uncertain")
+            self.assertIsNone(accepted)
+            self.assertEqual(waiting["expires"], 220)
+            self.assertEqual(waiting["parent_id"], "master")
+            self.assertTrue(take()[1])
+            self.assertIsNone(take())
             start()
             for now in (101,150,219):
-                waiting,accepted=take("Talán!",now=now)
+                waiting,accepted=take("uncertain",now=now)
                 self.assertIsNone(accepted)
                 self.assertEqual(waiting["expires"],220)
             self.assertIsNone(take(now=220))
-            for text in ("Rendben.", "Megerősítem!", "Igen, töröld!", "Megerősítem, töröld a teljes Test sorozatot a naptárból!"):
-                start()
-                self.assertTrue(take(text)[1])
         finally:
             mutation.calendar_user_text.reset(utterance)
             mutation.calendar_turn.reset(turn)
@@ -578,7 +586,7 @@ class RecurringHTTPTests(HTTPTests):
             self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","GET"])
             mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
             mutation.calendar_user_text.set("Igen!")
-            pending,accepted=mutation.take_series_delete_confirmation(hass)
+            pending,accepted=mutation.take_series_delete_confirmation(hass, "confirm")
             self.assertTrue(accepted)
             self.session.request.reset_mock()
             self.plan(self.reply(200,self.parent),self.reply(204))
@@ -587,10 +595,42 @@ class RecurringHTTPTests(HTTPTests):
             self.assertEqual([c.args[0] for c in self.session.request.call_args_list],["GET","DELETE"])
             self.assertTrue(self.session.request.call_args.args[1].endswith("/master"))
             self.assertEqual(self.session.request.call_args.kwargs["headers"]["If-Match"],self.parent["etag"])
-            self.assertIsNone(mutation.take_series_delete_confirmation(hass))
+            self.assertIsNone(mutation.take_series_delete_confirmation(hass, "confirm"))
         finally:
             mutation.calendar_turn.reset(turn)
             mutation.calendar_user_text.reset(text)
+
+    async def test_following_from_first_slot_confirms_only_the_selected_provider_parent(self):
+        self.recurring_fixture()
+        self.event.start, self.event.end = NOW, NOW + timedelta(hours=1)
+        self.item.update(start=self.parent["start"], end=self.parent["end"],
+                         originalStartTime=self.parent["start"])
+        hass = types.SimpleNamespace(data={})
+        identity = {"conversation_id": "following"}
+        turn = mutation.calendar_turn.set(dict(identity))
+        try:
+            self.plan(self.reply(200, self.item), self.reply(200, self.parent),
+                      self.reply(200, {"items": [self.parent]}))
+            with self.assertRaises(mutation.SeriesConfirmationRequired) as raised:
+                await google.patch_google_event(
+                    hass, self.target, self.event, {"scope":"following","action":"delete"},
+                    self.event.start, self.event.end, "Test", NOW,
+                )
+            self.assertEqual(raised.exception.scope, "following")
+            self.assertIn(NOW.date().isoformat(), str(raised.exception))
+            self.assertEqual([call.args[0] for call in self.session.request.call_args_list],
+                             ["GET", "GET", "GET"])
+            mutation.calendar_turn.set(dict(identity))
+            pending, accepted = mutation.take_series_delete_confirmation(hass, "confirm")
+            self.assertTrue(accepted)
+            self.assertEqual(pending["scope"], "following")
+            self.session.request.reset_mock()
+            self.plan(self.reply(200, self.parent), self.reply(204))
+            await google.delete_confirmed_series(hass, self.target, pending)
+            self.assertEqual([call.args[0] for call in self.session.request.call_args_list], ["GET", "DELETE"])
+            self.assertTrue(self.session.request.call_args.args[1].endswith("/master"))
+        finally:
+            mutation.calendar_turn.reset(turn)
 
     async def test_confirmed_series_changed_parent_or_calendar_no_delete(self):
         self.recurring_fixture()
@@ -909,10 +949,11 @@ class BetaEightSafetyTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     mutation.require_series_delete_confirmation(hass,"cal",parent,"calendar.test")
             self.assertFalse(mutation.calendar_turn.get().get("write_attempted"))
+            self.assertIsNone(mutation.take_series_delete_confirmation(hass, "confirm"))
             mutation.calendar_turn.set({"conversation_id":"c","device_id":"d"})
             mutation.calendar_user_text.set("Igen!")
-            self.assertTrue(mutation.take_series_delete_confirmation(hass)[1])
-            self.assertIsNone(mutation.take_series_delete_confirmation(hass))
+            self.assertTrue(mutation.take_series_delete_confirmation(hass, "confirm")[1])
+            self.assertIsNone(mutation.take_series_delete_confirmation(hass, "confirm"))
         finally:
             mutation.calendar_user_text.reset(utterance)
             mutation.calendar_turn.reset(token)
@@ -1082,6 +1123,42 @@ if __name__ == "__main__":
     unittest.main(verbosity=2)
 
 class MainCalendarRegression(unittest.IsolatedAsyncioTestCase):
+    async def test_timed_to_all_day_uses_selected_event_local_day(self):
+        event, _ = fixture()
+        event.start = datetime(2026, 12, 2, 19, tzinfo=TZ)
+        event.end = event.start + timedelta(minutes=30)
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        args = dict(action="update",scope="single",title="Test",date="2026-12-02",
+                    calendar="calendar.test",event_uid=event.uid,event_type="all_day")
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock,
+                          return_value={"status":"updated"}) as backend:
+            for patch_fields in ({}, {"new_start":"2026-12-02T18:00:00Z",
+                                      "new_end":"2026-12-03T19:00:00+01:00"}):
+                result = await mutation.edit_event(None,entity,{**args,**patch_fields},NOW,google=object())
+                self.assertTrue(result["verified_write"])
+                self.assertEqual(backend.await_args.args[4:6], (date(2026,12,2), date(2026,12,3)))
+            backend.reset_mock()
+            with self.assertRaises(ValueError):
+                await mutation.edit_event(None,entity,{**args,"new_start":"2026-12-03T00:00:00Z"},
+                                          NOW,google=object())
+            backend.assert_not_awaited()
+
+    async def test_series_clock_change_cannot_use_another_occurrences_date(self):
+        event, _ = fixture()
+        event.start = datetime(2026, 12, 2, 11, tzinfo=TZ)
+        event.end = event.start + timedelta(hours=1)
+        event.recurrence_id = "instance"
+        entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
+        args = dict(action="update",scope="series",title="Test",date="2026-12-02",
+                    calendar="calendar.test",event_uid=event.uid,new_start="2026-12-16T15:00:00+01:00")
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock,
+                          return_value={"status":"updated"}) as backend:
+            with self.assertRaisesRegex(ValueError, "külön kért dátummódosítással"):
+                await mutation.edit_event(None,entity,args,NOW,google=object())
+            backend.assert_not_awaited()
+            await mutation.edit_event(None,entity,{**args,"move_series_date":True},NOW,google=object())
+            backend.assert_awaited_once()
+
     async def test_only_grounded_same_day_conversion(self):
         event,_ = fixture()
         event.start = date(2026,12,2)

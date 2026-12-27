@@ -181,6 +181,10 @@ A `qa/ha_qa.py` a QA v1 `approved.md` változatlan, SHA-256-tal rögzített kér
 
 A P csoport önálló futása: `qa/ha_qa.py --groups P --live`. A teljes futás szintén ezt az elkülönített végrehajtót használja P-nél. A futtató a ha-dev modelljét hívja, a naptárműveleteket eldobható SQLite-naptárban hajtja végre, a két jóváhagyott helyszínt friss SQLCipher-adatbázisból olvassa. Sem a HA naptárait, sem az APP élő adatbázisát nem használja. Az eredmény jelöli az elkülönített környezetet. Közvetlenül a `qa/calendar_isolated.py --groups C,P,E,I --live --output <új-json-fájl>` paranccsal is indítható. A két futtató alapértelmezésben csak előnézetet ad.
 
+A `--calendar-regression` kiválasztja a C13, E03, I08, I14, P05 és P15 esetet, valamint az összes szükséges jóváhagyott előzményt. A terv összesen 17 kérésből áll. Az E02 előkészíti az E03 időzített eseményét, az I01–I04 és I06–I07 az I08 visszavonási helyzetét, az I13 az I14 négyalkalmas sorozatát. A P esetek két független párbeszédben futnak az elkülönített végrehajtón. A `--live` nélküli futtatás kiírja a teljes sorrendet.
+
+A `--calendar-cases E02,E03` csak a két eseménytípus-váltást választja ki. A futtató az E02 előtt friss egész napos teszteseményt hoz létre, az E03 ugyanazt az eseményt alakítja vissza. Mindkét lépés ellenőrzi az eseményazonosító megőrzését.
+
 ```bash
 ~/Development/.venv-nabu/bin/python ~/Development/nabu-recall/qa/ha_qa.py
 ```

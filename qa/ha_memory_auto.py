@@ -568,6 +568,13 @@ async def conversation(ws, number, pipeline, question, conversation_id=None, *, 
             event = msg.get("event", {})
             data = event.get("data") or {}
             delta = data.get("chat_log_delta") or {}
+            name = delta.get("tool_name")
+            outcome = delta.get("tool_result") or delta.get("result")
+            if isinstance(outcome, dict):
+                status = outcome.get("status")
+                if ((name == "nabu_recall__calendar_edit" and status == "confirmation_required")
+                        or (name == "nabu_recall__series_reply" and status == "confirmation_pending")):
+                    result["series_confirmation"] = status
             for tool in delta.get("tool_calls") or []:
                 name = tool.get("tool_name") or tool.get("name")
                 if isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,80}", name):
@@ -580,7 +587,9 @@ async def conversation(ws, number, pipeline, question, conversation_id=None, *, 
             if event.get("type") == "intent-end":
                 if data.get("processed_locally") is not False:
                     raise RunError("LOCAL_INTENT_UNEXPECTED")
-                answer = data.get("intent_output", {}).get("response", {}).get("speech", {}).get("plain", {}).get("speech")
+                output = data.get("intent_output", {})
+                result["continue_conversation"] = output.get("continue_conversation") is True
+                answer = output.get("response", {}).get("speech", {}).get("plain", {}).get("speech")
                 result["answer"] = public_text(answer)
             if event.get("type") == "error":
                 raise RunError("ASSIST_" + remote_error_code(data).upper())
