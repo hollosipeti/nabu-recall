@@ -97,6 +97,26 @@ async def confirm_series_delete(hass, entry, context, pending):
         return await delete_confirmed_series(hass, google, pending)
 
 
+async def resolve_series_reply(hass, entry, context, decision):
+    from .calendar_mutation import take_series_delete_confirmation
+
+    confirmation = take_series_delete_confirmation(hass, decision)
+    if confirmation is None:
+        raise ValueError("No pending confirmation")
+    pending, accepted = confirmation
+    if accepted is None:
+        spoken = "Igen, vagy nem?"
+        calendar_turn.get()["series_confirmation_prompt"] = spoken
+        return {"status": "pending", "message": spoken}
+    if not accepted:
+        return {"status": "confirmed", "message": "Rendben, nem törlöm az eseménysorozatot."}
+    outcome = await confirm_series_delete(hass, entry, context, pending)
+    spoken = f"Töröltem a teljes {outcome['title']} eseménysorozatot."
+    if not outcome["ha_sync_confirmed"]:
+        spoken += " A Google igazolta a törlést, a Home Assistant frissítése még nem igazolt."
+    return {"status": "confirmed", "message": spoken}
+
+
 class CalendarEngine:
     def __init__(self, hass, llm_context, default_id, google_enabled, google_resolver):
         self.hass = hass

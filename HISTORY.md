@@ -2,6 +2,14 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 27. – 5.0.0-alpha.10 integrációs naptárjavítás
+
+A mentett élő I13 válasza tartalmilag helyes. Az eredeti négy alkalom ugyanazon napokon 11:00–12:00-ra került, a sorozatazonosító és a szabály megmaradt. Az I14 a harmadik alkalomtól kért 15 órai kezdést, de a naptár ugyanazzal a szülőazonosítóval és négy alkalommal a harmadik dátumtól indult újra. Az első két alkalom eltűnt, a sorozat végén két új alkalom jött létre. A naptárállapot teljes sorozatátütemezést igazol; az élő eszközargumentumok nem állnak rendelkezésre. A `following` útvonal utasítása a kiválasztott alkalom azonosítását kéri. A teljes sorozat óraátállítása külön kért dátummódosítás nélkül nem mozgathatja az alkalmak napját.
+
+Az I08 sorozattörlési válaszát az OpenAI Conversation strukturált `confirm`, `cancel` vagy `uncertain` döntéssel adja át. A backend ellenőrzi a függő megerősítés határidejét és az integráció, a beszélgetés, a felhasználó és az eszköz azonosságát. A tényleges törlés előtt újra ellenőrzi a jogosultságot és a szülőeseményt. Az E03 egész napos módosítás az azonosított időzített esemény helyi napjából képez dátumot. A C13 típusú hiányos időadatnál a terv függőben marad, az egész napos létrehozáshoz explicit felhasználói szándék strukturált jelzése kell.
+
+Elkülönített, valódi OpenAI-eszközválasztás és SQLite-naptár mellett 11 PASS, 0 FAIL, 0 BLOCKED. C06 és C13, E02 és E03, I06–I10, I13 és I14. A megerősítési próba mesterséges, két megmaradt alkalomból indult, a Google-műveleteket a tesztadapter hajtotta végre. A célzott helyi regresszió 228 PASS. A ha-dev telepített integrációja változatlan.
+
 ## 2026. december 24. – 5.0.0-alpha.9 integrációs naptárjavítás
 
 A teljes, nem várakozó `stage` tervhez azonosítóhoz kötött, egyszer használható módjavítás tartozik. A backend csak külön `commit` hívásra ír. Hiányos vagy várakozó tervezetnél nem nyílik ilyen javítási lehetőség. A válasz írást csak igazolt szolgáltatói eredmény vagy állapot-visszaolvasás után jelez. Kifejezett helyszínelhagyásnál a tervezet a többi mezőt megőrzi, és helyszín nélkül menthető.

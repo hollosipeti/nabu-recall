@@ -48,7 +48,8 @@ class TurnAction(Tool):
             if (set(args) != {"action"}
                     or args.get("action") not in ("add", "update", "delete", "retain")):
                 return ToolResult(data={"error": "Invalid operation plan"}, error=True)
-        elif args:
+        elif (set(args) != {"decision"}
+              or args.get("decision") not in ("confirm", "cancel", "uncertain")):
             return ToolResult(data={"error": "Invalid tool request"}, error=True)
         try:
             result = await read.execute(self.name, args)
@@ -82,8 +83,14 @@ class ManageMemory(TurnAction):
 class ResolveSeries(TurnAction):
     name = "nabu_recall__series_reply"
     title = "Resolve pending calendar series confirmation"
-    description = ("Use only for a reply to a pending calendar series deletion. "
-                   "The server checks the actual human reply. No arguments.")
+    description = ("Use only for the human's reply to the pending deletion of the exact series "
+                   "named in the previous confirmation question. Interpret the full reply in "
+                   "context. Choose confirm only for clear authorization to delete that same "
+                   "series, cancel for a clear refusal or withdrawal, or uncertain for ambiguity, "
+                   "a changed target, or a conditional reply. Never confirm the initiating request.")
+    parameters = probatio.Schema({
+        probatio.Required("decision"): probatio.In(["confirm", "cancel", "uncertain"]),
+    })
 
 
 class MemoryTool(Tool):
@@ -134,13 +141,19 @@ class EditCalendarTool(Tool):
         "complete authorized plan, or mode=cancel with draft_id alone. On follow-up use "
         "draft_id and only changed fields. Commit an unheld draft when its last missing "
         "field arrives. release_hold requires explicit permission to proceed. "
-        "Use scope single, series, or following from the verified selected occurrence. "
+        "Use scope single for one occurrence, series for all occurrences, or following for "
+        "the selected occurrence and all later ones. An ordinal or date followed by 'onward' "
+        "means following: query first and select that exact occurrence, not the first one. "
+        "For a time-only change keep new_start on the selected occurrence's existing local day. "
+        "Set move_series_date=true only if the user explicitly requests shifting the entire "
+        "series to different dates; it is not used to select a split point. "
         "Never emulate a series operation with repeated single edits. Full-series deletion "
         "prepares a backend confirmation; never write again on that turn. "
         "Use ISO dates or offset-aware timestamps. A new start preserves duration; set "
         "change_duration=true only if changing both bounds explicitly. All-day end is "
-        "exclusive. For a one-day type conversion set event_type=timed or all_day and "
-        "provide new_start. For an explicitly requested recurrence rule change set "
+        "exclusive. To make a one-day event all-day on its current date, set event_type=all_day "
+        "and omit new_start and new_end. To make it timed, set event_type=timed and give its "
+        "new_start timestamp. For an explicitly requested recurrence rule change set "
         "replace_recurrence=true with new_rrule. A split normally retains the existing "
         "rule and computes the remainder from the verified parent. Never retry a write "
         "with an unknown or partially applied outcome."
@@ -154,6 +167,7 @@ class EditCalendarTool(Tool):
         probatio.Optional("release_hold"): bool,
         probatio.Optional("action"): probatio.In(["update", "delete"]),
         probatio.Optional("scope"): probatio.In(["single", "series", "following"]),
+        probatio.Optional("move_series_date"): bool,
         probatio.Optional("calendar"): str,
         probatio.Optional("title"): str,
         probatio.Optional("date"): str,
@@ -246,7 +260,10 @@ class CreateCalendarTool(Tool):
         "Manage one calendar creation. mode=stage stores known fields without writing; use it for "
         "missing date, time or requested location, or whenever the user asks to wait or confirm. "
         "Ask only for missing information. Resolve all supplied dates to YYYY-MM-DD using local time. "
-        "Timed events need start_hour; all_day=true requires explicit user intent. "
+        "Timed events need start_hour. All-day creation requires both all_day=true and "
+        "all_day_explicit=true and the latter is allowed only if the user explicitly requested "
+        "or confirmed an all-day event. A date without a time is missing information: stage "
+        "without all_day and ask for the time or whether it should be all-day. "
         "Look up a requested customary address in private memory before asking or writing. "
         "Use location_required=true only when the user made the location a requirement. "
         "If the date and time are clear and the user merely says the location is unknown, "
@@ -287,6 +304,7 @@ class CreateCalendarTool(Tool):
         probatio.Optional("start_hour"): int,
         probatio.Optional("start_minute"): int,
         probatio.Optional("all_day"): bool,
+        probatio.Optional("all_day_explicit"): bool,
         probatio.Optional("last_day_inclusive"): str,
         probatio.Optional("end_date"): str,
         probatio.Optional("duration_minutes"): int,

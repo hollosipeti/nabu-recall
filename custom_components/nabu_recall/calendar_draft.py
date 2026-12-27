@@ -106,6 +106,7 @@ def create_plan(hass, values):
                 merged.pop(name, None)
     elif values.get("all_day") is False:
         merged.pop("last_day_inclusive", None)
+        merged.pop("all_day_explicit", None)
     if "start_hour" in values and "start_minute" not in values:
         merged.pop("start_minute", None)
     if "end_hour" in values and "end_minute" not in values:
@@ -135,7 +136,9 @@ def create_plan(hass, values):
         merged["location_required"] = False
         merged.pop("location", None)
     missing = [key for key in ("title", "date") if not merged.get(key)]
-    if not merged.get("all_day") and "start_hour" not in merged:
+    if merged.get("all_day") and merged.get("all_day_explicit") is not True:
+        missing.append("time")
+    elif not merged.get("all_day") and "start_hour" not in merged:
         missing.append("time")
     if merged.get("location_required") and not merged.get("location"):
         missing.append("location")
@@ -158,7 +161,7 @@ def edit_plan(hass, values):
         missing.extend(key for key in ("calendar",) if not merged.get(key))
         if not (merged.get("event_uid") or merged.get("observed_start")):
             missing.append("event_identity")
-    if merged.get("action") == "update" and not any(
+    if merged.get("action") == "update" and merged.get("event_type") != "all_day" and not any(
         key in merged for key in ("new_title", "new_location", "new_start", "new_end", "new_rrule")
     ):
         missing.append("change")

@@ -14,7 +14,7 @@ calendar_turn = ContextVar('calendar_turn', default=None)
 def _confirmation_key(turn):
     if not turn or not turn.get("conversation_id"):
         return None
-    return (turn["conversation_id"], turn.get("user_id"), turn.get("device_id"))
+    return (turn.get("entry_id"), turn["conversation_id"], turn.get("user_id"), turn.get("device_id"))
 
 
 def require_series_delete_confirmation(hass, calendar_id, item, entity_id):
@@ -42,20 +42,19 @@ def require_series_delete_confirmation(hass, calendar_id, item, entity_id):
     raise ValueError(prompt)
 
 
-def take_series_delete_confirmation(hass):
+def take_series_delete_confirmation(hass, decision):
     """Resolve one pending confirmation in the same conversation/device/user."""
-    key = _confirmation_key(calendar_turn.get())
+    turn = calendar_turn.get()
+    if decision not in ("confirm", "cancel", "uncertain") or not turn or turn.get("series_confirmation_prompt"):
+        return None
+    key = _confirmation_key(turn)
     pending = hass.data.get("nabu_recall_series_confirmation", {})
     previous = pending.pop(key, None) if key else None
     if not previous or previous["expires"] <= monotonic():
         return None
-    text = normalize_title(calendar_user_text.get() or "").rstrip("!?., ")
-    title = normalize_title(previous["summary"])
-    if text in ("igen", "igen, torold", "igen torold", "rendben", "megerositem",
-                f"megerositem, torold a teljes {title} sorozatot a naptarbol",
-                f"megerositem torold a teljes {title} sorozatot a naptarbol"):
+    if decision == "confirm":
         return previous, True
-    if text in ("nem", "megsem", "ne torold", "nem, ne torold", "nem ne torold"):
+    if decision == "cancel":
         return previous, False
     # Ask again without changing the original target or extending its deadline.
     pending[key] = previous
@@ -244,7 +243,9 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
                 "verified_write": all(row.uid != event.uid for row in remaining)}
     if values["action"] != "update":
         raise ValueError("Ismeretlen művelet")
-    if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
+    if values.get("event_type") != "all_day" and not any(
+        k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")
+    ):
         raise ValueError("Hiányzik az új érték")
     replace_rule = values.pop("replace_recurrence", False)
     if "new_rrule" in values and not replace_rule:
@@ -253,6 +254,13 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         raise ValueError("Ismétlődési szabály csak sorozatműveletben módosítható")
     new_start = parse_bound(values["new_start"], day, now.tzinfo) if "new_start" in values else event.start
     old_timed = isinstance(event.start, datetime)
+    if values.get("event_type") == "all_day" and old_timed and isinstance(new_start, datetime):
+        new_start = new_start.astimezone(now.tzinfo).date()
+    if scope == "series" and "new_start" in values and not values.get("move_series_date"):
+        old_day = event.start.astimezone(now.tzinfo).date() if old_timed else event.start
+        requested_day = new_start.astimezone(now.tzinfo).date() if isinstance(new_start, datetime) else new_start
+        if requested_day != old_day:
+            raise ValueError("A teljes sorozat napja csak külön kért dátummódosítással változhat")
     new_timed = isinstance(new_start, datetime)
     if "event_type" in values and values["event_type"] != ("timed" if new_timed else "all_day"):
         raise ValueError("Az eseménytípus és a dátumformátum eltér")
@@ -272,8 +280,12 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
                 values["new_end"] = (new_start.astimezone(timezone.utc) + timedelta(minutes=30)).isoformat()
             else:
                 values["new_end"] = (new_start + timedelta(days=1)).isoformat()
-        elif not new_timed and iso_day(values["new_end"]) != new_day + timedelta(days=1):
-            raise ValueError("Az átalakítás kizáró végdátuma a következő nap")
+        elif not new_timed:
+            bound = parse_bound(values["new_end"], new_day, now.tzinfo)
+            end_day = bound.astimezone(now.tzinfo).date() if isinstance(bound, datetime) else bound
+            if end_day != new_day + timedelta(days=1):
+                raise ValueError("Az átalakítás kizáró végdátuma a következő nap")
+            values["new_end"] = end_day.isoformat()
     if (old_timed == new_timed and "new_start" in values and "new_end" in values
             and not values.pop("change_duration", False)):
         values.pop("new_end")

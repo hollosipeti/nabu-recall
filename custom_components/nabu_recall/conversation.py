@@ -12,9 +12,8 @@ from .exact_recall import extract_precise
 from .memory_tool import MemoryRead, native_only, private_upstream
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
-from .calendar_mutation import (calendar_user_text, calendar_turn,
-    take_series_delete_confirmation, discard_series_delete_confirmation)
-from .calendar_engine import confirm_series_delete
+from .calendar_mutation import calendar_user_text, calendar_turn, discard_series_delete_confirmation
+from .calendar_engine import resolve_series_reply
 from .calendar_draft import bind_draft
 from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
 import re
@@ -275,24 +274,7 @@ class RecallAgent(ConversationEntity):
             return outcome
 
         async def resolve(args):
-            state = calendar_turn.get()
-            if state.get("series_confirmation_prompt"):
-                raise ValueError("Cannot confirm in the initiating turn")
-            confirmation = take_series_delete_confirmation(self.hass)
-            if confirmation is None:
-                raise ValueError("No pending confirmation")
-            pending, accepted = confirmation
-            if accepted is None:
-                spoken = "Igen, vagy nem?"
-                state["series_confirmation_prompt"] = spoken
-                return {"status": "pending", "message": spoken}
-            if not accepted:
-                return {"status": "confirmed", "message": "Rendben, nem törlöm az eseménysorozatot."}
-            outcome = await confirm_series_delete(self.hass, self.entry, user_input.context, pending)
-            spoken = f"Töröltem a teljes {outcome['title']} eseménysorozatot."
-            if not outcome["ha_sync_confirmed"]:
-                spoken += " A Google igazolta a törlést, a Home Assistant frissítése még nem igazolt."
-            return {"status": "confirmed", "message": spoken}
+            return await resolve_series_reply(self.hass, self.entry, user_input.context, args["decision"])
 
         def mask(value):
             return scoped_memory_history(chat, value, getattr(bridge, "obsolete_history_ids", []), candidates)
