@@ -112,7 +112,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                 if parent.choice:
                     read = active_read(parent.agent.entry)
                     try:
-                        await read.execute("nabu_recall__" + parent.choice)
+                        await read.execute("nabu_recall__" + parent.choice, parent.tool_arguments)
                     except ValueError:
                         pass
                 elif parent.request_lookup:
@@ -190,6 +190,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                       if isinstance(node, ast.AsyncFunctionDef)
                       and node.name == "async_process")
         namespace = {
+            "__name__": package.__name__ + ".routing_fixture",
+            "__package__": package.__name__,
             "MemoryRead": MemoryRead, "native_only": native_only,
             "private_upstream": lambda hass, upstream: parent.private,
             "_replace_content": __import__("dataclasses").replace,
@@ -197,7 +199,6 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "contextmanager": __import__("contextlib").contextmanager,
             "calendar_user_text": calendar_user_text,
             "calendar_turn": calendar_turn,
-            "take_series_delete_confirmation": self.mutation.take_series_delete_confirmation,
             "discard_series_delete_confirmation": self.mutation.discard_series_delete_confirmation,
             "confirm_series_delete": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value={"title":"Test","ha_sync_confirmed":True}),
             "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),
@@ -216,6 +217,11 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "suppress_nested_text": nullcontext,
             "_passthrough": nullcontext,
         }
+        engine_source = SOURCE.with_name("calendar_engine.py")
+        engine = ast.parse(engine_source.read_text(encoding="utf-8"))
+        resolve = next(node for node in engine.body if isinstance(node, ast.AsyncFunctionDef)
+                       and node.name == "resolve_series_reply")
+        exec(compile(ast.Module(body=[resolve], type_ignores=[]), str(engine_source), "exec"), namespace)
         turn = next(node for node in cls.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "_process_turn")
         record = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "record_direct_reply")
         helpers = [node for node in TREE.body if isinstance(node, ast.FunctionDef)
@@ -245,8 +251,9 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(*self.tasks)
         self.patch.stop()
 
-    async def ask(self, text, choice=None):
+    async def ask(self, text, choice=None, *, decision=None):
         self.choice = choice
+        self.tool_arguments = {"decision": decision} if decision is not None else None
         user = SimpleNamespace(
             text=text, agent_id="conversation.nabu_recall_memoria",
             conversation_id="same-conversation", context=None,
@@ -272,7 +279,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Igen vagy nem",extract_spoken_answer(result))
         self.assertTrue(result.continue_conversation)
         self.series_prompt=None
-        await self.ask("Igen!", "series_reply")
+        await self.ask("Igen!", "series_reply", decision="confirm")
         self.confirm_series_delete.assert_awaited_once()
         self.confirm_series_delete.reset_mock()
         # A backend-prepared question replaces even a false success claim.
@@ -281,7 +288,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Igen vagy nem",extract_spoken_answer(result))
         self.assertTrue(result.continue_conversation)
         self.series_prompt=None
-        await self.ask("Nem!", "series_reply")
+        await self.ask("Nem!", "series_reply", decision="cancel")
         self.confirm_series_delete.assert_not_awaited()
         # If publishing the verified question fails, never arm a later yes.
         self.series_prompt=True
@@ -290,7 +297,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             await self.ask("Töröld a teljes Test eseménysorozatot!")
         self.undeliverable=False
         self.series_prompt=None
-        await self.ask("Igen!", "series_reply")
+        await self.ask("Igen!", "series_reply", decision="confirm")
         self.confirm_series_delete.assert_not_awaited()
 
     async def test_series_paraphrased_confirmation_cannot_lose_pending_state(self):
@@ -300,12 +307,12 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extract_spoken_answer(result),"Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?")
         self.assertTrue(result.continue_conversation)
         self.series_prompt=None
-        result=await self.ask("Nem vagyok benne biztos.", "series_reply")
-        self.assertEqual(extract_spoken_answer(result),"Igen, vagy nem?")
+        result=await self.ask("Nem vagyok benne biztos.", "series_reply", decision="uncertain")
+        self.assertEqual(extract_spoken_answer(result),"Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?")
         self.assertTrue(result.continue_conversation)
         self.confirm_series_delete.assert_not_awaited()
         self.assertEqual(len(self.calls),2)
-        result=await self.ask("Nem, ne töröld!", "series_reply")
+        result=await self.ask("Nem, ne töröld!", "series_reply", decision="cancel")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
         self.confirm_series_delete.assert_not_awaited()
         self.assertEqual(len(self.calls),3)
@@ -331,42 +338,42 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         await self.ask("Töröld a teljes Test eseménysorozatot!")
         self.assertFalse(self.agent.hass.data.get("nabu_recall_series_confirmation"))
         self.upstream_answer="Nincs igazolt törlés."
-        await self.ask("Igen!", "series_reply")
+        await self.ask("Igen!", "series_reply", decision="confirm")
         self.confirm_series_delete.assert_not_awaited()
         self.assertEqual(len(self.calls),2)
 
     async def test_series_yes_uses_agent_and_bypasses_memory(self):
         self.seed_series_confirmation()
-        result=await self.ask("Igen!", "series_reply")
+        result=await self.ask("Igen!", "series_reply", decision="confirm")
         self.assertIn("Töröltem a teljes Test",extract_spoken_answer(result))
         self.confirm_series_delete.assert_awaited_once()
         self.assertEqual(len(self.calls),1)
         self.assertEqual(self.managed,[])
-        await self.ask("Igen!", "series_reply")
+        await self.ask("Igen!", "series_reply", decision="confirm")
         self.confirm_series_delete.assert_awaited_once()
         self.assertEqual(len(self.calls),2)
 
     async def test_series_no_cancels_and_unknown_reply_prompts_again(self):
         self.seed_series_confirmation()
-        result=await self.ask("Nem!", "series_reply")
+        result=await self.ask("Nem!", "series_reply", decision="cancel")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
         self.assertEqual(len(self.calls),1)
         self.confirm_series_delete.assert_not_awaited()
         self.seed_series_confirmation()
-        for text in ("Persze, törölheted!", "Igen, de ne töröld!", "Talán!"):
-            result=await self.ask(text, "series_reply")
-            self.assertEqual(extract_spoken_answer(result),"Igen, vagy nem?")
+        for text in ("Még nem döntöttem el.", "Igen, ha senki sem használja.", "Talán!"):
+            result=await self.ask(text, "series_reply", decision="uncertain")
+            self.assertEqual(extract_spoken_answer(result),"Biztosan töröljem a teljes Test eseménysorozatot? Igen vagy nem?")
             self.assertTrue(result.continue_conversation)
             self.confirm_series_delete.assert_not_awaited()
             self.assertEqual(self.calls[-1]["text"], text)
             self.assertEqual(self.managed,[])
-        result=await self.ask("Igen!", "series_reply")
+        result=await self.ask("Igen!", "series_reply", decision="confirm")
         self.assertIn("Töröltem a teljes Test",extract_spoken_answer(result))
         self.confirm_series_delete.assert_awaited_once()
         self.assertEqual(len(self.calls),5)
         self.seed_series_confirmation()
-        await self.ask("Talán!", "series_reply")
-        result=await self.ask("Nem!", "series_reply")
+        await self.ask("Talán!", "series_reply", decision="uncertain")
+        result=await self.ask("Nem!", "series_reply", decision="cancel")
         self.assertIn("nem törlöm",extract_spoken_answer(result))
         self.confirm_series_delete.assert_awaited_once()
         await self.ask("Milyen idő van?")
