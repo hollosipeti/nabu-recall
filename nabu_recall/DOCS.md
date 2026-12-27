@@ -2,7 +2,7 @@
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-Az APP kiadásjelölt párja a 5.0.0-alpha.8 integráció. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Két külön modellértékelés eltérésekor pontosítás szükséges. A napló továbbra is kereshető.
+Az APP kiadásjelölt párja a 5.0.0-alpha.9 integráció. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Két külön modellértékelés eltérésekor pontosítás szükséges. A napló továbbra is kereshető.
 
 ## Mire használható?
 - Tartós emlék mentése, visszakeresése, javítása, célzott részleges és többsoros törlése; 45 napos kereshető napló.

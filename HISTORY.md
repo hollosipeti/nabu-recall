@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 24. – 5.0.0-alpha.9 integrációs naptárjavítás
+
+A teljes, nem várakozó `stage` tervhez azonosítóhoz kötött, egyszer használható módjavítás tartozik. A backend csak külön `commit` hívásra ír. Hiányos vagy várakozó tervezetnél nem nyílik ilyen javítási lehetőség. A válasz írást csak igazolt szolgáltatói eredmény vagy állapot-visszaolvasás után jelez. Kifejezett helyszínelhagyásnál a tervezet a többi mezőt megőrzi, és helyszín nélkül menthető.
+
+A P csoport friss, elkülönített SQLCipher-fixture-t használ. Az önálló párbeszédláncok nem örökölnek naptáreseményt. A valódi OpenAI-eszközhívások eldobható SQLite-naptárban ténylegesen végrehajtott műveleteit összevetettük az elvárt állapottal. A végleges, esetenkénti összesítés 45 PASS, 0 FAIL és 9 BLOCKED. Az eredeti hét hiba mind átment. A rögzített C15 stage hívás újrajátszásakor a modell a tervezetazonosítóval külön commitot kért, és egy igazolt esemény jött létre. A P csoport 16 PASS és 1 nem alkalmazható megerősítés. A C09 jóváhagyási kapuja, az I06–I11 szolgáltatói megerősítési lánca és az I16 fölöslegessé vált megerősítése nem kapott PASS minősítést. Az APP és az élő naptárak nem változtak.
+
 ## 2026. december 24. – 5.0.0-alpha.20 naptár
 
 Az alpha.19-ben a C01 és C12 dátumhiba miatt elmaradt, az I01 és I12 ismétlődési, az I14 hatóköri ellenőrzésbe ütközött. A P esetekben több kérésnél a helyszín vagy a jóváhagyás előtt történt mentés. Az E03-nál a fordított eseménytípus-átalakítás hiányzott.

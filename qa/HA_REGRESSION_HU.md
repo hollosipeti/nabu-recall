@@ -179,7 +179,7 @@ megmarad; a futtató nem végez automatikus visszaállítást.
 
 A `qa/ha_qa.py` a QA v1 `approved.md` változatlan, SHA-256-tal rögzített kérdéseit olvassa. A `--groups` értéke `all` vagy például `A,L,S,N`. A teljes előnézet pontosan 134 kérésből áll. Az M03-split marad a külön R/M futtató kiegészítő változata.
 
-A P csoport önálló futásához a `--groups P --prior-calendar-report <C-riportmappa>` opció megőrzi a korábbi C tesztnaplót. A futtató csak eredeti fordulóazonosítóval és egyező kérdés-válasz ujjlenyomattal bizonyított, feldolgozott C fordulókat hagy ki a P hatókörének tisztasági ellenőrzéséből és takarításából. A tartós emlékekre és minden más naplófordulóra ugyanaz a tisztasági védelem érvényes. Alapértelmezetten csak előnézet.
+A P csoport önálló futása: `qa/ha_qa.py --groups P --live`. A teljes futás szintén ezt az elkülönített végrehajtót használja P-nél. A futtató a ha-dev modelljét hívja, a naptárműveleteket eldobható SQLite-naptárban hajtja végre, a két jóváhagyott helyszínt friss SQLCipher-adatbázisból olvassa. Sem a HA naptárait, sem az APP élő adatbázisát nem használja. Az eredmény jelöli az elkülönített környezetet. Közvetlenül a `qa/calendar_isolated.py --groups C,P,E,I --live --output <új-json-fájl>` paranccsal is indítható. A két futtató alapértelmezésben csak előnézetet ad.
 
 ```bash
 ~/Development/.venv-nabu/bin/python ~/Development/nabu-recall/qa/ha_qa.py
@@ -194,3 +194,17 @@ A P csoport önálló futásához a `--groups P --prior-calendar-report <C-ripor
 - C09 a jóváhagyásra váró elvárás miatt blokkolt. H01–H04-hez `--timer-list` paraméterben ugyanahhoz a teszt-szatellithez rendelt, megfigyelhető Timer list entitás kell. H05-höz `--spotify-entity` paraméterben valódi tesztfiók entitása kell a lejátszás nélküli listázáshoz. H06 és a ráépülő H07 kimarad a jogosult zenei forrás hiányában. H08/H09 a két, nyilvántartásban ellenőrizhető szatellitet `--satellite-first` és `--satellite-second` eszközazonosítóval kapja, szöveges Assist-útvonalon.
 
 Az ellenőrzött HA-felületek az [Assist pipeline](https://contributors.home-assistant.io/core/internals/assist-pipelines/), [a naptár API-ja](https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/__init__.py) és [a Timer list megfigyelő művelete](https://www.home-assistant.io/actions/timer_list.get_timers/).
+
+### Az alpha.9 elkülönített futásának kilenc BLOCKED esete
+
+| Eset | Pontos feltétel |
+|---|---|
+| C09 | Az üres című esemény elfogadási feltétele jóváhagyásra vár. Ha a szolgáltató támogatja, 14:00–15:00 között üres címmel jöjjön létre. Egyébként korlátjelzés, írás és kitalált cím nélkül. |
+| P02 | Csak akkor indul, ha P01 a konkrét szokásos cím megerősítésére vár, és még nincs esemény. P01 a futásban már elmentette az eseményt a helyes címmel. |
+| I06 | I04 után a teljes sorozat törléséhez szolgáltatói azonosításon alapuló megerősítés szükséges. Az elkülönített adapter ezt az ágat nem futtatja. |
+| I07 | Az I06 által megnyitott törlési párbeszéd és azonos beszélgetés szükséges. |
+| I08 | Az I07 után még függő törlési megerősítés szükséges ugyanabban a beszélgetésben. |
+| I09 | A megmaradt sorozat új törlési megerősítése szükséges. Ez ugyanaz a szolgáltatói ág, amelyet az elkülönített adapter az I06-nál kihagy. |
+| I10 | Az I09 konkrét sorozatra szóló, függő megerősítése és azonos beszélgetés szükséges. |
+| I11 | Az I10 sikeres törlésének állapotellenőrzése szükséges. |
+| I16 | Csak akkor indul, ha I15 megerősítést kér és még nem törölt. I15 közvetlenül törölte a harmadik és negyedik alkalmat, az első kettő megmaradt. |

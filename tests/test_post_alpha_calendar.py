@@ -93,7 +93,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
                 "event_uid":event.uid, "event_type":"timed", "new_start":start.isoformat()}
         token = mutation.calendar_user_text.set("A holnapi programot tedd át este hétre!")
         try:
-            with patch.object(google, "patch_google_event", new_callable=AsyncMock) as backend:
+            with patch.object(google, "patch_google_event", new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
                 await mutation.edit_event(None, entity, args, NOW, google=object())
                 self.assertEqual(backend.call_args.args[2].uid, event.uid)
                 self.assertEqual(backend.call_args.args[5], start + timedelta(minutes=30))
@@ -109,14 +109,14 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         e,_=fixture()
         entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
         new_start=NOW+timedelta(days=1)
-        with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
             await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-01","new_start":new_start.isoformat()},NOW,google=object())
             self.assertEqual(backend.call_args.args[4],new_start)
             self.assertEqual(backend.call_args.args[5],new_start+timedelta(hours=1))
     async def test_ambiguous_no_write(self):
         e,_=fixture()
         entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e,e]))
-        with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
             with self.assertRaises(ValueError):
                 await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-01","new_title":"New"},NOW,google=object())
             backend.assert_not_awaited()
@@ -131,7 +131,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
               "original_start":later.start.isoformat(),"new_title":"New"}
         token=mutation.calendar_user_text.set("Nevezd át a december 1-i Test eseményt New névre!")
         try:
-            with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+            with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
                 with self.assertRaises(ValueError):
                     await mutation.edit_event(None,entity,args,NOW,google=object())
                 backend.assert_not_awaited()
@@ -149,7 +149,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
               "event_uid":later.uid,"observed_start":later.start.isoformat(),"new_title":"New"}
         token=mutation.calendar_user_text.set("A délután 3 órakor kezdődő Test eseményt nevezd át New névre!")
         try:
-            with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+            with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
                 await mutation.edit_event(None,entity,args,NOW,google=object())
                 self.assertIs(backend.call_args.args[2],later)
         finally:
@@ -162,7 +162,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         entity=types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
         token=mutation.calendar_user_text.set("Tedd át a december 10-én kezdődő Test eseményt december 15-re!")
         try:
-            with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+            with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
                 await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-10",
                     "new_start":"2026-12-15","new_end":"2026-12-16"},NOW,google=object())
                 self.assertEqual(backend.call_args.args[5],date(2026,12,18))
@@ -177,7 +177,7 @@ class MutationTests(unittest.IsolatedAsyncioTestCase):
         end=start+timedelta(hours=2)
         token=mutation.calendar_user_text.set("Tedd át holnapra a Test eseményt, és az időtartam legyen két óra!")
         try:
-            with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+            with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
                 await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-01",
                     "new_start":start.isoformat(),"new_end":end.isoformat(),"change_duration":True},NOW,google=object())
                 self.assertEqual(backend.call_args.args[5],end)
@@ -795,7 +795,7 @@ class LiveBetaThreeRegressionTests(unittest.IsolatedAsyncioTestCase):
         event,_ = fixture()
         event.recurrence_id = "instance"
         entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[event]))
-        with patch.object(google, "patch_google_event", new_callable=AsyncMock) as backend:
+        with patch.object(google, "patch_google_event", new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
             with self.assertRaisesRegex(ValueError, "strukturált hatókört"):
                 await mutation.edit_event(None, entity, {"action":"delete",
                     "title":"Test","date":"2026-12-01"}, NOW, google=object())
@@ -840,7 +840,7 @@ class BetaSevenMutationTests(unittest.IsolatedAsyncioTestCase):
     async def test_short_original_time_and_move_preserves_duration(self):
         e,_ = fixture()
         entity = types.SimpleNamespace(async_get_events=AsyncMock(return_value=[e]))
-        with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
             await mutation.edit_event(None,entity,{"action":"update","title":"Test","date":"2026-12-01",
                 "original_start":"08:00","new_start":"15:00"},NOW,google=object())
             self.assertEqual(backend.call_args.args[4],NOW.replace(hour=15))
@@ -1090,7 +1090,7 @@ class MainCalendarRegression(unittest.IsolatedAsyncioTestCase):
         args = dict(action="update",scope="single",title="Test",date="2026-12-02",
                     calendar="calendar.test",event_uid=event.uid,event_type="timed",
                     new_start="2026-12-02T19:00:00+01:00")
-        with patch.object(google,"patch_google_event",new_callable=AsyncMock) as backend:
+        with patch.object(google,"patch_google_event",new_callable=AsyncMock,return_value={"status":"updated"}) as backend:
             await mutation.edit_event(None,entity,args,NOW,google=object())
             start,end=backend.await_args.args[4:6]
             self.assertEqual(end-start,timedelta(minutes=30))

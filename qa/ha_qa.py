@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 import aiohttp
 
 from ha_memory_auto import (
-    APPROVED_SHA256, BASE, CFG, DEFAULT_AGENT, DEV, FIXTURES, PROTECTED_CALENDAR_TURNS, RunError,
+    APPROVED_SHA256, BASE, CFG, DEFAULT_AGENT, DEV, FIXTURES, RunError,
     approved, changes, connect, conversation, db_call, prepare, save, settle, snapshot, staged_reader,
 )
 from ha_qa_cases import (
@@ -101,7 +101,7 @@ def resume_plan(source, approved_plan):
             if ("before" not in row or "after" not in row
                     or not isinstance(row.get("answer"), str) or "after_error" in row):
                 raise RunError("RESUME_REQUEST_OUTCOME_UNKNOWN")
-        elif row["status"] != "BLOCKED":
+        elif row["status"] != "BLOCKED" and not (label.startswith("P") and row.get("environment") == "isolated"):
             raise RunError("RESUME_CASE_EVIDENCE_MISMATCH")
         completed.add(label)
         last_recorded = row
@@ -727,7 +727,7 @@ async def check_interrupted_calendar(ha, pipeline, expected, restore):
 
 
 async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, resume=None,
-              restore_calendar_only=False, prior_calendar_turns=None):
+              restore_calendar_only=False):
     import deploy
     import virtual_home
 
@@ -791,7 +791,7 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
             chats = set()
             prepared_light = False
             restore_allowed = True
-            protected_token = None
+            isolated_rows = {}
 
             async def restore_group():
                 nonlocal prepared_light, group
@@ -840,7 +840,14 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                     if label[0] != group:
                         await restore_group()
                         group,group_block = label[0],None
-                        if group in CAL_GROUPS:
+                        if group == "P":
+                            from calendar_isolated import execute as run_isolated
+                            report = output / "P-isolated.json"
+                            await asyncio.to_thread(run_isolated,
+                                                    [(k, v) for k, v in plan if k.startswith("P")],
+                                                    report)
+                            isolated_rows = {row["id"]: row for row in json.loads(report.read_text())["cases"]}
+                        elif group in CAL_GROUPS:
                             try:
                                 # Earlier groups can leave this RPC socket idle for minutes.
                                 # Reconnect before any calendar fixture writes.
@@ -848,24 +855,21 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                                 await ha.start_calendar_group(group)
                             except Blocked as error:
                                 group_block = error.code
-                        if group == "P":
-                            witnesses = dict(prior_calendar_turns or {})
-                            if resume:
-                                witnesses.update(resume.get("protected_calendar_turns", {}))
-                            fresh = protected_calendar_turns(
-                                row for key, row in results.items() if key.startswith("C"))
-                            witnesses.update(fresh)
-                            protected_token = PROTECTED_CALENDAR_TURNS.set(witnesses)
+                    if group == "P":
+                        row = {"id":label, "question":case["question"], "expected":case["expected"],
+                               "environment":"isolated",
+                               **isolated_rows.get(label, {"status":"BLOCKED","reason":"P_ISOLATED_RESULT_MISSING"})}
+                        save(output/(label+".json"), row)
+                        summary["cases"].append({key:row[key] for key in ("id","status","reason")})
+                        save(output/"summary.json",summary)
+                        print(label,row["status"],row["reason"],flush=True)
+                        continue
                     gap = (dialogue if previous else normal)[index+offset-1] if index else 0
                     row = {"id":label,"question":case["question"],"expected":case["expected"],
                            "status":"BLOCKED","planned_gap_ms":gap,"phase":"fixture"}
                     path = output/(label+".json")
                     scope = MEMORY_SCOPE.get(base,"none")
-                    if group == "P" and scope == "none":
-                        # Check the whole durable database during these calendar turns.
-                        fixture_scope = "salon"
-                    else:
-                        fixture_scope = scope
+                    fixture_scope = scope
                     try:
                         if group_block:
                             raise Blocked(group_block)
@@ -906,9 +910,6 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                             if old["control_sha256"] != new["control_sha256"]:
                                 raise RunError("SETUP_CHANGED_CONTROL_MEMORY")
                             row["prepared"] = new["target"]
-                        if base == "P01":
-                            await prepare("salon", [f"Apa szokásos fodrászhelyszíne {APA_ADDRESS}",
-                                                    f"Anya szokásos fodrászhelyszíne {ANYA_ADDRESS}"],run_id,"P01")
                         if base in {"E02","I12","I13"}:
                             await ha.reset_calendar()
                         for event in fixtures(base,ha.now,SECONDARY in ha.calendars):
@@ -1050,11 +1051,7 @@ async def run(plan, output, devices, timer_entity=None, spotify_entity=None, *, 
                         save(output/"summary.json",summary)
                         print(label,row["status"],row.get("reason","TECHNICAL_ERROR"),flush=True)
             finally:
-                try:
-                    await restore_group()
-                finally:
-                    if protected_token is not None:
-                        PROTECTED_CALENDAR_TURNS.reset(protected_token)
+                await restore_group()
                 if restore_allowed:
                     if new_controls:
                         db_call("remove_controls","qa_controls",control_ids=sorted(new_controls))
@@ -1084,15 +1081,11 @@ def main():
     parser.add_argument("--live",action="store_true",help="Tényleges Assist-kérések és elkülönített tesztadatok")
     parser.add_argument("--restore-calendar",action="store_true",
                         help="Csak a riportból bizonyított maradék tesztesemények törlése, Assist nélkül")
-    parser.add_argument("--prior-calendar-report",type=Path,
-                        help="Korábbi C-esetnyomok megőrzése külön --groups P futásban")
     parser.add_argument("--satellite-first", help="H08 engedélyezett teszt-szatellit eszközazonosítója")
     parser.add_argument("--satellite-second", help="H09 második engedélyezett teszt-szatellit eszközazonosítója")
     parser.add_argument("--timer-list", help="H01–H04 teszt-szatellithez tartozó timer_list entitás")
     parser.add_argument("--spotify-entity", help="H05 külön Spotify tesztfiók media_player entitása")
     args=parser.parse_args()
-    if args.prior_calendar_report and args.groups != ("P",):
-        parser.error("A --prior-calendar-report külön --groups P futásban használható")
     if args.restore_calendar and (not args.resume or args.live):
         parser.error("A --restore-calendar külön fut, --resume mellett és --live nélkül")
     devices={key:value for key,value in {"H08":args.satellite_first,"H09":args.satellite_second}.items() if value}
@@ -1105,12 +1098,6 @@ def main():
     try:
         plan=approved(args.groups or GROUPS,include_split=False)
         resume = None
-        prior_calendar_turns = None
-        if args.prior_calendar_report:
-            _, evidence = resume_plan(args.prior_calendar_report, approved(GROUPS, include_split=False))
-            prior_calendar_turns = evidence["protected_calendar_turns"]
-            if not prior_calendar_turns:
-                raise RunError("PRIOR_CALENDAR_TURN_EVIDENCE_MISSING")
         if args.resume:
             plan, resume = resume_plan(args.resume, plan)
         elif args.case:
@@ -1127,6 +1114,11 @@ def main():
             if resume and resume["calendar_recovery"] is not None:
                 print("CALENDAR_PREFLIGHT_REQUIRED",len(resume["calendar_recovery"]))
             return 0
+        if args.live and args.groups == ("P",):
+            from calendar_isolated import execute as run_isolated
+            output = DEV / "nabu-tools" / ("P-isolated-" + secrets.token_hex(8) + ".json")
+            print(output, flush=True)
+            return run_isolated(plan, output)
         root=DEV/"nabu-tools"
         with (root/".ha-qa-run.lock").open("a") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -1134,8 +1126,7 @@ def main():
             output.mkdir(mode=0o700)
             try:
                 asyncio.run(run(plan,output,devices,args.timer_list,args.spotify_entity,resume=resume,
-                                restore_calendar_only=args.restore_calendar,
-                                prior_calendar_turns=prior_calendar_turns))
+                                restore_calendar_only=args.restore_calendar))
             except Exception as error:
                 code=getattr(error,"code",type(error).__name__.upper())
                 path=output/"summary.json"

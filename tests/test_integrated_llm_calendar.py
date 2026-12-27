@@ -319,6 +319,39 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         finally:
             calendar_turn.reset(token)
 
+    async def test_complete_stage_allows_one_exact_commit_and_never_acks_a_pending_write(self):
+        from _nabu_test_package.calendar_guard import unconfirmed_calendar_reply
+        from _nabu_test_package.calendar_mutation import calendar_turn
+        tool = self.library.CreateCalendarTool("calendar.test")
+        args = {"mode":"stage","title":"QA próba","date":"2026-11-24","all_day":True}
+        for chat in ("valid", "tampered", "held"):
+            turn = calendar_turn.set({"conversation_id":chat})
+            try:
+                first = await tool.async_call(self.hass, SimpleNamespace(
+                    tool_args={**args, **({"hold":True} if chat=="held" else {})}), self.ctx)
+                reply = unconfirmed_calendar_reply(first.data).casefold()
+                if chat == "held":
+                    self.assertIn("nem mentem",reply)
+                    self.assertNotIn("menthetem",reply)
+                else:
+                    self.assertIn("nem mentettem",reply)
+                self.assertEqual(first.data["status"],"pending" if chat=="held" else "ready_for_commit")
+                count = len(self.services.calls)
+                payload={"mode":"commit","draft_id":first.data["draft_id"]}
+                if chat=="tampered":
+                    rejected=await tool.async_call(self.hass,SimpleNamespace(tool_args={**payload,"title":"Other"}),self.ctx)
+                    self.assertTrue(rejected.error)
+                result=await tool.async_call(self.hass,SimpleNamespace(tool_args=payload),self.ctx)
+                self.assertEqual(len(self.services.calls),count+(chat=="valid"))
+                if chat=="valid":
+                    self.assertFalse(result.error)
+                    self.assertFalse(result.data["verified_write"])
+                    self.assertIsNotNone(unconfirmed_calendar_reply(result.data))
+                else:
+                    self.assertTrue(result.error)
+            finally:
+                calendar_turn.reset(turn)
+
     async def test_date_only_query_normalized(self):
         tool = self.get_tools().tools[0]
         result = await tool.async_call(self.hass, SimpleNamespace(tool_args={"date":"2026-11-28"}), self.ctx)
@@ -555,7 +588,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         result=await tool.async_call(self.hass,SimpleNamespace(tool_args=args),self.ctx)
         self.assertTrue(result.error)
         self.assertEqual(entity.async_delete_event.await_count,1)
-        self.assertEqual(entity.async_get_events.await_count,2)
+        self.assertEqual(entity.async_get_events.await_count,3)
 
     async def test_update_preserves_duration_and_metadata(self):
         from datetime import date
@@ -978,7 +1011,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         match.async_delete_event.assert_awaited_once_with(event.uid,recurrence_id=None)
         empty.async_delete_event.assert_not_awaited()
         self.assertEqual(empty.async_get_events.await_count,1)
-        self.assertEqual(match.async_get_events.await_count,2)
+        self.assertEqual(match.async_get_events.await_count,3)
 
     async def test_engine_auto_move_preserves_duration(self):
         now,event,empty,match=self.setup_auto_edit()

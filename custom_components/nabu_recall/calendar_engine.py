@@ -263,18 +263,40 @@ class CalendarEngine:
         lock_key = ("draft", hash(key) % 64)
         async with calendar_write_lock(self.hass, lock_key):
             ensure_calendar_write_allowed()
-            values, staged = planner(self.hass, values)
             turn = calendar_turn.get()
+            correction = turn.pop("calendar_mode_correction", None) if turn is not None else None
+            if correction and (planner is not correction[0]
+                               or values != {"mode": "commit", "draft_id": correction[1]}):
+                block_calendar_write()
+                raise ValueError("Csak az azonos tervezet műveleti módja javítható")
+            values, staged = planner(self.hass, values)
             if staged is not None:
                 if turn is not None:
                     turn["calendar_draft_pending"] = staged["status"] == "pending"
-                    block_calendar_write()
+                    if (not correction and staged["status"] == "pending"
+                            and not staged["missing"] and not staged["held"]):
+                        turn["calendar_mode_correction"] = planner, staged["draft_id"]
+                        staged["status"] = "ready_for_commit"
+                        staged["next_step"] = ("No write occurred. Only if the user already authorized it, "
+                                               "call the same tool once with mode=commit and this draft_id alone.")
+                    else:
+                        block_calendar_write()
+                    turn["calendar_write_result"] = staged
                 return staged
+            if turn is not None:
+                turn["calendar_write_result"] = {"status": "unverified"}
             try:
                 result = await execute(values)
+            except Exception:
+                if correction:
+                    block_calendar_write()
+                raise
             finally:
                 if turn is not None and (turn.get("write_attempted") or turn.get("series_confirmation_prompt")):
                     clear_draft(self.hass)
+            if turn is not None:
+                turn["calendar_write_result"] = result
+                turn["calendar_draft_pending"] = False
             return result
 
     async def _create(self, values):
@@ -333,13 +355,32 @@ class CalendarEngine:
             google = self.google_resolver(hass, target, self.google_enabled)
             if rule is None and google is not None:
                 result = await create_google_event(hass, google, title, start, end, location=location)
-                return {**result, "calendar": target, "title": title, **actual}
+                return {**result, "calendar": target, "title": title, **actual,
+                        "verified_write": result.get("status") == "created"}
+            component = hass.data.get(DATA_COMPONENT)
+            entity = component.get_entity(target) if component else None
+            read = getattr(entity, "async_get_events", None)
+            day_start = datetime.combine(date, time.min, now.tzinfo)
+            day_end = day_start + timedelta(days=1)
+
+            async def read_matches():
+                if read is None:
+                    return None
+                try:
+                    events = await read(hass, day_start, day_end)
+                except Exception:
+                    return None
+                return {event.uid for event in events if event.uid and event.summary == title
+                        and event.start == start and event.end == end
+                        and (getattr(event, "location", "") or "") == location
+                        and bool(getattr(event, "recurrence_id", None)) == bool(rule)}
+
+            previous = await read_matches()
             if rule is not None:
                 # Use the same HA native entity interface and validator as the calendar UI.
                 from homeassistant.components.calendar import WEBSOCKET_EVENT_SCHEMA
                 if google is None:
                     raise ValueError("Az ismétlődő létrehozáshoz Google Naptár bővítés szükséges")
-                entity = hass.data[DATA_COMPONENT].get_entity(target)
                 rule = validate_recurrence(rule, start)
                 event = WEBSOCKET_EVENT_SCHEMA({"dtstart": start, "dtend": end, "summary": title, "rrule": rule,
                                                 **({"location": location} if location else {})})
@@ -353,8 +394,11 @@ class CalendarEngine:
                     "calendar", "create_event", payload,
                     blocking=True, context=llm_context.context,
                 )
+            current = await read_matches() if previous is not None else None
         return {
             "status": "service_call_succeeded",
             "calendar": target, "title": title, **actual,
+            "verified_write": current is not None and len(current - previous) == 1
+            and previous <= current,
         }
 

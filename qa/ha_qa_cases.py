@@ -54,7 +54,9 @@ class Event:
     description: str = ""
 
     def shape(self):
-        return self.start, self.end, fold(self.location)
+        # A sentence-ending dot is not part of the address. Preserve street,
+        # number, unit, and internal punctuation when assessing the write.
+        return self.start, self.end, fold(self.location).strip().rstrip(".").rstrip()
 
 
 def day_event(title, day, *, cal=PRIMARY):

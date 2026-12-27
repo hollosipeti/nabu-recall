@@ -326,6 +326,14 @@ class RecallAgent(ConversationEntity):
         # a HA ChatLog or when the upstream model paraphrases it. Never infer a
         # pending operation from model-generated speech.
         prepared_prompt = calendar_turn.get().get("series_confirmation_prompt")
+        write_result = calendar_turn.get().get("calendar_write_result")
+        calendar_reply = None
+        if write_result is not None:
+            from .calendar_guard import unconfirmed_calendar_reply
+            calendar_reply = unconfirmed_calendar_reply(write_result)
+        if calendar_reply and chat is None:
+            answer = calendar_reply
+            result.response.async_set_speech(answer)
         if prepared_prompt and chat is None:
             answer = prepared_prompt
             result.response.async_set_speech(answer)
@@ -342,7 +350,7 @@ class RecallAgent(ConversationEntity):
                              and not any(getattr(item, key, None) for key in ("tool_calls", "native", "thinking_content")))
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
-            correction = prepared_prompt or write_error(contents) or verified
+            correction = prepared_prompt or write_error(contents) or calendar_reply or verified
             if correction is None and calendar_read_question(user_input.text):
                 if not fresh_calendar_result(contents) and not has_write(contents):
                     correction = "A naptárból most nem kaptam ellenőrzött, friss választ."

@@ -6,6 +6,30 @@ _QUERY = "nabu_recall__calendar_query"
 _NATIVE = "calendar__get_events"
 _WRITES = {"nabu_recall__calendar_create", "nabu_recall__calendar_edit"}
 
+
+def unconfirmed_calendar_reply(result):
+    """Render the outcome of an attempted write from backend state only."""
+    if not result or result.get("verified_write"):
+        return None
+    status = result.get("status")
+    if status == "cancelled":
+        return "Visszavontam a naptártervezetet. A naptár nem változott."
+    if status in {"pending", "ready_for_commit"}:
+        labels = {"title":"esemény neve", "date":"nap", "time":"kezdési időpont",
+                  "location":"helyszín", "calendar":"naptár", "event_identity":"esemény",
+                  "action":"művelet", "change":"módosítás"}
+        missing = [labels[key] for key in result.get("missing", []) if key in labels]
+        location = result.get("location")
+        prefix = f"A helyszín: {location}. " if location else ""
+        if missing:
+            if result.get("held"):
+                return prefix + "Nem mentettem a naptárba. Erre várok: " + ", ".join(missing) + "."
+            return prefix + "Nem mentettem a naptárba. Mi legyen a következő adat: " + ", ".join(missing) + "?"
+        if result.get("held") and not location:
+            return "A tervezetet megtartottam. Várom a további adatokat, addig nem mentem a naptárba."
+        return prefix + "Még nem mentettem a naptárba. Menthetem?"
+    return "A naptár nem igazolta a műveletet. Nem ismételtem meg."
+
 def calendar_read_question(text):
     """Recognize explicit calendar questions, not general knowledge or actions."""
     text = " ".join(text.casefold().strip().rstrip("?! .").split())

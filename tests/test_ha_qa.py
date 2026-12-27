@@ -54,6 +54,12 @@ class ApprovedCorpusTests(unittest.TestCase):
 
 
 class CalendarOracleTests(unittest.TestCase):
+    def test_calendar_address_ignores_only_final_dot(self):
+        baseline = Event("Próba", "2026-12-25", "2026-12-26", "QA köz 1.")
+        self.assertEqual(baseline.shape(), Event("Próba", baseline.start, baseline.end, "QA köz 1").shape())
+        self.assertNotEqual(baseline.shape(), Event("Próba", baseline.start, baseline.end, "QA köz 2").shape())
+        self.assertNotEqual(baseline.shape(), Event("Próba", baseline.start, baseline.end, "").shape())
+
     def test_whole_series_move_can_shift_timestamp_based_occurrence_ids(self):
         day = next_monday(NOW.date())
         old, new = [], []
@@ -350,7 +356,8 @@ class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
                     "chat":"same-chat","tools":[],"seconds":0.1},1.0,2.0
 
         plan=[("A03",{"question":"Első","expected":"75 perc.","previous":None}),
-              ("A04",{"question":"Második","expected":"37,5 perc.","previous":"A03"})]
+              ("A04",{"question":"Második","expected":"37,5 perc.","previous":"A03"}),
+              ("P01",{"question":"Elszigetelt kérés","expected":"Elkülönített eredmény","previous":None})]
         deploy=SimpleNamespace(vm_console=SimpleNamespace(verify=lambda:None),backup=lambda name:("fixture","checksum"),
             status=SimpleNamespace(ha_status=AsyncMock(return_value=(ha_qa.DEFAULT_AGENT,"5.0.0-alpha.18","started","5.0.0-alpha.6"))))
         fake=SimpleNamespace(now=NOW, cleanup_calendars=set(),
@@ -362,9 +369,20 @@ class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
             path=Path(work)
             (path/"ha-token").write_text("synthetic-offline-token")
             ask=AsyncMock(side_effect=reply)
+            def isolated(cases, report):
+                self.assertEqual(cases, plan[-1:])
+                self.assertEqual(db_calls, ["controls"])
+                report.write_text(json.dumps({"cases":[{"id":"P01","status":"PASS","reason":"ISOLATED"}]}))
+
+            db_calls = []
+            def tracked_db(mode, obj, **kwargs):
+                db_calls.append(mode)
+                return db(mode, obj, **kwargs)
+
             with (
                 patch.dict(sys.modules,{"deploy":deploy,"virtual_home":SimpleNamespace(entities={})}),
-                patch.multiple(ha_qa,CFG=path,snapshot=memory,db_call=db,
+                patch("calendar_isolated.execute", side_effect=isolated) as run_isolated,
+                patch.multiple(ha_qa,CFG=path,snapshot=memory,db_call=tracked_db,
                                staged_reader=contextlib.nullcontext,conversation=ask,
                                wait_for_background=observed,wait_plan=lambda profile,seed,count:[0]*count,
                                guarded_config=AsyncMock(return_value={"google_edits":False})),
@@ -374,8 +392,11 @@ class NativeFixtureTests(unittest.IsolatedAsyncioTestCase):
                 await ha_qa.run(plan,path,{})
             self.assertEqual([call.args[-1] for call in ask.await_args_list],[None,"same-chat"])
             self.assertEqual(ask.await_count,2)
+            run_isolated.assert_called_once()
+            self.assertEqual(db_calls, ["controls", "remove_controls"])
+            self.assertEqual(json.loads((path/"P01.json").read_text())["environment"], "isolated")
             result=json.loads((path/"summary.json").read_text())
-            self.assertEqual(result["counts"]["PASS"],2)
+            self.assertEqual(result["counts"]["PASS"],3)
             self.assertTrue(result["final_memory_restored"])
             self.assertFalse(controls)
 

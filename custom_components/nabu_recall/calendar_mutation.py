@@ -233,12 +233,15 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
             raise ValueError("Törléshez nem adható új érték")
         if google is not None and (event.recurrence_id or scope in ("series", "following")):
             from .google_calendar import patch_google_event
-            return await patch_google_event(hass, google, event, values, event.start, event.end, event.summary, now)
+            result = await patch_google_event(hass, google, event, values, event.start, event.end, event.summary, now)
+            return {**result, "verified_write": result.get("status") == "deleted"}
         if event.recurrence_id:
             raise ValueError("Ismétlődő alkalom törléséhez Google Naptár bővítés szükséges")
         reserve_calendar_write()
         await entity.async_delete_event(event.uid, recurrence_id=event.recurrence_id)
-        return {"status": "deleted", "title": event.summary, "start": event.start.isoformat()}
+        remaining = await entity.async_get_events(hass, start, end)
+        return {"status": "deleted", "title": event.summary, "start": event.start.isoformat(),
+                "verified_write": all(row.uid != event.uid for row in remaining)}
     if values["action"] != "update":
         raise ValueError("Ismeretlen művelet")
     if not any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule")):
@@ -288,7 +291,8 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         raise ValueError("Üres eseménynév")
     if google is not None:
         from .google_calendar import patch_google_event
-        return await patch_google_event(hass, google, event, values, new_start, new_end, summary, now)
+        result = await patch_google_event(hass, google, event, values, new_start, new_end, summary, now)
+        return {**result, "verified_write": result.get("status") == "updated"}
     # Use the same validation schema as HA's calendar editor.
     from homeassistant.components.calendar import WEBSOCKET_EVENT_SCHEMA
     payload = {"dtstart": new_start, "dtend": new_end, "summary": summary}
@@ -301,4 +305,12 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
     payload = WEBSOCKET_EVENT_SCHEMA(payload)
     reserve_calendar_write()
     await entity.async_update_event(event.uid, payload, recurrence_id=event.recurrence_id)
-    return {"status": "updated", "title": summary, "start": new_start.isoformat(), "end": new_end.isoformat()}
+    updated_day = new_start.astimezone(now.tzinfo).date() if isinstance(new_start, datetime) else new_start
+    boundary = datetime.combine(updated_day, time.min, now.tzinfo)
+    rows = await entity.async_get_events(hass, boundary, boundary + timedelta(days=1))
+    confirmed = [row for row in rows if row.uid == event.uid and row.recurrence_id == event.recurrence_id
+                 and row.summary == summary and row.start == new_start and row.end == new_end
+                 and ("new_location" not in values
+                      or (getattr(row, "location", None) or "") == values["new_location"])]
+    return {"status": "updated", "title": summary, "start": new_start.isoformat(),
+            "end": new_end.isoformat(), "verified_write": len(confirmed) == 1}

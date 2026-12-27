@@ -82,7 +82,10 @@ def save_or_commit(hass, kind, mode, old, fields, missing, held):
         draft = {"kind": kind, "draft_id": old["draft_id"] if old else token_hex(8),
                  "fields": fields, "held": held, "expires": old["expires"] if old else monotonic() + _TTL}
         save_draft(hass, draft)
-        return None, {"status": "pending", "draft_id": draft["draft_id"], "missing": missing, "held": held}
+        result = {"status": "pending", "draft_id": draft["draft_id"], "missing": missing, "held": held}
+        if fields.get("location"):
+            result["location"] = fields["location"]
+        return None, result
     return fields, None
 
 
@@ -94,7 +97,7 @@ def create_plan(hass, values):
         return None, {"status": "cancelled"}
     values = patch
     omit_location = values.pop("omit_location", False)
-    if omit_location and "location" in values:
+    if omit_location and values.get("location", "").strip():
         raise ValueError("A helyszín megadása és elhagyása egymást kizárja")
     merged = dict(old["fields"] if old else {})
     if values.get("all_day") is True:
