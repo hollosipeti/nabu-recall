@@ -56,8 +56,11 @@ class TurnAction(Tool):
         except Exception as exc:
             _LOGGER.warning("Unverified tool operation: %s", type(exc).__name__)
             return ToolResult(data={"error": "Operation unverified. Do not retry."}, error=True)
-        return ToolResult(data={"status": result["status"], "message": result["message"]},
-                          error=result["status"] != "confirmed")
+        data = {"status": result["status"], "message": result["message"]}
+        if self.name == "nabu_recall__series_reply":
+            data["scope"] = result.get("scope")
+            return ToolResult(data=data, error=False)
+        return ToolResult(data=data, error=result["status"] != "confirmed")
 
 
 class ManageMemory(TurnAction):
@@ -83,8 +86,9 @@ class ManageMemory(TurnAction):
 class ResolveSeries(TurnAction):
     name = "nabu_recall__series_reply"
     title = "Resolve pending calendar series confirmation"
-    description = ("Use only for the human's reply to the pending deletion of the exact series "
-                   "named in the previous confirmation question. Interpret the full reply in "
+    description = ("Use only after an earlier turn returned confirmation_required or confirmation_pending "
+                   "for the exact target in the previous deletion question. A draft or ready_for_commit "
+                   "is never a pending deletion confirmation. Interpret the full human reply in "
                    "context. Choose confirm only for clear authorization to delete that same "
                    "series, cancel for a clear refusal or withdrawal, or uncertain for ambiguity, "
                    "a changed target, or a conditional reply. Never confirm the initiating request.")
@@ -147,8 +151,10 @@ class EditCalendarTool(Tool):
         "For a time-only change keep new_start on the selected occurrence's existing local day. "
         "Set move_series_date=true only if the user explicitly requests shifting the entire "
         "series to different dates; it is not used to select a split point. "
-        "Never emulate a series operation with repeated single edits. Full-series deletion "
-        "prepares a backend confirmation; never write again on that turn. "
+        "Never emulate a series operation with repeated single edits. For a complete full-series "
+        "deletion use mode=commit; it only opens a target-specific confirmation. When the result "
+        "is confirmation_required, relay its question and stop. Never call series_reply or "
+        "try another write until a new human reply. "
         "Use ISO dates or offset-aware timestamps. A new start preserves duration; set "
         "change_duration=true only if changing both bounds explicitly. All-day end is "
         "exclusive. To make a one-day event all-day on its current date, set event_type=all_day "
@@ -260,10 +266,11 @@ class CreateCalendarTool(Tool):
         "Manage one calendar creation. mode=stage stores known fields without writing; use it for "
         "missing date, time or requested location, or whenever the user asks to wait or confirm. "
         "Ask only for missing information. Resolve all supplied dates to YYYY-MM-DD using local time. "
-        "Timed events need start_hour. All-day creation requires both all_day=true and "
-        "all_day_explicit=true and the latter is allowed only if the user explicitly requested "
-        "or confirmed an all-day event. A date without a time is missing information: stage "
-        "without all_day and ask for the time or whether it should be all-day. "
+        "Choose schedule=all_day when the user explicitly requests or confirms an all-day event; "
+        "then omit clock fields. Choose schedule=timed with start_hour for a known clock time. "
+        "A date alone is not an all-day request: use schedule=unspecified and mode=stage, "
+        "then ask for a clock time or all-day confirmation. On follow-ups omit schedule "
+        "unless the user supplies or corrects the time or event type. "
         "Look up a requested customary address in private memory before asking or writing. "
         "Use location_required=true only when the user made the location a requirement. "
         "If the date and time are clear and the user merely says the location is unknown, "
@@ -303,8 +310,7 @@ class CreateCalendarTool(Tool):
         probatio.Optional("date"): str,
         probatio.Optional("start_hour"): int,
         probatio.Optional("start_minute"): int,
-        probatio.Optional("all_day"): bool,
-        probatio.Optional("all_day_explicit"): bool,
+        probatio.Optional("schedule"): probatio.In(["all_day", "timed", "unspecified"]),
         probatio.Optional("last_day_inclusive"): str,
         probatio.Optional("end_date"): str,
         probatio.Optional("duration_minutes"): int,

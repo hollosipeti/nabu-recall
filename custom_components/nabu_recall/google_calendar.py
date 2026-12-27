@@ -451,6 +451,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             raise ValueError("A Google-esemény keresése nem teljes")
         item = match_google_event(items, event)
     expected_recurrence = None
+    following_day = None
     if scope in ("series", "following"):
         parent_id = item["recurringEventId"]
         parent = await request("GET", url + "/" + quote(parent_id, safe=""))
@@ -489,6 +490,7 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
                 if pivot > base:
                     return await split_google_series(request, url, entity, parent, instance, event, values, start, end, summary, now)
                 # Following from the first original slot is the entire selected parent.
+                following_day = pivot.astimezone(now.tzinfo).date() if isinstance(pivot, datetime) else pivot
                 scope = "series"
             start, end = series_update_bounds(parent, event, values, start, end)
             expected_recurrence = (series_rule(parent, values, start)
@@ -500,7 +502,8 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
     if values.get("action") == "delete":
         if scope == "series":
             from .calendar_mutation import require_series_delete_confirmation
-            require_series_delete_confirmation(hass, calendar_id, item, getattr(entity, "entity_id", None))
+            require_series_delete_confirmation(hass, calendar_id, item, getattr(entity, "entity_id", None),
+                                               from_day=following_day)
         reserve_calendar_write()
         await request("DELETE", url + "/" + quote(item["id"], safe=""),
                       headers={"If-Match": item["etag"]})

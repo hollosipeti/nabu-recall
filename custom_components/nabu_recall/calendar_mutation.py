@@ -17,7 +17,13 @@ def _confirmation_key(turn):
     return (turn.get("entry_id"), turn["conversation_id"], turn.get("user_id"), turn.get("device_id"))
 
 
-def require_series_delete_confirmation(hass, calendar_id, item, entity_id):
+class SeriesConfirmationRequired(ValueError):
+    def __init__(self, message, scope):
+        super().__init__(message)
+        self.scope = scope
+
+
+def require_series_delete_confirmation(hass, calendar_id, item, entity_id, *, from_day=None):
     """Bind the next human reply to the verified parent; no LLM confirmation."""
     turn = calendar_turn.get()
     key = _confirmation_key(turn)
@@ -32,14 +38,18 @@ def require_series_delete_confirmation(hass, calendar_id, item, entity_id):
     for k, value in list(pending.items()):
         if value["expires"] <= now:
             pending.pop(k, None)
+    scope = "following" if from_day else "series"
+    target = (f"a „{title}” esemény {from_day.isoformat()}-i és későbbi alkalmait"
+              if from_day else f"a teljes {title} eseménysorozatot")
+    prompt = f"Biztosan töröljem {target}? Igen vagy nem?"
     pending[key] = {"expires": now + 120, "entity_id": entity_id,
                     "calendar_id": calendar_id, "parent_id": item["id"],
                     "etag": item["etag"], "summary": title, "uid": item["iCalUID"],
-                    "assistant": turn.get("calendar_assistant")}
-    prompt = f"Biztosan töröljem a teljes {title} eseménysorozatot? Igen vagy nem?"
+                    "assistant": turn.get("calendar_assistant"), "scope": scope,
+                    "prompt": prompt, "target": target}
     turn["series_confirmation_prompt"] = prompt
     block_calendar_write()
-    raise ValueError(prompt)
+    raise SeriesConfirmationRequired(prompt, scope)
 
 
 def take_series_delete_confirmation(hass, decision):

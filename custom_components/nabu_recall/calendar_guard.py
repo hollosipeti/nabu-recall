@@ -12,6 +12,8 @@ def unconfirmed_calendar_reply(result):
     if not result or result.get("verified_write"):
         return None
     status = result.get("status")
+    if status == "confirmation_required":
+        return result["message"]
     if status == "cancelled":
         return "Visszavontam a naptártervezetet. A naptár nem változott."
     if status in {"pending", "ready_for_commit"}:

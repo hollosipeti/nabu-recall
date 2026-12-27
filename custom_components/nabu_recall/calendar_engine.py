@@ -8,7 +8,7 @@ from homeassistant.helpers import entity_registry as er, intent
 from homeassistant.util import dt as dt_util
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
-from .calendar_mutation import (edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
+from .calendar_mutation import (SeriesConfirmationRequired, edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
 from .google_calendar import create_google_event, google_target, delete_confirmed_series
@@ -105,16 +105,17 @@ async def resolve_series_reply(hass, entry, context, decision):
         raise ValueError("No pending confirmation")
     pending, accepted = confirmation
     if accepted is None:
-        spoken = "Igen, vagy nem?"
+        spoken = pending["prompt"]
         calendar_turn.get()["series_confirmation_prompt"] = spoken
-        return {"status": "pending", "message": spoken}
+        return {"status": "confirmation_pending", "scope": pending["scope"], "message": spoken}
     if not accepted:
-        return {"status": "confirmed", "message": "Rendben, nem törlöm az eseménysorozatot."}
+        return {"status": "cancelled", "scope": pending["scope"],
+                "message": f"Rendben, nem törlöm {pending['target']}."}
     outcome = await confirm_series_delete(hass, entry, context, pending)
-    spoken = f"Töröltem a teljes {outcome['title']} eseménysorozatot."
+    spoken = f"Töröltem {pending['target']}."
     if not outcome["ha_sync_confirmed"]:
         spoken += " A Google igazolta a törlést, a Home Assistant frissítése még nem igazolt."
-    return {"status": "confirmed", "message": spoken}
+    return {"status": "confirmed", "scope": pending["scope"], "message": spoken}
 
 
 class CalendarEngine:
@@ -307,6 +308,9 @@ class CalendarEngine:
                 turn["calendar_write_result"] = {"status": "unverified"}
             try:
                 result = await execute(values)
+            except SeriesConfirmationRequired as confirmation:
+                result = {"status": "confirmation_required", "scope": confirmation.scope,
+                          "message": str(confirmation)}
             except Exception:
                 if correction:
                     block_calendar_write()
@@ -327,7 +331,7 @@ class CalendarEngine:
             raise ValueError("Hiányzó eseménynév")
         now = dt_util.now()
         date = iso_day(values["date"])
-        all_day = values.get("all_day", False)
+        all_day = values.get("schedule") == "all_day"
         calendars = self.calendars()
         target = select_calendar(calendars, values["calendar"]) if "calendar" in values else self.default_id
         info = calendars.get(target)

@@ -274,7 +274,9 @@ class RecallAgent(ConversationEntity):
             return outcome
 
         async def resolve(args):
-            return await resolve_series_reply(self.hass, self.entry, user_input.context, args["decision"])
+            outcome = await resolve_series_reply(self.hass, self.entry, user_input.context, args["decision"])
+            calendar_turn.get()["series_reply_message"] = outcome["message"]
+            return outcome
 
         def mask(value):
             return scoped_memory_history(chat, value, getattr(bridge, "obsolete_history_ids", []), candidates)
@@ -308,6 +310,7 @@ class RecallAgent(ConversationEntity):
         # a HA ChatLog or when the upstream model paraphrases it. Never infer a
         # pending operation from model-generated speech.
         prepared_prompt = calendar_turn.get().get("series_confirmation_prompt")
+        series_message = calendar_turn.get().get("series_reply_message")
         write_result = calendar_turn.get().get("calendar_write_result")
         calendar_reply = None
         if write_result is not None:
@@ -316,8 +319,8 @@ class RecallAgent(ConversationEntity):
         if calendar_reply and chat is None:
             answer = calendar_reply
             result.response.async_set_speech(answer)
-        if prepared_prompt and chat is None:
-            answer = prepared_prompt
+        if (prepared_prompt or series_message) and chat is None:
+            answer = prepared_prompt or series_message
             result.response.async_set_speech(answer)
         if chat is not None:
             # Only explicit history-only questions; mixed requests and live
@@ -332,7 +335,7 @@ class RecallAgent(ConversationEntity):
                              and not any(getattr(item, key, None) for key in ("tool_calls", "native", "thinking_content")))
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
-            correction = prepared_prompt or write_error(contents) or calendar_reply or verified
+            correction = prepared_prompt or series_message or write_error(contents) or calendar_reply or verified
             if correction is None and calendar_read_question(user_input.text):
                 if not fresh_calendar_result(contents) and not has_write(contents):
                     correction = "A naptárból most nem kaptam ellenőrzött, friss választ."

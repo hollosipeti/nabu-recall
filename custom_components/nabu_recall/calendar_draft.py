@@ -100,13 +100,18 @@ def create_plan(hass, values):
     if omit_location and values.get("location", "").strip():
         raise ValueError("A helyszín megadása és elhagyása egymást kizárja")
     merged = dict(old["fields"] if old else {})
-    if values.get("all_day") is True:
+    schedule = values.get("schedule")
+    if schedule not in (None, "all_day", "timed", "unspecified"):
+        raise ValueError("Érvénytelen időzítés")
+    if schedule is None and "start_hour" in values:
+        schedule = values["schedule"] = "timed"
+    if schedule in ("all_day", "unspecified"):
         for name in ("start_hour", "start_minute", "end_hour", "end_minute", "end_date", "duration_minutes"):
-            if name not in values:
-                merged.pop(name, None)
-    elif values.get("all_day") is False:
+            if name in values:
+                raise ValueError("A választott időzítéshez nem adható meg óra vagy időtartam")
+            merged.pop(name, None)
+    if schedule in ("timed", "unspecified"):
         merged.pop("last_day_inclusive", None)
-        merged.pop("all_day_explicit", None)
     if "start_hour" in values and "start_minute" not in values:
         merged.pop("start_minute", None)
     if "end_hour" in values and "end_minute" not in values:
@@ -136,9 +141,7 @@ def create_plan(hass, values):
         merged["location_required"] = False
         merged.pop("location", None)
     missing = [key for key in ("title", "date") if not merged.get(key)]
-    if merged.get("all_day") and merged.get("all_day_explicit") is not True:
-        missing.append("time")
-    elif not merged.get("all_day") and "start_hour" not in merged:
+    if merged.get("schedule") != "all_day" and "start_hour" not in merged:
         missing.append("time")
     if merged.get("location_required") and not merged.get("location"):
         missing.append("location")
@@ -157,7 +160,8 @@ def edit_plan(hass, values):
     missing = [key for key in ("action", "title", "date") if not merged.get(key)]
     if "date" in merged:
         iso_day(merged["date"])
-    if mode == "stage" or old:
+    series_delete = merged.get("action") == "delete" and merged.get("scope") == "series"
+    if mode == "stage" or old or series_delete:
         missing.extend(key for key in ("calendar",) if not merged.get(key))
         if not (merged.get("event_uid") or merged.get("observed_start")):
             missing.append("event_identity")
@@ -165,4 +169,7 @@ def edit_plan(hass, values):
         key in merged for key in ("new_title", "new_location", "new_start", "new_end", "new_rrule")
     ):
         missing.append("change")
+    if series_delete and not missing and not held:
+        # The provider validates the target and opens a confirmation without writing.
+        return merged, None
     return save_or_commit(hass, kind, mode, old, merged, missing, held)
