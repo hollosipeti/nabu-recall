@@ -24,15 +24,36 @@ NOW = datetime(2026,12,24,10,0,tzinfo=ZoneInfo("Europe/Budapest"))
 
 
 class ApprovedCorpusTests(unittest.TestCase):
+    @contextlib.contextmanager
+    def fixture_corpus(self, previous=None):
+        counts = (5, 12, 9, 11, 17, 8, 9, 18, 17, 3, 16, 9)
+        rows = ["| ID | Beszélgetés | Pontos kérés | Elvárt eredmény |"]
+        for group, count in zip(GROUPS, counts):
+            for index in range(1, count + 1):
+                label = f"{group}{index:02}"
+                linked = (previous or {}).get(label)
+                context = f"azonos: {linked}" if linked else "önálló"
+                rows.append(f"| {label} | {context} | Pontos {group}{index}! | Elvárt {index}. |")
+        content = "\n".join(rows).encode()
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "approved.md"
+            path.write_bytes(content)
+            with patch.multiple(ha_memory_auto, CORPUS_DIR=path.parent,
+                                APPROVED_SHA256=hashlib.sha256(content).hexdigest()):
+                yield path
+
     def test_calendar_case_selection_includes_e02_for_e03_only(self):
-        approved_plan = ha_memory_auto.approved(GROUPS, include_split=False)
+        with self.fixture_corpus():
+            approved_plan = ha_memory_auto.approved(GROUPS, include_split=False)
         for requested in ("E03", "E02,E03"):
             cases = ha_qa.select_calendar_cases(requested)
             self.assertEqual(list(dict(ha_qa.calendar_regression_plan(approved_plan, cases))),
                              ["E02", "E03"])
 
     def test_calendar_regression_selects_only_targets_and_prerequisite_turns(self):
-        approved_plan = ha_memory_auto.approved(GROUPS, include_split=False)
+        previous = {"I07":"I06", "I08":"I07", "P04":"P03", "P05":"P04", "P14":"P13", "P15":"P14"}
+        with self.fixture_corpus(previous):
+            approved_plan = ha_memory_auto.approved(GROUPS, include_split=False)
         plan = dict(ha_qa.calendar_regression_plan(approved_plan))
         self.assertEqual(set(plan), {
             "C13", "E02", "E03", "I01", "I03", "I04", "I06", "I07", "I08", "I13", "I14",
@@ -42,24 +63,17 @@ class ApprovedCorpusTests(unittest.TestCase):
             self.assertEqual(plan[label]["previous"], previous)
 
     def test_reads_all_questions_in_approved_order_and_does_not_add_split(self):
-        rows = [f"| {group}{index:02} | azonos: A01 | Pontos {group}{index}! | Elvárt {index}. |"
-                for group,count in zip(GROUPS,[5,12,9,11,17,8,9,18,17,3,16,9])
-                for index in range(1,count+1)]
-        content = ("| ID | Beszélgetés | Pontos kérés | Elvárt eredmény |\n"+"\n".join(rows)).encode()
-        with tempfile.TemporaryDirectory() as work:
-            folder=Path(work)
-            (folder/"approved.md").write_bytes(content)
-            with patch.multiple(ha_memory_auto,CORPUS_DIR=folder,APPROVED_SHA256=hashlib.sha256(content).hexdigest()):
-                plan=ha_memory_auto.approved(GROUPS,include_split=False)
-                self.assertEqual(len(plan),134)
-                self.assertEqual(len({label for label,_ in plan}),134)
-                self.assertEqual([x[0] for x in plan if x[0].startswith("A")],
-                                 [f"A{k:02}" for k in range(1,6)])
-                self.assertEqual(plan[-1],("H09",{"question":"Pontos H9!","expected":"Elvárt 9.",
-                                                    "previous":"A01","context":"azonos: A01"}))
-                (folder/"approved.md").write_bytes(content+b"\n")
-                with self.assertRaisesRegex(ha_memory_auto.RunError,"APPROVED_SHA256_MISMATCH"):
-                    ha_memory_auto.approved(GROUPS)
+        with self.fixture_corpus({"H09":"A01"}) as path:
+            plan=ha_memory_auto.approved(GROUPS,include_split=False)
+            self.assertEqual(len(plan),134)
+            self.assertEqual(len({label for label,_ in plan}),134)
+            self.assertEqual([x[0] for x in plan if x[0].startswith("A")],
+                             [f"A{k:02}" for k in range(1,6)])
+            self.assertEqual(plan[-1],("H09",{"question":"Pontos H9!","expected":"Elvárt 9.",
+                                               "previous":"A01","context":"azonos: A01"}))
+            path.write_bytes(path.read_bytes()+b"\n")
+            with self.assertRaisesRegex(ha_memory_auto.RunError,"APPROVED_SHA256_MISMATCH"):
+                ha_memory_auto.approved(GROUPS)
 
     def test_may_not_send_conditional_continuation_after_direct_write(self):
         self.assertFalse(ha_qa.followup_ready("P01",{"state_ok":True,"calendar_result":"CALENDAR_CREATED",
