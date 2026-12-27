@@ -79,8 +79,8 @@ def match_google_event(items, event, allow_instance=False):
     return item
 
 
-def patch_body(values, start, end, summary, tz):
-    """Only fields explicitly requested, plus end when moving start."""
+def patch_body(values, start, end, summary, tz, *, type_changed=False):
+    """Write both bounds when moving the start or changing the event type."""
     body = {}
     if "new_title" in values:
         body["summary"] = summary
@@ -90,7 +90,7 @@ def patch_body(values, start, end, summary, tz):
         if isinstance(value, datetime):
             return {"dateTime": value.isoformat()}
         return {"date": value.isoformat()}
-    if "new_start" in values:
+    if type_changed or "new_start" in values:
         body["start"] = bound(start)
         body["end"] = bound(end)
     elif "new_end" in values:
@@ -511,7 +511,8 @@ async def patch_google_event(hass, target, event, values, start, end, summary, n
             synced = False
         return {"status": "deleted", "scope": scope, "title": item.get("summary", ""),
                 "start": start.isoformat(), "provider": "google", "ha_sync_confirmed": synced}
-    body = patch_body(values, start, end, summary, now.tzinfo)
+    type_changed = isinstance(_bound(item["start"]), datetime) != isinstance(start, datetime)
+    body = patch_body(values, start, end, summary, now.tzinfo, type_changed=type_changed)
     if scope == "series" and expected_recurrence != item.get("recurrence"):
         body["recurrence"] = expected_recurrence
     for key in ("start", "end"):
