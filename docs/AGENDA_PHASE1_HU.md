@@ -1,8 +1,8 @@
 # Nabu Recall Agenda és indulási emlékeztető
 
-## 5.1.2-alpha.1 – naptárhoz kapcsolt Agenda
+## 5.2.0 – naptárhoz kapcsolt Agenda
 
-Ez a fejlesztői integráció az APP 5.1.1 mellé készült. A naptári esemény a meglévő HA-naptárban jön létre. Ha a kérésben nincs naptárnév, a Recall beállított alapértelmezett írási naptára a cél. Ha a kártyához sem választasz külön naptárat, a beállított alapértelmezett naptár jelenik meg.
+Az APP és az integráció közös verziója 5.2.0. A naptári esemény a meglévő HA-naptárban jön létre. Ha a kérésben nincs naptárnév, a Recall beállított alapértelmezett írási naptára a cél. Ha a kártyához sem választasz külön naptárat, a beállított alapértelmezett naptár jelenik meg.
 
 A normál naptári mondatot követheti például a „Rendeld hozzá ezt a programot Apához!” kérés. A személy, helyszín és emlékeztető a szolgáltató eseményazonosítójához kapcsolódik. Sorozatnál a kiválasztott előforduláshoz tartozik. Az Agenda csak azonosítóval visszaellenőrizhető eseményhez rögzít hozzárendelést. Mentés után hiányzó vagy bizonytalan azonosítónál kérj friss naptárlekérdezést.
 

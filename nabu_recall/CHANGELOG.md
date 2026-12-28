@@ -1,10 +1,10 @@
-## 5.2.0-rc.1 — Agenda a meglévő naptárakban
+## 5.2.0 — Agenda a meglévő naptárakban
 
-- Az APP és a HA-integráció közös kiadásjelöltje. Az Agenda a meglévő HA-naptárak eseményeihez kapcsolja az opcionális személyt, helyszínt és indulási emlékeztetőt. Új eseménynél a megadott vagy az alapértelmezett naptárt használja.
+- Az APP és a HA-integráció közös stabil kiadása. A kipróbált 5.2.0-rc.1 működését tartalmazza. Az Agenda a meglévő HA-naptárak eseményeihez kapcsolja az opcionális személyt, helyszínt és indulási emlékeztetőt. Új eseménynél a megadott vagy az alapértelmezett naptárt használja.
 - A hozzárendelés stabil esemény- és előfordulás-azonosítóhoz kötött. A Google módosításai és törlései a HA szinkronja után jelennek meg. A rendszer Google-eseménynél a küldés előtt a szolgáltatónál is ellenőrzi az állapotot.
 - Egységesebb grafikus beállítófelület, HA-naptárszínek és grafikus tartalékszínek. A régi Agenda-bejegyzések visszaállítható archívumban maradnak, kézi jóváhagyással meglévő eseményhez kapcsolhatók.
 - A magyar követő utasítás támogatja a már mentett eseményhez rendelést és az útvonal céljának korrekcióját. A cím szövege nem szolgálhat útvonalírás alapjául. A kéretlen kísérletnél az igazolt naptári mentés adataiból készül a visszaigazolás.
-- A fizikai mobilkézbesítést és a családi használat változatos párbeszédeit a tereppróba ellenőrzi. Az eredmények alapján döntünk a stabil előléptetésről. Frissítés előtt teljes, ellenőrzött Home Assistant-mentés szükséges.
+- A fizikai mobilkézbesítést és a családi használat változatos párbeszédeit a tereppróba ellenőrzi. A visszajelzések a következő fejlesztési ciklus alapjai. Frissítés előtt teljes, ellenőrzött Home Assistant-mentés szükséges.
 
 ## 5.1.1 — Grafikus Agenda-beállítások
 

@@ -3,9 +3,9 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN: APP 5.1.1 + HA-integráció 5.1.1.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Aktuális MAIN: APP 5.2.0 + HA-integráció 5.2.0.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
-**5.2.0-rc.1 kiadásjelölt:** egy verzión az APP és a HA-integráció. Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. A kiadásjelölt telepítése és visszaállítása külön útmutatóban található. [5.2.0-rc.1 telepítés és visszaállítás](docs/UPGRADE_520_RC_HU.md)
+Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.0 frissítés és visszaállítás](docs/UPGRADE_520_HU.md)
 
 ## Mi változott a 4.x óta?
 
@@ -75,7 +75,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.1.1 verziót, majd futtasd a következő parancsot.
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.2.0 verziót, majd futtasd a következő parancsot.
 
 ```sh
 ha core restart
@@ -110,7 +110,7 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
 3. Frissítsd külön a HA-integrációt a 3.2. pont szerint, és indítsd újra a Core-t.
-4. Ellenőrizd mindkét komponens **5.1.1** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+4. Ellenőrizd mindkét komponens **5.2.0** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 

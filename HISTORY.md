@@ -1,3 +1,7 @@
+## 5.2.0 – stabil kiadás
+
+A jóváhagyott 5.2.0-rc.1 működését egységes stabil 5.2.0 APP- és HA-integrációverzióval tesszük elérhetővé. A meglévő APP tároló- és alkalmazásazonosítója megegyezik az 5.1.1-ével. [Frissítés és visszaállítás](docs/UPGRADE_520_HU.md).
+
 ## 5.2.0-rc.1 – egységes kiadásjelölt
 
 A tulajdonos elfogadta a célzott Agenda-ellenőrzést. A kiadás a tesztelt alpha.5 integráció és az 5.1.1 APP közös verziózása. A következő fejlesztési ciklus alapja a család tényleges használata és a konkrét, reprodukálható esetek visszajelzése. Új fizetős AI-próba nem része a kiadási ellenőrzésnek. [Kiadási és visszaállítási útmutató](docs/UPGRADE_520_RC_HU.md).

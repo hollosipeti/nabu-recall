@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = CARD_PATH + "?v=5.2.0-rc.1"
+CARD_URL = CARD_PATH + "?v=5.2.0"
 
 
 @websocket_api.websocket_command({
