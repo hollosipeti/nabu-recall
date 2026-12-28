@@ -101,7 +101,7 @@ class Registry:
     def catalog(self, *, admin=False):
         people = {key: asdict(value) if admin else {"name": value.name}
                   for key, value in self.config.people.items()}
-        return {"people": people, "locations": self.config.locations,
+        return {"people": people, "locations": self.config.locations, "calendars": self.config.calendars,
                 "notifications_enabled": self.config.notifications}
 
     def view(self, item):
@@ -115,7 +115,7 @@ class Registry:
                 estimate = {"status": status}
         else:
             estimate = self.config.simulator.estimate(
-                starts_at=when(item.starts_at), person_entity=person.person_entity if person else None,
+                starts_at=when(item.starts_at), person_entity=person.position_entity if person else None,
                 origin=origin, destination=destination, buffer_minutes=item.buffer_minutes,
             )
         return {**asdict(item), "person_name": person.name if person else None,

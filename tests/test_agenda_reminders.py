@@ -226,6 +226,8 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         raw["people"]["qa_b"].update(person_entity="person.agenda_qa2", notification_targets=[SECOND])
         self.states["person.agenda_qa2"] = self.states["person.agenda_qa"]
         self.runtime.config = models.configuration(raw)
+        self.runner = reminders.Reminders(self.runtime, providers.Waze(self.hass, self.runtime.config),
+                                          self.notifier, lambda: self.now)
         start = (NOW + timedelta(minutes=20)).isoformat()
         await self.create(starts_at=start)
         await self.create(title="Másik ember indulása", person_id="qa_b", starts_at=start)

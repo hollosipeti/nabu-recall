@@ -1,25 +1,74 @@
 """Companion conversation integration for Nabu Recall."""
 import logging
+import asyncio
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
+AGENDA_OPTIONS = "agenda"
+AGENDA_OWNER = "nabu_recall_agenda_owner"
+_AGENDA_YAML = "nabu_recall_agenda_yaml"
+_AGENDA_LOCK = "nabu_recall_agenda_entry_lock"
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     settings = config.get("nabu_recall")
     if isinstance(settings, dict) and "agenda" in settings:
-        try:
-            from .agenda import async_enable
-
-            await async_enable(hass, settings["agenda"])
-        except Exception as exc:
-            _LOGGER.warning("Optional Nabu Recall Agenda unavailable (%s)", type(exc).__name__)
+        hass.data[_AGENDA_YAML] = settings["agenda"]
     return True
 
 
+async def _async_agenda_options(hass, entry):
+    if hass.data.get(AGENDA_OWNER) != entry.entry_id:
+        return
+    from .agenda import async_enable
+    from .agenda.model import AgendaError
+
+    record = entry.options.get(AGENDA_OPTIONS, {})
+    try:
+        await async_enable(hass, record.get("config", {}), enabled=record.get("enabled", False))
+    except (AgendaError, OSError, RuntimeError) as exc:
+        _LOGGER.warning("Optional Nabu Recall Agenda unavailable (%s)", type(exc).__name__)
+
+
+async def _async_setup_agenda(hass, entry):
+    from homeassistant.components.frontend import add_extra_js_url
+    from .agenda import CARD_URL, async_register
+    from .agenda.model import AgendaError, configuration
+
+    lock = hass.data.setdefault(_AGENDA_LOCK, asyncio.Lock())
+    async with lock:
+        await async_register(hass)
+        if "frontend" in hass.config.components:
+            add_extra_js_url(hass, CARD_URL)
+        if AGENDA_OWNER not in hass.data:
+            existing = next((candidate for candidate in hass.config_entries.async_entries(entry.domain)
+                             if candidate.disabled_by is None and AGENDA_OPTIONS in candidate.options), None)
+            hass.data[AGENDA_OWNER] = (existing or entry).entry_id
+        if hass.data[AGENDA_OWNER] != entry.entry_id:
+            return
+        if AGENDA_OPTIONS not in entry.options and _AGENDA_YAML in hass.data:
+            legacy = hass.data[_AGENDA_YAML]
+            try:
+                configuration(legacy)
+            except AgendaError as exc:
+                _LOGGER.warning("Invalid legacy Agenda configuration (%s)", str(exc))
+            else:
+                # Preserve the original YAML and the Agenda storage. Imported
+                # options are authoritative even after the user disables Agenda.
+                hass.config_entries.async_update_entry(entry, options={
+                    **entry.options, AGENDA_OPTIONS: {"enabled": True, "config": legacy},
+                })
+        await _async_agenda_options(hass, entry)
+        entry.async_on_unload(entry.add_update_listener(_async_agenda_options))
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    try:
+        await _async_setup_agenda(hass, entry)
+    except (OSError, ValueError, RuntimeError, ImportError) as exc:
+        _LOGGER.warning("Optional Nabu Recall Agenda setup failed (%s)", type(exc).__name__)
     await hass.config_entries.async_forward_entry_setups(entry, ["conversation"])
     return True
 

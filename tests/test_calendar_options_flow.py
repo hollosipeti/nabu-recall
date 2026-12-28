@@ -24,6 +24,12 @@ class FakeFlowBase:
         return {"type": "form", **kwargs}
     def async_create_entry(self, **kwargs):
         return {"type": "create_entry", **kwargs}
+    def async_show_menu(self, **kwargs):
+        return {"type": "menu", **kwargs}
+    def async_abort(self, **kwargs):
+        return {"type": "abort", **kwargs}
+    def add_suggested_values_to_schema(self, schema, suggested):
+        return schema
 
 
 class FakeVol:
@@ -59,15 +65,24 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         selector = mod("homeassistant.helpers.selector",
                        BooleanSelector=lambda: bool,
                        EntitySelector=lambda config: config,
-                       EntitySelectorConfig=lambda domain: domain,
-                       TextSelector=lambda config: config,
+                       EntitySelectorConfig=lambda **config: config,
+                       TextSelector=lambda config=None: config,
                        TextSelectorConfig=lambda type: type,
-                       TextSelectorType=SimpleNamespace(PASSWORD="password"))
+                       TextSelectorType=SimpleNamespace(PASSWORD="password"),
+                       SelectSelector=lambda config: config, SelectSelectorConfig=dict,
+                       SelectSelectorMode=SimpleNamespace(DROPDOWN="dropdown"),
+                       NumberSelector=lambda config: config, NumberSelectorConfig=dict,
+                       NumberSelectorMode=SimpleNamespace(BOX="box"))
         self.fake["homeassistant.helpers"].selector = selector
+        self.fake["homeassistant.helpers"].entity_registry = SimpleNamespace(
+            async_get=lambda hass: SimpleNamespace(entities={}))
         mod("homeassistant.helpers.aiohttp_client",
             async_get_clientsession=lambda hass: None)
-        package = mod("_calendar_config_test")
+        package = mod("_calendar_config_test", AGENDA_OPTIONS="agenda", AGENDA_OWNER="agenda_owner")
         package.__path__ = [str(SOURCE)]
+        agenda = mod("_calendar_config_test.agenda")
+        agenda.__path__ = [str(SOURCE / "agenda")]
+        mod("_calendar_config_test.agenda.providers", Mobile=None)
         class Bridge:
             def __init__(self, *args):
                 pass
@@ -105,10 +120,12 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
                                 options={})
         flow = self.module.CalendarOptionsFlow()
         flow._config_entry = entry
-        form = await flow.async_step_init()
+        menu = await flow.async_step_init()
+        self.assertIn("agenda", menu["menu_options"])
+        form = await flow.async_step_calendar()
         self.assertEqual(form["type"], "form")
         self.assertIn("calendar_entity", form["data_schema"])
-        answer = await flow.async_step_init({"calendar_entity": "calendar.other"})
+        answer = await flow.async_step_calendar({"calendar_entity": "calendar.other"})
         self.assertEqual(answer["data"], {"calendar_entity": "calendar.other", "google_calendar_edit": False})
         self.assertEqual(answer["type"], "create_entry")
 
@@ -116,31 +133,62 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         entry = SimpleNamespace(data={}, options={})
         flow = self.module.CalendarOptionsFlow()
         flow._config_entry = entry
-        answer = await flow.async_step_init({})
+        answer = await flow.async_step_calendar({})
         self.assertEqual(answer["type"], "create_entry")
         self.assertEqual(answer["data"], {"calendar_entity": "", "google_calendar_edit": False})
 
     async def test_google_opt_in_and_disable(self):
         flow = self.module.CalendarOptionsFlow()
         flow._config_entry = SimpleNamespace(data={}, options={"other_setting": "keep"})
-        form = await flow.async_step_init()
+        form = await flow.async_step_calendar()
         self.assertIn("google_calendar_edit", form["data_schema"])
-        enabled = await flow.async_step_init({"calendar_entity": "calendar.family", "google_calendar_edit": True})
+        enabled = await flow.async_step_calendar({"calendar_entity": "calendar.family", "google_calendar_edit": True})
         self.assertIs(enabled["data"]["google_calendar_edit"], True)
         self.assertEqual(enabled["data"]["other_setting"], "keep")
         flow._config_entry.options = enabled["data"]
-        disabled = await flow.async_step_init({"calendar_entity": "calendar.family", "google_calendar_edit": False})
+        disabled = await flow.async_step_calendar({"calendar_entity": "calendar.family", "google_calendar_edit": False})
         self.assertIs(disabled["data"]["google_calendar_edit"], False)
 
     async def test_reject_non_calendar_domain(self):
         entry = SimpleNamespace(data={}, options={})
         flow = self.module.CalendarOptionsFlow()
         flow._config_entry = entry
-        answer = await flow.async_step_init(
+        answer = await flow.async_step_calendar(
             {"calendar_entity": "light.kitchen"})
         self.assertEqual(answer["type"], "form")
         self.assertEqual(answer["errors"]["calendar_entity"],
                          "invalid_calendar")
+
+    async def test_agenda_options_support_calendars_people_and_location_lifecycle(self):
+        flow = self.module.CalendarOptionsFlow()
+        flow._config_entry = SimpleNamespace(entry_id="entry", options={"calendar_entity": "calendar.family"})
+        flow.hass = SimpleNamespace(data={"agenda_owner": "entry"},
+                                    services=SimpleNamespace(async_services=lambda: {"notify": {"mobile_app_test": {}}}))
+        menu = await flow.async_step_agenda()
+        self.assertIn("agenda_general", menu["menu_options"])
+        chosen = await flow.async_step_agenda_general({
+            "enabled": True, "allow_assist": True, "calendars": ["calendar.work"],
+            "travel": "waze", "region": "eu", "position_max_age_minutes": 60, "notifications": False,
+        })
+        flow._config_entry.options = chosen["data"]
+        self.assertEqual(chosen["data"]["calendar_entity"], "calendar.family")
+        self.assertEqual(chosen["data"]["agenda"]["config"]["calendars"], ["calendar.work"])
+        self.assertIn("notification_targets", (await flow.async_step_agenda_person_add())["data_schema"])
+        chosen = await flow.async_step_agenda_person_add({"name": "Teszt", "person_entity": "person.example",
+            "device_tracker": "device_tracker.example", "notification_targets": ["notify.mobile_app_test"]})
+        flow._config_entry.options = chosen["data"]
+        person, = chosen["data"]["agenda"]["config"]["people"].values()
+        self.assertEqual(person["device_tracker"], "device_tracker.example")
+        added = await flow.async_step_agenda_location_add({"name": "Munka", "zone": "zone.work"})
+        flow._config_entry.options = added["data"]
+        location, = added["data"]["agenda"]["config"]["locations"]
+        await flow.async_step_agenda_location_select({"item": location})
+        edited = await flow.async_step_agenda_location_edit({"name": "Iroda", "address": "Teszt utca 1."})
+        flow._config_entry.options = edited["data"]
+        self.assertEqual(edited["data"]["agenda"]["config"]["locations"][location],
+                         {"name": "Iroda", "waze_destination": "Teszt utca 1."})
+        removed = await flow.async_step_agenda_location_delete({"confirm": True})
+        self.assertEqual(removed["data"]["agenda"]["config"]["locations"], {})
 
 
 if __name__ == "__main__":

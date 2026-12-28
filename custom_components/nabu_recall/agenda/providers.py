@@ -80,10 +80,13 @@ class Mobile:
         return self._service(target) is not None
 
     async def send(self, target, item, _plan):
+        await self.async_send(target, f"Ideje elindulni: {item.title}")
+
+    async def async_send(self, target, message):
         service = self._service(target)
         if service is None:
             raise RuntimeError("mobile_notification_unavailable")
-        data = {"message": f"Ideje elindulni: {item.title}", "title": "Nabu Recall Agenda"}
+        data = {"message": message, "title": "Nabu Recall Agenda"}
         route = {"target": {"entity_id": target}} if service == "send_message" else {}
         try:
             async with asyncio.timeout(8):

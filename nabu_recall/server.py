@@ -74,7 +74,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.1.0', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.1.1', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -98,7 +98,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.1.0"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.1.1"})
 
 async def log_turn(request):
     data = await request.json()

@@ -13,6 +13,7 @@ LOOKUP_INTERVAL = timedelta(minutes=5)
 class Reminders:
     def __init__(self, registry, travel, notifier=None, clock=None):
         self.registry = registry
+        self.config = registry.config
         self.travel = travel
         self.notify = notifier
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -21,7 +22,7 @@ class Reminders:
         self._routes = asyncio.Semaphore(4)
 
     async def tick(self, _scheduled_at=None):
-        if self._running:
+        if self._running or self.registry.config is not self.config:
             return
         self._running = True
         try:
@@ -39,11 +40,11 @@ class Reminders:
         if not isinstance(starts, datetime) or not now < starts <= now + LOOKAHEAD:
             registry.departures.pop(item.id, None)
             return
-        person = registry.config.people.get(item.person_id)
-        if not person or not person.person_entity:
+        person = self.config.people.get(item.person_id)
+        if not person or not person.position_entity:
             registry.departures[item.id] = {"status": "needs_origin"}
             return
-        destination = registry.config.destinations.get(item.destination_id)
+        destination = self.config.destinations.get(item.destination_id)
         if not destination:
             registry.departures[item.id] = {"status": "needs_destination"}
             return
@@ -52,19 +53,19 @@ class Reminders:
             return
 
         async with self._routes:
-            if registry.items.get(item.id) is not item or self.clock() >= starts:
+            if not self._current(item, starts):
                 return
             previous = self._previous.get(item.id)
             if previous and previous[0] is item and now - previous[1] < LOOKUP_INTERVAL:
                 plan = previous[2]
             else:
-                plan = await self.travel.estimate(person.person_entity, destination,
+                plan = await self.travel.estimate(person.position_entity, destination,
                                                   starts, item.buffer_minutes, self.clock())
                 self._previous[item.id] = (item, self.clock(), plan)
 
         async with registry.lock:
             now = self.clock()
-            if registry.items.get(item.id) is not item or now >= starts:
+            if not self._current(item, starts):
                 return
             registry.departures[item.id] = plan
             if (not targets or plan["status"] != "waze"
@@ -79,22 +80,22 @@ class Reminders:
                 refresh = False
         if refresh:
             async with self._routes:
-                if registry.items.get(item.id) is not item or self.clock() >= starts:
+                if not self._current(item, starts):
                     return
-                plan = await self.travel.estimate(person.person_entity, destination,
+                plan = await self.travel.estimate(person.position_entity, destination,
                                                   starts, item.buffer_minutes, self.clock())
                 self._previous[item.id] = (item, self.clock(), plan)
 
         async with registry.lock:
             now = self.clock()
-            if registry.items.get(item.id) is not item or now >= starts:
+            if not self._current(item, starts):
                 return
             registry.departures[item.id] = plan
             if plan["status"] != "waze" or now < when(plan["departure_at"]):
                 return
         for target in targets:
             async with registry.lock:
-                if registry.items.get(item.id) is not item or self.clock() >= starts:
+                if not self._current(item, starts):
                     return
                 try:
                     if not self.notify.available(target):
@@ -104,3 +105,7 @@ class Reminders:
                 except (AgendaError, OSError, RuntimeError, TimeoutError):
                     # An ambiguous push result must not produce an automatic retry.
                     _LOGGER.warning("Agenda reminder could not be completed")
+
+    def _current(self, item, starts):
+        return (self.registry.config is self.config and self.registry.items.get(item.id) is item
+                and self.clock() < starts)

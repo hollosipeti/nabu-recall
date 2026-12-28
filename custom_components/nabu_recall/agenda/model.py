@@ -75,6 +75,11 @@ class Person:
     name: str
     person_entity: str | None
     notification_targets: tuple[str, ...]
+    device_tracker: str | None = None
+
+    @property
+    def position_entity(self):
+        return self.device_tracker or self.person_entity
 
 
 @dataclass(frozen=True)
@@ -87,6 +92,7 @@ class AgendaConfig:
     destinations: dict[str, str]
     position_max_age: int
     notifications: bool
+    calendars: tuple[str, ...]
 
 
 def boolean(value):
@@ -102,7 +108,9 @@ def collection(value, limit, kind):
 
 
 def configuration(raw):
-    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications"))
+    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications", "calendars"))
+    calendars = tuple(dict.fromkeys(entity_id(item, "calendar") for item in
+                                    collection(raw.get("calendars", []), 12, list)))
     allow_assist = boolean(raw.get("allow_assist", False))
     notifications = boolean(raw.get("notifications", False))
     waze = raw.get("waze")
@@ -128,12 +136,13 @@ def configuration(raw):
         locations[key] = text(value)
     people = {}
     for key, value in collection(raw.get("people", {}), 100, dict).items():
-        fields(value, ("name", "person_entity", "notification_targets"), ("name",))
+        fields(value, ("name", "person_entity", "notification_targets", "device_tracker"), ("name",))
         person = value.get("person_entity")
+        tracker = value.get("device_tracker")
         targets = tuple(dict.fromkeys(entity_id(target, "notify") for target in
                                       collection(value.get("notification_targets", []), 12, list)))
         people[identifier(key)] = Person(text(value["name"]), person if person is None else entity_id(person, "person"),
-                                        targets)
+                                        targets, None if tracker is None else entity_id(tracker, "device_tracker"))
     sim = fields(raw.get("simulation", {}), ("positions", "travel_times"))
     positions = {}
     for key, value in collection(sim.get("positions", {}), 100, dict).items():
@@ -148,4 +157,4 @@ def configuration(raw):
         routes[pair] = number(route["minutes"], 0, 1440)
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
-                        allow_assist, region, destinations, max_age, notifications)
+                        allow_assist, region, destinations, max_age, notifications, calendars)

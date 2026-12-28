@@ -1,3 +1,11 @@
+## 5.1.1 — Grafikus Agenda-beállítások
+
+- Az Agenda a Nabu Recall integráció beállításaiból kapcsolható be. A személy, a helyzetkövető, az értesítési cél és a naptár meglévő Home Assistant-bejegyzésből választható ki.
+- A helyszínlista szerkeszthető, a Waze és a mobilértesítések külön állíthatók. Kiválasztott telefonra egy próbaüzenet küldhető.
+- A Lovelace Agenda-kártyát a Home Assistant automatikusan tölti be. A cím, az időszak, a magasság és a naptárak a kártyaszerkesztőből állíthatók.
+- A korábbi YAML-beállítások egyszeri átvétele megőrzi a személy- és helyszínazonosítókat, a meglévő Agenda-programokat és a kézbesítési nyugtákat. A grafikus módosítások azonnal életbe lépnek.
+- A memória-, a naptár- és a webkeresési motor az 5.1.0 viselkedését őrzi. Továbbra is előfordulhat, hogy a modell megjegyzett tárgyat HA-eszközként kezel.
+
 ## 5.1.0 — Nabu Recall Agenda
 
 - Opcionális Agenda állítható magasságú Lovelace-kártyával, amely a kiválasztott natív naptárakat olvasási módban jeleníti meg. Az Agenda-program személy és helyszín nélkül is menthető.

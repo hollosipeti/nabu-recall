@@ -73,6 +73,9 @@
     .error { color:var(--error-color); padding:6px 3px }
   `;
 
+  const calendarIds = value => Array.isArray(value) ? [...new Set(value.filter(id =>
+    typeof id === "string" && /^calendar\.[a-z0-9_]+$/.test(id)))].slice(0, 12) : [];
+
   const eventTime = value => typeof value === "string" ? value : value?.dateTime || value?.date;
 
   function eventsForWindow(items, calendars, zone, now, days) {
@@ -116,7 +119,7 @@
       this.setConfig({});
     }
 
-    static getStubConfig() { return {title: "Nabu Recall Agenda", days: 7, calendars: [], max_height: DEFAULT_HEIGHT}; }
+    static getStubConfig() { return {title: "Nabu Recall Agenda", days: 7, max_height: DEFAULT_HEIGHT}; }
 
     static getConfigElement() { return document.createElement(EDITOR); }
 
@@ -124,8 +127,8 @@
       this.config = {...Agenda.getStubConfig(), ...config};
       if (!validHeight(this.config.max_height)) this.config.max_height = DEFAULT_HEIGHT;
       if (![1, 7, 14, 30].includes(this.config.days)) this.config.days = 7;
-      this.config.calendars = Array.isArray(config.calendars) ? [...new Set(config.calendars
-        .filter(id => typeof id === "string" && /^calendar\.[a-z0-9_]+$/.test(id)))].slice(0, 12) : [];
+      if (Array.isArray(config.calendars)) this.config.calendars = calendarIds(config.calendars);
+      else delete this.config.calendars;
       this.generation = (this.generation || 0) + 1;
       this.items = [];
       this.events = [];
@@ -169,15 +172,20 @@
         }
         const today = day(Date.now(), zone);
         const query = new URLSearchParams({start: shift(today, -1), end: shift(today, this.config.days + 1)});
-        const calendars = this.config.calendars;
-        const [agenda, ...events] = await Promise.allSettled([
-          home.callWS({type: "nabu_recall/agenda"}),
-          ...calendars.map(id => home.callApi("GET", "calendars/" + encodeURIComponent(id) + "?" + query)),
-        ]);
+        let agenda;
+        try {
+          agenda = await home.callWS({type: "nabu_recall/agenda"});
+        } catch {
+          agenda = null;
+        }
+        if (generation !== this.generation || !this.isConnected) return;
+        const calendars = this.config.calendars ?? calendarIds(agenda?.calendars);
+        const events = await Promise.allSettled(calendars.map(id =>
+          home.callApi("GET", "calendars/" + encodeURIComponent(id) + "?" + query)));
         if (generation !== this.generation || !this.isConnected) return;
         this.errors = [];
-        this.items = agenda.status === "fulfilled" && Array.isArray(agenda.value?.items) ? agenda.value.items : [];
-        if (agenda.status === "rejected") this.errors.push("Az Agenda nem elérhető.");
+        this.items = Array.isArray(agenda?.items) ? agenda.items : [];
+        if (!agenda) this.errors.push("Engedélyezd az Agendát a Nabu Recall integráció beállításaiban.");
         this.events = events.flatMap((result, index) => {
           const id = calendars[index];
           const source = home.states[id]?.attributes?.friendly_name || id;
@@ -274,44 +282,73 @@
     }
   }
 
+  const editorLabels = {
+    title: "Kártya címe",
+    days: "Megjelenített időszak",
+    max_height: "Lista maximális magassága (px)",
+    default_calendars: "Az integrációban választott naptárak",
+    calendars: "Naptárak ezen a kártyán",
+  };
+
+  function editorData(config) {
+    return {
+      title: config.title ?? "Nabu Recall Agenda",
+      days: String(config.days ?? 7),
+      max_height: validHeight(config.max_height) ? config.max_height : DEFAULT_HEIGHT,
+      default_calendars: !Array.isArray(config.calendars),
+      calendars: calendarIds(config.calendars),
+    };
+  }
+
+  function applyEditorData(config, data) {
+    const result = {...config, type: "custom:" + TAG};
+    result.title = typeof data.title === "string" && data.title.trim() ? data.title.trim() : "Nabu Recall Agenda";
+    const days = Number(data.days);
+    result.days = [1, 7, 14, 30].includes(days) ? days : 7;
+    result.max_height = validHeight(data.max_height) ? data.max_height : DEFAULT_HEIGHT;
+    if (data.default_calendars) delete result.calendars;
+    else result.calendars = calendarIds(data.calendars);
+    return result;
+  }
+
   class AgendaEditor extends HTMLElement {
     constructor() {
       super();
       this.attachShadow({mode: "open"});
-    }
-
-    setConfig(config) {
-      this.config = config;
-      const style = el("style", "", `
-        label { display:grid; gap:5px; font-size:14px }
-        input { box-sizing:border-box; width:100%; min-height:40px; font:inherit; padding:6px 10px;
-          color:var(--primary-text-color); background:var(--card-background-color);
-          border:1px solid var(--divider-color); border-radius:6px }
-        small { color:var(--secondary-text-color) }
-      `);
-      const label = el("label", "", "Lista maximális magassága (px)");
-      const input = el("input");
-      input.type = "number";
-      input.min = "0";
-      input.max = String(MAX_HEIGHT);
-      input.step = "1";
-      input.value = String(validHeight(config.max_height) ? config.max_height : DEFAULT_HEIGHT);
-      input.setAttribute("aria-describedby", "agenda-height-help");
-      const help = el("small", "", "0 = magasságkorlát nélkül.");
-      help.id = "agenda-height-help";
-      input.onchange = () => {
-        const height = input.valueAsNumber;
-        if (!validHeight(height)) {
-          input.value = String(validHeight(this.config.max_height) ? this.config.max_height : DEFAULT_HEIGHT);
-          return;
-        }
-        this.config = {...this.config, max_height: height};
+      this.form = document.createElement("ha-form");
+      this.form.computeLabel = field => editorLabels[field.name];
+      this.form.computeHelper = field => field.name === "max_height" ? "0 = magasságkorlát nélkül." : undefined;
+      this.form.addEventListener("value-changed", event => {
+        event.stopPropagation();
+        const previous = editorData(this.config);
+        const data = {...previous, ...event.detail.value};
+        this.config = applyEditorData(this.config, data);
+        if (previous.default_calendars !== data.default_calendars) this.updateForm();
         this.dispatchEvent(new CustomEvent("config-changed", {
           detail: {config: this.config}, bubbles: true, composed: true,
         }));
-      };
-      label.append(input, help);
-      this.shadowRoot.replaceChildren(style, label);
+      });
+      this.shadowRoot.append(this.form);
+    }
+
+    set hass(value) { this.form.hass = value; }
+
+    setConfig(config) {
+      this.config = config;
+      this.updateForm();
+    }
+
+    updateForm() {
+      const data = editorData(this.config);
+      this.form.data = data;
+      this.form.schema = [
+        {name: "title", selector: {text: {}}},
+        {name: "days", selector: {select: {mode: "dropdown", options: [1, 7, 14, 30].map(days =>
+          ({value: String(days), label: days + " nap"}))}}},
+        {name: "max_height", selector: {number: {mode: "box", min: 0, max: MAX_HEIGHT, step: 1}}},
+        {name: "default_calendars", selector: {boolean: {}}},
+        ...(!data.default_calendars ? [{name: "calendars", selector: {entity: {filter: [{domain: "calendar"}], multiple: true}}}] : []),
+      ];
     }
   }
 
@@ -322,5 +359,5 @@
     window.customCards.push({type: TAG, name: "Nabu Recall Agenda",
       description: "Naptár, személyhez rendelt programok és indulási emlékeztetők", preview: false});
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = {day, eventsForWindow, validHeight};
+  if (typeof module !== "undefined" && module.exports) module.exports = {day, eventsForWindow, validHeight, editorData, applyEditorData};
 })();

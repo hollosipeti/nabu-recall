@@ -5,6 +5,7 @@ from homeassistant import config_entries
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
+from .agenda.options import AgendaOptions
 
 DOMAIN = "nabu_recall"
 
@@ -53,22 +54,25 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return CalendarOptionsFlow()
 
 
-class CalendarOptionsFlow(config_entries.OptionsFlow):
+class CalendarOptionsFlow(AgendaOptions, config_entries.OptionsFlow):
     """Change the optional calendar without reinstalling the integration."""
 
     async def async_step_init(self, user_input=None):
+        return self.async_show_menu(step_id="init", menu_options=["calendar", "agenda"])
+
+    async def async_step_calendar(self, user_input=None):
         if user_input is not None:
             calendar_entity = user_input.get("calendar_entity") or ""
             if calendar_entity and not calendar_entity.startswith("calendar."):
                 return self.async_show_form(
-                    step_id="init", data_schema=self._schema(),
+                    step_id="calendar", data_schema=self._schema(),
                     errors={"calendar_entity": "invalid_calendar"},
                 )
             return self.async_create_entry(
                 title="", data={**self.config_entry.options, "calendar_entity": calendar_entity,
                                 "google_calendar_edit": bool(user_input.get("google_calendar_edit", False))}
             )
-        return self.async_show_form(step_id="init", data_schema=self._schema())
+        return self.async_show_form(step_id="calendar", data_schema=self._schema())
 
     def _schema(self):
         current = self.config_entry.options.get(

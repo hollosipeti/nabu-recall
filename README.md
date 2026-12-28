@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN: APP 5.1.0 + HA-integráció 5.1.0.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Aktuális MAIN: APP 5.1.1 + HA-integráció 5.1.1.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 ## Mi változott a 4.x óta?
 
@@ -18,7 +18,7 @@
 | Adatvédelem | Titkosított helyi API-kulcstár, auditált memóriaműveletek, tranzakciók és ismétlésvédelem. |
 | Agenda | Opcionális, állítható magasságú Lovelace-kártya, személyhez rendelhető programok és időzített indulási emlékeztető Waze-menetidővel. |
 
-Az Agenda saját programokhoz ad indulási emlékeztetőt. A natív naptárbejegyzések továbbra is a saját naptáradban maradnak. A mobilküldést csak beállított címzettre és külön engedélyezés után használd. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
+Az Agenda saját programokhoz ad indulási emlékeztetőt. A natív naptárbejegyzések továbbra is a saját naptáradban maradnak. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás → Agenda** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. Innen küldhető próbaértesítés. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
 
 ## 1. Hogyan működik?
 
@@ -73,7 +73,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.1.0 verziót, majd futtasd a következő parancsot.
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.1.1 verziót, majd futtasd a következő parancsot.
 
 ```sh
 ha core restart
@@ -108,7 +108,7 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
 3. Frissítsd külön a HA-integrációt a 3.2. pont szerint, és indítsd újra a Core-t.
-4. Ellenőrizd mindkét komponens **5.1.0** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+4. Ellenőrizd mindkét komponens **5.1.1** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 

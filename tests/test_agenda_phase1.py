@@ -207,7 +207,7 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         connection.send_result.assert_not_called()
         connection.user.is_admin = True
         await setup.async_agenda_command(self.hass, connection, {"id": 2})
-        connection.send_result.assert_called_once_with(2, {"items": []})
+        connection.send_result.assert_called_once_with(2, {"items": [], "calendars": ()})
 
         entry = SimpleNamespace(data={"upstream": "conversation.synthetic"})
         tool = agenda_tool.AgendaTool(entry)

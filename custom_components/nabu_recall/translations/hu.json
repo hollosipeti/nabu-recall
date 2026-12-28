@@ -22,17 +22,161 @@
   },
   "options": {
     "step": {
-      "init": {
+      "calendar": {
         "title": "Nabu Recall – beállítások",
         "description": "Válaszd ki az alapértelmezett írási naptárat. Üresen hagyva is lekérdezhetők az Assist számára engedélyezett naptárak.",
         "data": {
           "calendar_entity": "Alapértelmezett naptár",
           "google_calendar_edit": "Kísérleti Google Naptár-módosítás engedélyezése"
         }
+      },
+      "init": {
+        "title": "Nabu Recall beállítások",
+        "menu_options": {
+          "calendar": "Alapértelmezett írási naptár",
+          "agenda": "Agenda"
+        }
+      },
+      "agenda": {
+        "title": "Agenda",
+        "menu_options": {
+          "agenda_general": "Általános beállítások, naptárak és Waze",
+          "agenda_people": "Személyek és telefonok",
+          "agenda_locations": "Mentett helyszínek",
+          "agenda_test_phone": "Próbaértesítés küldése"
+        }
+      },
+      "agenda_people": {
+        "title": "Személyek és telefonok",
+        "menu_options": {
+          "agenda_person_add": "Személy hozzáadása",
+          "agenda_person_select": "Személy kiválasztása"
+        }
+      },
+      "agenda_locations": {
+        "title": "Mentett helyszínek",
+        "menu_options": {
+          "agenda_location_add": "Helyszín hozzáadása",
+          "agenda_location_select": "Helyszín kiválasztása"
+        }
+      },
+      "agenda_person_actions": {
+        "title": "Személy kiválasztása",
+        "menu_options": {
+          "agenda_person_edit": "Személy szerkesztése",
+          "agenda_person_delete": "Személy eltávolítása"
+        }
+      },
+      "agenda_location_actions": {
+        "title": "Helyszín kiválasztása",
+        "menu_options": {
+          "agenda_location_edit": "Helyszín szerkesztése",
+          "agenda_location_delete": "Helyszín eltávolítása"
+        }
+      },
+      "agenda_general": {
+        "title": "Általános beállítások, naptárak és Waze",
+        "data": {
+          "enabled": "Agenda bekapcsolása",
+          "allow_assist": "Agenda elérése adminisztrátori Assistból",
+          "calendars": "Az Agenda kártya alapértelmezett naptárai",
+          "travel": "Menetidő szolgáltatója",
+          "region": "Waze régió",
+          "position_max_age_minutes": "A helyadat maximális kora percben",
+          "notifications": "Automatikus indulási értesítések"
+        },
+        "description": "A programhoz opcionális a személy és a helyszín. A Waze a kiválasztott személy aktuális helyével számol."
+      },
+      "agenda_test_phone": {
+        "title": "Próbaértesítés küldése",
+        "data": {
+          "phone": "Teszttelefon"
+        },
+        "description": "Egy próbaüzenetet küld a kiválasztott telefonra akkor is, ha az automatikus értesítések ki vannak kapcsolva."
+      },
+      "agenda_person_add": {
+        "title": "Személy hozzáadása",
+        "data": {
+          "name": "Megjelenített név",
+          "person_entity": "Home Assistant személy",
+          "device_tracker": "Telefon vagy más helyzetkövető (opcionális felülírás)",
+          "notification_targets": "Értesítendő telefonok"
+        }
+      },
+      "agenda_person_edit": {
+        "title": "Személy szerkesztése",
+        "data": {
+          "name": "Megjelenített név",
+          "person_entity": "Home Assistant személy",
+          "device_tracker": "Telefon vagy más helyzetkövető (opcionális felülírás)",
+          "notification_targets": "Értesítendő telefonok"
+        }
+      },
+      "agenda_person_select": {
+        "title": "Személy kiválasztása",
+        "data": {
+          "item": "Választás"
+        }
+      },
+      "agenda_person_delete": {
+        "title": "Személy eltávolítása",
+        "data": {
+          "confirm": "Eltávolítás jóváhagyása"
+        },
+        "description": "A programok megmaradnak. Ez a személy többé nem kap ezekből emlékeztetőt."
+      },
+      "agenda_location_add": {
+        "title": "Helyszín hozzáadása",
+        "data": {
+          "name": "Megjelenített név",
+          "zone": "Home Assistant zóna",
+          "address": "Cím, ha nincs kiválasztva zóna"
+        }
+      },
+      "agenda_location_edit": {
+        "title": "Helyszín szerkesztése",
+        "data": {
+          "name": "Megjelenített név",
+          "zone": "Home Assistant zóna",
+          "address": "Cím, ha nincs kiválasztva zóna"
+        }
+      },
+      "agenda_location_select": {
+        "title": "Helyszín kiválasztása",
+        "data": {
+          "item": "Választás"
+        }
+      },
+      "agenda_location_delete": {
+        "title": "Helyszín eltávolítása",
+        "data": {
+          "confirm": "Eltávolítás jóváhagyása"
+        },
+        "description": "A programok megmaradnak. Ehhez a helyszínhez többé nem készül útvonal."
       }
     },
     "error": {
-      "invalid_calendar": "Válassz naptár entitást"
+      "invalid_calendar": "Válassz naptár entitást",
+      "agenda_invalid": "Ellenőrizd az Agenda beállításait.",
+      "agenda_waze_required": "Az értesítések bekapcsolásához válaszd a Waze-t.",
+      "agenda_phone_unavailable": "A telefon jelenleg nem elérhető.",
+      "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést."
+    },
+    "abort": {
+      "agenda_other_entry": "Válaszd az Agenda beállításait kezelő Nabu Recall-integrációt.",
+      "agenda_item_missing": "A kiválasztott bejegyzés már nem érhető el.",
+      "agenda_cancelled": "Megszakítva.",
+      "agenda_no_phones": "A Home Assistantban nincs engedélyezett Companion telefon.",
+      "agenda_phone_sent": "A Home Assistant elfogadta a próbaértesítést. A telefonon ellenőrizd a beérkezést."
+    }
+  },
+  "selector": {
+    "agenda_travel": {
+      "options": {
+        "off": "Kikapcsolva",
+        "waze": "Waze",
+        "simulation": "Meglévő szimuláció megtartása"
+      }
     }
   }
 }
