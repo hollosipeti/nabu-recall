@@ -7,7 +7,7 @@ const customElements = {get: tag => elements.get(tag), define: (tag, element) =>
 const window = {};
 const HTMLElement = class {};
 eval(new TextDecoder().decode(source));
-const {eventsForWindow, validHeight} = module.exports;
+const {eventsForWindow, validHeight, editorData, applyEditorData} = module.exports;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -41,4 +41,12 @@ const duplicateCalendar = eventsForWindow([], [
   {uid:"two", summary:"Program", start:{date:"2027-01-03"}, end:{date:"2027-01-04"}},
 ], zone, Date.parse("2027-01-02T23:05:00Z"), 1);
 assert(duplicateCalendar.rows.length === 2, "Deduplicate calendar copies without collapsing unrelated events");
-print("Agenda Lovelace PASS: 12 assertions");
+const prefs = editorData({title:"Teszt", days:14, max_height:480, calendars:["calendar.qa"]});
+assert(prefs.title === "Teszt" && prefs.days === "14" && prefs.max_height === 480, "All display settings are editable");
+assert(!prefs.default_calendars && prefs.calendars[0] === "calendar.qa", "Existing explicit calendars are preserved");
+const defaults = applyEditorData({calendars:["calendar.old"]}, {...prefs, default_calendars:true});
+assert(!Object.hasOwn(defaults,"calendars"), "Default uses integration calendars");
+const explicit = applyEditorData(defaults, {...prefs, default_calendars:false,
+  calendars:["calendar.qa","calendar.qa","light.desk"]});
+assert(explicit.calendars.length === 1 && explicit.calendars[0] === "calendar.qa", "Calendar selector stores valid unique entities");
+print("Agenda Lovelace PASS: 16 assertions");

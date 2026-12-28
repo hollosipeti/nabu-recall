@@ -3,7 +3,7 @@ import importlib.util
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / "custom_components/nabu_recall"
@@ -189,6 +189,25 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
                          {"name": "Iroda", "waze_destination": "Teszt utca 1."})
         removed = await flow.async_step_agenda_location_delete({"confirm": True})
         self.assertEqual(removed["data"]["agenda"]["config"]["locations"], {})
+
+    async def test_test_notification_only_targets_the_selected_existing_phone(self):
+        flow = self.module.CalendarOptionsFlow()
+        flow._config_entry = SimpleNamespace(entry_id="entry", options={"agenda": {"enabled": False, "config": {}}})
+        flow.hass = SimpleNamespace(services=SimpleNamespace(async_services=lambda: {
+            "notify": {"mobile_app_first": {}, "mobile_app_second": {}},
+        }))
+        implementation = sys.modules["_calendar_config_test.agenda.options"]
+        send = AsyncMock()
+        with patch.object(implementation, "Mobile", return_value=SimpleNamespace(
+                available=lambda target: target == "notify.mobile_app_first", async_send=send)):
+            form = await flow.async_step_agenda_test_phone()
+            self.assertIn("phone", form["data_schema"])
+            rejected = await flow.async_step_agenda_test_phone({"phone": "notify.mobile_app_missing"})
+            self.assertEqual(rejected["errors"]["base"], "agenda_phone_unavailable")
+            send.assert_not_awaited()
+            sent = await flow.async_step_agenda_test_phone({"phone": "notify.mobile_app_first"})
+            self.assertEqual(sent["reason"], "agenda_phone_sent")
+            send.assert_awaited_once_with("notify.mobile_app_first", "Nabu Recall Agenda próbaértesítés")
 
 
 if __name__ == "__main__":
