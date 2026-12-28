@@ -11,7 +11,7 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 | Explicit emlékmentés/-javítás/-törlés OpenAI-utasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.manage` | `/app/ai.py` |
 | Memóriavisszakeresés, keresőkifejezések, optimalizálási javaslatok OpenAI-utasításai | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.recall`, `AI.search_terms`, `AI.optimize_memories` | `/app/ai.py` |
 
-**A 4.2.0 HA-integráció és APP aktív forrásai (3.3.1 futási alap).** A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
+**Az 5.0.0 HA-integráció és APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban is megtalálhatók. A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
 
 ## Mit szerkeszthet a felhasználó?
 
@@ -23,12 +23,12 @@ A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a 
 
 ## Mi történik egy kérdésnél?
 
-1. A Nabu Recall a kért tényeket a tartós memóriából és szükség esetén a 45 napos beszélgetési naplóból keresi.
-2. Egyértelmű aktuális kedvenc-tényeknél a megerősített tartós érték elsőbbséget kap; a régi naplóbeli állítás nem válik aktuális ténnyé.
-3. A meglévő visszakereső hívás rövid aktív előzményeket is vizsgálhat. Az ellenőrzött elavult szövegeket az integráció célzottan, ideiglenesen maszkolhatja; az eredeti ChatLog visszaáll, a történeti napló megmarad. A HA-integráció hozzáadja a repóban tárolt Nabu-válaszadási utasításokat, és átadja a kérést a meglévő OpenAI Conversation ügynöknek. Egyes strukturált vagy pontosan azonosított aktuális tényekre az integráció közvetlen választ ad.
-4. Kifejezett mentés/javítás/törlés esetén a Nabu Recall külön megerősített memóriaműveletet végez. A naptári műveleteket a közös Calendar Engine hajtja végre a HA-naptár vagy az opcionális Google API segítségével; a HA-eszközvezérlést az upstream ügynök eszközei végzik. Egyértelmű napirendi kérdésnél közvetlen naptárolvasás is lehetséges.
+1. Az integráció a Nabu-szabályokkal kiegészítve átadja a felhasználó kérését a meglévő OpenAI Conversation ügynöknek. Az ügynök választ natív HA-, memória- vagy naptáreszközt; nincs kötelező előzetes memóriaosztályozás minden HA-kérésnél.
+2. Memóriakereséskor a tartós aktuális tények és a 45 napos történeti napló eltérő szerepet töltenek be. Az aktív beszélgetés elavult állításait az integráció szükség esetén célzottan kezeli.
+3. Íráskor az APP tervezője strukturált műveletet készít, az auditor ellenőrzi a szándékot és a megőrzendő adatokat, a Python ellenőrzi és tranzakcióban hajtja végre a tervet. A háttértanulás külön feldolgozás.
+4. A naptári eszközök a szükséges adatok hiányában függő tervezetet kezelnek. A Python a friss naptárállapot alapján ellenőrzi a célpontot és a műveletet; a Google-bővítés opcionális. A natív HA-eszközvezérlést az upstream ügynök eszközei végzik.
 
-Az integráció csak a felhasználó által konfigurált upstream OpenAI Conversation ügynökkel működik. Nincs külön második telepítendő naptárszkript. A 4.x proaktív emlékeztető, Waze és Agenda nem része ennek a verziónak; a hozzájuk tartozó régi utasításokat ne másold ide.
+Az APP külön API-hívásai a repó saját utasításait kapják; a HA OpenAI Instructions mező közvetlenül a válaszadó ügynöknél érvényesül. Nincs második telepítendő naptárszkript. A proaktív emlékeztető, Waze és Agenda nem része az 5.0.0-nak.
 
 ## Biztonságos ellenőrzés
 
