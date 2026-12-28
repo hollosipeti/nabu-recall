@@ -9,7 +9,7 @@ from .. import AGENDA_OPTIONS, AGENDA_OWNER
 from .model import AgendaError, configuration
 from .providers import Mobile
 
-_REGIONS = {"eu": "Europe", "us": "United States", "na": "North America", "il": "Israel", "au": "Australia"}
+_REGIONS = ("eu", "us", "na", "il", "au")
 
 
 def pick(options, *, multiple=False):
@@ -111,7 +111,9 @@ class AgendaOptions:
             vol.Required("travel", default=current["travel"]): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=list(modes), translation_key="agenda_travel",
                                               mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Required("region", default=current["region"]): pick(_REGIONS),
+            vol.Required("region", default=current["region"]): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=list(_REGIONS), translation_key="agenda_region",
+                                              mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Required("position_max_age_minutes", default=current["position_max_age_minutes"]):
                 selector.NumberSelector(selector.NumberSelectorConfig(
                     min=1, max=1440, step=1, mode=selector.NumberSelectorMode.BOX)),

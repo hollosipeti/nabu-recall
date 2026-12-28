@@ -180,6 +180,15 @@
         "waze": "Waze",
         "simulation": "Meglévő szimuláció megtartása"
       }
+    },
+    "agenda_region": {
+      "options": {
+        "eu": "Európa",
+        "us": "Egyesült Államok",
+        "na": "Észak-Amerika",
+        "il": "Izrael",
+        "au": "Ausztrália"
+      }
     }
   }
 }

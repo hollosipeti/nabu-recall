@@ -26,7 +26,8 @@
         "title": "Nabu Recall settings",
         "description": "Choose a default write calendar. Assist-exposed calendars remain readable without a default.",
         "data": {
-          "calendar_entity": "Default calendar"
+          "calendar_entity": "Default calendar",
+          "google_calendar_edit": "Enable experimental Google Calendar editing"
         }
       },
       "init": {
@@ -82,7 +83,10 @@
           "travel": "Travel time provider",
           "region": "Waze region",
           "position_max_age_minutes": "Maximum position age in minutes",
-          "notifications": "Send automatic departure notifications"
+          "notifications": "Send automatic departure notifications",
+          "people": "People and notification targets",
+          "locations": "Saved places",
+          "colors": "Calendar colors"
         },
         "description": "An Agenda event can be saved without a person or location. Waze uses the selected person's current position."
       },
@@ -175,6 +179,15 @@
         "off": "Off",
         "waze": "Waze",
         "simulation": "Keep existing simulation"
+      }
+    },
+    "agenda_region": {
+      "options": {
+        "eu": "Europe",
+        "us": "United States",
+        "na": "North America",
+        "il": "Israel",
+        "au": "Australia"
       }
     }
   }
