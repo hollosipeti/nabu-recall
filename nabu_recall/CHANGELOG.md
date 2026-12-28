@@ -1,3 +1,8 @@
+## 5.0.2-alpha.1 — háttértanulási hibajavítás
+
+- Az elutasított vagy levágott tanulási terv forrása átnézendőként látszik a naplóban. A független érvényes sorok feldolgozása folytatódik.
+- A háttértanulás a 160 tényes kereten belül a releváns entitások teljes tényeit részesíti előnyben. Kimaradó releváns csoport esetén a rendszer jelzi a korlátot és az átnézendő sorokat.
+
 ## 5.0.1
 
 - A Home Assistant beépített OpenAI-webkeresése és a Nabu Recall ugyanazon az Assist pipeline-on használható.

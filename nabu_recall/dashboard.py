@@ -107,7 +107,7 @@ def render(store, state, tab="memories", developer_mode=False):
             "".join("<article><small>#%d · %s · %s</small><p><b>Kérdés:</b> %s</p>"
                     "<p><b>Válasz:</b> %s</p></article>" %
                     (x["id"], escape(_time(x["created"])),
-                     "feldolgozva" if x["processed"] else "feldolgozásra vár",
+                     {0: "feldolgozásra vár", 1: "feldolgozva"}.get(x["processed"], "tanulás: átnézendő"),
                      escape(x["user_text"][:2000]), escape(x["assistant_text"][:2000]))
                     for x in items) or "<p>Nincs naplóbejegyzés.</p>")
     elif tab == "audit":

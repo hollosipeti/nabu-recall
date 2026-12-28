@@ -130,8 +130,9 @@ def setup_journal_delete(app, store, state, authorized, headers, page,
             % _h(csrf)
         )
         for item in listing["rows"]:
-            protected = not item["processed"] or bool(item["linked"])
+            protected = item["processed"] != 1 or bool(item["linked"])
             reason = ("Feldolgozásra vár" if not item["processed"]
+                      else "Tanulási terv átnézendő" if item["processed"] != 1
                       else "Tartós emlék forrása" if item["linked"]
                       else "Kijelölhető")
             checkbox = (

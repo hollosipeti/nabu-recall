@@ -2942,6 +2942,76 @@
           "observed": "Konszolidált 134-es QA, I12. Az I01-től független üres tesztnaptár. Az első kért hétfő december 28. Ismeretlen dátum elutasítás, nulla létrehozott esemény."
         }
       ]
+    },
+    {
+      "id": "F020",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges SQLCipher-adatbázis. A tanulási create tervből hiányzik az owner; ugyanabban a kötegben van érvényes terv is.",
+      "turns": [
+        {
+          "request": "A nővérem Anna Szegeden lakik.",
+          "expected": "A hibás forrássor átnézendő marad. A független érvényes tény mentése megtörténik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A hibás sor processed=1 állapotot kapott."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az elutasított forrás átnézendő (processed=2), újraindítás előtt és után megmarad. A független tény mentése megtörténik; a következő kör nem ismétli az elutasított műveletet."
+        }
+      ]
+    },
+    {
+      "id": "F021",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges SQLCipher-adatbázis, 50 entitás egyenként 4 ténnyel és 40 friss találattal.",
+      "turns": [
+        {
+          "request": "A tárgy49 a garázsban van.",
+          "expected": "A háttértanuló eléri az AI-hívást. A releváns entitás mind a négy ténye belefér a korlátozott jelöltlistába."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Három feldolgozási körben 0 tanuló AI-hívás; a jelöltlista túllépése miatt a sor függőben maradt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tanuló AI egy hívást kap. A releváns entitás mind a négy ténye a 160 tényes kereten belül kerül át. A naplósor sikeres no-op tanulás után feldolgozottnak jelölhető."
+        }
+      ]
     }
   ]
 }

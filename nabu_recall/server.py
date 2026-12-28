@@ -76,7 +76,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.1', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.2-alpha.1', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -100,7 +100,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.2-alpha.1"})
 
 async def log_turn(request):
     data = await request.json()
@@ -412,6 +412,8 @@ async def process_pending():
             if not pending:
                 break
             try:
+                review_count = 0
+                omitted_relevant = 0
                 # A shopping-list task is an action, not durable user knowledge.
                 # Keep the complete original transcript in the 45-day journal.
                 learnable = [row for row in store.current_turns(pending) if assertion_turn(row["user_text"]) and
@@ -427,6 +429,8 @@ async def process_pending():
                     all_small = store.memory_list(41)
                     if len(all_small) <= 40:
                         candidates = all_small
+                        relevant = []
+                        recent_memories = all_small
                     else:
                         recent_memories = all_small[:40]
                         terms = await ai.search_terms(" ".join(
@@ -440,7 +444,10 @@ async def process_pending():
                         by_id = {r["id"]: r for r in recent_memories + relevant}
                         candidates = list(by_id.values())[:160]
                     if fact_bridge is not None:
-                        snapshot, selected, links = fact_bridge.candidates([m["id"] for m in candidates])
+                        snapshot, selected, links, omitted_relevant = fact_bridge.learning_candidates(
+                            [m["id"] for m in relevant], [m["id"] for m in recent_memories])
+                        if omitted_relevant:
+                            LOG.warning("Learning context limit: %d matching entities omitted", omitted_relevant)
                         operations = await ai.learn(learnable, candidates, facts={
                             "snapshot": selected, "speaker_id": SPEAKER,
                             "legacy_fact_ids": [f["id"] for f in selected["facts"] if links[f["id"]]["opaque"]],
@@ -474,17 +481,19 @@ async def process_pending():
                         raise StaleLearningSnapshot
                     pending_ids = [x["id"] for x in pending]
                     if fact_bridge is not None and learnable:
-                        changed = fact_bridge.commit_learning(
-                            operations, snapshot, selected, links, source_ids, pending_ids)
+                        changed, review_count = fact_bridge.commit_learning(
+                            operations, snapshot, selected, links, source_ids, pending_ids,
+                            incomplete_candidates=bool(omitted_relevant))
                     else:
                         store.apply_learning_batch(safe, pending_ids)
                         changed = len(safe)
                 replanned = False
                 skipped = len(pending) - len(learnable)
                 state["last_learn"] = (
-                    f"{len(pending)} párbeszéd feldolgozva, {changed} memória-művelet, "
-                    f"{skipped} nem tanulható párbeszéd kihagyva.")
-                LOG.info("AI extraction OK: %d turns, %d operations", len(pending), changed)
+                    f"{len(pending) - review_count} párbeszéd feldolgozva, {changed} memória-művelet, "
+                    f"{skipped} nem tanulható párbeszéd kihagyva."
+                    + (f" {review_count} párbeszéd átnézendő." if review_count else ""))
+                LOG.info("AI extraction: %d turns, %d operations, %d for review", len(pending), changed, review_count)
             except StaleLearningSnapshot:
                 if replanned:
                     state["last_learn"] = "Ismételt adatváltozás, a feldolgozás függőben maradt."

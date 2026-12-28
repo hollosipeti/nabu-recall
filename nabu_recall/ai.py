@@ -176,7 +176,9 @@ class AI:
             key = "plans"
         output = await self.json_answer(instruction, payload)
         proposals = output.get(key) if isinstance(output, dict) else None
-        return proposals if isinstance(proposals, list) else []
+        if isinstance(proposals, list):
+            return proposals
+        return None if facts is not None else []
 
     async def manage(self, utterance, kind, memories, recent_user_statement=None):
         prompt = (

@@ -361,6 +361,107 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.memory_list()[0]["source_turn"], turn)
         self.assertEqual(self.store.pending(), [])
 
+    async def test_rejected_learning_plan_is_not_acknowledged_and_other_turns_are_saved(self):
+        self.store.enable_fact_memory()
+        rejected = self.store.add_turn("A nővérem Anna Szegeden lakik.", "Rendben.")
+        accepted = self.store.add_turn("A próbadoboz kék.", "Rendben.")
+        self.model.json_answer = AsyncMock(return_value={"plans": [
+            {"source_turn": rejected, "operations": [{"op": "create", "label": "Anna",
+                "facts": [{"property": "lakhely", "value": "Szeged"}]}]},
+            {"source_turn": accepted, "operations": [{"op": "create", "label": "próbadoboz",
+                "owner": None, "facts": [{"property": "szín", "value": "kék"}]}]},
+        ]})
+        await server.process_pending()
+        self.assertEqual(self.store.memory_list()[0]["source_turn"], accepted)
+        states = {row["id"]: row["processed"] for row in self.store.recent_turns()}
+        self.assertEqual(states[accepted], 1)
+        self.assertEqual(states[rejected], 2)
+        self.assertIn("1 párbeszéd átnézendő", server.state["last_learn"])
+        from journal_delete import JournalDeletionConflict, deletion_preview
+        with self.assertRaises(JournalDeletionConflict):
+            deletion_preview(self.store, [rejected])
+        await server.process_pending()
+        self.model.json_answer.assert_awaited_once()
+        restarted = Store(self.path)
+        try:
+            self.assertEqual(restarted.pending(), [])
+            self.assertIn((rejected, 2), [(row["id"], row["processed"]) for row in restarted.recent_turns()])
+        finally:
+            restarted.db.close()
+
+    async def test_learning_does_not_acknowledge_plan_past_operation_budget(self):
+        self.store.enable_fact_memory()
+        other = self.store.add_turn("A próbadoboz kék.", "Rendben.")
+        cutoff = self.store.add_turn("A próbaláda piros.", "Rendben.")
+        self.model.json_answer = AsyncMock(return_value={"plans": [
+            {"source_turn": other, "operations": []} for _ in range(24)
+        ] + [{"source_turn": cutoff, "operations": [{"op": "create", "label": "próbaláda",
+            "owner": None, "facts": [{"property": "szín", "value": "piros"}]}]}]})
+        await server.process_pending()
+        self.assertEqual(self.store.memory_list(), [])
+        self.assertNotEqual(self.store.recent_turns()[0]["processed"], 1)
+
+    async def test_malformed_learning_envelope_is_not_treated_as_no_facts(self):
+        self.store.enable_fact_memory()
+        self.store.add_turn("A próbadoboz kék.", "Rendben.")
+        self.model.json_answer = AsyncMock(return_value={"plans": None})
+        await server.process_pending()
+        self.assertEqual(self.store.memory_list(), [])
+        self.assertNotEqual(self.store.recent_turns()[0]["processed"], 1)
+
+    async def test_learning_reaches_ai_above_candidate_limit_and_keeps_relevant_entity(self):
+        self.store.enable_fact_memory()
+        db = self.store.db
+        with db:
+            for n in range(50):
+                entity_id = db.execute("INSERT INTO entity(label,owner) VALUES(?,NULL)",
+                                       (f"tárgy{n}",)).lastrowid
+                for index in range(4):
+                    prop, value = f"p{index}", f"v{n}"
+                    fact_id = db.execute("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)",
+                                         (entity_id, prop, value)).lastrowid
+                    rendered = f"tárgy{n} — {prop}: {value}"
+                    mid = db.execute("INSERT INTO memories(created,updated,fact) VALUES(1,?,?)",
+                                     (100 if index == 0 and n < 40 else 1, rendered)).lastrowid
+                    db.execute("INSERT INTO fact_projection VALUES(?,?,?,0)", (fact_id, mid, rendered))
+        source = self.store.add_turn("A tárgy49 a garázsban van.", "Rendben.")
+        self.model.search_terms = AsyncMock(return_value=[])
+        self.model.json_answer = AsyncMock(return_value={"plans": []})
+        for _ in range(3):
+            await server.process_pending()
+        self.model.json_answer.assert_awaited_once()
+        selection = self.model.json_answer.await_args.args[1]["snapshot"]
+        self.assertLessEqual(len(selection["facts"]), 160)
+        relevant, = [e for e in selection["entities"] if e["label"] == "tárgy49"]
+        self.assertEqual(len([f for f in selection["facts"] if f["entity_id"] == relevant["id"]]), 4)
+        self.assertEqual(self.store.recent_turns()[0]["id"], source)
+        self.assertEqual(self.store.recent_turns()[0]["processed"], 1)
+
+    async def test_omitted_relevant_entity_is_reported_without_creating_a_duplicate(self):
+        self.store.enable_fact_memory()
+        bridge = self.store.fact_bridge
+        full, _, links = bridge.candidates([])
+        bridge.commit([{"op": "create", "label": "próbadoboz", "owner": None, "facts": [
+            {"property": "szín", "value": "kék"}, {"property": "hely", "value": "pince"},
+        ]}], full, links, lambda: None, ("fixture", b"key", 0, "add", "ok"))
+        # Trigger the large-store selection path using the same two facts as
+        # ranked candidates, without padding this independent edge-case fixture.
+        candidates = self.store.memory_list()
+        turn = self.store.add_turn("A próbadoboz a garázsban van.", "Rendben.")
+        self.model.search_terms = AsyncMock(return_value=["próbadoboz"])
+        self.model.json_answer = AsyncMock(return_value={"plans": [
+            {"source_turn": turn, "operations": [{"op": "create", "label": "próbadoboz",
+                "owner": None, "facts": [{"property": "hely", "value": "garázs"}]}]},
+        ]})
+        with patch("fact_bridge.MAX_CANDIDATES", 1), patch.object(
+            self.store, "memory_list", return_value=candidates * 21
+        ), self.assertLogs("nabu_recall", level="WARNING") as logs:
+            await server.process_pending()
+        self.assertIn("1 matching entities omitted", logs.output[0])
+        self.assertEqual(self.model.json_answer.await_args.args[1]["snapshot"], {"entities": [], "facts": []})
+        self.assertEqual(self.store.memory_list(), candidates)
+        self.assertEqual(self.store.recent_turns()[0]["processed"], 2)
+
     async def test_learning_rejects_deletion_and_an_unrelated_source(self):
         self.store.apply([{"action": "add", "fact": "A próbadoboz kék, és a pincében van."}])
         self.store.enable_fact_memory()

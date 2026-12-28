@@ -45,7 +45,7 @@ def deletion_preview(store, ids):
     rows = _selected(store, ids)
     if len(rows) != len(ids):
         raise JournalDeletionConflict("A selected conversation is missing")
-    if any(not row["processed"] or row["linked"] for row in rows):
+    if any(row["processed"] != 1 or row["linked"] for row in rows):
         raise JournalDeletionConflict("Pending or durable-memory source is protected")
     return {"count": len(rows), "ids": ids, "digest": _digest(rows),
             "rows": rows}

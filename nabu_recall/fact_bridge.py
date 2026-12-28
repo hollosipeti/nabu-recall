@@ -1,6 +1,7 @@
 """Transactional bridge between fact IDs and the existing APP memory projection."""
 import re
 import time
+from collections import defaultdict
 
 from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected, canonical
 from learning_source import credible_extracted_fact
@@ -8,6 +9,7 @@ import legacy_conversion
 
 SPEAKER = "shared-assist-speaker"
 MAX_CANDIDATES = 160
+LEARNING_REVIEW = 2
 BRIDGE_RULES = """
 The HA conversation agent already selected a memory action. Respect that
 requested_action. The speaker identifier denotes the shared Assist speaker,
@@ -66,19 +68,48 @@ class FactBridge:
                                       (eid, "legacy_text", text)).lastrowid
                 self.db.execute("INSERT INTO fact_projection VALUES(?,?,?,1)", (fid, mid, text))
 
-    def candidates(self, memory_ids):
+    def projected_snapshot(self):
         snapshot = self.engine.snapshot()
         links = {r["fact_id"]: dict(r) for r in self.db.execute("SELECT * FROM fact_projection")}
-        wanted = set(memory_ids)
-        selected_entities = {f["entity_id"] for f in snapshot["facts"]
-                             if links[f["id"]]["memory_id"] in wanted}
-        selected = {
+        return snapshot, links
+
+    @staticmethod
+    def select_entities(snapshot, selected_entities):
+        return {
             "entities": [e for e in snapshot["entities"] if e["id"] in selected_entities],
             "facts": [f for f in snapshot["facts"] if f["entity_id"] in selected_entities],
         }
+
+    def candidates(self, memory_ids):
+        snapshot, links = self.projected_snapshot()
+        wanted = set(memory_ids)
+        selected_entities = {f["entity_id"] for f in snapshot["facts"]
+                             if links[f["id"]]["memory_id"] in wanted}
+        selected = self.select_entities(snapshot, selected_entities)
         if len(selected["facts"]) > MAX_CANDIDATES:
             raise Rejected("candidate_truncated")
         return snapshot, selected, links
+
+    def learning_candidates(self, relevant_ids, recent_ids):
+        """Pick complete entities in relevance order, then add recent context."""
+        snapshot, links = self.projected_snapshot()
+        by_memory = {}
+        fact_counts = defaultdict(int)
+        for fact in snapshot["facts"]:
+            entity_id = fact["entity_id"]
+            by_memory[links[fact["id"]]["memory_id"]] = entity_id
+            fact_counts[entity_id] += 1
+        relevant = dict.fromkeys(by_memory[mid] for mid in relevant_ids if mid in by_memory)
+        recent = (by_memory[mid] for mid in recent_ids if mid in by_memory)
+        selected = set()
+        remaining = MAX_CANDIDATES
+        for entity_id in dict.fromkeys((*relevant, *recent)):
+            count = fact_counts[entity_id]
+            if count <= remaining:
+                selected.add(entity_id)
+                remaining -= count
+        omitted_relevant = len(relevant.keys() - selected)
+        return snapshot, self.select_entities(snapshot, selected), links, omitted_relevant
 
     async def prepare(self, ai, utterance, intent, memories, dialogue):
         kind = intent["action"]
@@ -180,17 +211,25 @@ class FactBridge:
                             (fact["id"], cursor.lastrowid, text))
         return text
 
-    def commit_learning(self, proposals, snapshot, candidate_snapshot, links, source_ids, pending_ids):
+    def commit_learning(self, proposals, snapshot, candidate_snapshot, links, source_ids, pending_ids,
+                        *, incomplete_candidates=False):
         """Validate user-backed additions/corrections and acknowledge the journal atomically."""
         opaque_entities = {fact["entity_id"] for fact in candidate_snapshot["facts"]
                            if links[fact["id"]]["opaque"]}
-        supported = [
-            proposal for proposal in proposals[:24]
-            if isinstance(proposal, dict) and set(proposal) == {"source_turn", "operations"}
-            and type(proposal["source_turn"]) is int and proposal["source_turn"] in source_ids
-        ]
+        supported = []
+        review_ids = set()
+        unattributed = not isinstance(proposals, list)
+        for index, proposal in enumerate(proposals if isinstance(proposals, list) else ()):
+            source = proposal.get("source_turn") if isinstance(proposal, dict) else None
+            if type(source) is not int or source not in source_ids:
+                unattributed = True
+            elif index >= 24 or set(proposal) != {"source_turn", "operations"}:
+                review_ids.add(source)
+            else:
+                supported.append(proposal)
         touched = set()
         properties = set()
+        committed_sources = set()
         changed = 0
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
@@ -203,6 +242,7 @@ class FactBridge:
                     plan = canonical({"mode": "write", "operations": proposal["operations"]},
                                      candidate_snapshot)
                 except Rejected:
+                    review_ids.add(source)
                     continue
                 updates = {op["id"] for op in plan if op["op"] == "update"}
                 additions = {(op["entity_id"], op["property"].casefold()) for op in plan if op["op"] == "add"}
@@ -210,9 +250,11 @@ class FactBridge:
                           for op in plan if op["op"] in ("add", "update")]
                 values.extend(fact["value"] for op in plan if op["op"] == "create" for fact in op["facts"])
                 if (any(op["op"] == "delete" for op in plan)
+                        or (incomplete_candidates and any(op["op"] == "create" for op in plan))
                         or any(eid in opaque_entities for eid, _ in additions)
                         or updates & touched or additions & properties
                         or not all(credible_extracted_fact(value) for value in values)):
+                    review_ids.add(source)
                     continue
                 self.engine.apply_operations(plan)
                 after = self.engine.snapshot()
@@ -226,8 +268,15 @@ class FactBridge:
                 before = {fact["id"]: fact for fact in after["facts"]}
                 touched.update(updates)
                 properties.update(additions)
-            self.db.executemany("UPDATE turns SET processed=1 WHERE id=?", [(i,) for i in pending_ids])
-        return changed
+                committed_sources.add(source)
+            if unattributed or incomplete_candidates:
+                review_ids.update(source_ids - committed_sources)
+            # Automatic retries are reserved for transient failures. A rejected
+            # model plan remains visible and must not block unrelated pending rows.
+            self.db.executemany("UPDATE turns SET processed=? WHERE id=? AND processed=0", [
+                (LEARNING_REVIEW if turn_id in review_ids else 1, turn_id) for turn_id in pending_ids
+            ])
+        return changed, len(review_ids)
 
     def commit(self, plan, snapshot, links, check_open, receipt):
         """One commit for facts, legacy projection, history shielding and receipt."""
