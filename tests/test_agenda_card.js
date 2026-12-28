@@ -7,7 +7,7 @@ const customElements = {get: tag => elements.get(tag), define: (tag, element) =>
 const window = {};
 const HTMLElement = class {};
 eval(new TextDecoder().decode(source));
-const {eventsForWindow} = module.exports;
+const {eventsForWindow, validHeight} = module.exports;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -28,4 +28,8 @@ assert(result.rows[0].allDay && result.rows[1].allDay, "All-day rows first");
 assert(result.rows[2].id === "2", "Agenda appears after all-day calendar entries");
 assert(result.rows[2].day === "2027-01-03", "UTC input uses the HA time zone");
 assert(elements.has("nabu-recall-agenda"), "Lovelace custom element registered");
-print("Agenda Lovelace PASS: 6 assertions");
+assert(elements.has("nabu-recall-agenda-editor"), "Lovelace height editor registered");
+assert(elements.get("nabu-recall-agenda").getStubConfig().max_height === 360, "Default height");
+assert([0, 360, 1200].every(validHeight), "Default, explicit maximum and unlimited height");
+assert([-1, 1201, 10.5, "360", null].every(value => !validHeight(value)), "Invalid heights");
+print("Agenda Lovelace PASS: 10 assertions");
