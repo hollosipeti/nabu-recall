@@ -53,3 +53,9 @@ A küldési foglalás a szolgáltatáshívás előtt tartósan mentődik. Ha a v
 Használd a [mesterséges fixture-t](../qa/fixtures/agenda_ha_dev.yaml). A `simulation` és a Waze mód kizárja egymást. Szimulációban a pozíció és menetidő előre rögzített, és az Agenda nem használ mobilküldést. Az Assist eszköz csak a beállított ügynök hitelesített, aktív HA-adminisztrátori fordulójában használható. A `person.*` hivatkozás nem azonosít hangszóró előtt álló személyt és nem ad jogosultságot.
 
 A `nabu_recall/agenda` adminisztrátori WebSocket-parancs `operation` objektuma támogatja a `catalog`, `list`, `create`, `update`, `delete`, `assign` és `unassign` műveleteket. Létrehozáshoz elég a cím és az ISO dátum vagy időzónaeltolással megadott kezdés. Az opcionális `remind: true` a program indulási emlékeztetőjét jelöli ki. Módosítás és törlés az Agenda-azonosító alapján történik. Az ismételt, azonos létrehozás ugyanazt az azonosítót adja vissza. A HA `.storage/nabu_recall_agenda.json` fájlja a mentésben érzékeny adatként kezelendő.
+
+## Elfogadási állapot
+
+A helyi regresszióban 685 Python-teszt és 12 Lovelace-ellenőrzés sikerült. A Waze-, pozíció- és mobiladatok mesterségesek. A próbák lefedik a Waze elérhetetlenségét, a régi vagy időközben változó pozíciót, a hiányzó adatokat, az eseményszerkesztést és -törlést, a küldési válasz elvesztését és az újraindítás utáni ismétlésvédelmet.
+
+A stabil 5.1.0 előtt az éles szolgáltatói útvonalakat elkülönített tesztcélpontokkal kell elfogadni. A választható magyar Assist-próba előzetes becslése 9 kérés és 12–20 OpenAI-hívás a natív ügynök és a Recall háttérműveletei együtt. A Waze- és mobilkézbesítési próba külön, AI nélkül futtatható. A jelen szakaszban nem indult fizetős próba.

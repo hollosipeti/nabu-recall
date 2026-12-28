@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 5.1.0-alpha.7 – kiküldési nyugta és ha-dev ellenőrzés
+
+A küldési nyugta a Home Assistant órájának törtmásodperces értékét egységesen egész másodpercre alakítja, hogy újraindítás után is beolvasható legyen. A ha-dev ellenőrzött mentése `803aa709`. Az APP 5.0.2 és az integráció 5.1.0-alpha.7 telepített forrásazonossága igazolt. A ha-dev próbán átment a kártya és a magasságbeállítás, az opcionális mezők és az ismételt mentés, a szimulált útvonal és az esemény módosítása, valamint a törlés és a meglévő Agenda-adatok sértetlensége. A teljes helyi regresszió 685 Python PASS és 12 Lovelace-ellenőrzés. Élő Waze-kérés, mobilküldés és fizetős AI-hívás nem történt.
+
 ## 5.1.0-alpha.6 – Agenda és indulási emlékeztetők
 
 Az Agenda ág az összes stabil 5.0.2 javítást átvette. Az APP 5.0.2 forrása változatlan. Az opcionális HA-integrációba konfigurált személyhez és úti célhoz kötött Waze-becslés, mobilértesítés, Agenda-módosítás és -törlés került. Az értesítés előtt mentett küldési foglalás a szolgáltatói válasz elvesztésekor és újraindítás után is megakadályozza az automatikus ismétlést. A számítás közben módosított vagy törölt program elavult becslése nem indít küldést.

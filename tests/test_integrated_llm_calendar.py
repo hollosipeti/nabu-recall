@@ -1094,8 +1094,12 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import AsyncMock
         from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
         now, event, empty, match = self.setup_auto_edit()
+        other = SimpleNamespace(**{**vars(event), "uid": "event-two", "summary": "Másik program",
+                                  "start": event.start.replace(hour=13), "end": event.end.replace(hour=14)})
+        empty.async_get_events.return_value = [other]
         self.services.async_call = AsyncMock(return_value={
-            "calendar.test": {"events": []},
+            "calendar.test": {"events": [{"summary": other.summary, "uid": other.uid,
+                "start": other.start.isoformat(), "end": other.end.isoformat()}]},
             "calendar.second": {"events": [{"summary": event.summary, "uid": event.uid,
                 "start": event.start.isoformat(), "end": event.end.isoformat()}]},
         })
