@@ -3012,6 +3012,150 @@
           "observed": "A tanuló AI egy hívást kap. A releváns entitás mind a négy ténye a 160 tényes kereten belül kerül át. A naplósor sikeres no-op tanulás után feldolgozottnak jelölhető."
         }
       ]
+    },
+    {
+      "id": "F022",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges SQLCipher-adatbázis, szimulált AI. A teljes eredeti mondatok külön naplósorok.",
+      "turns": [
+        {
+          "request": "Tudod, a lányom vegetáriánus.",
+          "expected": "A teljes mondat a tanuló AI-hoz kerül."
+        },
+        {
+          "request": "Mi a feleségemmel Szegeden lakunk.",
+          "expected": "A teljes mondat a tanuló AI-hoz kerül."
+        },
+        {
+          "request": "Hogy tudd: a kapukulcs a fiókban van.",
+          "expected": "A teljes mondat a tanuló AI-hoz kerül."
+        },
+        {
+          "request": "Holnap javítsam meg a csapot, amit Józsi szerelt be.",
+          "expected": "A naplózás nem nyugtázza előre pusztán műveleti kulcsszó miatt."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A teljes, négyfordulós köteg egyik részét sem kapta meg a tanuló AI."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Mind a négy változatlan mondat megérkezett az AI-hoz. Az első három szimulált tény az eredeti forráshoz kötve mentődött."
+        }
+      ]
+    },
+    {
+      "id": "F023",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Szimulált válaszadó és valódi wrapper. Az utolsó két esethez a mesterséges találat Kis Anna születési dátuma.",
+      "turns": [
+        {
+          "request": "Mi a Gergely-naptár?",
+          "expected": "Az általános tudásválasz változatlanul megmarad."
+        },
+        {
+          "request": "Milyen naptárreformok voltak a történelemben?",
+          "expected": "A webes válasz megmarad; magánnaptár-olvasás nem szükséges."
+        },
+        {
+          "request": "Mit vegyek Kis Anna születésnapjára?",
+          "expected": "Az ajándéktanácsot nem cseréli le a születési dátumra."
+        },
+        {
+          "request": "Ki jön Kis Anna szülinapjára?",
+          "expected": "A vendéglistáról szóló választ nem cseréli le a születési dátumra."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A wrapper magyar szövegminta miatt lecserélte a helyes modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 3,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A wrapper magyar szövegminta miatt lecserélte a helyes modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 4,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A wrapper magyar szövegminta miatt lecserélte a helyes modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 3,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 4,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        }
+      ]
     }
   ]
 }

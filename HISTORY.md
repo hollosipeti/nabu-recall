@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 5.0.2-alpha.2 – a háttértanulás és a válaszadás 2. és 5. hibája
+
+Az alpha.1 helyi regressziójában négy ellenőrzés bukott. A magyar mondatkezdések és műveleti kulcsszavak miatt az eredeti mondatok nem jutottak el a tanuló modellhez. A válaszoló wrapper általános naptári kérdését naptárhibára, a születésnapi ajándék- és vendégkérdést születési dátumra cserélte. Az alpha.2 a teljes jogosult felhasználói szöveget küldi a tanulónak. A naplózást és a forrásazonosítást továbbra is a Python végzi, az elutasított és történetivé jelölt sorokat kizárja. A modell dönti el, van-e tartós tény. Az Assist az AI-választ változtatás nélkül adja át, kivéve ha tényleges, strukturált eszközeredmény igazol kikényszerítendő hibát vagy visszaigazolást. A személyes azonosítók pontos hangformátumát a repó utasítása rögzíti. A teljes helyi regresszió 659 PASS, 0 FAIL, 0 SKIP. A helyi AI-szimuláció a szerződést igazolja. Élő szemantikai pontosságot és válaszidőt nem mértünk.
+
 ## 5.0.2-alpha.1 – háttértanulás, az átadás 1. és 3. hibája
 
 Az 5.0.1-en valódi SQLCipher-adatbázissal, szimulált AI-válaszokkal négy bukó ellenőrzés igazolta a hibákat. A hibás, a válaszkorlát feletti és a hibás burkolatú terv forrássorai sikeresen nyugtázódtak. A 200 tényes eset három körben egyszer sem érte el a tanuló modellt.

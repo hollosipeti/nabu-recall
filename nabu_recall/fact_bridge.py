@@ -4,7 +4,6 @@ import time
 from collections import defaultdict
 
 from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected, canonical
-from learning_source import credible_extracted_fact
 import legacy_conversion
 
 SPEAKER = "shared-assist-speaker"
@@ -246,14 +245,10 @@ class FactBridge:
                     continue
                 updates = {op["id"] for op in plan if op["op"] == "update"}
                 additions = {(op["entity_id"], op["property"].casefold()) for op in plan if op["op"] == "add"}
-                values = [op["after"] if op["op"] == "update" else op["value"]
-                          for op in plan if op["op"] in ("add", "update")]
-                values.extend(fact["value"] for op in plan if op["op"] == "create" for fact in op["facts"])
                 if (any(op["op"] == "delete" for op in plan)
                         or (incomplete_candidates and any(op["op"] == "create" for op in plan))
                         or any(eid in opaque_entities for eid, _ in additions)
-                        or updates & touched or additions & properties
-                        or not all(credible_extracted_fact(value) for value in values)):
+                        or updates & touched or additions & properties):
                     review_ids.add(source)
                     continue
                 self.engine.apply_operations(plan)

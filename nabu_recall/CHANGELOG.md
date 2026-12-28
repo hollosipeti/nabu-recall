@@ -1,3 +1,8 @@
+## 5.0.2-alpha.2 — tanulási és válaszadási hibajavítás
+
+- A háttértanulás a teljes szöveg jelentését az AI-ra bízza. Az elutasított műveletek és a történetivé jelölt források továbbra is ki vannak zárva.
+- A magyar szövegminták nem írják felül a válaszadó szövegét. A strukturált eszközeredmények alapján érvényesített naptár- és memóriaírási védelem megmaradt.
+
 ## 5.0.2-alpha.1 — háttértanulási hibajavítás
 
 - Az elutasított vagy levágott tanulási terv forrása átnézendőként látszik a naplóban. A független érvényes sorok feldolgozása folytatódik.

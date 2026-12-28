@@ -46,10 +46,8 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         from types import ModuleType
         from unittest.mock import patch
         sys.path.insert(0, str(SOURCE.parents[0]))
-        from exact_recall import extract_precise
-        from current_preference_reply import extract_current_preference
         from repo_instructions import compose_instructions
-        from calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
+        from calendar_guard import calendar_tool_scope, unverified_calendar_read
         from contextlib import nullcontext
         from contextvars import ContextVar
         # Load the actual calendar mutation module with its relative imports.
@@ -65,6 +63,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.calendar_user_text = calendar_user_text
         self.chat_context = ContextVar('test_chat', default=None)
         self.fresh = False
+        self.calendar_read_failed = False
         self.series_prompt = None
         self.undeliverable = False
         self.upstream_answer = "Az eredeti asszisztens válasza."
@@ -125,8 +124,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                     await chat.async_provide_llm_data()
                     if parent.native_tool:
                         chat.content.append(SimpleNamespace(role="tool_result", tool_name=parent.native_tool))
-                    if parent.fresh:
-                        chat.content.append(SimpleNamespace(role='tool_result', tool_name='nabu_recall__calendar_query', result=SimpleNamespace(error=False)))
+                    if parent.fresh or parent.calendar_read_failed:
+                        chat.content.append(SimpleNamespace(role="tool_result",
+                            tool_name="nabu_recall__calendar_query",
+                            result=SimpleNamespace(error=parent.calendar_read_failed)))
                 r = IntentResponse()
                 if parent.series_prompt is not None:
                     try:
@@ -139,7 +140,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
                             r.async_set_speech(str(exc) if parent.series_prompt else "Töröltem.")
                 else:
                     r.async_set_speech(parent.upstream_answer)
-                if chat is not None and parent.series_prompt is not None:
+                if chat is not None and (parent.series_prompt is not None or not parent.choice):
                     from dataclasses import dataclass
                     @dataclass(frozen=True)
                     class AssistantMessage:
@@ -205,15 +206,11 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "re": re, "Bridge": FakeBridge, "json": __import__("json"),
             "async_get_clientsession": lambda hass: None,
             "conversation": FakeConversation(),
-            "extract_precise": extract_precise,
-            "extract_current_preference": extract_current_preference,
             "compose_instructions": compose_instructions,
             "extract_spoken_answer": extract_spoken_answer,
             "_LOGGER": SimpleNamespace(warning=lambda *args: None),
-            "calendar_read_question": calendar_read_question,
-            "fresh_calendar_result": fresh_calendar_result,
-            "has_write": has_write,
             "calendar_tool_scope": calendar_tool_scope,
+            "unverified_calendar_read": unverified_calendar_read,
             "suppress_nested_text": nullcontext,
             "_passthrough": nullcontext,
         }
@@ -381,9 +378,13 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_compound_exact_answer_only_once_after_lookup(self):
         self.request_lookup = True
+        self.upstream_answer = "Apa TAJ-száma: 1, 2, 3, 4, 5, 6, 7, 8, 9. A személyi igazolvány száma: 111222AB."
         result = await self.ask("Mi apa TAJ száma és személyi igazolvány száma?")
         self.assertEqual(len(self.calls), 1)
         reply = extract_spoken_answer(result)
+        self.assertEqual(reply, self.upstream_answer)
+        self.assertEqual(self.read_results, [self.context])
+        self.assertIn("speak its digits individually", self.calls[0]["extra_system_prompt"])
         self.assertIn("1, 2, 3", reply)
         self.assertIn("111222AB", reply)
         self.assertEqual(reply.count("TAJ-száma"), 1)
@@ -477,14 +478,42 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("REPOSITORY-MANAGED RULES", prompt)
         self.assertIn("Durable memories are the authoritative", prompt)
 
-    async def test_current_preference_overrides_stale_answer(self):
+    async def test_current_preference_guides_agent_without_rewriting_speech(self):
         self.context = ("CURRENT CONFIRMED DURABLE FACTS ONLY. Historical "
                         "conversation text is not evidence of current preferences.\\n"
                         "Fact: Bodor Zalán kedvenc gyümölcse a mangó.")
         self.request_lookup = True
+        self.upstream_answer = "Bodor Zalán leginkább a mangót szereti."
         result = await self.ask("Mi Bodor Zalán kedvenc gyümölcse?")
-        self.assertIn("mangó", extract_spoken_answer(result))
+        self.assertEqual(extract_spoken_answer(result), self.upstream_answer)
+        self.assertEqual(self.read_results, [self.context])
         self.assertEqual(len(self.calls), 1)
+
+    async def test_general_calendar_answer_survives_without_private_calendar_read(self):
+        self.active_chat()
+        self.upstream_answer = "A Gergely-naptár a Julián-naptár reformja."
+        result = await self.ask("Mi a Gergely-naptár?")
+        self.assertEqual(extract_spoken_answer(result), self.upstream_answer)
+        self.assertEqual(self.logged[-1][1], self.upstream_answer)
+        self.native_tool = "web_search_call"
+        self.upstream_answer = "Az első reformot 1582-ben vezették be."
+        result = await self.ask("Milyen naptárreformok voltak a történelemben?")
+        self.assertEqual(extract_spoken_answer(result), self.upstream_answer)
+        self.assertEqual(self.logged[-1][1], self.upstream_answer)
+
+    async def test_birthday_gift_and_guest_answers_are_not_replaced_by_birth_date(self):
+        self.request_lookup = True
+        self.context = "Fact: Kis Anna születési dátuma: 1990. május 3."
+        for question, reply in (
+            ("Mit vegyek Kis Anna születésnapjára?", "Egy könyv jó ajándék lehet."),
+            ("Ki jön Kis Anna szülinapjára?", "A vendéglistát nem ismerem."),
+        ):
+            with self.subTest(question=question):
+                self.active_chat()
+                self.upstream_answer = reply
+                result = await self.ask(question)
+                self.assertEqual(extract_spoken_answer(result), reply)
+                self.assertEqual(self.logged[-1][1], reply)
 
     async def test_bridge_error_preserves_original_agent(self):
         self.bridge_fail = True
@@ -494,7 +523,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extract_spoken_answer(result),
                          "Az eredeti asszisztens válasza.")
 
-    async def test_explicit_calendar_requires_fresh_result(self):
+    async def test_selected_calendar_read_requires_fresh_result_from_current_turn(self):
         class Chat:
             content = []
             llm_api = None
@@ -503,14 +532,19 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         chat = Chat()
         self.chat_context.set(chat)
         result = await self.ask("Mikor lesz a következő körmös?")
+        self.assertEqual(extract_spoken_answer(result), self.upstream_answer)
+        self.calendar_read_failed = True
+        result = await self.ask("És az utána levő?")
         self.assertIn("nem kaptam ellenőrzött", extract_spoken_answer(result))
         self.fresh = True
+        self.calendar_read_failed = False
         result = await self.ask("Mikor lesz a következő körmös?")
         self.assertEqual(extract_spoken_answer(result), "Az eredeti asszisztens válasza.")
         self.fresh = False
+        self.calendar_read_failed = True
         result = await self.ask("Mikor lesz a következő körmös?")
         self.assertIn("nem kaptam ellenőrzött", extract_spoken_answer(result))
-        self.assertEqual(len(self.calls),3)
+        self.assertEqual(len(self.calls),4)
 
     async def test_holnapi_delete_never_reaches_memory_bridge(self):
         await self.ask("Töröld a holnapi próba eseményt!")
@@ -594,6 +628,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         chat = self.active_chat()
         self.context = "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: Bodor Zalán kedvenc gyümölcse a mangó."
         self.request_lookup = True
+        self.upstream_answer = "Zalán kedvence a mangó."
         result = await self.ask("Mi Bodor Zalán kedvenc gyümölcse?")
         self.assertEqual(chat.content[-1].content, extract_spoken_answer(result))
         self.assertIn("mangó", chat.content[-1].content)

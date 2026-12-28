@@ -72,6 +72,7 @@ class ShoppingBatchTests(unittest.IsolatedAsyncioTestCase):
         def __init__(self):
             self.learn_batches = []
             self.search_calls = 0
+            self.proposals = []
 
         async def search_terms(self, query):
             self.search_calls += 1
@@ -79,17 +80,16 @@ class ShoppingBatchTests(unittest.IsolatedAsyncioTestCase):
 
         async def learn(self, turns, memories):
             self.learn_batches.append(turns)
-            return [{"action": "add", "fact": row["user_text"]}
-                    for row in turns]
+            return self.proposals
 
-    async def test_only_shopping_turns_do_not_call_ai(self):
+    async def test_shopping_only_batch_can_be_declined_by_ai(self):
         self.store.add_turn("Hozzáadnál cukrot a bevásárlólistához?",
                             "A bevásárlólistához hozzáadva: cukor.")
         self.store.add_turn("Tedd a bevásárlólistára a kávét.",
                             "A bevásárlólistához hozzáadva: kávé.")
         await server.process_pending()
         self.assertEqual(self.fake.search_calls, 0)
-        self.assertEqual(self.fake.learn_batches, [])
+        self.assertEqual([len(batch) for batch in self.fake.learn_batches], [2])
         self.assertEqual(self.store.memory_list(), [])
         self.assertEqual(self.store.pending(), [])
         self.assertEqual(self.store.db.execute(
@@ -98,21 +98,23 @@ class ShoppingBatchTests(unittest.IsolatedAsyncioTestCase):
     async def test_mixed_batch_learns_only_real_fact(self):
         self.store.add_turn("Tedd a bevásárlólistára a kávét.",
                             "A bevásárlólistához hozzáadva: kávé.")
-        self.store.add_turn("A kedvenc kávém arabica.", "Értem.")
+        source = self.store.add_turn("A kedvenc kávém arabica.", "Értem.")
         self.store.add_turn("Rakj tejet a bevásárlólistára.",
                             "A bevásárlólistához hozzáadva: tej.")
+        self.fake.proposals = [{"action": "add", "fact": "A kedvenc kávém arabica.", "source_turn": source}]
         await server.process_pending()
         self.assertEqual(len(self.fake.learn_batches), 1)
-        self.assertEqual(len(self.fake.learn_batches[0]), 1)
-        self.assertIn("arabica", self.fake.learn_batches[0][0]["user_text"])
+        self.assertEqual(len(self.fake.learn_batches[0]), 3)
+        self.assertEqual(self.store.memory_list()[0]["source_turn"], source)
         self.assertEqual(len(self.store.memory_list()), 1)
         self.assertEqual(self.store.pending(), [])
         self.assertEqual(self.store.db.execute(
             "SELECT COUNT(*) FROM turns").fetchone()[0], 3)
 
     async def test_explicit_memory_request_kept(self):
-        self.store.add_turn(
+        source = self.store.add_turn(
             "Jegyezd meg, hogy a bevásárlólistát Anna kezeli.", "Rendben.")
+        self.fake.proposals = [{"action": "add", "fact": "A bevásárlólistát Anna kezeli.", "source_turn": source}]
         await server.process_pending()
         self.assertEqual(len(self.fake.learn_batches), 1)
         self.assertEqual(len(self.store.memory_list()), 1)

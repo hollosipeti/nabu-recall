@@ -14,11 +14,9 @@ from ai import AI, OpenAIRequestError
 from fact_bridge import SPEAKER
 from key_vault import KeyVault
 from dashboard import create_dashboard
-from policy import filter_memory_operations
-from shopping_filter import is_shopping_list_action
-from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
+from learning_source import live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
-from management import DELETE, calendar_mutation_command, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -76,7 +74,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.2-alpha.1', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.2-alpha.2', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -100,7 +98,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.2-alpha.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.2-alpha.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -117,7 +115,7 @@ async def log_turn(request):
     disposition = data.get("memory_action")
     if disposition not in (None, "rejected"):
         raise web.HTTPBadRequest()
-    done = native_only or disposition == "rejected" or operation_kind(user) is not None or calendar_mutation_command(user)
+    done = native_only or disposition == "rejected"
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
                              processed=done)
     if not done:
@@ -414,15 +412,9 @@ async def process_pending():
             try:
                 review_count = 0
                 omitted_relevant = 0
-                # A shopping-list task is an action, not durable user knowledge.
-                # Keep the complete original transcript in the 45-day journal.
-                learnable = [row for row in store.current_turns(pending) if assertion_turn(row["user_text"]) and
-                             not live_agenda_only(row["user_text"]) and
-                             not routine_control_only(row["user_text"]) and
-                             not DELETE.search(row["user_text"]) and
-                             not calendar_mutation_command(row["user_text"]) and
-                             not is_shopping_list_action(
-                                 row["user_text"], row["assistant_text"])]
+                # Exclude retired history by stored provenance. The model
+                # determines whether an eligible user turn contains a fact.
+                learnable = store.current_turns(pending)
                 if learnable:
                     # Small memory stores already fit in one extraction request.
                     # No keyword-planning call is needed when every fact is included.
@@ -454,10 +446,9 @@ async def process_pending():
                         })
                     else:
                         operations = await ai.learn(learnable, candidates)
-                        safe = [op for op in filter_memory_operations(
-                            operations, [x["user_text"] for x in learnable])
-                                if op.get("action") in ("add", "update") and
-                                credible_extracted_fact(op.get("fact"))]
+                        safe = [op for op in operations if isinstance(op, dict)
+                                and op.get("action") in ("add", "update")
+                                and isinstance(op.get("fact"), str) and op["fact"].strip()]
                 else:
                     operations = []
                     safe = []

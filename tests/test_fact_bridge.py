@@ -361,6 +361,36 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.memory_list()[0]["source_turn"], turn)
         self.assertEqual(self.store.pending(), [])
 
+    async def test_learning_receives_complete_assertions_despite_hungarian_prefixes(self):
+        self.store.enable_fact_memory()
+        sentences = [
+            "Tudod, a lányom vegetáriánus.",
+            "Mi a feleségemmel Szegeden lakunk.",
+            "Hogy tudd: a kapukulcs a fiókban van.",
+            "Holnap javítsam meg a csapot, amit Józsi szerelt be.",
+        ]
+        ids = []
+        with patch.object(server, "schedule_learning"):
+            for sentence in sentences:
+                result = await server.log_turn(AsyncMock(json=AsyncMock(return_value={
+                    "user": sentence, "assistant": "Rendben."
+                })))
+                ids.append(json.loads(result.text)["id"])
+        facts = [("lány", "étrend", "vegetáriánus"), ("házaspár", "lakhely", "Szeged"),
+                 ("kapukulcs", "hely", "fiók")]
+        self.model.json_answer = AsyncMock(return_value={"plans": [
+            {"source_turn": source, "operations": [{"op": "create", "label": label,
+                "owner": None, "facts": [{"property": prop, "value": value}]}]}
+            for source, (label, prop, value) in zip(ids, facts)
+        ]})
+        await server.process_pending()
+        self.model.json_answer.assert_awaited_once()
+        actual = self.model.json_answer.await_args.args[1]["turns"]
+        self.assertEqual([row["user_text"] for row in actual], sentences)
+        self.assertTrue(all(set(row) == {"id", "user_text"} for row in actual))
+        self.assertEqual({row["source_turn"] for row in self.store.memory_list()}, set(ids[:3]))
+        self.assertEqual(self.store.pending(), [])
+
     async def test_rejected_learning_plan_is_not_acknowledged_and_other_turns_are_saved(self):
         self.store.enable_fact_memory()
         rejected = self.store.add_turn("A nővérem Anna Szegeden lakik.", "Rendben.")

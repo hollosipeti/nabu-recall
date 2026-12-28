@@ -890,7 +890,10 @@ class Scope(unittest.IsolatedAsyncioTestCase):
 
     async def test_pending_explicit_deletion_not_replayed(self):
         self.seed(FULL)
-        server.store.add_turn(M["M02"], "Nem sikerült.")
+        request = AsyncMock()
+        request.json.return_value = {"user": M["M02"], "assistant": "Nem sikerült.",
+                                     "memory_action": "rejected"}
+        self.assertEqual((await server.log_turn(request)).status, 200)
         self.model.learn = AsyncMock(return_value=[dict(action="delete", id=1)])
         await server.process_pending()
         self.check({1: FULL})

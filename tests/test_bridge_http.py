@@ -159,7 +159,7 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_auth(self):
         status,_=await self.post("manage",{"utterance":"Töröld mindet"},False)
         self.assertEqual(status,401)
-    async def test_calendar_occurrence_never_reaches_memory_ai(self):
+    async def test_calendar_occurrence_cannot_trigger_memory_writes(self):
         server.store.apply([{"action": "add", "fact": "A műhelypróba neve Nabu."}])
         original = server.store.memory_list()
         server.ai = FakeAI([{"action": "delete", "id": original[0]["id"]}])
@@ -170,12 +170,16 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(server.ai.calls)
         self.assertEqual(server.store.memory_list(), original)
         # Keep the transcript, but never re-learn a calendar mutation as a fact.
-        status, body = await self.post("turn", {"user": phrase, "assistant": "Törölve."})
+        from unittest.mock import patch
+        with patch.object(server, "schedule_learning"):
+            status, body = await self.post("turn", {"user": phrase, "assistant": "Törölve."})
         self.assertEqual(status, 200)
         self.assertTrue(body["ok"])
+        self.assertEqual(len(server.store.pending()), 1)
+        await server.process_pending()
         self.assertFalse(server.store.pending())
         self.assertEqual(server.store.recent_turns()[0]["user_text"], phrase)
-        self.assertFalse(server.ai.calls)
+        self.assertEqual(server.ai.calls, [("learn", 1)])
         self.assertEqual(server.store.memory_list(), original)
 
     async def test_insert_and_confirm(self):

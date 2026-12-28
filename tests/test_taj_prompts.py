@@ -26,13 +26,13 @@ class PromptOwnershipTests(unittest.TestCase):
     def test_compound_queries_do_not_rewrite_question_or_duplicate_stream(self):
         source = (ROOT / "custom_components/nabu_recall/conversation.py").read_text()
         ast.parse(source)
-        self.assertIn("exact_answer = extract_precise(user_input.text, memory)", source)
-        self.assertIn("extract_current_preference(user_input.text, memory)", source)
+        self.assertNotIn("extract_precise(", source)
+        self.assertNotIn("extract_current_preference(", source)
         self.assertIn("self.hass, text=user_input.text", source)
         self.assertEqual(source.count("result = await conversation.async_converse("), 1)
         self.assertNotIn("upstream_text", source)
         self.assertNotIn("complementary_question", source)
-        self.assertIn("if not fresh_calendar_result(contents) and not has_write(contents):", source)
+        self.assertIn("unverified_calendar_read(contents)", source)
 
     def test_repo_owned_prompt_document_has_only_current_sources(self):
         guide = (ROOT / "NABU_RECALL_PROMPT.md").read_text()
