@@ -48,6 +48,11 @@ class AgendaTool(Tool):
         "verified calendar action without using Agenda. "
         "Look up and attach a route only when the user's request or follow-up asks for that route "
         "or to change it. Catalog entries are reference data; never pick an unrequested configuration. "
+        "When setting origin_id or destination_id, pass route_request as the verbatim clause from "
+        "the current user turn that asks for that route. Quote only the request outside the event title, "
+        "never the event title or a previous turn. If route_request_unverified is returned, the route "
+        "was not written. Do not retry with invented evidence. If the user only asked for a calendar "
+        "write, report the calendar result alone. "
         "Use catalog for configured person and route IDs. For attach or detach copy calendar, "
         "agenda_event_id and observed_start from a freshly verified calendar result or the "
         "calendar event just created in this conversation. Ask if the target is ambiguous. "
@@ -70,6 +75,7 @@ class AgendaTool(Tool):
         probatio.Optional("estimate_departure"): bool,
         probatio.Optional("person_id"): str,
         probatio.Optional("location"): str,
+        probatio.Optional("route_request"): str,
         probatio.Optional("origin_id"): str,
         probatio.Optional("destination_id"): str,
         probatio.Optional("buffer_minutes"): int,
@@ -96,7 +102,7 @@ class AgendaTool(Tool):
         try:
             zone_name = hass.config.time_zone
             values = self.parameters(tool_input.tool_args)
-            result = await self._execute(hass, runtime, llm_context, dict(values), ZoneInfo(zone_name))
+            result = await self._execute(hass, runtime, llm_context, dict(values), ZoneInfo(zone_name), read.query)
             return ToolResult(data=present_local_time(result, zone_name))
         except AgendaError as exc:
             return ToolResult(data={"error": str(exc)}, error=True)
@@ -104,7 +110,7 @@ class AgendaTool(Tool):
             return ToolResult(data={"error": "Agenda storage unavailable"}, error=True)
 
 
-    async def _execute(self, hass, runtime, llm_context, values, zone):
+    async def _execute(self, hass, runtime, llm_context, values, zone, user_text):
         from ..calendar_engine import available_calendars, check_control
         from .model import fields, resolve
 
@@ -157,7 +163,7 @@ class AgendaTool(Tool):
             return {"items": items, "calendars_failed": result["failed"]}
 
         keys = ("calendar", "agenda_event_id", "observed_start")
-        fields(values, keys if action == "detach" else (*keys, *METADATA, "clear_person", "clear_location"), keys)
+        fields(values, keys if action == "detach" else (*keys, *METADATA, "clear_person", "clear_location", "route_request"), keys)
         calendar, reference, start = (values.pop(key) for key in keys)
         if calendar not in allowed or not allowed[calendar]["available"]:
             raise AgendaError("calendar_unavailable")
@@ -170,5 +176,7 @@ class AgendaTool(Tool):
             if "location" in values or "destination_id" in values:
                 raise AgendaError("conflicting_metadata")
             values.update(location=None, destination_id=None)
-        result = await overlay.attach(calendar, reference, when(start), values, zone=zone, remove=action == "detach")
+        route_request = values.pop("route_request", None)
+        result = await overlay.attach(calendar, reference, when(start), values, zone=zone,
+                                      remove=action == "detach", route_evidence=(user_text, route_request))
         return {"item": result} if action == "attach" else result

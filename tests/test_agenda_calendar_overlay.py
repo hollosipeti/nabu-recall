@@ -139,3 +139,23 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
             read.return_value = payload
             self.assertTrue(await feed.current_for_dispatch(instance))
         read.assert_awaited_with("GET", "https://calendar.test/primary/events/moved-instance")
+
+    async def test_route_request_cannot_come_from_event_title_or_prior_context(self):
+        title = "Synthetic route trial"
+        target = event(title=title)
+        self.feed.read.return_value = [target]
+        user = f"Add a 30 minute event titled {title}."
+        route = {"origin_id": "origin", "destination_id": "studio"}
+        for quote in (None, "route trial", title, user, "set the route"):
+            with self.subTest(quote=quote), self.assertRaisesRegex(models.AgendaError, "route_request_unverified"):
+                await self.overlay.attach(CALENDAR, target.id, START, route, route_evidence=(user, quote))
+        self.storage.async_save.assert_not_awaited()
+
+        person_only = await self.overlay.attach(CALENDAR, target.id, START, {"person_id": "qa_a"},
+                                                route_evidence=("Assign this to QA A.", None))
+        self.assertEqual(person_only["person_id"], "qa_a")
+        request = "set a route from origin to studio"
+        attached = await self.overlay.attach(CALENDAR, target.id, START, route,
+                                              route_evidence=(f"For {title}, {request}.", request))
+        self.assertEqual((attached["origin_id"], attached["destination_id"], attached["person_id"]),
+                         ("origin", "studio", "qa_a"))

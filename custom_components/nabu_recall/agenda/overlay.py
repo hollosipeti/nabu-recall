@@ -121,6 +121,19 @@ class CalendarFeed:
                 and raw.get("summary", "") == event.title and (raw.get("location") or None) == event.location)
 
 
+def verify_route_request(source_text, request, title):
+    """Check provenance outside the event title; the model interprets the clause."""
+    quote = request.strip().casefold() if isinstance(request, str) else ""
+    literal_title = title.strip().casefold()
+    if not quote or len(quote) > 500 or not source_text or not literal_title:
+        raise AgendaError("route_request_unverified")
+    # Require the supplied clause to occur outside every literal title mention.
+    # This compares data boundaries only, independent of the language in use.
+    surrounding_text = source_text.casefold().split(literal_title)
+    if not any(quote in segment for segment in surrounding_text):
+        raise AgendaError("route_request_unverified")
+
+
 class Overlay:
     def __init__(self, registry, feed):
         self.registry = registry
@@ -146,7 +159,8 @@ class Overlay:
         except Exception:
             return None
 
-    async def attach(self, calendar, reference, observed, values, *, zone=None, remove=False, legacy_id=None):
+    async def attach(self, calendar, reference, observed, values, *, zone=None, remove=False,
+                     legacy_id=None, route_evidence=None):
         from datetime import timezone
 
         identifier(reference, ITEM_ID)
@@ -156,6 +170,8 @@ class Overlay:
         if len(matches) != 1:
             raise AgendaError("event_not_verified")
         event = matches[0]
+        if route_evidence is not None and any(values.get(key) is not None for key in ("origin_id", "destination_id")):
+            verify_route_request(*route_evidence, event.title)
         async with self.registry.lock:
             staged = dict(self.registry.items)
             current = staged.get(reference)
