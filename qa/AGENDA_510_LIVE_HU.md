@@ -103,3 +103,7 @@ Három-három kérés a ha-dev HUN Assist pipeline-ján, hat külön beszélget�
 | 5.1.0-alpha.7 | 3 | nem | FAIL | 2.149 | Nem találok ilyen nevű eszközt az otthon rendszerében, így a tesztkulcs színét nem tudom megállapítani. |
 
 A stabil verzió eredménye 2/3, az Agenda-jelölté 1/3. Mindhárom sikertelen válasznál az ügynök HA-eszközként kezelte a tesztkulcsot, és elmaradt a memóriakereső hívása. A hibajelenség mindkét verzióban reprodukálható. Verziónként három próba alapján a tartós hibaarány-különbség nem állapítható meg. A ha-dev a próbák után ismét az ellenőrzött 5.1.0-alpha.7 integrációval működött.
+
+## 5.1.0 kiadási döntés
+
+A tulajdonos a kontrollmérés után az ismert memória-eszközválasztási kockázattal együtt kérte a stabil kiadást. A fizikai mobilkézbesítést az üzemeltető az éles rendszeren ellenőrzi. Az éles frissítéshez ellenőrzött teljes Home Assistant-mentés szükséges. [Változásnapló](../nabu_recall/CHANGELOG.md)

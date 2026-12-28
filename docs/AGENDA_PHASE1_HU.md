@@ -1,12 +1,12 @@
-# Nabu Recall Agenda · 5.1.0 fejlesztési ág
+# Nabu Recall Agenda · 5.1.0
 
-A `feature/agenda-phase1` ág tartalmazza a stabil 5.0.2 javításait. A fejlesztési integráció verziója **5.1.0-alpha.7**. Az APP 5.0.2 forrása megegyezik a stabil taggel.
+Az Agenda az **5.1.0** HA-integráció opcionális része. Frissítés előtt készíts teljes, ellenőrzött Home Assistant-mentést. Az APP és a HA-integráció frissítési sorrendjét a [telepítési útmutató](../README.md#4-frissítés-és-visszaállítás) ismerteti.
 
-Az Agenda használatához adj `agenda` blokkot a meglévő `nabu_recall` konfigurációhoz. Személy és helyszín nélkül is létrehozható program. A Lovelace a megadott natív naptárakat olvassa. Az Agenda saját programjait a HA privát tárolója kezeli, és egy Agenda-művelet sem hoz létre vagy módosít natív naptáreseményt. A meglévő naptárak, automatizációk és TTS továbbra is a HA saját szolgáltatásait használják. A fejlesztési változatban a személyre szabott indulási emlékeztető kifejezetten Agenda-programhoz kérhető.
+Az Agenda használatához adj `agenda` blokkot a meglévő `nabu_recall` konfigurációhoz. Személy és helyszín nélkül is létrehozható program. A Lovelace a megadott natív naptárakat olvassa. Az Agenda saját programjait a HA privát tárolója kezeli. A meglévő naptárak, automatizációk és TTS továbbra is a HA saját szolgáltatásait használják. A személyre szabott indulási emlékeztető az Agenda-programhoz kérhető.
 
 ## Lovelace
 
-Vedd fel JavaScript-modul erőforrásként a `/nabu_recall/agenda-card.js?v=5.1.0-alpha.7` címet. Példa kézi kártyára:
+Vedd fel JavaScript-modul erőforrásként a `/nabu_recall/agenda-card.js?v=5.1.0` címet. Meglévő Agenda-erőforrásnál a bejegyzett URL verzióját frissítsd. Kézi kártyakonfiguráció:
 
 ```yaml
 type: custom:nabu-recall-agenda
@@ -58,4 +58,4 @@ A `nabu_recall/agenda` adminisztrátori WebSocket-parancs `operation` objektuma 
 
 A helyi regresszióban 685 Python-teszt és 12 Lovelace-ellenőrzés sikerült. A Waze-, pozíció- és mobiladatok mesterségesek. A próbák lefedik a Waze elérhetetlenségét, a régi vagy időközben változó pozíciót, a hiányzó adatokat, az eseményszerkesztést és -törlést, a küldési válasz elvesztését és az újraindítás utáni ismétlésvédelmet.
 
-A ha-dev rendszerben a valódi Waze két szimulált kiindulásból helyes menetidőt adott. A kilenc magyar Assist-kérés eredménye 7 PASS, 1 FAIL és 1 RÉSZLEGES. A memória-visszaidézés hibája miatt a stabil kiadás előkészítése függőben maradt. A fizikai mobilkézbesítés próbáját a tulajdonos kérésére kihagytuk. [Részletes élő jelentés](../qa/AGENDA_510_LIVE_HU.md)
+A ha-dev rendszerben a valódi Waze két szimulált kiindulásból helyes menetidőt adott. A kilenc magyar Assist-kérés eredménye 7 PASS, 1 FAIL és 1 RÉSZLEGES. A hat célzott kontrollkérés mindkét verzióban megmutatta a memóriakeresés ismert eszközválasztási kockázatát. A tulajdonos ennek ismeretében kérte a stabil kiadást. A fizikai mobilkézbesítést az üzemeltető az éles rendszeren ellenőrzi. Az első próbához egy kijelölt telefont és egy mesterséges Agenda-programot használj. [Részletes élő jelentés](../qa/AGENDA_510_LIVE_HU.md)

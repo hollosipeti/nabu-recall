@@ -3,23 +3,22 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN: APP 5.0.2 + HA-integráció 5.0.2.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Aktuális MAIN: APP 5.1.0 + HA-integráció 5.1.0.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 ## Mi változott a 4.x óta?
 
 | Terület | Újdonság |
 | --- | --- |
-| Eszközválasztás | Az OpenAI Conversation választ natív HA-, memória- vagy naptáreszközt a teljes kérés alapján. A Python ellenőrzi és hajtja végre a műveletet. |
+| Eszközválasztás | Az OpenAI Conversation választ natív HA-, memória-, naptár- vagy Agenda-eszközt a teljes kérés alapján. A Python ellenőrzi és hajtja végre a műveletet. |
 | Tartós memória | Önálló objektum- és tényazonosítók, célzott frissítés, részleges és teljes objektumtörlés. A többi tény megmarad. |
 | Régi emlékek | Az összetett szöveges sorok megmaradnak; szükség esetén auditált felbontás és módosítás egy tranzakcióban. |
 | Történeti napló | Az aktuális és korábbi tények elkülönítése, a törölt értékek visszatanulásának akadályozása. |
 | Naptár | Függő tervezetek, pontosítás, korrekció, visszavonás, ismert helyszínek használata, kétirányú egész napos/időzített átalakítás. |
 | Google Naptár | Egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő módosítás és törlés, célzott törlési megerősítés. |
 | Adatvédelem | Titkosított helyi API-kulcstár, auditált memóriaműveletek, tranzakciók és ismétlésvédelem. |
+| Agenda | Opcionális, állítható magasságú Lovelace-kártya, személyhez rendelhető programok és időzített indulási emlékeztető Waze-menetidővel. |
 
-A célzott memória- és naptárpróbák igazolták az alapműveleteket a megjelölt fejlesztői verziókon. A végleges kiadás alapja az APP alpha.20 és a HA-integráció alpha.12. A legutóbbi célzott élő naptárregresszió **15/15 PASS**; a teljes 134-es regresszió ezen a pároson nem lett megismételve. A natív HA-vezérlés, Spotify, időzítők és fizikai szatellitek működése a meglévő HA-környezettől is függ. [Részletes elfogadási állapot és ismert korlátok](docs/RELEASE_500_HU.md).
-
-**Nem része az 5.0.0-nak:** proaktív emlékeztető, Waze-alapú indulásfigyelés, címzett- és jelenlétfüggő kézbesítés, halasztás/nyugtázás, proaktív Lovelace Agenda. Az egyszerű natív HA-időzítő ettől független. A naptári bejegyzés nem hoz létre automatikus Recall-értesítést.
+Az Agenda saját programokhoz ad indulási emlékeztetőt. A natív naptárbejegyzések továbbra is a saját naptáradban maradnak. A mobilküldést csak beállított címzettre és külön engedélyezés után használd. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
 
 ## 1. Hogyan működik?
 
@@ -74,7 +73,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben az 5.0.2 verziót, majd:
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.1.0 verziót, majd futtasd a következő parancsot.
 
 ```sh
 ha core restart
@@ -106,10 +105,10 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 **Ne töröld a meglévő APP-ot, ne telepítsd új példányként és ne válts repositoryt a frissítéshez.** A régi recovery csatorna (`recovery-3.3.0-baseline`, 3.3.1) külön telepítés; a két adatbázis nem egyesül automatikusan.
 
-1. Készíts teljes, ellenőrzött, visszaállítható HA-mentést az APP adataival, konfigurációjával, titkosítókulcsaival és a HA Core-ral. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
+1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
 3. Frissítsd külön a HA-integrációt a 3.2. pont szerint, és indítsd újra a Core-t.
-4. Ellenőrizd mindkét komponens **5.0.0** verzióját, az API-kulcs beállítottságát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és a natív eszközvezérlést. Élesben először elkülönített próbaemléket használj.
+4. Ellenőrizd mindkét komponens **5.1.0** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
@@ -182,17 +181,17 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 | Probléma | Mit ellenőrizz? |
 | --- | --- |
 | Az integráció nem csatlakozik | Fut-e az APP, helyes-e a belső Hostname + :8765 és az azonos bridge token? |
-| Az asszisztens nem emlékszik | A pipeline Nabu Recall ügynököt használ-e, a Web UI-n ténylegesen megjelent-e az emlék, van-e API-hiba? |
+| Az asszisztens nem emlékszik | Ellenőrizd a Recall ügynököt és az APP Web UI-ján az emléket. Ha az emlék megtalálható, nézd meg az Assist nyomkövetésében, meghívta-e a modell a memóriakeresőt. |
 | A Web UI nem enged be | Az APP konfigurációs `dashboard_password` mezőjét használod-e? A munkamenet nem járt-e le? |
 | Nem működik a naptárírás | Alapértelmezett írható naptár, Assist API, provider képességei, Google-bővítés a sorozatokhoz. |
-| Nem működik a Waze-emlékeztető vagy az Agenda | Ezek nem részei az 5.0.0 működésnek. Nem konfigurációs hiba. |
+| Nem működik a Waze-emlékeztető vagy az Agenda | Ellenőrizd az Agenda engedélyezését, az időzített programhoz rendelt személy friss pozícióját, a konfigurált úti célt és a Companion mobilcímet. [Agenda ellenőrzése](docs/AGENDA_PHASE1_HU.md). |
 | Nem található vagy nem igazolt eseménymódosítás | A tényleges naptárállapotot ellenőrizd; ne adj ki azonnal ismételt írást. |
 | A régi verzió látszik HA-ban | APP és integráció külön verzió; a Core restart és a megfelelő APP-repository szükséges. |
 | Hangon más eszközt ért meg | Ellenőrizd a Trace-ben a felismert szöveget, a HA terület/alias neveket és a HA Instructions eszközazonosítási szabályait. |
 
 ## 9. Ellenőrzések és fejlesztés
 
-A célzott élő naptárpróbák eredménye az APP alpha.20 / integráció alpha.12 pároson **15 PASS, 0 FAIL, 0 BLOCKED** (2026. december 27., 13 válasz kézi tartalmi ellenőrzésével). A teljes 134-es futás az előző alpha.11 integrációval készült, nem tekinthető a végleges 5.0.0 teljes mérésének. Ismert nyitott eset a hálózati frekvencia magyarázata és két natív világítási eset; a C09 elfogadási feltétele jóváhagyásra vár. A Spotify, a hangos időzítő és fizikai szatellitek élő ellenőrzéséhez külön tesztfeltételek szükségesek. [Kiadási lap](docs/RELEASE_500_HU.md). Nincs általános pontossági vagy sebességgarancia.
+Az 5.1.0 élő elfogadása Agenda-, naptár-, memória-, web- és világítási eseteket vizsgált. A két valódi Waze-próba szimulált kiindulási helyekkel sikerült. A fizikai mobilkézbesítést az éles üzemeltető ellenőrzi. A memóriakeresés ismert eszközválasztási kockázatát és a hat azonos kontrollkérés eredményét az [élő tesztjelentés](qa/AGENDA_510_LIVE_HU.md) rögzíti.
 
 - [Aktuális státusz és ismert korlátok](docs/STATUS_HU.md)
 - [Helyreállítási napló](docs/RECOVERY_HU.md)

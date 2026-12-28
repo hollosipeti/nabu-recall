@@ -1,6 +1,6 @@
 # Nabu Recall – kiadási állapot
 
-Az APP és a HA-integráció 5.0.2 kiadásjelöltjének ellenőrzéseit és a nyitott kiadási feltételt a [kiadási lap](../qa/RELEASE_502_HU.md) rögzíti. Fő rendszeren csak ellenőrzött mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg.
+Az aktuális MAIN az **5.1.0 APP és 5.1.0 HA-integráció**. Az Agenda opcionális. A valódi Waze-lekérdezés sikerült szimulált helyadatokkal, a fizikai mobilkézbesítést az üzemeltető ellenőrzi. A memóriakereső időnként kimarad, amikor a modell a megjegyzett tárgyat HA-eszközként kezeli. A hiba az 5.0.2 és az Agenda kiadásjelöltjén egyaránt előfordult. Fő rendszeren ellenőrzött teljes mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg. [5.1.0 élő kiadási bizonyíték](../qa/AGENDA_510_LIVE_HU.md) · [Agenda beállítása](AGENDA_PHASE1_HU.md)
 
 ## Történeti referencia: APP és HA-integráció 5.0.0
 

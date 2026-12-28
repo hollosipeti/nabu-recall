@@ -7,11 +7,12 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 | Válaszadó AI Nabu-szabályai | [`custom_components/nabu_recall/repo_instructions.py`](custom_components/nabu_recall/repo_instructions.py) — `NABU_RULES` | `/config/custom_components/nabu_recall/repo_instructions.py` |
 | Ugyanezek hozzáfűzése és HA-ügynök hívása | [`custom_components/nabu_recall/conversation.py`](custom_components/nabu_recall/conversation.py) — `compose_instructions`, `async_process` | `/config/custom_components/nabu_recall/conversation.py` |
 | Naptár LLM-eszközök promptja, paraméterei és használata | [`custom_components/nabu_recall/llm.py`](custom_components/nabu_recall/llm.py) — `QueryCalendarTool`, `CreateCalendarTool`, `EditCalendarTool`, `async_get_tools` | `/config/custom_components/nabu_recall/llm.py` |
+| Opcionális Agenda-eszköz leírása és paraméterei | [`custom_components/nabu_recall/agenda/tool.py`](custom_components/nabu_recall/agenda/tool.py) — `AgendaTool` | `/config/custom_components/nabu_recall/agenda/tool.py` |
 | Automatikus memóriafeldolgozó OpenAI-rendszerutasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.learn` | A HAOS Nabu Recall alkalmazáskonténerében: `/app/ai.py` |
 | Explicit emlékmentés/-javítás/-törlés OpenAI-utasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.manage` | `/app/ai.py` |
 | Memóriavisszakeresés, keresőkifejezések, optimalizálási javaslatok OpenAI-utasításai | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.recall`, `AI.search_terms`, `AI.optimize_memories` | `/app/ai.py` |
 
-**Az 5.0.0 HA-integráció és APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban is megtalálhatók. A naptári eszközleírások a `llm.py` fájlban, a determinisztikus végrehajtás a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` fájlokban találhatók. A Python-fájlokban található szövegek az aktív rendszerutasítások. Ennek a dokumentumnak a célja, hogy pontosan megmutassa a helyüket; nem tartalmaz külön, elavuló másolatot.
+**Az 5.1.0 HA-integráció és APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban találhatók. A naptári eszközleírásokat a `llm.py`, a végrehajtást a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` tartalmazza. A Python-fájlokban található szövegek az aktív rendszerutasítások.
 
 ## Mit szerkeszthet a felhasználó?
 
@@ -28,7 +29,7 @@ A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a 
 3. Íráskor az APP tervezője strukturált műveletet készít, az auditor ellenőrzi a szándékot és a megőrzendő adatokat, a Python ellenőrzi és tranzakcióban hajtja végre a tervet. A háttértanulás külön feldolgozás.
 4. A naptári eszközök a szükséges adatok hiányában függő tervezetet kezelnek. A Python a friss naptárállapot alapján ellenőrzi a célpontot és a műveletet; a Google-bővítés opcionális. A natív HA-eszközvezérlést az upstream ügynök eszközei végzik.
 
-Az APP külön API-hívásai a repó saját utasításait kapják; a HA OpenAI Instructions mező közvetlenül a válaszadó ügynöknél érvényesül. Nincs második telepítendő naptárszkript. A proaktív emlékeztető, Waze és Agenda nem része az 5.0.0-nak.
+Az APP külön API-hívásai a repó saját utasításait kapják. A HA OpenAI Instructions mező közvetlenül a válaszadó ügynöknél érvényesül. Az Agenda külön eszközként választható, ha az Agenda-konfiguráció engedélyezi az Assist-hozzáférést. Az indulási időt és az értesítést a strukturált Agenda-adatok alapján a Home Assistant kezeli.
 
 ## Biztonságos ellenőrzés
 

@@ -1,3 +1,11 @@
+## 5.1.0 — Nabu Recall Agenda
+
+- Opcionális Agenda állítható magasságú Lovelace-kártyával, amely a kiválasztott natív naptárakat olvasási módban jeleníti meg. Az Agenda-program személy és helyszín nélkül is menthető.
+- Az időzített Agenda-programhoz kérhető Waze-alapú indulási becslés és személyhez rendelt Companion mobilértesítés. A küldés külön engedélyezendő. A tartós küldési foglalás megakadályozza, hogy ugyanarra a célra automatikusan megismétlődjön egy bizonytalan kézbesítés.
+- A memóriakezelés az 5.0.2 viselkedését őrzi. Ismert kockázat, hogy a modell egy elmentett tárgy tulajdonságát időnként HA-eszközállapotként értelmezi, így a tartós emlék megléte ellenére kihagyhatja a memóriakeresést. Azonos kontrollkérésnél az 5.0.2 2/3, az 5.1.0-alpha.7 1/3 alkalommal adott helyes választ. A hiba mindkét verzióban előfordult.
+- A valódi Waze-menetidőt két szimulált kiindulási pontból igazoltuk. A fizikai mobilkézbesítést az üzemeltető az éles rendszeren ellenőrzi. Az egyik élő webes próbában a hivatalos link csak a keresőeszköz adatai között szerepelt.
+- Éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, a meglévő APP adatbázisával, kulcsaival és beállításaival együtt. Ellenőrizd a mentést, majd frissítsd mindkét komponenst az 5.1.0-ra.
+
 ## 5.0.2
 
 - Az elutasított tanulási tervek átnézendők maradnak. Nagy emléktárban a tanulás először a releváns entitások összetartozó tényeit kapja meg.
