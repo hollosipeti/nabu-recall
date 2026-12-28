@@ -107,3 +107,35 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
                                                  ["notify.agenda_fixture"], NOW))
         with self.assertRaises(models.AgendaError):
             await self.overlay.attach(CALENDAR, event().id, START, {}, legacy_id=old["id"])
+
+    async def test_google_preflight_rejects_moved_cancelled_and_wrong_occurrences(self):
+        import sys
+        from unittest.mock import patch
+        from test_agenda_phase1 import PACKAGE, module, parent
+
+        instance = event(instance="moved-instance")
+        read = AsyncMock()
+        google_module = module(PACKAGE + ".google_calendar",
+            _BASE="https://calendar.test/",
+            _bound=lambda bound: datetime.fromisoformat(bound["dateTime"]),
+            _google_request=lambda hass, auth: read)
+        auth = SimpleNamespace(async_get_access_token=AsyncMock())
+        entry = SimpleNamespace(runtime_data=SimpleNamespace(service=SimpleNamespace(_auth=auth)))
+        hass = SimpleNamespace(config_entries=SimpleNamespace(async_get_entry=lambda _: entry))
+        feed = overlay.CalendarFeed(hass)
+        provider = SimpleNamespace(calendar_id="primary", entity_description=SimpleNamespace(
+            search=None, event_type=None))
+        record = SimpleNamespace(platform="google", config_entry_id="config")
+        payload = {"id": instance.instance, "iCalUID": instance.uid, "recurringEventId": "parent",
+                   "status": "confirmed", "summary": instance.title,
+                   "start": {"dateTime": instance.start.isoformat()},
+                   "end": {"dateTime": instance.end.isoformat()}}
+        with patch.dict(sys.modules, {PACKAGE: parent, google_module.__name__: google_module}), \
+                patch.object(feed, "_entity", return_value=(provider, record)):
+            for change in ({"status": "cancelled"}, {"id": "another-instance"},
+                           {"start": {"dateTime": (START + timedelta(hours=2)).isoformat()}}):
+                read.return_value = {**payload, **change}
+                self.assertFalse(await feed.current_for_dispatch(instance))
+            read.return_value = payload
+            self.assertTrue(await feed.current_for_dispatch(instance))
+        read.assert_awaited_with("GET", "https://calendar.test/primary/events/moved-instance")

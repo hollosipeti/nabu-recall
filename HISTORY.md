@@ -2,6 +2,8 @@
 
 Az 5.1.1 éles próbájában a naptárban mentett eseményt a külön Agenda-tár nem találta meg (F029). Az új integráció a natív naptáreseményhez és ismétlődésnél az adott előforduláshoz kapcsolja az opcionális személyt, helyszínt és értesítést. Az Agenda-eszköz kizárólag kiegészítő adatot módosít. A meglévő APP 5.1.1 futásidejű kódja változatlan. A korábbi Agenda-tár külön fájlban marad, az archív bejegyzések meglévő eseményhez kifejezett megerősítéssel kapcsolhatók. A Google-eseményt az automatikus küldés előtt a szolgáltatónál is ellenőrizzük. A lámpavezérlés és a történeti memória külön vizsgálat marad.
 
+A ha-dev telepített forrása `ad25fcd`, az ellenőrzött mentés azonosítója `c0763653`. Az APP 5.1.1 fut, a Core ellenőrzése és a betöltött integráció SHA-256-egyezése sikerült. A HA a natív Agenda-beállító űrlapot és az egyező Lovelace JavaScriptet szolgálta ki. A helyi QA-naptárban egy mesterséges esemény jött létre, átütemezéskor az Agenda azonosítója megmaradt, törlés után a naptár pontosan a kiinduló állapotot adta vissza. A `configuration.yaml`, `scripts.yaml` és `automations.yaml` lenyomata egyezett. A TTS-szolgáltatás regisztrációját ellenőriztük, hangos lejátszás, éles Google-módosítás és mobilkézbesítés nem futott. Fizetős AI-hívás nem történt.
+
 # Nabu Recall — korábbi fejlesztési történet / Previous development history
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
