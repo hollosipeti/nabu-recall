@@ -287,7 +287,11 @@ class RecallAgent(ConversationEntity):
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
         memory = read.context or ""
-        answer = extract_spoken_answer(result)
+        receipt_reply = None
+        if chat is not None:
+            from .calendar_guard import calendar_receipt_reply
+            receipt_reply = calendar_receipt_reply(chat.content[start:], user_input.language)
+        answer = receipt_reply or extract_spoken_answer(result)
         # Only validate an answer after the agent has chosen its tools.
         verified = None
         if read.outcome:
@@ -327,7 +331,7 @@ class RecallAgent(ConversationEntity):
                              and not any(getattr(item, key, None) for key in ("tool_calls", "native", "thinking_content")))
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
-            correction = prepared_prompt or series_message or write_error(contents) or calendar_reply or verified
+            correction = prepared_prompt or series_message or write_error(contents) or calendar_reply or verified or receipt_reply
             if correction is None:
                 correction = unverified_calendar_read(contents)
             if correction is not None:

@@ -49,3 +49,23 @@ class CalendarGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(guard.calendar_write_error([result(True),result(False)]))
         self.assertIsNotNone(guard.calendar_write_error([result(False),result(True)]))
         self.assertEqual(guard.calendar_write_error([result(True)]),"validation")
+
+    def test_calendar_receipt_reply_uses_only_verified_facts(self):
+        def result(tool, data):
+            return SimpleNamespace(role="tool_result", tool_name=tool, result=SimpleNamespace(error=False, data=data))
+
+        event = {"calendar": "calendar.qa", "title": "Agenda útvonalpróba",
+                 "start": "2027-01-06T14:00:00+01:00", "end": "2027-01-06T14:30:00+01:00"}
+        write = result("nabu_recall__calendar_create", {**event, "verified_write": True})
+        catalog = result("nabu_recall__agenda", {"people": {}, "locations": {}})
+        skipped = result("nabu_recall__agenda", {**event, "status": "calendar_saved"})
+        turn = [write, catalog, skipped]
+        self.assertEqual(guard.calendar_receipt_reply(turn, "hu-HU"),
+                         "Beírtam a naptárba: „Agenda útvonalpróba”, 2027. 01. 06. 14:00–14:30.")
+        self.assertIsNone(guard.calendar_receipt_reply([write], "hu-HU"))
+        for done in (result("nabu_recall__agenda", {"item": {"destination_id": "studio"}}),
+                     result("HassTurnOn", {"success": True}),
+                     result("nabu_recall__calendar_query", {"events": []})):
+            self.assertIsNone(guard.calendar_receipt_reply([*turn, done], "hu-HU"))
+        other = result("nabu_recall__calendar_create", {**event, "title": "Másik cím", "verified_write": True})
+        self.assertIsNone(guard.calendar_receipt_reply([other, skipped], "hu-HU"))

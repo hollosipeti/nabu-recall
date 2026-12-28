@@ -1,4 +1,5 @@
 """Turn-local calendar verification; no global HA API mutation or replay of writes."""
+from datetime import datetime
 import re
 from contextlib import contextmanager
 
@@ -31,6 +32,45 @@ def unconfirmed_calendar_reply(result):
             return "A tervezetet megtartottam. Várom a további adatokat, addig nem mentem a naptárba."
         return prefix + "Még nem mentettem a naptárba. Menthetem?"
     return "A naptár nem igazolta a műveletet. Nem ismételtem meg."
+
+
+def calendar_receipt_reply(contents, language):
+    """Render a verified calendar-only receipt for an ignored title-derived route attempt."""
+    if not language or language.split("-", 1)[0].lower() != "hu":
+        return None
+    results = [item for item in contents if getattr(item, "role", None) == "tool_result"]
+    calendar_results = []
+    route_receipt = None
+    for item in results:
+        result = getattr(item, "result", None)
+        if result is None or getattr(result, "error", True) or not isinstance(getattr(result, "data", None), dict):
+            return None
+        data = result.data
+        if item.tool_name == "nabu_recall__calendar_create":
+            calendar_results.append(data)
+        elif item.tool_name == "nabu_recall__agenda" and data.get("status") == "calendar_saved":
+            route_receipt = data
+        elif item.tool_name != "nabu_recall__agenda" or not {"people", "locations"} <= data.keys():
+            return None
+    if route_receipt is None or len(calendar_results) != 1:
+        return None
+    saved = calendar_results[0]
+    if (saved.get("verified_write") is not True
+            or any(saved.get(key) != route_receipt.get(key) for key in ("calendar", "title", "start", "end", "date"))):
+        return None
+    try:
+        if saved.get("all_day"):
+            date = saved["date"]
+            end = saved["last_day_inclusive"]
+            when = date if date == end else f"{date} és {end} között"
+        else:
+            start = datetime.fromisoformat(saved["start"])
+            end = datetime.fromisoformat(saved["end"])
+            when = f"{start:%Y. %m. %d. %H:%M}–{end:%H:%M}" if start.date() == end.date() else (
+                f"{start:%Y. %m. %d. %H:%M} – {end:%Y. %m. %d. %H:%M}")
+    except (KeyError, TypeError, ValueError):
+        return None
+    return f"Beírtam a naptárba: „{saved['title']}”, {when}."
 
 def calendar_read_question(text):
     """Recognize explicit calendar questions, not general knowledge or actions."""
