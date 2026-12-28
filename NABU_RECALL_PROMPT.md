@@ -12,7 +12,7 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 | Explicit emlékmentés/-javítás/-törlés OpenAI-utasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.manage` | `/app/ai.py` |
 | Memóriavisszakeresés, keresőkifejezések, optimalizálási javaslatok OpenAI-utasításai | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.recall`, `AI.search_terms`, `AI.optimize_memories` | `/app/ai.py` |
 
-**Az 5.1.0 HA-integráció és APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban találhatók. A naptári eszközleírásokat a `llm.py`, a végrehajtást a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` tartalmazza. A Python-fájlokban található szövegek az aktív rendszerutasítások.
+**Az 5.2.0 HA-integráció és APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban találhatók. A naptári eszközleírásokat a `llm.py`, a végrehajtást a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` tartalmazza. A Python-fájlokban található szövegek az aktív rendszerutasítások.
 
 ## Mit szerkeszthet a felhasználó?
 
@@ -24,12 +24,12 @@ A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a 
 
 ## Mi történik egy kérdésnél?
 
-1. Az integráció a Nabu-szabályokkal kiegészítve átadja a felhasználó kérését a meglévő OpenAI Conversation ügynöknek. Az ügynök választ natív HA-, memória- vagy naptáreszközt; nincs kötelező előzetes memóriaosztályozás minden HA-kérésnél.
+1. Az integráció a Nabu-szabályokkal kiegészítve átadja a felhasználó kérését a meglévő OpenAI Conversation ügynöknek. Az ügynök választ natív HA-, memória-, naptár- vagy engedélyezett Agenda-eszközt; nincs kötelező előzetes memóriaosztályozás minden HA-kérésnél.
 2. Memóriakereséskor a tartós aktuális tények és a 45 napos történeti napló eltérő szerepet töltenek be. Az aktív beszélgetés elavult állításait az integráció szükség esetén célzottan kezeli.
 3. Íráskor az APP tervezője strukturált műveletet készít, az auditor ellenőrzi a szándékot és a megőrzendő adatokat, a Python ellenőrzi és tranzakcióban hajtja végre a tervet. A háttértanulás külön feldolgozás.
 4. A naptári eszközök a szükséges adatok hiányában függő tervezetet kezelnek. A Python a friss naptárállapot alapján ellenőrzi a célpontot és a műveletet; a Google-bővítés opcionális. A natív HA-eszközvezérlést az upstream ügynök eszközei végzik.
 
-Az APP külön API-hívásai a repó saját utasításait kapják. A HA OpenAI Instructions mező közvetlenül a válaszadó ügynöknél érvényesül. Az Agenda külön eszközként választható, ha az Agenda-konfiguráció engedélyezi az Assist-hozzáférést. Az indulási időt és az értesítést a strukturált Agenda-adatok alapján a Home Assistant kezeli.
+Az APP külön API-hívásai a repó saját utasításait kapják. A HA OpenAI Instructions mező közvetlenül a válaszadó ügynöknél érvényesül. Az Agenda külön eszközként választható, ha az Agenda-konfiguráció engedélyezi az Assist-hozzáférést. Az Agenda meglévő naptáreseményhez kapcsolja a személyt, helyszíneket és értesítést. Az útvonalírás alapja az esemény címén kívüli, az aktuális kérésből idézett részlet; a jelentést az AI értelmezi, a Python ellenőrzi a műveletet. Az indulási időt és az értesítést a strukturált Agenda-adatok alapján a Home Assistant kezeli. [Agenda audit](docs/AGENDA_ROUTE_AUDIT_HU.md).
 
 ## Biztonságos ellenőrzés
 

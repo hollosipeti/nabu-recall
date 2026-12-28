@@ -4,7 +4,7 @@
 
 Az APP és az integráció közös verziója 5.2.0. A naptári esemény a meglévő HA-naptárban jön létre. Ha a kérésben nincs naptárnév, a Recall beállított alapértelmezett írási naptára a cél. Ha a kártyához sem választasz külön naptárat, a beállított alapértelmezett naptár jelenik meg.
 
-A normál naptári mondatot követheti például a „Rendeld hozzá ezt a programot Apához!” kérés. A személy, helyszín és emlékeztető a szolgáltató eseményazonosítójához kapcsolódik. Sorozatnál a kiválasztott előforduláshoz tartozik. Az Agenda csak azonosítóval visszaellenőrizhető eseményhez rögzít hozzárendelést. Mentés után hiányzó vagy bizonytalan azonosítónál kérj friss naptárlekérdezést.
+A személy, helyszín és értesítés nem kötelező, és egy normál naptári mentés nem állít be önmagától útvonalat. A normál naptári mondatot követheti például a „Rendeld hozzá ezt a programot Apához!” kérés. A személy, helyszín és emlékeztető a szolgáltató eseményazonosítójához kapcsolódik. Sorozatnál a kiválasztott előforduláshoz tartozik. Az Agenda csak azonosítóval visszaellenőrizhető eseményhez rögzít hozzárendelést. Mentés után hiányzó vagy bizonytalan azonosítónál kérj friss naptárlekérdezést.
 
 A kártya a HA naptár-entitásának színét használja, ha elérhető. Egyébként az Agenda grafikus beállításaiban választhatsz tartalékszínt. A Google módosításai és törlései a HA következő naptárszinkronja után látszanak. Küldés előtt az Agenda közvetlenül ellenőrzi a Google-eseményt. Törölt, módosult vagy elérhetetlen eseményhez a korábbi útvonal alapján nem küld értesítést. Azon szűrt Google-naptáraknál, amelyekhez ez a közvetlen ellenőrzés nem végezhető el, az értesítés elmarad.
 
@@ -25,6 +25,8 @@ A **Próbaértesítés küldése** menüpontban válaszd ki a telefont. A Home A
 Az általános beállításokban válaszd a **Waze** menetidő-szolgáltatót és a megfelelő régiót. A mobilküldéshez külön engedélyezd az automatikus értesítéseket. Olyan időzített Agenda-programhoz kérj emlékeztetőt, amelyhez van friss helyadatot szolgáltató személy, Waze-cél és elérhető mobilcímzett. Az Assist-használat ugyanitt kapcsolható be, aktív adminisztrátori fiókhoz kötve. A Waze a személy aktuális koordinátáját és a célpontot kapja meg. [HA Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/)
 
 Az Agenda a natív naptár eseményeihez rögzíti az emlékeztetőt. A küldési foglalás újraindítás vagy elveszett válasz esetén is megakadályozza a bizonytalan küldés automatikus megismétlését.
+
+**Használati példa:** „Írd be holnap 14 órára a műszaki megbeszélést!” → „Rendeld hozzá ezt a programot Apához!” → szükség esetén külön kérésben add meg a célpontot és kérj indulási emlékeztetőt. A már létrejött eseményhez kerülnek a kiegészítések; nem kell újra beírni a programot. Az egyszerű próbaüzenet csak a kézbesítési cél ellenőrzésére szolgál; a Waze-alapú automatikus időzítést külön kell ellenőrizni.
 
 ## Lovelace kártya
 

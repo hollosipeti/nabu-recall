@@ -1,12 +1,21 @@
 # Nabu Recall – kiadási állapot
 
-Az aktuális MAIN az **5.2.0 APP és 5.2.0 HA-integráció**. Az Agenda opcionális, és az integráció beállításaiban konfigurálható. A valódi Waze-lekérdezés sikerült szimulált helyadatokkal, a fizikai mobilkézbesítést az üzemeltető ellenőrzi. A memóriakereső időnként kimarad, amikor a modell a megjegyzett tárgyat HA-eszközként kezeli. A hiba az 5.0.2 és az Agenda kiadásjelöltjén egyaránt előfordult. Fő rendszeren ellenőrzött teljes mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg. [5.1.0 élő kiadási bizonyíték](../qa/AGENDA_510_LIVE_HU.md) · [Agenda beállítása](AGENDA_PHASE1_HU.md)
+Az aktuális MAIN az **5.2.0 APP és 5.2.0 HA-integráció**. Az Agenda opcionális, és az integráció beállításaiban konfigurálható. A valódi Waze-lekérdezés sikerült szimulált helyadatokkal, a fizikai mobilkézbesítést az üzemeltető ellenőrzi. A memóriakereső időnként kimarad, amikor a modell a megjegyzett tárgyat HA-eszközként kezeli. A hiba az 5.0.2 és az Agenda kiadásjelöltjén egyaránt előfordult. Fő rendszeren ellenőrzött teljes mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg. [Történeti 5.1.0 élő kiadási bizonyíték](../qa/AGENDA_510_LIVE_HU.md) · [Agenda beállítása](AGENDA_PHASE1_HU.md)
 
 Az 5.2.0 az elfogadott Agenda-kiadásjelölt működését tartalmazza. A következő fejlesztési ciklus alapja a családi használat visszajelzése. [Agenda audit](AGENDA_ROUTE_AUDIT_HU.md) · [Frissítés és visszaállítás](UPGRADE_520_HU.md)
 
+## 5.2.0 – ellenőrzött és nyitott tételek
+
+- A ha-dev naptári életcikluspróbáján egyetlen esemény jött létre, átütemezésekor a kapcsolat megmaradt, törléskor eltűnt. Közvetlen Google-módosítás és -törlés HA-naptárfrissítés után igazolt.
+- A szimulált automatikus értesítés a módosított esemény idején a kijelölt tesztcímzettnek egyszer ment ki. Párhuzamos futás, újraindítás és törlés után nem ismétlődött. Ez nem fizikai kézbesítési bizonyíték.
+- Az alpha.5 célzott próbái igazolták a kéretlen útvonalírás és a fölösleges szóbeli visszaigazolás javítását. A kifejezett útvonalkérés és a célpont követő módosítása működött. [Részletes audit](AGENDA_ROUTE_AUDIT_HU.md).
+- A főkiadást a tulajdonos telepítette az éles rendszeren; visszajelzése szerint a próbaüzenet működik. Az automatikus indulási értesítés és a változatos családi párbeszéd még terepellenőrzés alatt áll.
+- Nyitott vizsgálat: a korábban jelentett beltéri lámpák csoportos kikapcsolása és a történeti memória relatív időviszonyainak értelmezése; ezek javítása nem része az Agenda-kiadásnak.
+- A kiadási commit meglévő GitHub Actions futása sikeres: [CI](https://github.com/hollosipeti/nabu-recall/actions/runs/52339058851). Ez nem jelent 100%-os élő AI-pontosságot.
+
 ## Történeti referencia: APP és HA-integráció 5.0.0
 
-A kiadás alapja az APP alpha.20 és integráció alpha.12. A célzott élő naptárregresszió 15/15 PASS; a teljes 134-es futás az előző integrációs alfán készült. A memória, történeti elkülönítés és naptárkezelés új architektúráját a [README](../README.md) és [változásnapló](../nabu_recall/CHANGELOG.md) ismerteti. [Aktuális elfogadási állapot és nyitott esetek](RELEASE_500_HU.md).
+A kiadás alapja az APP alpha.20 és integráció alpha.12. A célzott élő naptárregresszió 15/15 PASS; a teljes 134-es futás az előző integrációs alfán készült. A memória, történeti elkülönítés és naptárkezelés új architektúráját a [README](../README.md) és [változásnapló](../nabu_recall/CHANGELOG.md) ismerteti. [Az 5.0.0 korabeli elfogadási állapota és nyitott esetei](RELEASE_500_HU.md).
 
 ---
 
@@ -65,7 +74,7 @@ A verzióegységesítés után a [453/453 automatizált teszt, HAOS Docker build
 
 32 REST: átlag 6,24 s; medián 6,93 s; a teljes kérés-válasz ideje 199,69 s összesítve. STT/TTS, emberi ellenőrzés és külön referencia-lekérdezés nincs benne. A három összehasonlítható csoport átlaga javult, az egyedi naptár mediánja 7,8%-kal nőtt, a memória kis mintás p95-je 0,7%-kal nőtt. Verziónként egy futásból nem bizonyítható tartós teljesítményváltozás; háttértanulási áteresztőképesség, tokenadat, fizikai hangidő és ismételt teljesítménymérés még hiányzik. A 2026-12-19-i tulajdonosi döntés a funkcionálisan elfogadott 3.3.1 main használati alapra vonatkozik. A jövőbeli kiadások kötelező teljesítmény- és regressziós kapuja változatlan.
 
-## Továbblépés feltétele
+## A 4.2.1 korabeli továbblépési feltételei (történeti)
 
 1. A main APP 4.2.0 és a HA-integráció 4.2.1 tényleges működésének igazolása, beleértve a memóriát, a naptár olvasását, létrehozását és módosítását, valamint a normál HA-vezérlést.
 2. A 457/457 automatikus teszt, a 50681962553 sikeres CI és a két mesterséges adatbázison igazolt 252/252 tartós sor a 4.2.1 technikai ellenőrzésének eredménye. Az élő modell és a telepített HA ellenőrzése továbbra is nyitott.

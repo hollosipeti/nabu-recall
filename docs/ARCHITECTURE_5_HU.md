@@ -1,5 +1,7 @@
 # 5.0.0-alpha.2 integráció – az ügynök választ eszközt
 
+**Történeti architektúra-leírás.** Az alábbi korai alfa-korlátok nem mind érvényesek az 5.2.0-ra. A jelenlegi, opcionálisan bekapcsolható webkeresés, Agenda és telepítés leírását a [README](../README.md), az [Agenda útmutató](AGENDA_PHASE1_HU.md) és a [státuszlap](STATUS_HU.md) tartalmazza.
+
 Az APP verziója 5.0.0-alpha.1 maradt. Ez a szakasz felülírja az alábbi alpha.1 leírás előzetes útválasztási kivételeit és az azonos verzió előfeltételét.
 
 A Recall minden engedélyezett fordulóban egyszer hívja a beállított OpenAI Conversation ügynököt az érintetlen szöveggel, beszélgetésazonosítóval, aktív HA-beszélgetéssel, nyelvvel, eszköz- és felhasználói kontextussal. Nincs külön osztályozó modell. Az ügynök a saját modelljét eszközhasználatkor többször is meghívhatja. Az eredeti előzményt a Recall a választás előtt nem szűri. A kereséshez rögzített korlátozott szöveges másolat kizárólag a kiválasztott memóriaeszköz segédadata.

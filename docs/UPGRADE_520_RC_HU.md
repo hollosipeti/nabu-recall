@@ -1,5 +1,7 @@
 # Nabu Recall 5.2.0-rc.1 – telepítés és visszaállítás
 
+**Történeti útmutató:** a kiadásjelöltet felváltotta az 5.2.0 MAIN. Az éles frissítéshez az [5.2.0 útmutatót](UPGRADE_520_HU.md) használd, ne az RC-csatornát.
+
 A kiadásjelölt az APP és a HA-integráció közös verziója. A GitHub Release előzetes kiadásként jelenik meg. A két komponens forrása a v5.2.0-rc.1 taghez tartozik.
 
 ## Frissítés előtti mentés

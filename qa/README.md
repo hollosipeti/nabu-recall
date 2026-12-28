@@ -1,6 +1,6 @@
 # Nabu Recall – minőségbiztosítási eszközök
 
-Az 5.0.0 aktuális állapotát a [kiadási lap](../docs/RELEASE_500_HU.md), a 134 kéréses élő QA és az R/M memóriafuttató használatát a [HA-regresszió útmutató](HA_REGRESSION_HU.md) ismerteti. A korábbi tesztek történeti referenciák. Élő, fizetős AI-hívás csak külön jóváhagyással, elkülönített tesztrendszeren indítható.
+Az aktuális 5.2.0 állapotát a [státuszlap](../docs/STATUS_HU.md) és az [Agenda audit](../docs/AGENDA_ROUTE_AUDIT_HU.md), az 5.0.0 történeti állapotát a [kiadási lap](../docs/RELEASE_500_HU.md), a 134 kéréses élő QA és az R/M memóriafuttató használatát a [HA-regresszió útmutató](HA_REGRESSION_HU.md) ismerteti. A korábbi tesztek történeti referenciák. Élő, fizetős AI-hívás csak külön jóváhagyással, elkülönített tesztrendszeren indítható.
 
 **A közösen gondozott magyar kérésadatbázis:** [validált kérések és hibaesetek](VALIDATED_REQUESTS_HU.md) ([JSON](validated_requests.json)). A tulajdonos jelzett hibáit ebben rögzítjük a javítás előtt.
 

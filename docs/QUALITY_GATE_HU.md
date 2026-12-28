@@ -1,6 +1,6 @@
 # Nabu Recall – minőségbiztosítás
 
-Az 5.0.0 mérési eredményeit és fennmaradó korlátait a [kiadási lap](RELEASE_500_HU.md) tartalmazza. A korábbi sikeres futások nem helyettesítik az új kiadás tényleges ellenőrzését.
+Az 5.2.0 aktuális ellenőrzési állapotát a [státuszlap](STATUS_HU.md) és az [Agenda audit](AGENDA_ROUTE_AUDIT_HU.md) tartalmazza. Az 5.0.0 mérési eredményei történeti referenciaként a [kiadási lapon](RELEASE_500_HU.md) maradnak. A korábbi sikeres futások nem helyettesítik az új kiadás tényleges ellenőrzését.
 
 ## Kötelező kiadási kapu
 
@@ -23,6 +23,8 @@ Az 5.0.0 mérési eredményeit és fennmaradó korlátait a [kiadási lap](RELEA
 A célok nem mért eredmények. A helyes pontosítás vagy biztonságos elutasítás siker, ha a kérés nem végrehajtható egyértelműen. Téves mellékhatás kritikus hiba. A megtanult tervek és szándékok önmagukban nem hibák. Tények, szándékok, történeti állítások és új tények elkülönítése szükséges.
 
 ## Mérési protokoll
+
+A napi hibajavításnál először csak az érintett, reprodukciós és helyi determinisztikus teszteket futtasd. A teljes regressziós kiadási kapu külön terminálból vagy CI-ben is teljesíthető, nem szükséges hozzá Codex. Élő fizetős AI-próbát, különösen teljes élő tesztkört, csak tulajdonosi jóváhagyással indíts. Dokumentációs változtatásnál elegendő a szöveg, hivatkozások és a diff ellenőrzése.
 
 Külön szimulált AI-val végzett programtesztek és valódi modellel végzett szemantikai tesztek. Mesterséges adatok, elszigetelt tesztnaptár és eszközök; éles háztartási adatok és mellékhatások nélkül. Rögzítendő: commit, modell, beállítások, tesztazonosító, elvárt eredmény, tényleges eredmény, hibasúly, futásszám, idő és tokenhasználat. Funkciónként azonos tesztkészlet, ismétlések, esetszám és bizonytalanság feltüntetése. Kis mintából nem igazolható 99%-os megbízhatóság. A meglévő 380 sikeres automatizált teszt nem egyenértékű 100%-os élő AI-pontossággal.
 

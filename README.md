@@ -20,7 +20,7 @@ Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és a
 | Adatvédelem | Titkosított helyi API-kulcstár, auditált memóriaműveletek, tranzakciók és ismétlésvédelem. |
 | Agenda | Opcionális, állítható magasságú Lovelace-kártya, személyhez rendelhető programok és időzített indulási emlékeztető Waze-menetidővel. |
 
-Az Agenda saját programokhoz ad indulási emlékeztetőt. A natív naptárbejegyzések továbbra is a saját naptáradban maradnak. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás → Agenda** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. Innen küldhető próbaértesítés. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
+Az Agenda a meglévő HA-naptáreseményekhez ad opcionális indulási emlékeztetőt. A naptári esemény csak egyszer, a megadott vagy az alapértelmezett naptárban jön létre; az Agenda nem vezet második eseménypéldányt. A személy és a helyszín nem kötelező. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás → Agenda** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. Innen küldhető próbaértesítés. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
 
 ## 1. Hogyan működik?
 
@@ -69,7 +69,7 @@ Az APP saját modellbeállítása alapértelmezetten `gpt-4.1-mini`; a HA OpenAI
 
 ### 3.2 HA-integráció
 
-A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP részeként települ. Készíts mentést, majd a **Home Assistant Terminal** felületén futtasd (a telepítő forrása [itt ellenőrizhető](install_integration.sh)):
+A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP részeként települ. Ha HACS-ból telepítetted, ott frissítsd az integrációt az 5.2.0 kiadásra. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. A kézi telepítés alternatívája az alábbi MAIN telepítő. Készíts mentést, majd ha ezt a módszert használod, a **Home Assistant Terminal** felületén futtasd (a telepítő forrása [itt ellenőrizhető](install_integration.sh)):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
@@ -109,7 +109,7 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
-3. Frissítsd külön a HA-integrációt a 3.2. pont szerint, és indítsd újra a Core-t.
+3. Frissítsd külön a HA-integrációt a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
 4. Ellenőrizd mindkét komponens **5.2.0** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
@@ -193,7 +193,9 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 
 ## 9. Ellenőrzések és fejlesztés
 
-Az 5.1.0 élő elfogadása Agenda-, naptár-, memória-, web- és világítási eseteket vizsgált. A két valódi Waze-próba szimulált kiindulási helyekkel sikerült. A fizikai mobilkézbesítést az éles üzemeltető ellenőrzi. A memóriakeresés ismert eszközválasztási kockázatát és a hat azonos kontrollkérés eredményét az [élő tesztjelentés](qa/AGENDA_510_LIVE_HU.md) rögzíti.
+Az 5.2.0 MAIN az elfogadott Agenda-kiadásjelölt működését tartalmazza. A ha-dev célzott próbái igazolták az egyszeri naptári mentést, a stabil eseményhez rendelést, az átütemezést, a törlést, a kért útvonal módosítását és a szimulált értesítés ismétlésvédelmét. A teljes családi használat és az automatikus fizikai kézbesítés további ellenőrzést igényel. [5.2.0 állapot](docs/STATUS_HU.md) · [Agenda audit](docs/AGENDA_ROUTE_AUDIT_HU.md)
+
+Történeti referencia: az 5.1.0 élő elfogadása Agenda-, naptár-, memória-, web- és világítási eseteket vizsgált. A két valódi Waze-próba szimulált kiindulási helyekkel sikerült. A fizikai mobilkézbesítést az éles üzemeltető ellenőrzi. A memóriakeresés ismert eszközválasztási kockázatát és a hat azonos kontrollkérés eredményét az [élő tesztjelentés](qa/AGENDA_510_LIVE_HU.md) rögzíti.
 
 - [Aktuális státusz és ismert korlátok](docs/STATUS_HU.md)
 - [Helyreállítási napló](docs/RECOVERY_HU.md)
@@ -201,6 +203,6 @@ Az 5.1.0 élő elfogadása Agenda-, naptár-, memória-, web- és világítási 
 - [Minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md), [fejlesztői szabályok](AGENTS.md)
 - [Változásnapló](nabu_recall/CHANGELOG.md), [korábbi fejlesztéstörténet](HISTORY.md)
 
-A main a stabil használati alap. A fejlesztés külön ágon történik; sem a tárolt adatok, sem az APP azonosítója nem változhat indokolatlanul. A következő fejlesztés feltétele a főág éles ellenőrzése és a tulajdonos jóváhagyása. A [HISTORY.md](HISTORY.md) tartalmazza a lezárt kísérletek tanulságait.
+A main a stabil használati alap. A fejlesztés külön ágon történik; sem a tárolt adatok, sem az APP azonosítója nem változhat indokolatlanul. Az 5.2.0-t a tulajdonos valós családi használatban ellenőrzi. A következő fejlesztési ciklus a jelzett, reprodukálható hibákra összpontosít; új funkció csak külön jóváhagyással indul. A [HISTORY.md](HISTORY.md) tartalmazza a lezárt kísérletek tanulságait.
 
 Licenc: [MIT](LICENSE).

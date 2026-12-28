@@ -1,8 +1,8 @@
-# Nabu Recall 5.0.0
+# Nabu Recall 5.2.0
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-Az APP párja az 5.0.0 HA-integráció. A kiadás ellenőrzött fejlesztési alapja az APP 5.0.0-alpha.20 és a HA-integráció 5.0.0-alpha.12. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Bizonytalan törlési tervnél pontosítás szükséges. A napló továbbra is kereshető. [Elfogadási állapot és külső szolgáltatások](../docs/RELEASE_500_HU.md)
+Az APP párja az 5.2.0 HA-integráció. Az egységes főkiadás alapja az elfogadott 5.2.0-rc.1. Az Agenda az integráció opcionális funkciója; nem az APP-ban hoz létre egy második eseményt. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Bizonytalan törlési tervnél pontosítás szükséges. A napló továbbra is kereshető. [Aktuális elfogadási állapot](https://github.com/hollosipeti/nabu-recall/blob/main/docs/STATUS_HU.md)
 
 ## Mire használható?
 - Tartós emlék mentése, visszakeresése, javítása, célzott részleges és többsoros törlése; 45 napos kereshető napló.
@@ -10,7 +10,9 @@ Az APP párja az 5.0.0 HA-integráció. A kiadás ellenőrzött fejlesztési ala
 - Naptári lekérdezés, egyedi eseményműveletek és opcionálisan Google heti sorozatok kezelése. Nem minden sorozatmódosítás vagy különleges Google-esemény igazolt.
 - A HA meglévő eszközvezérlése, natív időzítője és konfigurált Spotify-listázása továbbra is használható.
 
-**Nem része ennek a kiadásnak:** proaktív emlékeztető, Waze indulási feladat, telefonos/hangos kézbesítés, halasztás/nyugtázás, proaktív Agenda/Lovelace. Ezek a 4.x fejlesztési ágban maradtak.
+- Opcionális Agenda a meglévő HA-naptárakhoz: személy- és helyszín-hozzárendelés, grafikus Lovelace-kártya, Waze-alapú indulási emlékeztető és Companion mobilértesítés. [Agenda beállítása](https://github.com/hollosipeti/nabu-recall/blob/main/docs/AGENDA_PHASE1_HU.md).
+
+Az Agenda asszisztenses használatát és az automatikus mobilértesítést külön kell engedélyezni. A próbaüzenet nem igazolja az automatikus indulási értesítések teljes működését.
 
 ## Beállítás
 
@@ -22,11 +24,11 @@ A `developer_mode` alapértelmezésben kikapcsolt. Bekapcsolva a jelszóval véd
 
 A migráció előtti mentésekben a régi Supervisor options mező még tartalmazhatja a korábbi kulcsot; a mentések önmaguktól nem tisztulnak meg.
 
-A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. A MAIN APP és integráció 5.0.0 verzióját együtt használd.
+A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. A MAIN APP és integráció 5.2.0 verzióját együtt használd.
 
-A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt, a `/data/key_vault/openai.sqlite3` titkosított kulcstárat és a külön, 0600 jogosultságú `/data/key_vault/openai.key` titkosítókulcsot. A kulcstár és a kulcs együtt állítható vissza; bármelyik hiányánál az APP nem hozhat létre üres helyettesítőt. A teljes APP-mentés birtokosa mindkettőhöz hozzáférhet, ezért a mentés is titkos adatként kezelendő. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A korábbi próba történeti referencia, nem az 5.0.0 teljes migrációs bizonyítéka. A proaktív feladatok nem futnak az 5.0.0-ban.
+A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt, a `/data/key_vault/openai.sqlite3` titkosított kulcstárat és a külön, 0600 jogosultságú `/data/key_vault/openai.key` titkosítókulcsot. A kulcstár és a kulcs együtt állítható vissza; bármelyik hiányánál az APP nem hozhat létre üres helyettesítőt. A teljes APP-mentés birtokosa mindkettőhöz hozzáférhet, ezért a mentés is titkos adatként kezelendő. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A korábbi próba történeti referencia, nem az 5.2.0 teljes éles migrációs bizonyítéka. Az Agenda beállításait és tárolóit a Core-mentésben is őrizd meg.
 
-Az integráció külön frissítendő HA Terminalból a [README pontos utasításai](https://github.com/hollosipeti/nabu-recall#32-ha-integráció) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
+Az integráció külön frissítendő HACS-ból vagy kézzel, a [frissítési és visszaállítási útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/docs/UPGRADE_520_HU.md) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
 
 ## További információ
 - [Teljes magyar telepítési és használati útmutató](https://github.com/hollosipeti/nabu-recall/blob/main/README.md)
