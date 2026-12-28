@@ -1,3 +1,7 @@
+## 5.0.1-alpha.1 — ha-dev fejlesztési változat
+
+- Az Assist ügynök külön Recall-eszközzel kereshet a nyilvános weben. A keresés önálló OpenAI Responses kérés, amely csak az aktuális mondat nyilvános keresőrészletét kapja meg. A HA OpenAI ügynök beépített webkeresését továbbra is ki kell kapcsolni.
+
 ## 5.0.0 — helyi kiadási előkészítés
 
 - Az OpenAI Conversation ügynök a teljes kérésből választ Recall- vagy natív Assist-eszközt. A Recall ellenőrzi és hajtja végre a strukturált műveletet.

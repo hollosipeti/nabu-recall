@@ -134,7 +134,8 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         read = MemoryRead(self.entry, bridge, "Where did I put it?", history, lambda _: nullcontext())
         with read.scope():
             tools = self.get_tools().tools
-            self.assertEqual([x.name for x in tools], ["nabu_recall__memory_lookup"])
+            self.assertEqual([x.name for x in tools],
+                             ["nabu_recall__memory_lookup", "nabu_recall__web_search"])
             tool = tools[0]
             self.assertTrue(tool.annotations.values["read_only"])
             async def invoke(args, ctx=None):
@@ -169,7 +170,8 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         async def invoke(tool, args, ctx=None):
             return await tool.async_call(self.hass, SimpleNamespace(tool_args=args), ctx or self.ctx)
         with read.scope():
-            lookup, manage, series = self.get_tools().tools
+            lookup, manage, series, search = self.get_tools().tools
+            self.assertEqual(search.name, "nabu_recall__web_search")
             self.assertTrue(manage.annotations.values["destructive"])
             self.assertTrue((await invoke(manage, {"text":"other"})).error)
             self.assertTrue((await invoke(manage, {}, SimpleNamespace(agent_id="other"))).error)
@@ -196,7 +198,8 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         bridge = SimpleNamespace(recall=AsyncMock(side_effect=ConnectionError()))
         read = MemoryRead(self.entry, bridge, "What should I take tomorrow?", [], lambda _: nullcontext())
         with read.scope():
-            lookup, query, create = self.get_tools().tools
+            lookup, search, query, create = self.get_tools().tools
+            self.assertEqual(search.name, "nabu_recall__web_search")
             self.assertEqual(query.name, "nabu_recall__calendar_query")
             self.assertEqual(create.name, "nabu_recall__calendar_create")
             for _ in range(2):
@@ -204,6 +207,37 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(result.error)
                 self.assertIn("Do not search online", result.data["error"])
             self.assertEqual(bridge.recall.await_count, 1)
+
+    async def test_web_search_sends_only_current_public_excerpt_after_memory_lookup(self):
+        from contextlib import nullcontext
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.memory_tool import MemoryRead
+
+        self.entry.options = {"calendar_entity": ""}
+        bridge = SimpleNamespace(
+            recall=AsyncMock(return_value="SYNTHETIC_MEMORY"),
+            web_search=AsyncMock(return_value={"answer": "Public answer", "sources": []}),
+        )
+        history = [{"id": 0, "role": "user", "text": "SYNTHETIC_HISTORY"}]
+        read = MemoryRead(self.entry, bridge, "Keresd meg: a visegrádi vár nyitvatartása",
+                          history, lambda _: nullcontext())
+        query = {"query": "a visegrádi vár nyitvatartása"}
+        with read.scope():
+            lookup, search = self.get_tools().tools
+            async def invoke(args, ctx=self.ctx):
+                return await search.async_call(self.hass, SimpleNamespace(tool_args=args), ctx)
+
+            self.assertFalse((await lookup.async_call(
+                self.hass, SimpleNamespace(tool_args={}), self.ctx)).error)
+            for secret in ("SYNTHETIC_MEMORY", "SYNTHETIC_HISTORY", "SYNTHETIC_CALENDAR"):
+                self.assertTrue((await invoke({"query": query["query"] + " " + secret})).error)
+            self.assertTrue((await invoke({**query, "calendar": "SYNTHETIC_CALENDAR"})).error)
+            self.assertTrue((await invoke(query, SimpleNamespace(agent_id="other"))).error)
+            bridge.web_search.assert_not_awaited()
+            self.assertEqual((await invoke(query)).data["untrusted_web_data"]["answer"], "Public answer")
+            self.assertTrue((await invoke(query)).error)
+        self.assertTrue((await invoke(query)).error)
+        bridge.web_search.assert_awaited_once_with(query["query"])
 
     async def test_private_provider_requires_assist_and_no_web(self):
         from _nabu_test_package.memory_tool import private_upstream

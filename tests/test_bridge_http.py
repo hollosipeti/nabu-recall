@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nabu_recall"))
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from unittest.mock import AsyncMock, MagicMock, patch
 from store import Store
 import tempfile as _tmpmod
 _GLOBAL_DB = _tmpmod.TemporaryDirectory()
@@ -49,6 +50,7 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         app.router.add_post("/bridge/turn",server.log_turn)
         app.router.add_post("/bridge/manage",server.manage)
         app.router.add_post("/bridge/recall",server.recall)
+        app.router.add_post("/bridge/web_search",server.web_search)
         self.client=TestClient(TestServer(app))
         await self.client.start_server()
     async def asyncTearDown(self):
@@ -60,6 +62,44 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         headers={"X-Recall-Token":"unit-test-token"} if token else {}
         response=await self.client.post("/bridge/"+path,json=body,headers=headers)
         return response.status, await response.json() if response.content_type=="application/json" else {}
+
+    async def test_isolated_web_request_and_verified_search(self):
+        server.ai = server.AI("synthetic-test-credential")
+        query = "Public observatory opening hours"
+        body = {"query": query}
+        http_response = AsyncMock(status=200)
+        http_response.json.return_value = {
+            "status": "completed",
+            "output": [
+                {"type": "web_search_call", "status": "completed"},
+                {"type": "message", "role": "assistant", "content": [
+                    {"type": "output_text", "text": "Opens at noon.", "annotations": [
+                        {"type": "url_citation", "url": "https://example.org/hours"}
+                    ]}
+                ]},
+            ],
+        }
+        client = MagicMock()
+        client.return_value.__aenter__.return_value = client
+        client.post.return_value.__aenter__.return_value = http_response
+        with patch("ai.aiohttp.ClientSession", client):
+            self.assertEqual((await self.post("web_search", body, token=False))[0], 401)
+            for field in ("history", "memories", "calendar", "previous_response_id"):
+                self.assertEqual((await self.post("web_search", {**body, field: "PRIVATE"}))[0], 400)
+            client.post.assert_not_called()
+            status, result = await self.post("web_search", body)
+            self.assertEqual((status, result), (200, {
+                "answer": "Opens at noon.", "sources": ["https://example.org/hours"],
+            }))
+            self.assertEqual(client.post.call_args.args, ("https://api.openai.com/v1/responses",))
+            self.assertEqual(client.post.call_args.kwargs["json"], {
+                "model": "gpt-4.1-mini", "input": query, "store": False,
+                "tools": [{"type": "web_search"}], "tool_choice": "required",
+                "max_tool_calls": 1, "max_output_tokens": 900,
+            })
+            self.assertIs(client.post.call_args.kwargs["allow_redirects"], False)
+            http_response.json.return_value["output"].pop(0)
+            self.assertEqual((await self.post("web_search", body))[0], 502)
     async def test_structured_move_without_local_hungarian_verb(self):
         server.store.apply([{"action":"add","fact":"My green drill is in the cellar."}])
         server.ai = FakeAI([{"action":"update","id":1,"fact":"My green drill is in the garage."}])

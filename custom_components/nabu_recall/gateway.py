@@ -20,6 +20,9 @@ class Bridge:
     async def ping(self):
         return (await self.post("ping", {})).get("ok") is True
 
+    async def web_search(self, query):
+        return await self.post("web_search", {"query": query}, timeout=22)
+
     async def recall(self, query, active_history=None):
         payload = {"query": query, "on_demand": True}
         if active_history:

@@ -37,6 +37,7 @@ class MemoryRead:
         self.outcome = None
         self.context = None
         self.failed = False
+        self.web_search_started = False
         self.stack = None
 
     @contextmanager
