@@ -154,7 +154,7 @@ class Registry:
         if len(staged) >= MAX_RECEIPTS:
             raise AgendaError("reminder_receipts_full")
         key = (item.id, target)
-        staged[key] = Receipt(item.id, target, occurrence(item), now.isoformat())
+        staged[key] = Receipt(item.id, target, occurrence(item), now.replace(microsecond=0).isoformat())
         await self._commit(self.items, staged)
         return True
 

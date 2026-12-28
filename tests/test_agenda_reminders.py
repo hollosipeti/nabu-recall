@@ -75,7 +75,7 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         await self.runner.tick()
         self.assertEqual(self.pushes, [])
         self.assertEqual(self.runtime.snapshot()[0]["departure"]["travel_minutes"], 35)
-        self.now += timedelta(minutes=5)
+        self.now += timedelta(minutes=5, microseconds=438261)
         await asyncio.gather(self.runner.tick(), self.runner.tick())
         await self.runner.tick()
         self.assertEqual(self.pushes, [("mobile_app_qa_phone", {

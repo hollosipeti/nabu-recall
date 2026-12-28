@@ -1,12 +1,12 @@
 # Nabu Recall Agenda · 5.1.0 fejlesztési ág
 
-A `feature/agenda-phase1` ág tartalmazza a stabil 5.0.2 javításait. A fejlesztési integráció verziója **5.1.0-alpha.6**. Az APP 5.0.2 forrása megegyezik a stabil taggel.
+A `feature/agenda-phase1` ág tartalmazza a stabil 5.0.2 javításait. A fejlesztési integráció verziója **5.1.0-alpha.7**. Az APP 5.0.2 forrása megegyezik a stabil taggel.
 
 Az Agenda használatához adj `agenda` blokkot a meglévő `nabu_recall` konfigurációhoz. Személy és helyszín nélkül is létrehozható program. A Lovelace a megadott natív naptárakat olvassa. Az Agenda saját programjait a HA privát tárolója kezeli, és egy Agenda-művelet sem hoz létre vagy módosít natív naptáreseményt. A meglévő naptárak, automatizációk és TTS továbbra is a HA saját szolgáltatásait használják. A fejlesztési változatban a személyre szabott indulási emlékeztető kifejezetten Agenda-programhoz kérhető.
 
 ## Lovelace
 
-Vedd fel JavaScript-modul erőforrásként a `/nabu_recall/agenda-card.js?v=5.1.0-alpha.6` címet. Példa kézi kártyára:
+Vedd fel JavaScript-modul erőforrásként a `/nabu_recall/agenda-card.js?v=5.1.0-alpha.7` címet. Példa kézi kártyára:
 
 ```yaml
 type: custom:nabu-recall-agenda
