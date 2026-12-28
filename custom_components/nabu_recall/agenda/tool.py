@@ -1,10 +1,35 @@
 """The existing Assist agent selects Agenda operations and supplies typed values."""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import probatio
 from homeassistant.helpers.llm import Tool, ToolAnnotations, ToolResult
 
 from ..memory_tool import active_read
 from . import DATA_KEY
-from .model import AgendaError
+from .model import AgendaError, when
+
+
+def present_local_time(result, zone_name):
+    zone = ZoneInfo(zone_name)
+
+    def convert(item):
+        item = dict(item)
+        start = when(item["starts_at"])
+        if isinstance(start, datetime):
+            item["starts_at"] = start.astimezone(zone).isoformat()
+        departure = item["departure"]
+        if departure["status"] == "simulated":
+            local = when(departure["departure_at"]).astimezone(zone)
+            item["departure"] = {**departure, "departure_at": local.isoformat()}
+        return item
+
+    if "item" in result:
+        return {**result, "item": convert(result["item"]), "time_zone": zone_name}
+    if "items" in result:
+        return {**result, "items": [convert(item) for item in result["items"]],
+                "time_zone": zone_name}
+    return result
 
 
 class AgendaTool(Tool):
@@ -21,7 +46,8 @@ class AgendaTool(Tool):
         "values as absent. A supplied location label is display text only. Pick IDs from catalog; "
         "never guess IDs. Supply item and person IDs for assign. Supply only item ID for unassign. "
         "Do not treat a missing person or place as an error. Answer in the user's language and "
-        "call any departure time simulated. Do not claim a calendar write or notification."
+        "call any departure time simulated. Use the returned time values in the indicated "
+        "Home Assistant time zone. Do not claim a calendar write or notification."
     )
     annotations = ToolAnnotations(read_only=False, destructive=False, idempotent=False, open_world=False)
     parameters = probatio.Schema({
@@ -51,7 +77,11 @@ class AgendaTool(Tool):
         if user is None or not user.is_active or not user.is_admin or active_read(self.entry) is not read:
             return ToolResult(data={"error": "Agenda requires an authenticated administrator"}, error=True)
         try:
-            return ToolResult(data=await runtime.execute(tool_input.tool_args))
+            zone_name = hass.config.time_zone
+            # Validate the configured zone before a write; the database uses UTC.
+            ZoneInfo(zone_name)
+            result = await runtime.execute(tool_input.tool_args)
+            return ToolResult(data=present_local_time(result, zone_name))
         except AgendaError as exc:
             return ToolResult(data={"error": str(exc)}, error=True)
         except (OSError, RuntimeError):

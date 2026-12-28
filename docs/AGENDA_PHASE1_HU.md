@@ -1,6 +1,6 @@
 # Nabu Recall Agenda · első szakasz
 
-Fejlesztési ág `feature/agenda-phase1`, alap `v5.0.1`. A ha-dev integrációjelöltje **5.1.0-alpha.2**, az APP **5.0.1** marad. A Lovelace megjelenés a `d79ca55` kompakt, reszponzív, napokra osztott kártyáját követi.
+Fejlesztési ág `feature/agenda-phase1`, alap `v5.0.1`. A ha-dev integrációjelöltje **5.1.0-alpha.3**, az APP **5.0.1** marad. A Lovelace megjelenés a `d79ca55` kompakt, reszponzív, napokra osztott kártyáját követi.
 
 Az Agenda külön tárolóban kezeli a saját eseményeit és a személy-hozzárendeléseket. A kártyán a kiválasztott natív naptárak eseményei is megjelennek olvasási módban. A naptári események és az Agenda-bejegyzések külön rekordok. Az indulási időt a megadott kezdésből, menetidőből és tartalékból számítja. Az egész napos eseményhez nincs indulási idő. Ismeretlen kiindulás vagy útvonal esetén a bejegyzés menthető, becslés nélkül.
 
@@ -18,7 +18,7 @@ nabu_recall: !include agenda_ha_dev.yaml
 - A `positions` a szimulált `person.*` azonosítót rendeli helyhez, a `travel_times` irányított útvonalakat ad meg. A mintában szereplő person- és notify-azonosító fiktív. A szimulátor nem olvas GPS-t és nem igényel valódi értesítési entitást. A konfiguráció módosítása Core-újraindításkor lép életbe.
 - Az `allow_assist` alapból ki van kapcsolva. Ha engedélyezett, az eredeti OpenAI Conversation ügynök a teljes kérésből választhatja az Agenda-eszközt. Az Agenda csak hitelesített HA-adminisztrátor Assist-fordulójában ad adatot vagy hajt végre írást. Az azonosíthatatlan hangszatellit nem írhat. A hozzáférés HA-fiókhoz kötött. A HA `person.*` hivatkozás nem belépési jogosultság és nem beszélőazonosítás.
 
-A Lovelace erőforrás URL-je `/nabu_recall/agenda-card.js?v=5.1.0-alpha.2`, típusa **JavaScript module**. Kézi kártya:
+A Lovelace erőforrás URL-je `/nabu_recall/agenda-card.js?v=5.1.0-alpha.3`, típusa **JavaScript module**. Kézi kártya:
 
 ```yaml
 type: custom:nabu-recall-agenda

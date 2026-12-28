@@ -69,7 +69,8 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.hass = SimpleNamespace(
-            data={}, config=SimpleNamespace(path=lambda *args: str(Path(self.temp.name).joinpath(*args))),
+            data={}, config=SimpleNamespace(path=lambda *args: str(Path(self.temp.name).joinpath(*args)),
+                                             time_zone="Europe/Budapest"),
             http=SimpleNamespace(async_register_static_paths=AsyncMock()), commands=[],
             async_add_executor_job=asyncio.to_thread,
         )
@@ -108,6 +109,19 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("person_entity", self.runtime.catalog()["people"]["qa_a"])
         self.assertEqual(self.runtime.catalog(admin=True)["people"]["qa_a"]["notification_targets"],
                          ("notify.agenda_fixture",))
+
+    async def test_assist_presents_local_time_and_preserves_utc_storage(self):
+        item = (await self.runtime.execute({
+            "action": "create", "title": "Stúdiópróba", "starts_at": "2027-01-03T14:00:00+01:00",
+            "person_id": "qa_a", "destination_id": "studio", "buffer_minutes": 10,
+        }))["item"]
+        data = agenda_tool.present_local_time({"items": [item]}, "Europe/Budapest")
+        localized = data["items"][0]
+        self.assertEqual(data["time_zone"], "Europe/Budapest")
+        self.assertEqual(localized["starts_at"], "2027-01-03T14:00:00+01:00")
+        self.assertEqual(localized["departure"]["departure_at"], "2027-01-03T13:15:00+01:00")
+        self.assertEqual(item["departure"]["departure_at"], "2027-01-03T12:15:00+00:00")
+        self.assertEqual(self.runtime.snapshot(), [item])
 
     async def test_assign_and_unassign_keep_other_fields(self):
         created = (await self.runtime.execute({

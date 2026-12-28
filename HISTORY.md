@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## Agenda – 5.1.0-alpha.3 időzóna a hangválaszhoz
+
+A ha-dev magyar hangpróbáján a kártya helyes 13:15-ös indulása helyett az asszisztens az eszköz UTC-idejét mondta ki (12:15). Az Assist-eszköz eredménye most a HA időzónájában adja vissza a kezdést és a szimulált indulást, explicit időzónanévvel. A tartós UTC-adatokhoz és az utazás számításához nem kell nyúlni.
+
 ## Agenda – 5.1.0-alpha.2 integrációs beállításjavítás
 
 A ha-dev tényleges YAML-betöltője szótár- és lista-leszármazottakat ad át. Az alpha.1 szigorú típusazonossága miatt az Agenda opcionális inicializálása meghiúsult. Az alpha.2 elfogadja ezeket a konténereket, és megőrzi a mező- és értékellenőrzéseket. A stabil APP-ot nem érinti.
