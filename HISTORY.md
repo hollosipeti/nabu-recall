@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## Agenda – 5.1.0-alpha.2 integrációs beállításjavítás
+
+A ha-dev tényleges YAML-betöltője szótár- és lista-leszármazottakat ad át. Az alpha.1 szigorú típusazonossága miatt az Agenda opcionális inicializálása meghiúsult. Az alpha.2 elfogadja ezeket a konténereket, és megőrzi a mező- és értékellenőrzéseket. A stabil APP-ot nem érinti.
+
 ## Agenda – első fejlesztési szakasz (integráció 5.1.0-alpha.1)
 
 Külön ág indult a `v5.0.1` tagból. A Lovelace kártya a `d79ca55` kompakt vizuális elrendezését használja. Az Agenda saját strukturált tárolót és csak szimulációs személypozíció- és menetidő-szolgáltatót kapott. A természetes kéréseket az eredeti Assist ügynök értelmezi. A szakasz határait, a fejlesztői mintakonfigurációt és az adatkezelést az [Agenda dokumentáció](docs/AGENDA_PHASE1_HU.md) rögzíti.

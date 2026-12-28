@@ -209,6 +209,25 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse((await tool.async_call(self.hass, inp, context)).error)
         self.assertEqual(len(self.runtime.snapshot()), 1)
 
+    def test_configuration_accepts_home_assistant_yaml_container_subclasses(self):
+        class NodeDict(dict):
+            pass
+
+        class NodeList(list):
+            pass
+
+        def annotate(value):
+            if isinstance(value, dict):
+                return NodeDict((key, annotate(item)) for key, item in value.items())
+            if isinstance(value, list):
+                return NodeList(annotate(item) for item in value)
+            return value
+
+        raw = annotate(fixture())
+        config = models.configuration(raw)
+        self.assertEqual(config.simulator.travel_times.minutes("origin", "studio"), 35)
+        self.assertEqual(config.people["qa_a"].person_entity, "person.agenda_qa")
+
     def test_bad_profile_and_invalid_route(self):
         with self.assertRaises(models.AgendaError):
             models.configuration({"people": {"a": {"name": "Test", "person_entity": "device_tracker.qa"}}})

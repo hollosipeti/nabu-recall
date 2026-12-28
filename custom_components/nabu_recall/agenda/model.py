@@ -16,7 +16,7 @@ class AgendaError(ValueError):
 
 
 def fields(value, allowed, required=()):
-    if type(value) is not dict or set(value) - set(allowed) or set(required) - set(value):
+    if not isinstance(value, dict) or set(value) - set(allowed) or set(required) - set(value):
         raise AgendaError("invalid_fields")
     return value
 
@@ -86,7 +86,7 @@ class AgendaConfig:
 
 
 def collection(value, limit, kind):
-    if type(value) is not kind or len(value) > limit:
+    if not isinstance(value, kind) or len(value) > limit:
         raise AgendaError("invalid_collection")
     return value
 
