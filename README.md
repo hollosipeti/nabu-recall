@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN kiadás: APP 4.2.0, HA-integráció 4.2.1.** Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
+**Aktuális MAIN kiadás: APP és HA-integráció 5.0.1.** Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
 
 ## Mit tud a jelenlegi kiadás?
 
@@ -77,7 +77,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben a 4.2.1 verziót, majd:
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben az 5.0.1 verziót, majd:
 
 ```sh
 ha core restart
@@ -99,7 +99,7 @@ ha core restart
 5. **Beállítások → Hangasszisztensek** alatt a használt pipeline beszélgetőügynöke legyen **Nabu Recall – memória**, ne közvetlenül a régi OpenAI Conversation. A két vagy több fizikai asszisztens pipeline-ja is használhatja ugyanezt az integrációt és APP-ot.
 6. Az első próba legyen természetes kérés: „Jegyezd meg, hogy a próbadoboz a garázs polcán van!” Új beszélgetésben: „Hol van a próbadobozom?” Az APP Web UI-ján is ellenőrizd a mentést. Az egyértelmű próbaemléket később célzottan törölheted.
 
-### Opcionális webkeresés (5.0.1-alpha.2)
+### Opcionális webkeresés (5.0.1)
 
 A webkeresésről az üzemeltető dönt. A **Beállítások → Eszközök és szolgáltatások → OpenAI Conversation** alatt a Recallhoz kiválasztott beszélgetőügynök beállításaiban kapcsold be vagy ki a **Web search** opciót. Az engedélyezett HA-vezérlés maradjon kizárólag **Assist**. A pipeline-on továbbra is a **Nabu Recall – memória** legyen kiválasztva.
 

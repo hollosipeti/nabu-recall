@@ -1,3 +1,9 @@
+## 5.0.1
+
+- A Home Assistant beépített OpenAI-webkeresése és a Nabu Recall ugyanazon az Assist pipeline-on használható.
+- A webkeresést az OpenAI Conversation ügynök beállításaiban a felhasználó engedélyezheti. Bekapcsolva a webkeresés a beszélgetés közös kontextusában fut.
+- Megmaradt a kizárólagos Assist-jogosultság ellenőrzése és a memória- és naptári műveletek védelme.
+
 ## 5.0.1-alpha.2 — ha-dev fejlesztési változat
 
 - Visszaállt a HA OpenAI Conversation beépített webkeresésének használata. A felhasználó által bekapcsolt webkeresés mellett is működik a Recall. Az Assist jogosultságellenőrzése megmaradt.
