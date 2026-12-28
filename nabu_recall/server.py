@@ -7,7 +7,7 @@ import uuid
 import logging
 import os
 import time
-from aiohttp import ClientError, web
+from aiohttp import web
 from store import Store
 from scope import Plan, removal_only, validate_plan_detailed
 from ai import AI, OpenAIRequestError
@@ -76,7 +76,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.1-alpha.1', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.1-alpha.2', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -100,23 +100,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.1-alpha.1"})
-
-async def web_search(request):
-    try:
-        data = await request.json()
-    except ValueError:
-        raise web.HTTPBadRequest() from None
-    query = data.get("query") if isinstance(data, dict) and set(data) == {"query"} else None
-    if (not isinstance(query, str) or not 3 <= len(query) <= 300
-            or not query.isprintable() or query != query.strip()):
-        raise web.HTTPBadRequest()
-    if ai is None:
-        raise web.HTTPServiceUnavailable()
-    try:
-        return web.json_response(await ai.web_search(query))
-    except (ClientError, TimeoutError, ValueError, OpenAIRequestError):
-        raise web.HTTPBadGateway() from None
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.1-alpha.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -693,7 +677,6 @@ async def cleanup(app):
 
 app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)
-app.router.add_post("/bridge/web_search", web_search)
 app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)

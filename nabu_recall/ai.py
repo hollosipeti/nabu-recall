@@ -2,7 +2,6 @@
 import logging
 import time
 from itertools import count
-from urllib.parse import urlsplit
 
 import aiohttp
 import json
@@ -46,61 +45,6 @@ class AI:
         self.model = model
         self.usage = {}
         self.active_calls = 0
-
-    async def web_search(self, query):
-        """A separate Responses call whose only input is the public excerpt."""
-        request = {
-            "model": self.model,
-            "input": query,
-            "store": False,
-            "tools": [{"type": "web_search"}],
-            "tool_choice": "required",
-            "max_tool_calls": 1,
-            "max_output_tokens": 900,
-        }
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=18)) as session:
-            async with session.post(
-                "https://api.openai.com/v1/responses", json=request,
-                headers={"Authorization": "Bearer " + self.key},
-                allow_redirects=False,
-            ) as response:
-                if response.status != 200:
-                    raise OpenAIRequestError(response.status, "web_search")
-                result = await response.json()
-
-        output = result.get("output") if isinstance(result, dict) else None
-        if not isinstance(output, list) or result.get("status") != "completed" or not any(
-            isinstance(item, dict) and item.get("type") == "web_search_call"
-            and item.get("status") == "completed" for item in output
-        ):
-            raise ValueError("Unverified web search response")
-        texts, sources = [], []
-        for item in output:
-            if not isinstance(item, dict) or item.get("type") != "message" or item.get("role") != "assistant":
-                continue
-            contents = item.get("content")
-            if not isinstance(contents, list):
-                raise ValueError("Invalid web message")
-            for content in contents:
-                if (not isinstance(content, dict) or content.get("type") != "output_text"
-                        or not isinstance(content.get("text"), str)):
-                    continue
-                texts.append(content["text"])
-                annotations = content.get("annotations", [])
-                if not isinstance(annotations, list):
-                    raise ValueError("Invalid web citations")
-                for annotation in annotations:
-                    if not isinstance(annotation, dict):
-                        continue
-                    url = annotation.get("url")
-                    if (annotation.get("type") == "url_citation" and isinstance(url, str)
-                            and len(url) <= 1024 and urlsplit(url).scheme in {"https", "http"}
-                            and url not in sources and len(sources) < 8):
-                        sources.append(url)
-        answer = "\n".join(texts).strip()[:6000]
-        if not answer:
-            raise ValueError("Empty web search response")
-        return {"answer": answer, "sources": sources}
 
     async def json_answer(self, instruction, payload, timeout=25):
         operation = ("scope_review" if instruction in (REVIEW, FACT_AUDIT, CONVERSION_AUDIT) else

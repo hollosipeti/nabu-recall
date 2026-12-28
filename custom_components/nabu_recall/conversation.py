@@ -9,7 +9,7 @@ from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
 from .exact_recall import extract_precise
-from .memory_tool import MemoryRead, native_only, private_upstream
+from .memory_tool import MemoryRead, assist_upstream, native_only
 from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_mutation import calendar_user_text, calendar_turn, discard_series_delete_confirmation
@@ -246,13 +246,10 @@ class RecallAgent(ConversationEntity):
         # Nabu Recall behavioral instructions are shipped with this integration
         # and are never copied into the user's editable OpenAI Instructions field.
         # The upstream HA OpenAI agent still controls HA tools and chat behavior.
-        # Web search is provider-side and cannot be removed by filtering HA tools.
-        if not private_upstream(self.hass, upstream):
+        if not assist_upstream(self.hass, upstream):
             from homeassistant.helpers import intent
             response = intent.IntentResponse(language=user_input.language)
-            answer = (
-                "A Recall használatához webkeresés nélküli, Assist-vezérlésre "
-                "beállított OpenAI ügynök szükséges.")
+            answer = "A Recall használatához kizárólag Assist-vezérlésre beállított OpenAI ügynök szükséges."
             response.async_set_speech(answer)
             record_direct_reply(self.entity_id, answer)
             await self._log(bridge, user_input.text, answer, user_input.conversation_id or "",

@@ -1,3 +1,7 @@
+## 5.0.1-alpha.2 — ha-dev fejlesztési változat
+
+- Visszaállt a HA OpenAI Conversation beépített webkeresésének használata. A felhasználó által bekapcsolt webkeresés mellett is működik a Recall. Az Assist jogosultságellenőrzése megmaradt.
+
 ## 5.0.1-alpha.1 — ha-dev fejlesztési változat
 
 - Az Assist ügynök külön Recall-eszközzel kereshet a nyilvános weben. A keresés önálló OpenAI Responses kérés, amely csak az aktuális mondat nyilvános keresőrészletét kapja meg. A HA OpenAI ügynök beépített webkeresését továbbra is ki kell kapcsolni.

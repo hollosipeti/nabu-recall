@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 2026. december 28. – beépített webkeresés visszaállítása (5.0.1-alpha.2)
+
+A tulajdonos kérésére az elkülönített keresőeszköz és az APP webes végpontja kikerült. A Recall előellenőrzése a kiválasztott OpenAI Conversation ügynök Assist-jogosultságát ellenőrzi. A szolgáltatói webkeresés állása nem tiltja le a Recallt. Az engedélyezés és a közös beszélgetési kontextus adatvédelmi következménye a README-ben szerepel.
+
 ## 2026. december 28. – elkülönített webkeresés (5.0.1-alpha.1)
 
 Az 5.0.0 a beépített, szolgáltatóoldali webkeresés bekapcsolásakor letiltotta a Recall-fordulót, mert a HA az ügynök privát kontextusát nem tudja elkülöníteni a szolgáltató webes eszközétől. A védelem továbbra is érvényes. Ugyanazon Assist pipeline-on az ügynök a `nabu_recall__web_search` eszközt választhatja. Az APP egy előzményazonosító nélküli, `store=false` Responses kérést indít, kizárólag az aktuális felhasználói mondatból pontosan kimásolt nyilvános témával. A keresés nem kap hozzáférést a többi eszközhöz. A pontos részletegyezés korlátozza a korábbi adatok továbbítását. A keresőtémába közvetlenül begépelt személyes adatot a felhasználónak kell kerülnie. Az olyan követőkérdésnél, amely nem nevezi meg a keresés témáját, az eszköz pontosítást kér.

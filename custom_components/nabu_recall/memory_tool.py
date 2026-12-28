@@ -6,8 +6,8 @@ from contextvars import ContextVar
 _current = ContextVar("nabu_memory_read", default=None)
 
 
-def private_upstream(hass, upstream):
-    """Provider web search is not an Assist tool. Check its actual config before dispatch."""
+def assist_upstream(hass, upstream):
+    """Require the selected OpenAI Conversation entity to use only Assist."""
     from homeassistant.helpers import entity_registry as er
 
     record = er.async_get(hass).async_get(upstream)
@@ -18,7 +18,6 @@ def private_upstream(hass, upstream):
         return False
     sub = entry.subentries.get(record.config_subentry_id)
     return bool(sub and sub.subentry_type == "conversation"
-                and sub.data.get("web_search") is False
                 and sub.data.get("llm_hass_api") in (["assist"], ("assist",)))
 
 
@@ -37,7 +36,6 @@ class MemoryRead:
         self.outcome = None
         self.context = None
         self.failed = False
-        self.web_search_started = False
         self.stack = None
 
     @contextmanager

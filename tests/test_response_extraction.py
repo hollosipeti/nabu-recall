@@ -193,7 +193,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "__name__": package.__name__ + ".routing_fixture",
             "__package__": package.__name__,
             "MemoryRead": MemoryRead, "native_only": native_only,
-            "private_upstream": lambda hass, upstream: parent.private,
+            "assist_upstream": lambda hass, upstream: parent.private,
             "_replace_content": __import__("dataclasses").replace,
             "is_dataclass": __import__("dataclasses").is_dataclass,
             "contextmanager": __import__("contextlib").contextmanager,
@@ -445,10 +445,10 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.dispositions[-1])
         self.assertEqual(len(self.lookups), 1)
 
-    async def test_provider_web_search_prevents_private_dispatch(self):
+    async def test_missing_assist_permission_prevents_dispatch(self):
         self.private = False
         result = await self.ask("Where was my equipment?")
-        self.assertIn("webkeresés", extract_spoken_answer(result))
+        self.assertIn("Assist-vezérlésre", extract_spoken_answer(result))
         self.assertFalse(self.calls)
         self.assertFalse(self.lookups)
 
