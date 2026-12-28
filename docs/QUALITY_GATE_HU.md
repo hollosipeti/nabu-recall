@@ -1,5 +1,7 @@
 # Nabu Recall – minőségbiztosítás
 
+Az 5.0.0 mérési eredményeit és fennmaradó korlátait a [kiadási lap](RELEASE_500_HU.md) tartalmazza. A korábbi sikeres futások nem helyettesítik az új kiadás tényleges ellenőrzését.
+
 ## Kötelező kiadási kapu
 
 - Nulla ismert kritikus hiba (adatvesztés, téves írás/törlés, hamis sikerjelzés, titkosítás sérülése).

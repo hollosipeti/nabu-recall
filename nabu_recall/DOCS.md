@@ -1,8 +1,8 @@
-# Nabu Recall 5.0.0 (helyi kiadási előkészítés)
+# Nabu Recall 5.0.0
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-Az APP párja az 5.0.0 HA-integráció. A helyi kiadási előkészítés alapja az APP 5.0.0-alpha.20 és a HA-integráció 5.0.0-alpha.12. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Bizonytalan törlési tervnél pontosítás szükséges. A napló továbbra is kereshető. [Elfogadási állapot és külső szolgáltatások](../docs/RELEASE_500_HU.md)
+Az APP párja az 5.0.0 HA-integráció. A kiadás ellenőrzött fejlesztési alapja az APP 5.0.0-alpha.20 és a HA-integráció 5.0.0-alpha.12. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Bizonytalan törlési tervnél pontosítás szükséges. A napló továbbra is kereshető. [Elfogadási állapot és külső szolgáltatások](../docs/RELEASE_500_HU.md)
 
 ## Mire használható?
 - Tartós emlék mentése, visszakeresése, javítása, célzott részleges és többsoros törlése; 45 napos kereshető napló.
@@ -22,9 +22,9 @@ A `developer_mode` alapértelmezésben kikapcsolt. Bekapcsolva a jelszóval véd
 
 A migráció előtti mentésekben a régi Supervisor options mező még tartalmazhatja a korábbi kulcsot; a mentések önmaguktól nem tisztulnak meg.
 
-A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az elfogadott alfa páros újratelepítés nélkül is használható.
+A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. A MAIN APP és integráció 5.0.0 verzióját együtt használd.
 
-A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt, a `/data/key_vault/openai.sqlite3` titkosított kulcstárat és a külön, 0600 jogosultságú `/data/key_vault/openai.key` titkosítókulcsot. A kulcstár és a kulcs együtt állítható vissza; bármelyik hiányánál az APP nem hozhat létre üres helyettesítőt. A teljes APP-mentés birtokosa mindkettőhöz hozzáférhet, ezért a mentés is titkos adatként kezelendő. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A proaktív feladatok nem futnak a 4.2.0-ban.
+A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt, a `/data/key_vault/openai.sqlite3` titkosított kulcstárat és a külön, 0600 jogosultságú `/data/key_vault/openai.key` titkosítókulcsot. A kulcstár és a kulcs együtt állítható vissza; bármelyik hiányánál az APP nem hozhat létre üres helyettesítőt. A teljes APP-mentés birtokosa mindkettőhöz hozzáférhet, ezért a mentés is titkos adatként kezelendő. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A korábbi próba történeti referencia, nem az 5.0.0 teljes migrációs bizonyítéka. A proaktív feladatok nem futnak az 5.0.0-ban.
 
 Az integráció külön frissítendő HA Terminalból a [README pontos utasításai](https://github.com/hollosipeti/nabu-recall#32-ha-integráció) szerint, majd HA Core restart szükséges. A telepítő a memóriaadatokat nem módosítja. Másik APP-ra vagy adatbázisra ne válts pusztán a verziószám miatt.
 
@@ -37,7 +37,7 @@ Az integráció külön frissítendő HA Terminalból a [README pontos utasítá
 
 Az emlékezet a háztartásban közös, nincs hiteles beszélőazonosítás; ne tárolj jelszót, hozzáférési kulcsot, banki vagy érzékeny személyazonosító adatot. Az OpenAI API külön díjazású.
 
-### Helyi alpha.2 diagnosztika
+### Diagnosztika és ismétlésvédelem
 
 Az APP naplójában az AI start és AI end sorokat folyamaton belül az id köti össze. A unix_ms az időpont, az elapsed_ms monoton órával mért időtartam. A napló a művelettípust, aktív hívásszámot és eredményt vagy kivételtípust rögzíti. A mérés az APP kliensére terjed ki. A hitelesített Web UI összesítője a háttérfeladat, a memóriazár és az aktív AI-hívások állapotát is elérhetővé teszi a QA-futtatónak.
 
@@ -45,4 +45,4 @@ A memóriakezelés 24 másodperces APP-határideje a kérés beolvasását, a z�
 
 A háttértanuló az időközben megváltozott adatok alapján legfeljebb egyszer tervez újra kötegenként. Második ütközéskor a feldolgozás függőben marad. A karbantartási előnézetet ütközéskor újra kell kérni.
 
-A /bridge/manage kéréshez küldhető egyedi UUIDv4 az operation_id mezőben. A kliens az első küldés előtt rögzítse, és ugyanahhoz a művelethez tartsa meg. Megerősített írás azonos azonosítóval és azonos szöveggel, beszélgetésben újraindítás után sem fut újra. Az APP az előző visszaigazolást adja vissza replayed jelzéssel és üres effects listával. Eltérő kérés ugyanazzal az azonosítóval hibát ad. A 4.2.1 kliens nem küld azonosítót, ezért az APP generál egyet, és az azonos szöveget ugyanazon beszélgetésben 60 másodpercig szűri. Ez szándékos ismétlést is kiszűrhet. Bizonytalan kimenetelnél ellenőrizd a tényleges állapotot.
+A /bridge/manage kéréshez küldhető egyedi UUIDv4 az operation_id mezőben. A kliens az első küldés előtt rögzítse, és ugyanahhoz a művelethez tartsa meg. Megerősített írás azonos azonosítóval és azonos szöveggel, beszélgetésben újraindítás után sem fut újra. Az APP az előző visszaigazolást adja vissza replayed jelzéssel és üres effects listával. Eltérő kérés ugyanazzal az azonosítóval hibát ad. A korábbi 4.2.1 kliens nem küldött azonosítót, ezért az APP generál egyet, és az azonos szöveget ugyanazon beszélgetésben 60 másodpercig szűri. Ez szándékos ismétlést is kiszűrhet. Bizonytalan kimenetelnél ellenőrizd a tényleges állapotot.

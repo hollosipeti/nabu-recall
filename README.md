@@ -3,28 +3,23 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN kiadás: APP és HA-integráció 5.0.1.** Magyar nyelvű, AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a már működő OpenAI Conversation ügynököt egészíti ki, nem helyettesíti a Home Assistantot vagy a natív eszközvezérlést.
+**Aktuális MAIN: APP 5.0.1 + HA-integráció 5.0.1.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
-## Mit tud a jelenlegi kiadás?
+## Mi változott a 4.x óta?
 
-| Funkció | Állapot |
+| Terület | Újdonság |
 | --- | --- |
-| Tartós emlékek mentése, visszakeresése, javítása, egyenkénti törlése | Élőben ellenőrizve |
-| Aktuális és korábbi emlék megkülönböztetése, vegyes HA- és memóriakérések | Élőben ellenőrizve |
-| 45 napos kereshető beszélgetési napló, AI-tanulás, jelszóval védett Web UI | Beépített képesség; tágabb automatikus tanulási és karbantartási esetek külön ellenőrzendők |
-| Naptár: lekérdezés, egyedi esemény létrehozása, átütemezése, törlése | Élőben ellenőrizve, a tényleges alapértelmezett naptárral |
-| Google Naptár: heti sorozat létrehozása, lekérdezése, egy alkalom törlése, teljes sorozat megerősített törlése | Élőben ellenőrizve; szükséges az opcionális Google-bővítés |
-| HA-eszközállapotok és -vezérlés, két fizikai hangasszisztens közös memóriája | Élőben ellenőrizve |
-| Natív HA-időzítő, lejárati jelzés | Élőben ellenőrizve a fizikai hangasszisztensen |
-| Spotify-listák lekérdezése | Élőben ellenőrizve a megfelelően konfigurált HA-környezetben; nem önálló Nabu Recall Spotify-integráció |
-| Teljes sorozat módosítása, „ettől az alkalomtól kezdve” átütemezés/törlés, ritkább naptári esetek | A kódban megtalálható, de ebben a kiadási körben nem teljes körűen élőben igazolt |
-| Spotify tényleges lejátszás indítása/leállítása | A HA meglévő integrációjától/automatizálásától függ; a 3.3.1 elfogadási körében nem tesztelt |
+| Eszközválasztás | Az OpenAI Conversation választ natív HA-, memória- vagy naptáreszközt a teljes kérés alapján. A Python ellenőrzi és hajtja végre a műveletet. |
+| Tartós memória | Önálló objektum- és tényazonosítók, célzott frissítés, részleges és teljes objektumtörlés. A többi tény megmarad. |
+| Régi emlékek | Az összetett szöveges sorok megmaradnak; szükség esetén auditált felbontás és módosítás egy tranzakcióban. |
+| Történeti napló | Az aktuális és korábbi tények elkülönítése, a törölt értékek visszatanulásának akadályozása. |
+| Naptár | Függő tervezetek, pontosítás, korrekció, visszavonás, ismert helyszínek használata, kétirányú egész napos/időzített átalakítás. |
+| Google Naptár | Egy alkalom, teljes sorozat vagy adott alkalomtól kezdődő módosítás és törlés, célzott törlési megerősítés. |
+| Adatvédelem | Titkosított helyi API-kulcstár, auditált memóriaműveletek, tranzakciók és ismétlésvédelem. |
 
-### Ami nincs a 4.2.0-ban
+A célzott memória- és naptárpróbák igazolták az alapműveleteket a megjelölt fejlesztői verziókon. A végleges kiadás alapja az APP alpha.20 és a HA-integráció alpha.12. A legutóbbi célzott élő naptárregresszió **15/15 PASS**; a teljes 134-es regresszió ezen a pároson nem lett megismételve. A natív HA-vezérlés, Spotify, időzítők és fizikai szatellitek működése a meglévő HA-környezettől is függ. [Részletes elfogadási állapot és ismert korlátok](docs/RELEASE_500_HU.md).
 
-A **proaktív emlékeztető, a Waze-alapú indulási emlékeztető, a címzett- és jelenlétfüggő telefonos/hangos kézbesítés, a nyugtázás és halasztás, valamint a proaktív Lovelace Agenda kártya** nem része ennek a kiadásnak. A 4.x fejlesztési változatban ezek megvalósításán dolgoztunk, de az alapfunkciók megbízhatósága miatt visszatértünk az ellenőrzött 3.3.x működéshez. A korábbi kód és dokumentáció [külön archív ágon](https://github.com/hollosipeti/nabu-recall/tree/archive-main-4.1.0-before-3.3.1) megmarad. Az egyszerű natív HA-időzítő ettől függetlenül működik. A naptári esemény létrehozása önmagában nem jelent Nabu Recall által ütemezett értesítést.
-
-A Proactive-kísérlet lezárult. Új funkció fejlesztése előtt a főág alapfunkcióinak aktuális működését kell igazolni. [Állapot és ellenőrzési feladatok](docs/STATUS_HU.md).
+**Nem része az 5.0.0-nak:** proaktív emlékeztető, Waze-alapú indulásfigyelés, címzett- és jelenlétfüggő kézbesítés, halasztás/nyugtázás, proaktív Lovelace Agenda. Az egyszerű natív HA-időzítő ettől független. A naptári bejegyzés nem hoz létre automatikus Recall-értesítést.
 
 ## 1. Hogyan működik?
 
@@ -34,7 +29,7 @@ A Proactive-kísérlet lezárult. Új funkció fejlesztése előtt a főág alap
 
 ## 2. Amire szükséged lesz
 
-- Home Assistant OS (vagy HA-alkalmazásokat támogató telepítés). A kiadási teszt HA 2026.12.2 alatt történt; a HACS manifest minimuma 2026.11.0, nem minden HA-verzió és hardver volt élőben tesztelve.
+- Home Assistant OS (vagy HA-alkalmazásokat támogató telepítés). A HACS manifest minimuma 2026.11.0, nem minden HA-verzió és hardver volt élőben tesztelve.
 - Működő OpenAI Conversation beszélgetőügynök, engedélyezett Assist LLM API-val, OpenAI Platform API-kulccsal.
 - A HA helyes időzónája (magyarországi használatnál Europe/Budapest).
 - Opcionálisan írható, konfigurált HA-naptár. Az ismétlődő események kibővített kezeléséhez a Google Calendar integráció és a Recall Google-bővítése szükséges.
@@ -43,7 +38,7 @@ Az APP saját modellbeállítása alapértelmezetten `gpt-4.1-mini`; a HA OpenAI
 
 ## 3. Telepítés
 
-**A következő telepítési parancsok a stabil MAIN csatornát célozzák.** A meglévő 4.1.0 APP-ot ne telepítsd újra; az eredeti repositoryban frissítsd, ellenőrzött mentés után.
+**A következő telepítési parancsok a stabil MAIN csatornát célozzák.** A meglévő APP-ot ne telepítsd újra; az eredeti repositoryban frissítsd, ellenőrzött mentés után.
 
 **Ha a Nabu Recall már fut:** ne töröld a meglévő APP-ot, ne telepítsd új instance-ként és ne adj hozzá másik repositoryt csak a verziószám miatt. A [frissítési útmutató](#4-frissítés-és-visszaállítás) szerint járj el.
 
@@ -55,18 +50,20 @@ Az APP saját modellbeállítása alapértelmezetten `gpt-4.1-mini`; a HA OpenAI
 2. Új, éles telepítés esetén add hozzá a stabil repository URL-jét: `https://github.com/hollosipeti/nabu-recall`.
 3. Telepítsd a Nabu Recall alkalmazást.
 
-![Alkalmazás konfigurációja](Pics/app.png)
+![Alkalmazás konfigurációja (korábbi képernyőkép)](Pics/app.png)
+
+*Az 5.0.0-ban a kulcsot már nem a Supervisor konfigurációjában kell megadni.*
 
 4. Az alkalmazás **Konfiguráció** lapján add meg:
 
 | Mező | Beállítás |
 | --- | --- |
-| `openai_api_key` | OpenAI Platform API-kulcs |
 | `openai_model` | Alapérték: `gpt-4.1-mini`; a bevált modellbeállítást ne állítsd át indokolatlanul |
 | `bridge_token` | Legalább 32 karakteres véletlen belső kapcsolati token; generálható: `openssl rand -hex 32` |
 | `dashboard_password` | Jelszó az APP Web UI-jához |
+| `developer_mode` | Alapérték: `false`; éles rendszeren maradjon kikapcsolva |
 
-5. Mentsd a konfigurációt, indítsd el az APP-ot. Az **OPEN WEB UI** gombbal ellenőrizhető az állapot.
+5. Mentsd a konfigurációt, indítsd el az APP-ot. Az **OPEN WEB UI** gombbal nyisd meg a jelszóval védett dashboardot. Az **API-kulcs** fülön add meg az APP OpenAI Platform API-kulcsát; a titkosított helyi kulcstárból a felület nem jeleníti meg újra az értéket. Frissítéskor ellenőrizd a korábbi kulcs migrációját.
 6. A 8765 és 8766 portokat ne tedd ki a külső hálózatra. A belső HA-kapcsolat elegendő.
 
 ### 3.2 HA-integráció
@@ -107,16 +104,16 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 ## 4. Frissítés és visszaállítás
 
-**3.3.1 / korábbi 3.3.1-alfa használói:** a recovery APP-csatorna (`recovery-3.3.0-baseline`) továbbra is 3.3.1. Nincs szükség a recovery APP eltávolítására vagy cseréjére. A 4.2.0 kizárólag a MAIN repository frissítése; a két APP saját adatbázisa nem egyesül.
+**Ne töröld a meglévő APP-ot, ne telepítsd új példányként és ne válts repositoryt a frissítéshez.** A régi recovery csatorna (`recovery-3.3.0-baseline`, 3.3.1) külön telepítés; a két adatbázis nem egyesül automatikusan.
 
-1. Készíts ellenőrzött HA-mentést az APP adataival, konfigurációjával és a HA-integrációval. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
-2. Frissítsd az **ugyanazon repositoryhoz tartozó meglévő** APP-ot a HA alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az alkalmazásbolt adatait (`ha store reload`). Ne válts APP-ot automatikusan.
-3. A HA integrációt külön frissítsd a 3.2. pont parancsával, majd Core restart.
-4. A MAIN frissítése után ellenőrizd az APP 4.2.0 és az integráció 4.2.1 verzióját, az APP elérhetőségét, a megmaradt memóriát, a naptárt és a natív eszközvezérlést.
+1. Készíts teljes, ellenőrzött, visszaállítható HA-mentést az APP adataival, konfigurációjával, titkosítókulcsaival és a HA Core-ral. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
+2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
+3. Frissítsd külön a HA-integrációt a 3.2. pont szerint, és indítsd újra a Core-t.
+4. Ellenőrizd mindkét komponens **5.0.0** verzióját, az API-kulcs beállítottságát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és a natív eszközvezérlést. Élesben először elkülönített próbaemléket használj.
 
-**4.1.0-ról 4.2.0-ra:** a Home Assistant a kisebb 3.3.1-es verziót nem kínálja normál frissítésként egy telepített 4.1.0-ra. A 4.2.0 verziószáma ezért nagyobb, futtatókódja a bevált 3.3.1-é. A meglévő APP repositoryja, slugja, adatbázisa, kulcsa és beállításai megmaradnak. A [kötelező adatmegőrzési kapu](docs/UPGRADE_410_HU.md) a tényleges 4.1.0 kóddal létrehozott SQLCipher adatbázist ellenőrzi a 4.2.0 konténerben, tiszta és WAL-os állapotban (mindkét esetben 252/252 tartós sor változatlan; minden kapcsolódó ellenőrzés PASS). Ez nem igazolja előre minden egyedi élő adatbázis állapotát: a frissítés előtt ellenőrzött mentés és utána tulajdonosi ellenőrzés szükséges. **Ne távolítsd el az APP-ot és ne töröld az adatait.** A korábbi proaktív feladatok nem futnak a 4.2.0-ban; a HA-beli proaktív konfigurációt nem töröljük és megőrzéséhez a Core mentése is szükséges.
+A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
-**Visszaállítás:** a telepítő menti az integráció korábbi mappáját. Az APP és az adatai célzott visszaállítása ellenőrzött HA-mentést igényelhet. Naptárban már végrehajtott módosítást egy kód-visszaállítás nem von vissza. A meglévő `recovery-3.3.0-baseline` APP-csatorna változatlanul elérhető a korábban telepített példányok számára.
+**Visszaállítás:** az egymáshoz tartozó APP-adatokat, kulcsokat és Core-integrációt az ellenőrzött korábbi mentésből állítsd vissza. A telepítő a korábbi integráció mappáját külön is megőrzi. Az időközben újonnan mentett emlékek elveszhetnek; a külső naptárban már végrehajtott írást a kód visszaállítása nem vonja vissza. A [4.1.0 → 4.2.0 adatmegőrzési kapu](docs/UPGRADE_410_HU.md) történeti referencia.
 
 ## 5. Memória és Web UI
 
@@ -130,14 +127,18 @@ A Nabu Recall APP **OPEN WEB UI** gombjával, a `dashboard_password` megadásáv
 | „Hol tartom a tartalék elemeket?” | Aktuális tény visszakeresése |
 | „Javítsd ki a tartalék elemekről tárolt emléket, mert most a garázsban vannak!” | Célzott módosítás |
 | „Töröld azt a tárolt emléket, amely a tartalék elemek helyéről szól!” | Egyetlen azonosított tartós emlék törlése |
+| „Jegyezd meg, hogy a próbakábelem sárga, és a garázsban van!” | Szín és hely külön tényként |
+| „Felejtsd el, hogy hol van a próbakábelem!” | Csak a hely törlése, a szín megmarad |
 | „Hol tartottam korábban a tartalék elemeket?” | Történeti visszakeresés, ha a napló megőrizte |
 | „Hány fok van most a garázsban, és hol tartom a tartalék elemeket?” | Friss szenzoradat és tartós emlék egy válaszban |
 
-A valódi mentést a Web UI-n ellenőrizheted. Nem minden beszélgetésből lesz tartós emlék; az automatikus tanulás háttérben történhet. A hangos tartósemlék-törlés csak egyértelműen azonosított emlékekre, egyenként végezhető. A történeti napló törlése külön művelet, nem azonos a tartós tény törlésével.
+A valódi mentést a Web UI-n ellenőrizheted. Nem minden beszélgetésből lesz tartós emlék; az automatikus tanulás háttérben történhet. A hangos törlés célzott tulajdonságra, emlékazonosítóra vagy egy azonosított tárgy összes tartós tényére vonatkozhat. Bizonytalan tárgynál vagy hatókörnél pontosítás szükséges. A történeti napló törlése külön művelet, nem azonos a tartós tény törlésével.
 
 A Web UI-ban külön jóváhagyással karbantartási javaslatokat, naplóarchiválást és kiválasztott forgómemória-bejegyzések végleges törlését is kezelheted. A végleges naplótörlés nem visszavonható az APP-on belül; a védett (feldolgozatlan vagy aktív emlékhez hivatkozott) sorok nem törölhetők. A támogatott karbantartási műveletek visszavonási feltételei eltérnek. [Karbantartási útmutató](docs/SAFE_CLEANUP_HU.md).
 
-Az adatbázis és kulcsa: `/data/recall.sqlite3`, `/data/recall.key` az APP konténerben. SQLCipher-titkosítás; a két fájl együtt szükséges a mentéshez. A memória a családtagok között közös, nincs megbízható beszélőazonosítás. Ne tárolj jelszót, hozzáférési kulcsot, banki vagy érzékeny személyazonosító adatot. Az AI-feldolgozás OpenAI API-hívásokat használ.
+Fejlesztői módban elérhető a teljes tesztmemória végleges ürítése. Csak elkülönített tesztrendszerben, ellenőrzött mentés után használd.
+
+Az adatbázis és kulcsa: `/data/recall.sqlite3`, `/data/recall.key` az APP konténerben. SQLCipher-titkosítás; az adatbázis és kulcs együtt szükséges a mentéshez. Az API-kulcstár külön fájljai is szükségesek: `/data/key_vault/openai.sqlite3` és `/data/key_vault/openai.key`. A teljes mentés érzékeny adat. A memória a családtagok között közös, nincs megbízható beszélőazonosítás. Ne tárolj jelszót, hozzáférési kulcsot, banki vagy érzékeny személyazonosító adatot. Az AI-feldolgozás OpenAI API-hívásokat használ.
 
 ## 6. Naptár – beállítás és használat
 
@@ -151,7 +152,7 @@ Az integráció **Konfigurálás / Beállítások** felületén válassz alapér
 | „Mikor kezdődik és mikor ér véget holnap a műszaki megbeszélésem?” | Esemény időpontja |
 | „Töröld a naptáramból a holnapi műszaki megbeszélést!” | Célzott törlés |
 
-Időszakos lekérdezések (nap, hét, hétvége, hónap, dátumtartomány) és egész napos események is szerepelnek a rendelkezésre álló kódban; a teljes 3.3.1 elfogadási kör nem minden kombinációt ismételt meg. A cím szerinti dátum nélküli keresés alapértelmezett jövőbeli ablaka 365 nap; a megadott dátumot nem szabad ennek részeként elnyelni. Időzített eseménynél, ha csak a kezdés ismert, az alapértelmezett időtartam 30 perc. Fontos bejegyzéseknél mindig nézd meg a tényleges naptárállapotot.
+Időszakos lekérdezések (nap, hét, hétvége, hónap, dátumtartomány) és egész napos események is szerepelnek a rendelkezésre álló kódban; nem minden eseménytípus és kombináció ellenőrzött. A cím szerinti dátum nélküli keresés alapértelmezett jövőbeli ablaka 365 nap; a megadott dátumot nem szabad ennek részeként elnyelni. Időzített eseménynél, ha csak a kezdés ismert, az alapértelmezett időtartam 30 perc. Fontos bejegyzéseknél mindig nézd meg a tényleges naptárállapotot.
 
 ### Google Calendar – ismétlődő események (opcionális)
 
@@ -166,7 +167,7 @@ A HA natív naptártámogatása providerenként eltér. A Google-bővítés a m�
 
 A teljes sorozatot a rendszer csak a konkrét sorozatra előkészített megerősítés után törli. Ugyanabban a beszélgetésben két percen belül válaszolj **„Igen!”** vagy **„Nem!”**. A bizonytalan vagy nem érthető válasznál visszakérdezés történhet; biztonságos megszakítás is elfogadható. Nem kell hosszú, szóról szóra ismételt formulát mondani.
 
-**Korlát:** egy alkalom átütemezése, teljes sorozat átnevezése vagy időváltoztatása és a dátumtól kezdődő `following` műveletek kódja létezik, de az összes ilyen élő eset még nem igazolt. Nem minden ismétlődési szabály, kivételt tartalmazó sorozat, meghívottas vagy speciális Google-esemény támogatott. A sorozat kettéválasztása több API-hívást igényel, nem egyetlen atomi művelet. Ha a válasz bizonytalan vagy részleges műveletet jelez, ellenőrizd a naptárt, ne ismételd meg vakon az írást.
+**Korlát:** az egy alkalomra, teljes sorozatra és adott alkalomtól kezdődő átütemezés/törlés célzott esetei élőben igazoltak; nem minden kombináció ellenőrzött. Nem minden ismétlődési szabály, kivételt tartalmazó sorozat, meghívottas vagy speciális Google-esemény támogatott. A sorozat kettéválasztása több API-hívást igényel, nem egyetlen atomi művelet. Ha a válasz bizonytalan vagy részleges műveletet jelez, ellenőrizd a naptárt, ne ismételd meg vakon az írást.
 
 A HA Fejlesztői eszközök → Sablonok felületén az adott naptár natív képességei például `{{ state_attr('calendar.esemenyek', 'supported_features') }}` segítségével ellenőrizhetők (1 = létrehozás, 2 = törlés, 4 = módosítás; a bitértékek összeadódnak). A Google-bővítés ettől külön ellenőrzi a jogosultságot és az esemény alkalmasságát.
 
@@ -184,14 +185,14 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 | Az asszisztens nem emlékszik | A pipeline Nabu Recall ügynököt használ-e, a Web UI-n ténylegesen megjelent-e az emlék, van-e API-hiba? |
 | A Web UI nem enged be | Az APP konfigurációs `dashboard_password` mezőjét használod-e? A munkamenet nem járt-e le? |
 | Nem működik a naptárírás | Alapértelmezett írható naptár, Assist API, provider képességei, Google-bővítés a sorozatokhoz. |
-| Nem működik a Waze-emlékeztető vagy az Agenda | Ezek nem részei a 3.3.1/4.2.0 működésnek. Nem konfigurációs hiba. |
+| Nem működik a Waze-emlékeztető vagy az Agenda | Ezek nem részei az 5.0.0 működésnek. Nem konfigurációs hiba. |
 | Nem található vagy nem igazolt eseménymódosítás | A tényleges naptárállapotot ellenőrizd; ne adj ki azonnal ismételt írást. |
 | A régi verzió látszik HA-ban | APP és integráció külön verzió; a Core restart és a megfelelő APP-repository szükséges. |
 | Hangon más eszközt ért meg | Ellenőrizd a Trace-ben a felismert szöveget, a HA terület/alias neveket és a HA Instructions eszközazonosítási szabályait. |
 
 ## 9. Ellenőrzések és fejlesztés
 
-A 4.2.0 a 2026. december 19-én elfogadott 3.3.1-alpha.2 APP és 3.3.1-alpha.6 integráció futtatási logikája, új funkciók hozzáadása nélkül. **42/42 élő elfogadott próba** (32 REST, 4 garázs, 6 fizikai hangpróba), **453/453 automatizált teszt**, HAOS konténerépítés és szerverimport PASS. A 32 REST-kérés átlaga 6,24 másodperc, a medián 6,93 másodperc, STT/TTS nélkül. A 4.2.0 adatmegőrzési kapuja is sikeres ([CI 50502168412](https://github.com/hollosipeti/nabu-recall/actions/runs/50502168412)); a 4.1.0-val létrehozott két titkosított tesztadatbázis minden tartós emléke megmaradt. Az éles 4.1.0 → 4.2.0 frissítés utáni tulajdonosi adatellenőrzés és élő újramérés még szükséges. Nem általános pontossági vagy sebességgarancia: ismételt teljesítmény-, token- és háttértanulásmérés még nyitott.
+A célzott élő naptárpróbák eredménye az APP alpha.20 / integráció alpha.12 pároson **15 PASS, 0 FAIL, 0 BLOCKED** (2026. december 27., 13 válasz kézi tartalmi ellenőrzésével). A teljes 134-es futás az előző alpha.11 integrációval készült, nem tekinthető a végleges 5.0.0 teljes mérésének. Ismert nyitott eset a hálózati frekvencia magyarázata és két natív világítási eset; a C09 elfogadási feltétele jóváhagyásra vár. A Spotify, a hangos időzítő és fizikai szatellitek élő ellenőrzéséhez külön tesztfeltételek szükségesek. [Kiadási lap](docs/RELEASE_500_HU.md). Nincs általános pontossági vagy sebességgarancia.
 
 - [Aktuális státusz és ismert korlátok](docs/STATUS_HU.md)
 - [Helyreállítási napló](docs/RECOVERY_HU.md)

@@ -1,4 +1,6 @@
-# Szemantikai QA – első lépcső
+# Nabu Recall – minőségbiztosítási eszközök
+
+Az 5.0.0 aktuális állapotát a [kiadási lap](../docs/RELEASE_500_HU.md), a 134 kéréses élő QA és az R/M memóriafuttató használatát a [HA-regresszió útmutató](HA_REGRESSION_HU.md) ismerteti. A korábbi tesztek történeti referenciák. Élő, fizetős AI-hívás csak külön jóváhagyással, elkülönített tesztrendszeren indítható.
 
 **A közösen gondozott magyar kérésadatbázis:** [validált kérések és hibaesetek](VALIDATED_REQUESTS_HU.md) ([JSON](validated_requests.json)). A tulajdonos jelzett hibáit ebben rögzítjük a javítás előtt.
 
@@ -63,6 +65,6 @@ A runner szintetikus profiljai nem modellezik az alpha.4 teljes HA ChatLog maszk
 
 ## Élő HA-regresszió, teljes magyar mondatokkal
 
-A 4.2.0 változatlan 3.3.1 jóváhagyott élő alapja 32/32 REST, 4/4 garázs, 6/6 fizikai hang; a szintetikus runnerek ettől eltérő célúak. A 453/453 kiadási CI eredményt és a 6,24 s REST-átlagot lásd [aktuális státusz](../docs/STATUS_HU.md).
+A korábbi 4.2.0 változatlan 3.3.1 történeti élő alapja 32/32 REST, 4/4 garázs, 6/6 fizikai hang; a szintetikus runnerek ettől eltérő célúak. A 453/453 kiadási CI eredményt és a 6,24 s REST-átlagot lásd [aktuális státusz](../docs/STATUS_HU.md).
 
 A [HA-regresszió első tesztcsomagja](HA_REGRESSION_HU.md) a tényleges Nabu Recall beszélgető ügynökön fut, külön naptári állapotellenőrzéssel és emberi szemantikai felülvizsgálattal. A szintetikus context/retrieval runnerek nem helyettesítik ezt. Alapértelmezésben nincs hálózati hívás; a `python3 qa/ha_regression.py --suite all --spotify` megmutatja a tesztkorpuszt. Valódi írás csak kifejezett engedéllyel és izolált tesztadatokkal.
