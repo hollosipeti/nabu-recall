@@ -144,9 +144,10 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         item = (await self.runtime.execute(args))["item"]
         self.assertIsNone(item["person_id"])
         self.assertEqual(item["departure"]["departure_at"], "2027-01-02T16:25:00+00:00")
-        item = (await self.runtime.execute({**args, "destination_id": "origin"}))["item"]
+        update = {"action": "update", "item_id": item["id"]}
+        item = (await self.runtime.execute({**update, "destination_id": "origin"}))["item"]
         self.assertEqual(item["departure"], {"status": "route_unavailable"})
-        item = (await self.runtime.execute({**args, "destination_id": None}))["item"]
+        item = (await self.runtime.execute({**update, "destination_id": None}))["item"]
         self.assertEqual(item["departure"], {"status": "needs_destination"})
 
     async def test_invalid_or_failed_write_publishes_no_change(self):
@@ -161,13 +162,15 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         original = self.runtime.snapshot()
         with patch.object(self.runtime.storage, "async_save", side_effect=OSError):
             with self.assertRaises(OSError):
-                await self.runtime.execute(args)
+                await self.runtime.execute({**args, "title": "Másik program"})
         self.assertEqual(self.runtime.snapshot(), original)
         self.assertEqual(len((await self.runtime.storage.async_load())["items"]), 1)
 
     async def test_concurrent_writes_persist_and_corrupt_state_is_rejected(self):
         args = {"action": "create", "title": "Séta", "starts_at": "2027-01-02"}
-        await asyncio.gather(*(self.runtime.execute(args) for _ in range(5)))
+        repeated = await asyncio.gather(*(self.runtime.execute(args) for _ in range(5)))
+        self.assertEqual(len({result["item"]["id"] for result in repeated}), 1)
+        await asyncio.gather(*(self.runtime.execute({**args, "title": f"Program {i}"}) for i in range(4)))
         self.assertEqual(len(self.runtime.snapshot()), 5)
         self.assertEqual(len((await self.runtime.storage.async_load())["items"]), 5)
         self.runtime.storage.path.write_text("invalid")

@@ -7,6 +7,13 @@
   const validHeight = height => Number.isInteger(height) && height >= 0 && height <= MAX_HEIGHT;
   const DAY = 86400000;
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const departureMessages = {
+    needs_time: "Az induláshoz kezdési időpont kell.",
+    needs_origin: "A kiindulási hely nem érhető el.",
+    needs_destination: "Az induláshoz beállított úti cél kell.",
+    route_unavailable: "A menetidő jelenleg nem érhető el.",
+    not_scheduled: "Nincs indulási becslés.",
+  };
   const el = (type, cls, value) => {
     const node = document.createElement(type);
     if (cls) node.className = cls;
@@ -71,9 +78,19 @@
   function eventsForWindow(items, calendars, zone, now, days) {
     const today = day(now, zone);
     const end = shift(today, days).slice(0, 10);
+    const seen = new Set();
+    const calendarRows = calendars.filter(event => {
+      if (!event.uid) return true;
+      const start = eventTime(event.start);
+      const key = JSON.stringify([event.uid, event.recurrence_id, day(start, zone),
+        DATE.test(start) ? null : Date.parse(start)]);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const rows = [
       ...items.map(item => ({...item, start: item.starts_at})),
-      ...calendars.map(event => ({title: event.summary, start: eventTime(event.start),
+      ...calendarRows.map(event => ({title: event.summary, start: eventTime(event.start),
                                   end: eventTime(event.end),
                                   source: event.source, calendar: true})),
     ].flatMap(row => {
@@ -137,7 +154,7 @@
       this.generation++;
     }
 
-    getCardSize() { return 5; }
+    getCardSize() { return this.config.max_height ? Math.ceil((this.config.max_height + 43) / 50) : 5; }
 
     async refresh() {
       if (!this.isConnected || !this.home || this.busy === this.generation) return;
@@ -227,10 +244,11 @@
             const body = el("div", "body", row.title);
             const plan = row.departure;
             const meta = [row.source, row.person_name, row.location || row.destination_name].filter(Boolean);
-            let info = "Nincs indulási becslés.";
-            if (plan?.status === "simulated") {
+            let info = departureMessages[plan?.status];
+            if (plan?.status === "simulated" || plan?.status === "waze") {
               const date = day(plan.departure_at, zone);
-              meta.push("Szimulált indulás: " + (date === row.day ? "" : dayLabel(date) + " ") +
+              const label = plan.status === "waze" ? "Javasolt indulás: " : "Szimulált indulás: ";
+              meta.push(label + (date === row.day ? "" : dayLabel(date) + " ") +
                 time(plan.departure_at, zone));
               info = "Menetidő: " + plan.travel_minutes + " perc";
               if (plan.buffer_minutes) info += " · tartalék " + plan.buffer_minutes + " perc";
@@ -302,7 +320,7 @@
   window.customCards = window.customCards || [];
   if (!window.customCards.some(card => card.type === TAG)) {
     window.customCards.push({type: TAG, name: "Nabu Recall Agenda",
-      description: "Naptár, személyhez rendelt programok és szimulált indulás", preview: false});
+      description: "Naptár, személyhez rendelt programok és indulási emlékeztetők", preview: false});
   }
   if (typeof module !== "undefined" && module.exports) module.exports = {day, eventsForWindow, validHeight};
 })();

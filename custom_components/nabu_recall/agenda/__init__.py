@@ -46,5 +46,22 @@ async def async_enable(hass, raw_config):
         StaticPathConfig("/nabu_recall/agenda-card.js",
                          str(Path(__file__).parent / "frontend" / "agenda-card.js"), False)
     ])
+    if config.waze_region:
+        from datetime import timedelta
+
+        from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+        from homeassistant.helpers.event import async_track_time_interval
+
+        from .providers import Mobile, Waze
+        from .reminders import Reminders
+
+        reminders = Reminders(runtime, Waze(hass, config),
+                              Mobile(hass) if config.notifications else None)
+        unsubscribe = async_track_time_interval(hass, reminders.tick, timedelta(minutes=1))
+
+        async def stop(_event):
+            unsubscribe()
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
     websocket_api.async_register_command(hass, async_agenda_command)
     hass.data[DATA_KEY] = runtime

@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 5.1.0-alpha.6 – Agenda és indulási emlékeztetők
+
+Az Agenda ág az összes stabil 5.0.2 javítást átvette. Az APP 5.0.2 forrása változatlan. Az opcionális HA-integrációba konfigurált személyhez és úti célhoz kötött Waze-becslés, mobilértesítés, Agenda-módosítás és -törlés került. Az értesítés előtt mentett küldési foglalás a szolgáltatói válasz elvesztésekor és újraindítás után is megakadályozza az automatikus ismétlést. A számítás közben módosított vagy törölt program elavult becslése nem indít küldést.
+
+Az Agenda a natív naptárakat csak megjelenítéshez olvassa. A helyadatból és programokból nem épít szokásokat. Az audit már lefedett kérései megmaradtak. A QA-nyilvántartás két új, rövid naptári pontosítással és a kerékpár/bringa aktuális és történeti visszakeresésének pontos esetével bővült. [Beállítás és fejlesztői ellenőrzés](docs/AGENDA_PHASE1_HU.md).
+
 ## Agenda – 5.1.0-alpha.3 időzóna a hangválaszhoz
 
 A ha-dev magyar hangpróbáján a kártya helyes 13:15-ös indulása helyett az asszisztens az eszköz UTC-idejét mondta ki (12:15). Az Assist-eszköz eredménye most a HA időzónájában adja vissza a kezdést és a szimulált indulást, explicit időzónanévvel. A tartós UTC-adatokhoz és az utazás számításához nem kell nyúlni.

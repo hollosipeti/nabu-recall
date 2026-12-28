@@ -83,6 +83,16 @@ class AgendaConfig:
     locations: dict[str, str]
     simulator: DepartureSimulator
     allow_assist: bool
+    waze_region: str | None
+    destinations: dict[str, str]
+    position_max_age: int
+    notifications: bool
+
+
+def boolean(value):
+    if type(value) is not bool:
+        raise AgendaError("invalid_boolean")
+    return value
 
 
 def collection(value, limit, kind):
@@ -92,14 +102,30 @@ def collection(value, limit, kind):
 
 
 def configuration(raw):
-    fields(raw, ("people", "locations", "simulation", "allow_assist"))
-    allow_assist = raw.get("allow_assist", False)
-    if type(allow_assist) is not bool:
-        raise AgendaError("invalid_assist_setting")
-    locations = {
-        identifier(key): text(value)
-        for key, value in collection(raw.get("locations", {}), 100, dict).items()
-    }
+    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications"))
+    allow_assist = boolean(raw.get("allow_assist", False))
+    notifications = boolean(raw.get("notifications", False))
+    waze = raw.get("waze")
+    region, max_age = None, 60
+    if waze is not None:
+        fields(waze, ("region", "position_max_age_minutes"), ("region",))
+        region = waze["region"]
+        if region not in ("us", "na", "eu", "il", "au"):
+            raise AgendaError("invalid_waze_region")
+        max_age = number(waze.get("position_max_age_minutes", max_age), 1, 1440)
+    if waze is not None and "simulation" in raw:
+        raise AgendaError("mixed_travel_providers")
+    if notifications and waze is None:
+        raise AgendaError("notifications_require_waze")
+    locations, destinations = {}, {}
+    for key, value in collection(raw.get("locations", {}), 100, dict).items():
+        key = identifier(key)
+        if isinstance(value, dict):
+            fields(value, ("name", "waze_destination"), ("name",))
+            if "waze_destination" in value:
+                destinations[key] = text(value["waze_destination"], 300)
+            value = value["name"]
+        locations[key] = text(value)
     people = {}
     for key, value in collection(raw.get("people", {}), 100, dict).items():
         fields(value, ("name", "person_entity", "notification_targets"), ("name",))
@@ -122,4 +148,4 @@ def configuration(raw):
         routes[pair] = number(route["minutes"], 0, 1440)
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
-                        allow_assist)
+                        allow_assist, region, destinations, max_age, notifications)

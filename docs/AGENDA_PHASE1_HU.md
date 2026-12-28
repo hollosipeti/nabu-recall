@@ -1,24 +1,12 @@
-# Nabu Recall Agenda · első szakasz
+# Nabu Recall Agenda · 5.1.0 fejlesztési ág
 
-Fejlesztési ág `feature/agenda-phase1`, alap `v5.0.1`. A ha-dev integrációjelöltje **5.1.0-alpha.4**, az APP **5.0.1** marad. A Lovelace megjelenés a `d79ca55` kompakt, reszponzív, napokra osztott kártyáját követi.
+A `feature/agenda-phase1` ág tartalmazza a stabil 5.0.2 javításait. A fejlesztési integráció verziója **5.1.0-alpha.6**. Az APP 5.0.2 forrása megegyezik a stabil taggel.
 
-Az Agenda külön tárolóban kezeli a saját eseményeit és a személy-hozzárendeléseket. A kártyán a kiválasztott natív naptárak eseményei is megjelennek olvasási módban. A naptári események és az Agenda-bejegyzések külön rekordok. Az indulási időt a megadott kezdésből, menetidőből és tartalékból számítja. Az egész napos eseményhez nincs indulási idő. Ismeretlen kiindulás vagy útvonal esetén a bejegyzés menthető, becslés nélkül.
+Az Agenda használatához adj `agenda` blokkot a meglévő `nabu_recall` konfigurációhoz. Személy és helyszín nélkül is létrehozható program. A Lovelace a megadott natív naptárakat olvassa. Az Agenda saját programjait a HA privát tárolója kezeli, és egy Agenda-művelet sem hoz létre vagy módosít natív naptáreseményt. A meglévő naptárak, automatizációk és TTS továbbra is a HA saját szolgáltatásait használják. A fejlesztési változatban a személyre szabott indulási emlékeztető kifejezetten Agenda-programhoz kérhető.
 
-## Beállítás a ha-dev rendszerhez
+## Lovelace
 
-A fejlesztési integráció telepítése után a [mesterséges fixture](../qa/fixtures/agenda_ha_dev.yaml) másolható a ha-dev `/config/agenda_ha_dev.yaml` fájljába. A `configuration.yaml` fájlban az adott fájlt egyszer add hozzá. Ha már van `nabu_recall` bejegyzés, abba emeld be az `agenda` blokkot.
-
-```yaml
-nabu_recall: !include agenda_ha_dev.yaml
-```
-
-- A `people` kulcsai stabil Agenda-azonosítók. A `name` megjelenítési név, a `person_entity` opcionális HA `person.*` hivatkozás. Személy kijelölése nélküli esemény is létrehozható.
-- A `notification_targets` opcionális lista. A `notify.*` azonosítók a konfigurációban rögzíthetők, a fejlesztési változat nem hívja őket.
-- A `locations` útvonalazonosítókat és megjelenítési neveket tárol. Szabad szöveges helyszínt hozzá lehet adni a bejegyzéshez. A becsléshez konfigurált cél- és kiindulási azonosító kell. A kiindulás explicit is megadható, személy nélkül.
-- A `positions` a szimulált `person.*` azonosítót rendeli helyhez, a `travel_times` irányított útvonalakat ad meg. A mintában szereplő person- és notify-azonosító fiktív. A szimulátor nem olvas GPS-t és nem igényel valódi értesítési entitást. A konfiguráció módosítása Core-újraindításkor lép életbe.
-- Az `allow_assist` alapból ki van kapcsolva. Ha engedélyezett, az eredeti OpenAI Conversation ügynök a teljes kérésből választhatja az Agenda-eszközt. Az Agenda csak hitelesített HA-adminisztrátor Assist-fordulójában ad adatot vagy hajt végre írást. Az azonosíthatatlan hangszatellit nem írhat. A hozzáférés HA-fiókhoz kötött. A HA `person.*` hivatkozás nem belépési jogosultság és nem beszélőazonosítás.
-
-A Lovelace erőforrás URL-je `/nabu_recall/agenda-card.js?v=5.1.0-alpha.4`, típusa **JavaScript module**. Kézi kártya:
+Vedd fel JavaScript-modul erőforrásként a `/nabu_recall/agenda-card.js?v=5.1.0-alpha.6` címet. Példa kézi kártyára:
 
 ```yaml
 type: custom:nabu-recall-agenda
@@ -28,31 +16,40 @@ calendars: []
 max_height: 360
 ```
 
-A Lovelace kártyaszerkesztőben a **Lista maximális magassága (px)** mezőben állítható be a lista korlátja. Alapértéke 360 px, a 0 érték korlát nélküli. A beállítás kártyánként érvényes.
+A **Lista maximális magassága (px)** a vizuális szerkesztőben kártyánként állítható. Az alapérték 360 px, a megengedett tartomány 0–1200, a 0 magasságkorlát nélküli. A kártya a HA időzónáját használja. A `calendars` listába létező és hozzáférhető `calendar.*` azonosítók kerüljenek. A natív eseményeket a kártya olvasási módban mutatja. Azonos szolgáltatói eseményazonosító és időpont esetén a több naptárból látható esemény csak egyszer jelenik meg.
 
-A `calendars` listába az adott tesztotthon ténylegesen létező és hozzáférhető `calendar.*` azonosítói írhatók. A kártya adatai, az adminisztrátori WebSocket-műveletek és a statikus erőforrás külön útvonalon érhetők el. A kártya a HA időzónáját használja.
+## Waze és mobilértesítések
 
-## Strukturált próba
+A Waze Travel Time és a Companion app céljai a Home Assistantban konfigurálhatók. A beállított Waze-úti célhoz címet vagy koordinátát adj meg. A szabad szöveges Agenda-helyszín megjelenítésre szolgál. Az úti célok és személyek strukturált azonosítóit az Assist az Agenda-katalógusból választja ki. A nyelvi szándékot a meglévő OpenAI Conversation ügynök értelmezi.
 
-Az adminisztrátori HA WebSocket `nabu_recall/agenda` végpontja paraméter nélkül kártyanézetet ad. Az opcionális `operation` objektumban `catalog`, `list`, `create`, `assign` és `unassign` művelet adható meg. Példa egy szimulált, tárolt elemre:
-
-```json
-{
-  "id": 10,
-  "type": "nabu_recall/agenda",
-  "operation": {
-    "action": "create",
-    "title": "Mesterséges fejlesztői próba",
-    "starts_at": "2027-01-03T14:00:00+01:00",
-    "person_id": "qa_a",
-    "destination_id": "studio",
-    "buffer_minutes": 10
-  }
-}
+```yaml
+nabu_recall:
+  agenda:
+    allow_assist: true
+    notifications: false
+    people:
+      teszt_szemely:
+        name: Teszt személy
+        person_entity: person.teszt_szemely
+        notification_targets:
+          - notify.mobile_app_teszttelefon
+    locations:
+      teszt_cel:
+        name: Teszt cél
+        waze_destination: "48.5,19.5"
+    waze:
+      region: eu
+      position_max_age_minutes: 60
 ```
 
-A várható indulás **13:15** budapesti idő szerint. Személy, helyszín és célazonosító nélkül is tárolható az esemény. Az `assign` művelethez a válasz tényleges `item.id` értéke és egy konfigurált `person_id` kell, az `unassign` művelethez az `item_id`. Az APP SQLCipher adatbázisa nem része az Agenda tárolásának. Az Agenda a HA privát jogosultságú `.storage/nabu_recall_agenda.json` fájljában marad meg, amelyet az adminisztrátori HA-mentés érzékeny adatként kezeljen. Az 5.0.1 normál beszélgetési naplózása tovább működik.
+A minta fiktív. Mobilküldéshez állítsd a `notifications` kapcsolót `true` értékre, és kérj indulási emlékeztetőt az adott programhoz. Ehhez időzített kezdés, egy konfigurált személy, friss HA `person.*` pozíció, beállított Waze-úti cél és elérhető mobilcél szükséges. A Waze az aktuális koordinátát és a beállított célpontot kapja meg. Csak ennek tudatában használj valós helyadatot. A helyadatot az Agenda nem teszi az AI-válasz vagy a napló részévé. [HA Waze művelet](https://www.home-assistant.io/actions/waze_travel_time.get_travel_times/)
 
-Ebben a szakaszban a becslés a kártyán vagy eszközválaszban jelenik meg. Értesítéshez, helyfigyeléshez és indulási ütemezéshez nincs futó háttérfolyamat. Az APP és a normál naptári események külön kezelhetők.
+A rendszer a gyorsabb érvényes útvonal menetidejét felfelé kerekíti, hozzáadja a felhasználó által megadott tartalékot, és levonja az esemény kezdéséből. Az ütemező percenként ellenőrzi a közelgő, emlékeztetőre kijelölt programokat, és küldés előtt érvényes útvonalat használ. Hiányzó személy, úticél, pozíció vagy szolgáltatás esetén menthető a program, a küldés elmarad. A Companion alkalmazás mobilcélja adható meg `notify.*` azonosítóként. [HA értesítések](https://www.home-assistant.io/integrations/notify/)
 
-[Home Assistant WebSocket dokumentáció](https://contributors.home-assistant.io/frontend/extending/websocket-api/)
+A küldési foglalás a szolgáltatáshívás előtt tartósan mentődik. Ha a válasz elveszik vagy a HA küldés közben újraindul, a rendszer nem küldi újra ugyanazt az Agenda-programot ugyanarra a célra. Ez egy bizonytalan kézbesítés elmaradását is jelentheti. A már elküldött emlékeztető átszerkesztett program esetén sem ismétlődik ugyanarra a célra. Azonos program törlése és újbóli felvétele ellen két napig véd a korábbi küldési nyugta. A mentés és törlés közben elkészült régi útvonalbecslés érvényét veszti.
+
+## HA-fejlesztői próba
+
+Használd a [mesterséges fixture-t](../qa/fixtures/agenda_ha_dev.yaml). A `simulation` és a Waze mód kizárja egymást. Szimulációban a pozíció és menetidő előre rögzített, és az Agenda nem használ mobilküldést. Az Assist eszköz csak a beállított ügynök hitelesített, aktív HA-adminisztrátori fordulójában használható. A `person.*` hivatkozás nem azonosít hangszóró előtt álló személyt és nem ad jogosultságot.
+
+A `nabu_recall/agenda` adminisztrátori WebSocket-parancs `operation` objektuma támogatja a `catalog`, `list`, `create`, `update`, `delete`, `assign` és `unassign` műveleteket. Létrehozáshoz elég a cím és az ISO dátum vagy időzónaeltolással megadott kezdés. Az opcionális `remind: true` a program indulási emlékeztetőjét jelöli ki. Módosítás és törlés az Agenda-azonosító alapján történik. Az ismételt, azonos létrehozás ugyanazt az azonosítót adja vissza. A HA `.storage/nabu_recall_agenda.json` fájlja a mentésben érzékeny adatként kezelendő.

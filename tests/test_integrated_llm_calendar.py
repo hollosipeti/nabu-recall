@@ -1086,6 +1086,11 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(match.async_get_events.await_count,3)
 
     async def test_engine_resolves_short_followup_from_fresh_scoped_query(self):
+        for sentence in ("Igen, amelyik tízkor van.", "Azt töröld, amelyik tízkor van.", "Igen, az elsőt."):
+            with self.subTest(sentence=sentence):
+                await self._delete_verified_calendar_followup(sentence)
+
+    async def _delete_verified_calendar_followup(self, sentence):
         from unittest.mock import AsyncMock
         from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
         now, event, empty, match = self.setup_auto_edit()
@@ -1094,7 +1099,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
             "calendar.second": {"events": [{"summary": event.summary, "uid": event.uid,
                 "start": event.start.isoformat(), "end": event.end.isoformat()}]},
         })
-        state = {"conversation_id": "agenda-clarification", "entry_id": "test"}
+        state = {"conversation_id": "agenda-clarification-" + sentence, "entry_id": "test"}
         day = event.start.date().isoformat()
         with patch.object(self.library.dt_util, "now", return_value=now):
             token = calendar_turn.set(dict(state))
@@ -1109,7 +1114,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                     "event_uid": event.uid, "observed_start": event.start.isoformat()}
             for conversation_id, succeeds in (("other-chat", False), (state["conversation_id"], True)):
                 token = calendar_turn.set({**state, "conversation_id": conversation_id})
-                utterance = calendar_user_text.set("Igen, amelyik tízkor van.")
+                utterance = calendar_user_text.set(sentence)
                 try:
                     result = await tool.async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
                     self.assertEqual(result.error, not succeeds, result.data)

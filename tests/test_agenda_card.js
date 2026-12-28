@@ -32,4 +32,13 @@ assert(elements.has("nabu-recall-agenda-editor"), "Lovelace height editor regist
 assert(elements.get("nabu-recall-agenda").getStubConfig().max_height === 360, "Default height");
 assert([0, 360, 1200].every(validHeight), "Default, explicit maximum and unlimited height");
 assert([-1, 1201, 10.5, "360", null].every(value => !validHeight(value)), "Invalid heights");
-print("Agenda Lovelace PASS: 10 assertions");
+const cardPrototype = elements.get("nabu-recall-agenda").prototype;
+assert(cardPrototype.getCardSize.call({config:{max_height:600}})
+  > cardPrototype.getCardSize.call({config:{max_height:200}}), "Configured height informs masonry layout");
+const duplicateCalendar = eventsForWindow([], [
+  {uid:"one", summary:"Program", start:{date:"2027-01-03"}, end:{date:"2027-01-04"}},
+  {uid:"one", summary:"Azonos program másik naptárból", start:{date:"2027-01-03"}, end:{date:"2027-01-04"}},
+  {uid:"two", summary:"Program", start:{date:"2027-01-03"}, end:{date:"2027-01-04"}},
+], zone, Date.parse("2027-01-02T23:05:00Z"), 1);
+assert(duplicateCalendar.rows.length === 2, "Deduplicate calendar copies without collapsing unrelated events");
+print("Agenda Lovelace PASS: 12 assertions");

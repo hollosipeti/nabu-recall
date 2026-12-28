@@ -528,12 +528,17 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         from ai import SearchTerms
         historical = SearchTerms(["bringa"])
         historical.historical = True
-        self.model.search_terms = AsyncMock(side_effect=[["bringa"], historical])
-        self.model.json_answer = AsyncMock(return_value={"turn_ids": [alias], "memory_ids": []})
+        location, = self.store.memory_search(["kerékpár"])
+        self.model.search_terms = AsyncMock(side_effect=[["bringa", "kerékpár"], historical])
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"turn_ids": [alias], "memory_ids": [location["id"]]},
+            {"turn_ids": [alias], "memory_ids": []},
+        ])
         request = AsyncMock()
         request.json.return_value = {"query": "Hol van a bringám?", "on_demand": True}
         current = json.loads((await server.recall(request)).text)
         self.assertNotIn("piros bringát", current["context"])
+        self.assertIn("garázs", current["context"])
         request.json.return_value["query"] = "Korábban mit mondtam a bringámról?"
         history = json.loads((await server.recall(request)).text)
         self.assertIn("piros bringát", history["context"])

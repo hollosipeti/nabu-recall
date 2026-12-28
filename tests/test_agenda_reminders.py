@@ -1,0 +1,236 @@
+"""Simulated current positions, Waze responses and mobile pushes through the Agenda."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+import importlib
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+from test_agenda_phase1 import PACKAGE, fixture, models, module, parent, setup
+
+with patch.dict(sys.modules, {
+    PACKAGE: parent,
+    PACKAGE + ".agenda": setup,
+    PACKAGE + ".agenda.model": models,
+    "homeassistant": module("homeassistant", exceptions=SimpleNamespace(HomeAssistantError=ValueError)),
+    "homeassistant.helpers": module("homeassistant.helpers", entity_registry=SimpleNamespace(
+        async_get=lambda hass: hass.registry)),
+}):
+    providers = importlib.import_module(PACKAGE + ".agenda.providers")
+    reminders = importlib.import_module(PACKAGE + ".agenda.reminders")
+
+TARGET = "notify.mobile_app_qa_phone"
+SECOND = "notify.mobile_app_qa_tablet"
+NOW = datetime(2026, 12, 31, 12, tzinfo=timezone.utc)
+
+
+def config():
+    result = fixture()
+    del result["simulation"]
+    result["waze"] = {"region": "eu"}
+    result["locations"]["studio"] = {"name": "Teszt cél", "waze_destination": "48.5,19.5"}
+    result["people"]["qa_a"]["notification_targets"] = [TARGET, TARGET]
+    result["notifications"] = True
+    return result
+
+
+class ReminderTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.now = NOW
+        self.config = models.configuration(config())
+        self.store = setup.AgendaStorage(Path(tmp.name) / "agenda", asyncio.to_thread)
+        self.runtime = setup.Registry(self.config, self.store)
+        self.states = {"person.agenda_qa": SimpleNamespace(
+            state="not_home", last_updated=NOW, attributes={"latitude": 47.1, "longitude": 18.2})}
+        self.hass = SimpleNamespace(states=self.states, registry=SimpleNamespace(async_get=Mock(return_value=None)),
+                                    services=SimpleNamespace(has_service=Mock(return_value=True),
+                                                              async_call=AsyncMock(side_effect=self.service)))
+        self.notifier = providers.Mobile(self.hass)
+        self.pushes = []
+        self.runner = reminders.Reminders(self.runtime, providers.Waze(self.hass, self.config),
+                                          self.notifier, lambda: self.now)
+
+    async def service(self, domain, name, data, **kwargs):
+        if domain == "waze_travel_time":
+            self.assertEqual(name, "get_travel_times")
+            self.assertEqual(data, {"origin": "47.1,18.2", "destination": "48.5,19.5",
+                                    "region": "eu", "realtime": True})
+            self.assertEqual(kwargs, {"blocking": True, "return_response": True})
+            return {"routes": [{"duration": 48.0}, {"duration": 34.2}, {"duration": False}]}
+        self.assertEqual(domain, "notify")
+        self.pushes.append((name, data, kwargs))
+
+    async def create(self, **overrides):
+        args = {"action": "create", "title": "Teszt indulás", "person_id": "qa_a", "destination_id": "studio",
+                "starts_at": (NOW + timedelta(minutes=45)).isoformat(), "buffer_minutes": 5, "remind": True}
+        return (await self.runtime.execute({**args, **overrides}))["item"]
+
+    async def test_real_adapters_with_simulated_position_and_waze_response(self):
+        item = await self.create()
+        await self.runner.tick()
+        self.assertEqual(self.pushes, [])
+        self.assertEqual(self.runtime.snapshot()[0]["departure"]["travel_minutes"], 35)
+        self.now += timedelta(minutes=5)
+        await asyncio.gather(self.runner.tick(), self.runner.tick())
+        await self.runner.tick()
+        self.assertEqual(self.pushes, [("mobile_app_qa_phone", {
+            "message": "Ideje elindulni: Teszt indulás", "title": "Nabu Recall Agenda"}, {"blocking": True})])
+        self.assertEqual(len(self.runtime.receipts), 1)
+        restarted = setup.Registry(self.config, self.store)
+        await restarted.load()
+        self.assertEqual(restarted.items[item["id"]].title, item["title"])
+        self.assertEqual(len(restarted.receipts), 1)
+        await reminders.Reminders(restarted, providers.Waze(self.hass, self.config),
+                                  self.notifier, lambda: self.now).tick()
+        self.assertEqual(len(self.pushes), 1)
+
+    async def test_missing_person_location_untimed_and_disabled_reminders(self):
+        no_person = await self.create(title="Nincs személy", person_id=None)
+        no_destination = await self.create(title="Nincs cél", destination_id=None)
+        await self.create(title="Egész nap", starts_at="2026-12-31")
+        await self.create(title="Sima bejegyzés", remind=False)
+        await self.runner.tick()
+        view = {item["id"]: item["departure"]["status"] for item in self.runtime.snapshot()}
+        self.assertEqual(view[no_person["id"]], "needs_origin")
+        self.assertEqual(view[no_destination["id"]], "needs_destination")
+        self.hass.services.async_call.assert_not_called()
+
+    async def test_waze_unavailable_and_stale_or_invalid_position_fail_closed(self):
+        item = await self.create()
+        self.hass.services.has_service.return_value = False
+        await self.runner.tick()
+        self.assertEqual(self.runtime.departures[item["id"]], {"status": "route_unavailable"})
+        self.hass.services.has_service.return_value = True
+        self.states["person.agenda_qa"].last_updated = NOW - timedelta(hours=2)
+        self.now += timedelta(minutes=6)
+        await self.runner.tick()
+        self.assertEqual(self.runtime.departures[item["id"]], {"status": "needs_origin"})
+        self.states["person.agenda_qa"].last_updated = self.now
+        self.states["person.agenda_qa"].attributes["latitude"] = float("nan")
+        self.now += timedelta(minutes=6)
+        await self.runner.tick()
+        self.assertEqual(self.runtime.departures[item["id"]], {"status": "needs_origin"})
+        self.hass.services.async_call.assert_not_called()
+
+    async def test_reschedule_and_delete_while_route_is_in_flight(self):
+        for action in ("update", "delete"):
+            item = await self.create(title=action, starts_at=(NOW + timedelta(minutes=20)).isoformat())
+            started, release = asyncio.Event(), asyncio.Event()
+
+            async def delay(*args, **kwargs):
+                started.set()
+                await release.wait()
+                return await self.service(*args, **kwargs)
+
+            with patch.object(self.hass.services, "async_call", side_effect=delay):
+                task = asyncio.create_task(self.runner.tick())
+                await started.wait()
+                change = {"starts_at": (NOW + timedelta(hours=6)).isoformat()} if action == "update" else {}
+                await self.runtime.execute({"action": action, "item_id": item["id"], **change})
+                release.set()
+                await task
+            self.assertEqual(self.pushes, [])
+            self.assertNotIn(item["id"], self.runtime.departures)
+
+    async def test_unknown_push_outcome_and_delete_recreate_do_not_repeat(self):
+        start = (NOW + timedelta(minutes=20)).isoformat()
+        item = await self.create(starts_at=start)
+        normal = self.runner.notify.send
+
+        async def unknown(*args):
+            await normal(*args)
+            raise TimeoutError
+
+        with patch.object(self.runner.notify, "send", side_effect=unknown):
+            await self.runner.tick()
+        await self.runtime.execute({"action": "delete", "item_id": item["id"]})
+        replacement = await self.create(starts_at=start)
+        self.assertNotEqual(item["id"], replacement["id"])
+        await self.runner.tick()
+        self.assertEqual(len(self.pushes), 1)
+
+    async def test_claim_persistence_failure_prevents_notification(self):
+        await self.create(starts_at=(NOW + timedelta(minutes=20)).isoformat())
+        with patch.object(self.store, "async_save", side_effect=OSError):
+            await self.runner.tick()
+        self.assertEqual(self.pushes, [])
+        self.assertEqual(self.runtime.receipts, {})
+        await self.runner.tick()
+        self.assertEqual(len(self.pushes), 1)
+
+    async def test_modern_mobile_entity_targets_only_its_phone(self):
+        self.hass.registry.async_get.return_value = SimpleNamespace(platform="mobile_app")
+        self.states[TARGET] = SimpleNamespace(state="unknown")
+        await self.create(starts_at=(NOW + timedelta(minutes=20)).isoformat())
+        await self.runner.tick()
+        self.assertEqual(self.pushes[0][0], "send_message")
+        self.assertEqual(self.pushes[0][2], {"blocking": True, "target": {"entity_id": TARGET}})
+        self.assertEqual(len(self.pushes), 1)
+
+    async def test_unavailable_target_never_falls_back_to_other_services(self):
+        self.hass.registry.async_get.return_value = SimpleNamespace(platform="group")
+        await self.create(starts_at=(NOW + timedelta(minutes=20)).isoformat())
+        await self.runner.tick()
+        self.assertEqual(self.pushes, [])
+        self.assertEqual(self.runtime.receipts, {})
+
+    async def test_position_change_during_waze_request_rejects_the_stale_estimate(self):
+        item = await self.create(starts_at=(NOW + timedelta(minutes=20)).isoformat())
+
+        async def changed(*args, **kwargs):
+            result = await self.service(*args, **kwargs)
+            self.states["person.agenda_qa"].attributes["latitude"] = 48.6
+            return result
+
+        with patch.object(self.hass.services, "async_call", side_effect=changed):
+            await self.runner.tick()
+        self.assertEqual(self.runtime.departures[item["id"]], {"status": "needs_origin"})
+        self.assertEqual(self.pushes, [])
+
+    async def test_storage_and_notification_opt_in_are_independent(self):
+        await self.create(starts_at=(NOW + timedelta(minutes=20)).isoformat())
+        await reminders.Reminders(self.runtime, providers.Waze(self.hass, self.config),
+                                  clock=lambda: self.now).tick()
+        self.assertEqual(self.runtime.snapshot()[0]["departure"]["status"], "waze")
+        self.assertEqual(self.runtime.receipts, {})
+        self.assertEqual(self.pushes, [])
+
+    async def test_waze_setup_registers_one_timer_and_stops_it_at_shutdown(self):
+        unsubscribe = Mock()
+        track = Mock(return_value=unsubscribe)
+        bus = SimpleNamespace(async_listen_once=Mock())
+        self.hass.config = SimpleNamespace(path=lambda *_args: str(self.store.path))
+        self.hass.http = SimpleNamespace(async_register_static_paths=AsyncMock())
+        self.hass.data, self.hass.commands, self.hass.bus = {}, [], bus
+        self.hass.async_add_executor_job = asyncio.to_thread
+        with patch.dict(sys.modules, {
+            "homeassistant.const": module("homeassistant.const", EVENT_HOMEASSISTANT_STOP="stop"),
+            "homeassistant.helpers.event": module("homeassistant.helpers.event", async_track_time_interval=track),
+            PACKAGE + ".agenda.providers": providers,
+            PACKAGE + ".agenda.reminders": reminders,
+        }):
+            await setup.async_enable(self.hass, config())
+        track.assert_called_once()
+        self.assertEqual(track.call_args.args[2], timedelta(minutes=1))
+        self.assertIn(setup.DATA_KEY, self.hass.data)
+        await bus.async_listen_once.call_args.args[1](None)
+        unsubscribe.assert_called_once()
+
+    async def test_two_people_get_only_their_own_items(self):
+        raw = config()
+        raw["people"]["qa_b"].update(person_entity="person.agenda_qa2", notification_targets=[SECOND])
+        self.states["person.agenda_qa2"] = self.states["person.agenda_qa"]
+        self.runtime.config = models.configuration(raw)
+        start = (NOW + timedelta(minutes=20)).isoformat()
+        await self.create(starts_at=start)
+        await self.create(title="Másik ember indulása", person_id="qa_b", starts_at=start)
+        await self.runner.tick()
+        actual = {(service, data["message"]) for service, data, _kwargs in self.pushes}
+        self.assertEqual(actual, {("mobile_app_qa_phone", "Ideje elindulni: Teszt indulás"),
+                                  ("mobile_app_qa_tablet", "Ideje elindulni: Másik ember indulása")})
+        self.assertEqual(len(self.pushes), 2)

@@ -1,15 +1,18 @@
 """Agenda owns only its separate HA storage. No calendar or memory adapter."""
 import asyncio
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from uuid import uuid4
 
 from .model import (
-    AgendaError, ITEM_ID, collection, fields, identifier, number, resolve, text, when,
+    AgendaError, ITEM_ID, boolean, collection, entity_id, fields, identifier, number, resolve, text, when,
 )
 
 MAX_ITEMS = 500
-ITEM_FIELDS = ("title", "starts_at", "person_id", "location", "origin_id", "destination_id", "buffer_minutes")
+MAX_RECEIPTS = MAX_ITEMS * 12 * 2
+ITEM_FIELDS = ("title", "starts_at", "person_id", "location", "origin_id", "destination_id",
+               "buffer_minutes", "remind")
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,19 @@ class Item:
     origin_id: str | None = None
     destination_id: str | None = None
     buffer_minutes: int = 0
+    remind: bool = False
+
+
+@dataclass(frozen=True)
+class Receipt:
+    item_id: str
+    target: str
+    occurrence: str
+    claimed_at: str
+
+
+def occurrence(item):
+    return sha256((item.starts_at + "\0" + item.title).encode()).hexdigest()
 
 
 def parse_item(item_id, data, config=None):
@@ -40,7 +56,8 @@ def parse_item(item_id, data, config=None):
         starts_at = starts_at.astimezone(timezone.utc)
     return Item(identifier(item_id, ITEM_ID), text(data["title"]), starts_at.isoformat(),
                 location=text(label) if label is not None else None,
-                buffer_minutes=number(data.get("buffer_minutes", 0), 0, 1440), **values)
+                buffer_minutes=number(data.get("buffer_minutes", 0), 0, 1440),
+                remind=boolean(data.get("remind", False)), **values)
 
 
 class Registry:
@@ -49,12 +66,14 @@ class Registry:
         self.storage = storage
         self.lock = asyncio.Lock()
         self.items = {}
+        self.receipts = {}
+        self.departures = {}
 
     async def load(self):
         raw = await self.storage.async_load()
         if raw is None:
             return
-        items = fields(raw, ("items",), ("items",))["items"]
+        items = fields(raw, ("items", "receipts"), ("items",))["items"]
         parsed = {}
         for data in collection(items, MAX_ITEMS, list):
             fields(data, ("id", *ITEM_FIELDS), ("id",))
@@ -62,30 +81,82 @@ class Registry:
             if item.id in parsed:
                 raise AgendaError("duplicate_item")
             parsed[item.id] = item
-        self.items = parsed
+        receipts = {}
+        for row in collection(raw.get("receipts", []), MAX_RECEIPTS, list):
+            keys = ("item_id", "target", "occurrence", "claimed_at")
+            fields(row, keys, keys)
+            stamp = when(row["claimed_at"])
+            digest = row["occurrence"]
+            if (not isinstance(stamp, datetime) or not isinstance(digest, str)
+                    or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
+                raise AgendaError("invalid_receipt")
+            receipt = Receipt(identifier(row["item_id"], ITEM_ID), entity_id(row["target"], "notify"),
+                              digest, stamp.isoformat())
+            key = (receipt.item_id, receipt.target)
+            if key in receipts:
+                raise AgendaError("duplicate_receipt")
+            receipts[key] = receipt
+        self.items, self.receipts = parsed, receipts
 
     def catalog(self, *, admin=False):
         people = {key: asdict(value) if admin else {"name": value.name}
                   for key, value in self.config.people.items()}
-        return {"people": people, "locations": self.config.locations}
+        return {"people": people, "locations": self.config.locations,
+                "notifications_enabled": self.config.notifications}
 
     def view(self, item):
         person = self.config.people.get(item.person_id)
         destination = item.destination_id if item.destination_id in self.config.locations else None
         origin = item.origin_id if item.origin_id in self.config.locations else None
-        estimate = self.config.simulator.estimate(
-            starts_at=when(item.starts_at), person_entity=person.person_entity if person else None,
-            origin=origin, destination=destination, buffer_minutes=item.buffer_minutes,
-        )
+        if self.config.waze_region:
+            estimate = self.departures.get(item.id)
+            if estimate is None:
+                status = "not_scheduled" if isinstance(when(item.starts_at), datetime) else "needs_time"
+                estimate = {"status": status}
+        else:
+            estimate = self.config.simulator.estimate(
+                starts_at=when(item.starts_at), person_entity=person.person_entity if person else None,
+                origin=origin, destination=destination, buffer_minutes=item.buffer_minutes,
+            )
         return {**asdict(item), "person_name": person.name if person else None,
                 "destination_name": self.config.locations.get(destination), "departure": estimate}
 
     def snapshot(self):
         return [self.view(item) for item in sorted(self.items.values(), key=lambda row: row.starts_at)]
 
-    async def _commit(self, staged):
-        await self.storage.async_save({"items": [asdict(row) for row in staged.values()]})
-        self.items = staged
+    async def _commit(self, items, receipts):
+        async def save():
+            await self.storage.async_save({"items": [asdict(row) for row in items.values()],
+                                           "receipts": [asdict(row) for row in receipts.values()]})
+            self.items, self.receipts = items, receipts
+
+        commit = asyncio.create_task(save())
+        try:
+            await asyncio.shield(commit)
+        except asyncio.CancelledError:
+            await commit
+            raise
+
+    def unclaimed(self, item, targets, now):
+        digest = occurrence(item)
+        cutoff = now - timedelta(days=2)
+        active = {receipt.target for receipt in self.receipts.values()
+                  if receipt.occurrence == digest and when(receipt.claimed_at) >= cutoff}
+        return [target for target in targets if (item.id, target) not in self.receipts and target not in active]
+
+    async def claim(self, item, target, now):
+        """Caller holds lock through dispatch. Persist before the external call."""
+        if not self.unclaimed(item, (target,), now):
+            return False
+        cutoff = now - timedelta(days=2)
+        staged = {key: receipt for key, receipt in self.receipts.items()
+                  if receipt.item_id in self.items or when(receipt.claimed_at) >= cutoff}
+        if len(staged) >= MAX_RECEIPTS:
+            raise AgendaError("reminder_receipts_full")
+        key = (item.id, target)
+        staged[key] = Receipt(item.id, target, occurrence(item), now.isoformat())
+        await self._commit(self.items, staged)
+        return True
 
     async def execute(self, args, *, admin=False):
         if type(args) is not dict:
@@ -99,26 +170,41 @@ class Registry:
         async with self.lock:
             staged = dict(self.items)
             if action == "create":
-                if len(staged) >= MAX_ITEMS:
-                    raise AgendaError("agenda_full")
                 item = parse_item(uuid4().hex, payload, self.config)
-            elif action in ("assign", "unassign"):
-                keys = ("item_id", "person_id") if action == "assign" else ("item_id",)
-                fields(payload, keys, keys)
+            elif action in ("assign", "unassign", "update", "delete"):
+                allowed = {"assign": ("person_id",), "unassign": (), "update": ITEM_FIELDS, "delete": ()}
+                keys = ("item_id", *allowed[action])
+                fields(payload, keys, keys if action == "assign" else ("item_id",))
                 target = identifier(payload["item_id"], ITEM_ID)
                 if target not in staged:
                     raise AgendaError("unknown_item")
-                person = identifier(payload["person_id"]) if action == "assign" else None
-                item = replace(staged[target], person_id=resolve(self.config.people, person))
+                if action == "delete":
+                    del staged[target]
+                    self.departures.pop(target, None)
+                    await self._commit(staged, self.receipts)
+                    return {"deleted_id": target}
+                current = staged[target]
+                if action == "update":
+                    changes = {key: value for key, value in payload.items() if key != "item_id"}
+                    values = {key: getattr(current, key) for key in ITEM_FIELDS}
+                    item = parse_item(target, {**values, **changes}, self.config)
+                else:
+                    person = identifier(payload["person_id"]) if action == "assign" else None
+                    item = replace(current, person_id=resolve(self.config.people, person))
             else:
                 raise AgendaError("invalid_action")
+            duplicate = next((other for other in staged.values()
+                              if other.id != item.id and other.person_id == item.person_id
+                              and occurrence(other) == occurrence(item)), None)
+            if duplicate:
+                if action == "create" and item == replace(duplicate, id=item.id):
+                    return {"item": self.view(duplicate)}
+                raise AgendaError("duplicate_item")
+            if item.id not in staged and len(staged) >= MAX_ITEMS:
+                raise AgendaError("agenda_full")
+            if item == staged.get(item.id):
+                return {"item": self.view(item)}
             staged[item.id] = item
-            commit = asyncio.create_task(self._commit(staged))
-            try:
-                await asyncio.shield(commit)
-            except asyncio.CancelledError:
-                # The atomic rename may already have started. Keep memory and
-                # disk in sync before releasing the mutation lock.
-                await commit
-                raise
+            self.departures.pop(item.id, None)
+            await self._commit(staged, self.receipts)
             return {"item": self.view(item)}

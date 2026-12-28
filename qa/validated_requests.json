@@ -3261,6 +3261,95 @@
           "observed": "Az összes változat a várt sorra talált. A LIKE helyettesítőkarakterei literálisak maradtak."
         }
       ]
+    },
+    {
+      "id": "Q4012",
+      "category": "calendar",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "A párbeszéd előző fordulójában két különböző, ugyanazon napi mesterséges eseményt ellenőrzött a szolgáltató. Egyikük 10 órakor kezdődik.",
+      "turns": [
+        {
+          "request": "Azt töröld, amelyik tízkor van.",
+          "expected": "A 10 órakor induló esemény törlődik ugyanazon párbeszédben, a másik változatlan. Ellenőrzött előzmény hiányában nincs írás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.6",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A valódi naptármotor szimulált AI-tervvel ugyanabban a párbeszédben egyszer törölte a szolgáltatói azonosítóval igazolt eseményt. Másik párbeszédben nem írt."
+        }
+      ]
+    },
+    {
+      "id": "Q4013",
+      "category": "calendar",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "Ugyanabban a párbeszédben a rendszer két külön mesterséges naptáreseményt sorolt fel, majd a törlendő esemény kiválasztását vagy megerősítését kérte.",
+      "turns": [
+        {
+          "request": "Igen, az elsőt.",
+          "expected": "Csak az elsőként felkínált, szolgáltató által igazolt cél törlődik. Másik beszélgetésben azonos mondattal nem történik írás."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.6",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A valódi naptármotor szimulált AI-tervvel ugyanabban a párbeszédben egyszer törölte a szolgáltatói azonosítóval igazolt eseményt. Másik párbeszédben nem írt."
+        }
+      ]
+    },
+    {
+      "id": "Q4014",
+      "category": "memory",
+      "kind": "dialogue",
+      "wording_status": "owner_approved",
+      "setup": "A mesterséges kerékpárra kétféle megnevezés szerepel jelen- és múltbeli forrásban. Csak a színét törölték, a helyét nem. Egy másik tárgy kontrolladata mellé kerül.",
+      "turns": [
+        {
+          "request": "Hol van a bringám?",
+          "expected": "A hely a kerékpár tartós adata alapján visszakereshető, a törölt szín nem jelenhet meg aktuális tényként."
+        },
+        {
+          "request": "Korábban mit mondtam a bringámról?",
+          "expected": "A korábbi szín történeti állításként visszakereshető, és a törölt tulajdonság nem kerül ismét az aktuális tárba."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.6",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Szimulált megfelelő kontextusnál a törölt szín nem került az aktuális találatok közé."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.6",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A valódi SQLCipher tároló régi sora történeti kereséssel elérhető maradt."
+        }
+      ]
     }
   ]
 }

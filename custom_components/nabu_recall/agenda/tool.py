@@ -19,7 +19,7 @@ def present_local_time(result, zone_name):
         if isinstance(start, datetime):
             item["starts_at"] = start.astimezone(zone).isoformat()
         departure = item["departure"]
-        if departure["status"] == "simulated":
+        if departure["status"] in ("simulated", "waze"):
             local = when(departure["departure_at"]).astimezone(zone)
             item["departure"] = {**departure, "departure_at": local.isoformat()}
         return item
@@ -35,23 +35,25 @@ def present_local_time(result, zone_name):
 class AgendaTool(Tool):
     integration = "nabu_recall"
     name = "nabu_recall__agenda"
-    title = "Manage Agenda and simulate departure"
+    title = "Manage Agenda and departure reminders"
     description = (
-        "Use for explicit Recall Agenda requests, including a simulated departure estimate. "
+        "Use for explicit Recall Agenda requests, including departure estimates and reminders. "
         "Use list for existing Agenda items, catalog for configured person and route location IDs, "
-        "create to store an Agenda item, assign to set a person and unassign to clear it. "
-        "Do not use for ordinary Home Assistant calendar requests. No notifications are sent. "
+        "create to store an Agenda item, update to change its supplied fields, delete to remove it, "
+        "assign to set a person and unassign to clear it. For changes or removal, resolve the exact "
+        "Agenda item with list and ask if ambiguous. Do not use for ordinary calendar requests. "
         "For create, supply title and starts_at as ISO date (all-day) or ISO timestamp with offset. "
         "Person, location, route endpoints and buffer are optional. Preserve unknown or omitted "
         "values as absent. A supplied location label is display text only. Pick IDs from catalog; "
-        "never guess IDs. Supply item and person IDs for assign. Supply only item ID for unassign. "
+        "never guess IDs. Set remind true only if the user requests a departure reminder; false cancels it. "
+        "Supply item and person IDs for assign. Supply only item ID for unassign or delete. "
         "Do not treat a missing person or place as an error. Answer in the user's language and "
-        "call any departure time simulated. Use the returned time values in the indicated "
-        "Home Assistant time zone. Do not claim a calendar write or notification."
+        "label estimates according to their status. Use the returned time values in the indicated "
+        "Home Assistant time zone. Do not claim a calendar write or that a reminder was delivered."
     )
-    annotations = ToolAnnotations(read_only=False, destructive=False, idempotent=False, open_world=False)
+    annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
     parameters = probatio.Schema({
-        probatio.Required("action"): probatio.In(["catalog", "list", "create", "assign", "unassign"]),
+        probatio.Required("action"): probatio.In(["catalog", "list", "create", "update", "delete", "assign", "unassign"]),
         probatio.Optional("item_id"): str,
         probatio.Optional("title"): str,
         probatio.Optional("starts_at"): str,
@@ -60,6 +62,7 @@ class AgendaTool(Tool):
         probatio.Optional("origin_id"): str,
         probatio.Optional("destination_id"): str,
         probatio.Optional("buffer_minutes"): int,
+        probatio.Optional("remind"): bool,
     })
 
     def __init__(self, entry):
