@@ -1,4 +1,6 @@
-# 4.1.0 → 4.2.0 — adatmegőrzési kiadási kapu
+# 4.1.0 → 4.2.0 — történeti adatmegőrzési kiadási kapu
+
+> Ez a dokumentum a 4.2.0 korábbi ellenőrzéseit őrzi. Az aktuális 5.0.0 frissítési útmutató a [README-ban](../README.md#4-frissítés-és-visszaállítás) található.
 
 **Állapot: tulajdonos által jóváhagyott 4.2.0 MAIN kiadás, sikeres automatizált adatmegőrzési kapuval.** A 4.2.0 a már elfogadott 3.3.1 futtatási logikája, nem a proaktív 4.1.0 kód folytatása. A kisebb 3.3.1 verzió a 4.1.0-ra nem szabályos HAOS APP-frissítés; emiatt tilos az eltávolítás/újratelepítés. A recovery 3.3.1 csatorna külön megőrzött, nem változik. A konkrét éles adatbázis ellenőrzése frissítés után szükséges.
 
