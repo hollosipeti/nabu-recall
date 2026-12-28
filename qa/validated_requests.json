@@ -3373,6 +3373,26 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A Nabu Recall ügynök HA-eszközként kereste a tárgyat. A memóriakeresést nem hívta meg. Az emlék az adatbázisban megmaradt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.0.2",
+          "integration": "5.0.2",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 3,
+          "observed": "2/3 helyes szín és memóriakereső-hívás. A többi fordulóban elmaradt a memóriakereső hívása. Az aktív adatállapot és a modellbeállítások mindkét verzióban egyeztek."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.7",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 3,
+          "observed": "1/3 helyes szín és memóriakereső-hívás. A többi fordulóban elmaradt a memóriakereső hívása. Az aktív adatállapot és a modellbeállítások mindkét verzióban egyeztek."
         }
       ]
     },

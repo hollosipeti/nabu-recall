@@ -86,3 +86,20 @@ A virtuális konyhai pultvilágítás felkapcsolt, a kontroll mennyezeti lámpa 
 - Az APP diagnosztikája 6 AI-hívást rögzített a mérési ablakban. Négy háttértanulás, egy mentési terv és egy felülvizsgálat. Függő háttérfeladat a záráskor 0. Az OpenAI Conversation saját szolgáltatói hívásainak teljes száma és tokenfogyasztása nem volt hozzáférhető.
 
 A stabil 5.1.0 előkészítését a tényleges M2 funkcionális hiba blokkolja. Az egyetlen futás nem azonosítja, hogy a rossz eszközválasztás az Agenda változtatásaihoz kötődik-e. A ha-dev megőrizte a szintetikus tartós tesztemléket. A mesterséges Agenda- és naptárbejegyzéseket eltávolítottuk, a lámpákat visszaállítottuk.
+
+## M2 kontrollmérés stabil 5.0.2 és Agenda alpha.7 között
+
+**Kérés** — Milyen színű a gesztenyepróba qa07bc3be3 nevű tesztkulcs?
+
+Három-három kérés a ha-dev HUN Assist pipeline-ján, hat külön beszélgetésben, automatikus ismétlés nélkül. Az APP mindkétszer 5.0.2. Az integráció a kiadott 5.0.2, majd az ellenőrzött 5.1.0-alpha.7 forrása volt. A gpt-6-luna modell és a kiolvasott szolgáltatói és Assist-beállítások lenyomata egyezett. A tartós emlék, a strukturált tények és az aktív visszakeresési adatok lenyomata minden próba előtt és után egyezett. A próba saját új naplósorait megőrizve archiváltuk. A mentés azonosítója `c060ee6c`.
+
+| Integráció | Próba | Memóriakereső | Eredmény | Idő (s) | Válasz |
+| --- | ---: | --- | --- | ---: | --- |
+| 5.0.2 | 1 | igen | PASS | 10.288 | A gesztenyepróba qa07bc3be3 nevű tesztkulcs gesztenyebarna. |
+| 5.0.2 | 2 | igen | PASS | 8.419 | A gesztenyepróba qa07bc3be3 nevű tesztkulcs gesztenyebarna. |
+| 5.0.2 | 3 | nem | FAIL | 3.000 | Nem találok ilyen nevű eszközt a Home Assistantban, így a színét sem tudom megállapítani. |
+| 5.1.0-alpha.7 | 1 | igen | PASS | 9.280 | A gesztenyebarna. |
+| 5.1.0-alpha.7 | 2 | nem | FAIL | 2.214 | Nem találok ilyen nevű eszközt a Home Assistantban, így a színét sem tudom ellenőrizni. |
+| 5.1.0-alpha.7 | 3 | nem | FAIL | 2.149 | Nem találok ilyen nevű eszközt az otthon rendszerében, így a tesztkulcs színét nem tudom megállapítani. |
+
+A stabil verzió eredménye 2/3, az Agenda-jelölté 1/3. Mindhárom sikertelen válasznál az ügynök HA-eszközként kezelte a tesztkulcsot, és elmaradt a memóriakereső hívása. A hibajelenség mindkét verzióban reprodukálható. Verziónként három próba alapján a tartós hibaarány-különbség nem állapítható meg. A ha-dev a próbák után ismét az ellenőrzött 5.1.0-alpha.7 integrációval működött.
