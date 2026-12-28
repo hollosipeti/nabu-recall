@@ -1,3 +1,7 @@
+## 5.1.2-alpha.2 – Agenda-eseménycím és útvonalszándék
+
+A ha-dev Assist-nyomában a naptári mentést egy katalóguslekérés és egy kéretlen Agenda-hozzárendelés követte. A modell az esemény címének útvonalra utaló részét utasításként használta, majd a konfigurált helyekből kiválasztotta az indulási pontot és a célt. A két azonosító ténylegesen bekerült az Agenda-tárba. Menetidőszámítás és értesítés nem történt. Az Agenda eszközleírása most külön kezeli az esemény címét, a katalógus adatait és a kifejezett műveleti szándékot. Az APP és a végrehajtási logika változatlan.
+
 ## 5.1.2-alpha.1 – Agenda a meglévő naptárak fölött
 
 Az 5.1.1 éles próbájában a naptárban mentett eseményt a külön Agenda-tár nem találta meg (F029). Az új integráció a natív naptáreseményhez és ismétlődésnél az adott előforduláshoz kapcsolja az opcionális személyt, helyszínt és értesítést. Az Agenda-eszköz kizárólag kiegészítő adatot módosít. A meglévő APP 5.1.1 futásidejű kódja változatlan. A korábbi Agenda-tár külön fájlban marad, az archív bejegyzések meglévő eseményhez kifejezett megerősítéssel kapcsolhatók. A Google-eseményt az automatikus küldés előtt a szolgáltatónál is ellenőrizzük. A lámpavezérlés és a történeti memória külön vizsgálat marad.

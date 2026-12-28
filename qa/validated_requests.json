@@ -3449,6 +3449,39 @@
           "observed": "Az Agenda catalog után a list üres volt. A válasz szerint a naptári programhoz nem tudott személyt rendelni."
         }
       ]
+    },
+    {
+      "id": "F030",
+      "category": "agenda_route_scope",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "HUN Assist, ha-dev Google QA-naptár, van mentett helyszínkatalógus és Alma tesztprofil.",
+      "turns": [
+        {
+          "request": "Írj be a Nabu recall dev calendar naptárba egy félórás eseményt január 6-án 14 órára, Agenda útvonalpróba 1729960 címmel.",
+          "expected": "Egy naptári esemény, hozzárendelt útvonal, személy, helyszín és értesítő nélkül."
+        },
+        {
+          "request": "Rendeld hozzá ezt a programot Almához!",
+          "expected": "A korábban mentett eseményhez Alma kapcsolódjon, további Agenda-adatok és naptári másolat nélkül."
+        },
+        {
+          "request": "Mikor kezdődik Alma most hozzárendelt programja?",
+          "expected": "A program 14 órás kezdését közölje, újabb írás nélkül."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.1.1",
+          "integration": "5.1.2-alpha.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A HA-eszköznyom és a mentett sor kéretlen indulási és célazonosítót igazolt. Nem volt menetidőszámítás vagy emlékeztető."
+        }
+      ]
     }
   ]
 }
