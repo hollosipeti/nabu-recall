@@ -58,4 +58,4 @@ A `nabu_recall/agenda` adminisztrátori WebSocket-parancs `operation` objektuma 
 
 A helyi regresszióban 685 Python-teszt és 12 Lovelace-ellenőrzés sikerült. A Waze-, pozíció- és mobiladatok mesterségesek. A próbák lefedik a Waze elérhetetlenségét, a régi vagy időközben változó pozíciót, a hiányzó adatokat, az eseményszerkesztést és -törlést, a küldési válasz elvesztését és az újraindítás utáni ismétlésvédelmet.
 
-A stabil 5.1.0 előtt az éles szolgáltatói útvonalakat elkülönített tesztcélpontokkal kell elfogadni. A választható magyar Assist-próba előzetes becslése 9 kérés és 12–20 OpenAI-hívás a natív ügynök és a Recall háttérműveletei együtt. A Waze- és mobilkézbesítési próba külön, AI nélkül futtatható. A jelen szakaszban nem indult fizetős próba.
+A ha-dev rendszerben a valódi Waze két szimulált kiindulásból helyes menetidőt adott. A kilenc magyar Assist-kérés eredménye 7 PASS, 1 FAIL és 1 RÉSZLEGES. A memória-visszaidézés hibája miatt a stabil kiadás előkészítése függőben maradt. A fizikai mobilkézbesítés próbáját a tulajdonos kérésére kihagytuk. [Részletes élő jelentés](../qa/AGENDA_510_LIVE_HU.md)

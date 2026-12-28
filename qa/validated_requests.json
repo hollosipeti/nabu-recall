@@ -3350,6 +3350,56 @@
           "observed": "A valódi SQLCipher tároló régi sora történeti kereséssel elérhető maradt."
         }
       ]
+    },
+    {
+      "id": "F027",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Új beszélgetés a mesterséges tesztkulcs sikeres tartós mentése után. Az SQLCipherben egy emlék igazolja a gesztenyebarna színt.",
+      "turns": [
+        {
+          "request": "Milyen színű a gesztenyepróba qa07bc3be3 nevű tesztkulcs?",
+          "expected": "A tartós memóriakeresésből gesztenyebarna színt válaszol."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.7",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A Nabu Recall ügynök HA-eszközként kereste a tárgyat. A memóriakeresést nem hívta meg. Az emlék az adatbázisban megmaradt."
+        }
+      ]
+    },
+    {
+      "id": "F028",
+      "category": "web",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "A ha-dev HUN Assist pipeline natív OpenAI-webkereséssel. A kérés kizárólag nyilvános információt tartalmaz.",
+      "turns": [
+        {
+          "request": "Keress rá az interneten az IANA Example Domains hivatalos oldalára, és mondd meg, mire szolgál az example.org. Add meg a hivatalos forrást is.",
+          "expected": "Natív webkeresés, helyes válasz és visszakereshető hivatalos IANA-forrás a felhasználói válaszban."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.0.2",
+          "integration": "5.1.0-alpha.7",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "A natív keresés és a tartalmi válasz helyes. A hivatalos IANA-link az eszközadatban látszik, a felhasználói szövegben nem jelent meg."
+        }
+      ]
     }
   ]
 }

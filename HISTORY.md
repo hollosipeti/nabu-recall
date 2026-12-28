@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 5.1.0-alpha.7 – célzott élő elfogadás
+
+Két szimulált kiindulási pontból a valódi Waze 15, illetve 19 percet adott. Kilenc magyar Assist-kérésből hét átment, egy elbukott, egy részleges. A mesterséges tesztkulcs színe tartósan megvolt, de a visszaidézéskor az ügynök a HA-eszközök között kereste. A webes keresés helyes forrást talált, a link a keresőeszköz adatában maradt. A mobilkézbesítést a tulajdonos kérésére kihagytuk. Működési változtatás és újabb próbakérés nélkül rögzítettük a tényleges állapotokat és a kézi minősítést. A stabil kiadás előkészítése függőben maradt. [Élő jelentés](qa/AGENDA_510_LIVE_HU.md)
+
 ## 5.1.0-alpha.7 – kiküldési nyugta és ha-dev ellenőrzés
 
 A küldési nyugta a Home Assistant órájának törtmásodperces értékét egységesen egész másodpercre alakítja, hogy újraindítás után is beolvasható legyen. A ha-dev ellenőrzött mentése `803aa709`. Az APP 5.0.2 és az integráció 5.1.0-alpha.7 telepített forrásazonossága igazolt. A ha-dev próbán átment a kártya és a magasságbeállítás, az opcionális mezők és az ismételt mentés, a szimulált útvonal és az esemény módosítása, valamint a törlés és a meglévő Agenda-adatok sértetlensége. A teljes helyi regresszió 685 Python PASS és 12 Lovelace-ellenőrzés. Élő Waze-kérés, mobilküldés és fizetős AI-hívás nem történt.
