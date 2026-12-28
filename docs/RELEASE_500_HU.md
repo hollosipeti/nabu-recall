@@ -1,11 +1,11 @@
-# Nabu Recall 5.0.0 kiadási előkészítés
+# Nabu Recall 5.0.0 — kiadási állapot
 
-| Komponens | Előkészített verzió | A ha-dev rendszeren ellenőrzött alap |
+| Komponens | MAIN verzió | A ha-dev rendszeren ellenőrzött alap |
 |---|---|---|
 | HAOS APP | 5.0.0 | 5.0.0-alpha.20 |
 | HA-integráció | 5.0.0 | 5.0.0-alpha.12, helyi forráscommit `ad58f18` |
 
-A kiadás verzióadatai és [változásnaplója](../nabu_recall/CHANGELOG.md) a helyi fejlesztési ágon készültek el. A telepített alfa páros volt az élő ellenőrzés tárgya. Az 5.0.0 verziószámú csomag kiadási ellenőrzése és közzététele még hátravan.
+A MAIN forrásában az APP és integráció 5.0.0 verzió szerepel, a `v5.0.0` tag APP-konfigurációja is 5.0.0. A [változásnapló](../nabu_recall/CHANGELOG.md) összefoglalja az újdonságokat. Az élő ellenőrzés tárgya a fenti telepített alfa páros volt; a végleges verziószámú csomag teljes élő regressziója nem igazolt.
 
 ## Élő naptárregresszió
 
