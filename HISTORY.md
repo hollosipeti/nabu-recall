@@ -2,6 +2,8 @@
 
 Az alpha.2 eszközleírása önmagában nem akadályozta meg a hibát. Az Agenda Assisten keresztüli indulási- vagy célpontíráshoz most a modell által idézett, az aktuális felhasználói fordulóból és az esemény címén kívülről származó részlet szükséges. A Python az idézet eredetét ellenőrzi, a szándékot továbbra is az AI értelmezi. Nincs új AI-hívás; a normál naptári és személy-hozzárendelési műveletek változatlanok.
 
+A ha-devre telepített integráció lenyomata a `0c2c888` committal egyezik. Ellenőrzött mentés `b6ffe93b`. Az ismételt naptári mentés pontosan egyszer történt meg. A címre alapozott útvonalírás `route_request_unverified` eredménnyel megállt. A válasz ettől még indokolatlanul megemlítette az elmaradt műveletet, ezért a magyar válasz részleges siker. A személy-hozzárendelés, a kezdés visszaolvasása és a kifejezett útvonal-hozzárendelés sikerült. Két valódi Waze-próba szimulált koordinátákkal 16 és 20 percet adott. 110 helyi teszt sikeres. [Kiadási ellenőrzés](docs/AGENDA_ROUTE_AUDIT_HU.md).
+
 ## 5.1.2-alpha.2 – Agenda-eseménycím és útvonalszándék
 
 A ha-dev Assist-nyomában a naptári mentést egy katalóguslekérés és egy kéretlen Agenda-hozzárendelés követte. A modell az esemény címének útvonalra utaló részét utasításként használta, majd a konfigurált helyekből kiválasztotta az indulási pontot és a célt. A két azonosító ténylegesen bekerült az Agenda-tárba. Menetidőszámítás és értesítés nem történt. Az Agenda eszközleírása most külön kezeli az esemény címét, a katalógus adatait és a kifejezett műveleti szándékot. Az APP és a végrehajtási logika változatlan.

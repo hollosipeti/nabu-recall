@@ -3480,6 +3480,46 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A HA-eszköznyom és a mentett sor kéretlen indulási és célazonosítót igazolt. Nem volt menetidőszámítás vagy emlékeztető."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.1.1",
+          "integration": "5.1.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A promptpontosítás után a kéretlen útvonal ténylegesen újra elmentődött."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.1.1",
+          "integration": "5.1.2-alpha.3",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "Egyetlen esemény mentődött. A címként idézett útvonalkísérletet a Python elutasította, de a hangválasz kéretlenül megemlítette az elmaradt útvonalat."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.1.1",
+          "integration": "5.1.2-alpha.3",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Alma az eredeti eseményhez kapcsolódott, másolat vagy útvonalírás nélkül."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.1.1",
+          "integration": "5.1.2-alpha.3",
+          "step": 3,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A válasz 14:00–14:30-at közölt, az esemény és a metaadatok változatlanok maradtak."
         }
       ]
     }
