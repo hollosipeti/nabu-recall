@@ -5,6 +5,8 @@
 
 **Aktuális MAIN: APP 5.1.1 + HA-integráció 5.1.1.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
+**5.2.0-rc.1 kiadásjelölt:** egy verzión az APP és a HA-integráció. Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. A kiadásjelölt telepítése és visszaállítása külön útmutatóban található. [5.2.0-rc.1 telepítés és visszaállítás](docs/UPGRADE_520_RC_HU.md)
+
 ## Mi változott a 4.x óta?
 
 | Terület | Újdonság |

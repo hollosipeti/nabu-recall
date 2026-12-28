@@ -1,3 +1,7 @@
+## 5.2.0-rc.1 – egységes kiadásjelölt
+
+A tulajdonos elfogadta a célzott Agenda-ellenőrzést. A kiadás a tesztelt alpha.5 integráció és az 5.1.1 APP közös verziózása. A következő fejlesztési ciklus alapja a család tényleges használata és a konkrét, reprodukálható esetek visszajelzése. Új fizetős AI-próba nem része a kiadási ellenőrzésnek. [Kiadási és visszaállítási útmutató](docs/UPGRADE_520_RC_HU.md).
+
 ## 5.1.2-alpha.5 – tiszta naptári visszaigazolás
 
 Az alpha.4 három ha-dev próbájából a kért útvonal és a rövid magyar követő korrekció sikerült. A semleges eszközválasz még nem távolította el a kéretlen művelet megjegyzését. Az alpha.5 az egyetlen igazolt naptári mentés strukturált eredményéből ad visszaigazolást ebben az esetben. A megismételt eredeti magyar mondat egy eseményt hozott létre és csak a naptári mentést igazolta vissza. Tíz célzott helyi ellenőrzés sikerült. A telepített forrás d6ad1ee, az ellenőrzött ha-dev mentés a8df13a4. [Kiadási ellenőrzés](docs/AGENDA_ROUTE_AUDIT_HU.md).

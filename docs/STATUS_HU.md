@@ -2,6 +2,8 @@
 
 Az aktuális MAIN az **5.1.1 APP és 5.1.1 HA-integráció**. Az Agenda opcionális, és az integráció beállításaiban konfigurálható. A valódi Waze-lekérdezés sikerült szimulált helyadatokkal, a fizikai mobilkézbesítést az üzemeltető ellenőrzi. A memóriakereső időnként kimarad, amikor a modell a megjegyzett tárgyat HA-eszközként kezeli. A hiba az 5.0.2 és az Agenda kiadásjelöltjén egyaránt előfordult. Fő rendszeren ellenőrzött teljes mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg. [5.1.0 élő kiadási bizonyíték](../qa/AGENDA_510_LIVE_HU.md) · [Agenda beállítása](AGENDA_PHASE1_HU.md)
 
+Az APP és a HA-integráció közös **5.2.0-rc.1** verziója külön kiadási ágon készül, a családi használat visszajelzéseihez. A célzott ha-dev elfogadást az útvonalaudit, a mentési és visszaállítási eljárást a kiadási útmutató rögzíti. [Agenda audit](AGENDA_ROUTE_AUDIT_HU.md) · [Kiadási útmutató](UPGRADE_520_RC_HU.md)
+
 ## Történeti referencia: APP és HA-integráció 5.0.0
 
 A kiadás alapja az APP alpha.20 és integráció alpha.12. A célzott élő naptárregresszió 15/15 PASS; a teljes 134-es futás az előző integrációs alfán készült. A memória, történeti elkülönítés és naptárkezelés új architektúráját a [README](../README.md) és [változásnapló](../nabu_recall/CHANGELOG.md) ismerteti. [Aktuális elfogadási állapot és nyitott esetek](RELEASE_500_HU.md).
