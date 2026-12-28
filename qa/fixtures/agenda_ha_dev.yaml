@@ -1,0 +1,21 @@
+# A ha-devhez. Mesterséges személy- és útvonaladatok.
+agenda:
+  allow_assist: true
+  people:
+    qa_a:
+      name: Teszt A
+      person_entity: person.agenda_qa
+      notification_targets:
+        - notify.agenda_fixture
+    qa_b:
+      name: Teszt B
+  locations:
+    origin: Teszt kiindulás
+    studio: Teszt cél
+  simulation:
+    positions:
+      person.agenda_qa: origin
+    travel_times:
+      - origin_id: origin
+        destination_id: studio
+        minutes: 35

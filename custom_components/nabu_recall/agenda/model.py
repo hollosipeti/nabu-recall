@@ -1,0 +1,125 @@
+"""Structured Agenda configuration. Identifiers are opaque, not natural language."""
+from dataclasses import dataclass
+from datetime import date, datetime
+import re
+
+from .simulation import DepartureSimulator, SimulatedPositions, SimulatedTravelTimes
+
+ID = re.compile(r"[a-z0-9_]{1,64}")
+ITEM_ID = re.compile(r"[a-f0-9]{32}")
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})")
+
+
+class AgendaError(ValueError):
+    """Fixed diagnostic codes safe to return to the client."""
+
+
+def fields(value, allowed, required=()):
+    if type(value) is not dict or set(value) - set(allowed) or set(required) - set(value):
+        raise AgendaError("invalid_fields")
+    return value
+
+
+def text(value, limit=200):
+    if (not isinstance(value, str) or not 1 <= len(value) <= limit
+            or not value.isprintable() or not value.strip()):
+        raise AgendaError("invalid_text")
+    return value
+
+
+def identifier(value, pattern=ID):
+    if not isinstance(value, str) or not pattern.fullmatch(value):
+        raise AgendaError("invalid_id")
+    return value
+
+
+def entity_id(value, domain):
+    if not isinstance(value, str) or not value.startswith(domain + "."):
+        raise AgendaError("invalid_entity_id")
+    identifier(value[len(domain) + 1:])
+    return value
+
+
+def number(value, lower, upper):
+    if type(value) is not int or not lower <= value <= upper:
+        raise AgendaError("invalid_number")
+    return value
+
+
+def resolve(mapping, key):
+    if key is not None and identifier(key) not in mapping:
+        raise AgendaError("unknown_id")
+    return key
+
+
+def when(value):
+    if not isinstance(value, str):
+        raise AgendaError("invalid_start")
+    try:
+        if DATE.fullmatch(value):
+            result = date.fromisoformat(value)
+        elif TIMESTAMP.fullmatch(value):
+            result = datetime.fromisoformat(value)
+        else:
+            raise ValueError
+        if not 2000 <= result.year <= 2200:
+            raise ValueError
+        return result
+    except ValueError:
+        raise AgendaError("invalid_start") from None
+
+
+@dataclass(frozen=True)
+class Person:
+    name: str
+    person_entity: str | None
+    notification_targets: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AgendaConfig:
+    people: dict[str, Person]
+    locations: dict[str, str]
+    simulator: DepartureSimulator
+    allow_assist: bool
+
+
+def collection(value, limit, kind):
+    if type(value) is not kind or len(value) > limit:
+        raise AgendaError("invalid_collection")
+    return value
+
+
+def configuration(raw):
+    fields(raw, ("people", "locations", "simulation", "allow_assist"))
+    allow_assist = raw.get("allow_assist", False)
+    if type(allow_assist) is not bool:
+        raise AgendaError("invalid_assist_setting")
+    locations = {
+        identifier(key): text(value)
+        for key, value in collection(raw.get("locations", {}), 100, dict).items()
+    }
+    people = {}
+    for key, value in collection(raw.get("people", {}), 100, dict).items():
+        fields(value, ("name", "person_entity", "notification_targets"), ("name",))
+        person = value.get("person_entity")
+        targets = tuple(dict.fromkeys(entity_id(target, "notify") for target in
+                                      collection(value.get("notification_targets", []), 12, list)))
+        people[identifier(key)] = Person(text(value["name"]), person if person is None else entity_id(person, "person"),
+                                        targets)
+    sim = fields(raw.get("simulation", {}), ("positions", "travel_times"))
+    positions = {}
+    for key, value in collection(sim.get("positions", {}), 100, dict).items():
+        positions[entity_id(key, "person")] = resolve(locations, identifier(value))
+    routes = {}
+    for route in collection(sim.get("travel_times", []), 500, list):
+        keys = ("origin_id", "destination_id", "minutes")
+        fields(route, keys, keys)
+        pair = tuple(resolve(locations, identifier(route[name])) for name in keys[:2])
+        if pair in routes:
+            raise AgendaError("duplicate_route")
+        routes[pair] = number(route["minutes"], 0, 1440)
+    return AgendaConfig(people, locations,
+                        DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
+                        allow_assist)

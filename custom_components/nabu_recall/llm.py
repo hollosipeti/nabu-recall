@@ -355,6 +355,11 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     tools = [MemoryTool(entry)] if read else []
     if read and read.actions:
         tools.extend([ManageMemory(entry), ResolveSeries(entry)])
+    agenda = hass.data.get("nabu_recall_agenda")
+    if read and agenda is not None and agenda.config.allow_assist:
+        from .agenda.tool import AgendaTool
+
+        tools.append(AgendaTool(entry))
     entity_id = entry.options.get(
         "calendar_entity", entry.data.get("calendar_entity")
     )

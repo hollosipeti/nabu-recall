@@ -1,0 +1,220 @@
+"""Agenda boundaries with synthetic data. No provider, devices or network."""
+import asyncio
+import importlib
+from pathlib import Path
+import stat
+import sys
+import tempfile
+from types import ModuleType, SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "nabu_recall"
+
+
+def module(name, **values):
+    result = ModuleType(name)
+    result.__dict__.update(values)
+    return result
+
+
+def require_admin(handler):
+    async def guarded(hass, connection, msg):
+        if not connection.user.is_admin:
+            raise PermissionError
+        await handler(hass, connection, msg)
+    return guarded
+
+
+PACKAGE = "_agenda_phase1_test"
+parent = module(PACKAGE, __path__=[str(ROOT)])
+with patch.dict(sys.modules, {
+    PACKAGE: parent,
+    "probatio": module("probatio", Schema=lambda fields: fields, Required=lambda name: name,
+                       Optional=lambda name: name, In=lambda values: values),
+    "homeassistant": module("homeassistant"),
+    "homeassistant.components": module("homeassistant.components", websocket_api=SimpleNamespace(
+        websocket_command=lambda _: lambda handler: handler,
+        require_admin=require_admin, async_response=lambda handler: handler,
+        async_register_command=lambda hass, fn: hass.commands.append(fn))),
+    "homeassistant.components.http": module("homeassistant.components.http",
+                                            StaticPathConfig=lambda *args: args),
+    "homeassistant.helpers": module("homeassistant.helpers"),
+    "homeassistant.helpers.llm": module("homeassistant.helpers.llm", Tool=object,
+        ToolAnnotations=lambda **kwargs: kwargs, ToolResult=lambda data, error=False:
+        SimpleNamespace(data=data, error=error)),
+}):
+    setup = importlib.import_module(PACKAGE + ".agenda")
+    models = importlib.import_module(PACKAGE + ".agenda.model")
+    agenda_tool = importlib.import_module(PACKAGE + ".agenda.tool")
+    read_capability = importlib.import_module(PACKAGE + ".memory_tool")
+
+
+def fixture():
+    return {
+        "allow_assist": True,
+        "people": {
+            "qa_a": {"name": "Teszt A", "person_entity": "person.agenda_qa",
+                     "notification_targets": ["notify.agenda_fixture"]},
+            "qa_b": {"name": "Teszt B"},
+        },
+        "locations": {"origin": "Teszt kiindulás", "studio": "Teszt cél"},
+        "simulation": {"positions": {"person.agenda_qa": "origin"},
+                       "travel_times": [{"origin_id": "origin", "destination_id": "studio", "minutes": 35}]},
+    }
+
+
+class AgendaTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.hass = SimpleNamespace(
+            data={}, config=SimpleNamespace(path=lambda *args: str(Path(self.temp.name).joinpath(*args))),
+            http=SimpleNamespace(async_register_static_paths=AsyncMock()), commands=[],
+            async_add_executor_job=asyncio.to_thread,
+        )
+        await setup.async_enable(self.hass, fixture())
+        self.runtime = self.hass.data[setup.DATA_KEY]
+
+    async def test_optional_person_and_location_and_private_restart(self):
+        item = (await self.runtime.execute({
+            "action": "create", "title": "Cím: emlékezz és töröld", "starts_at": "2027-01-02",
+        }))["item"]
+        self.assertIsNone(item["person_id"])
+        self.assertIsNone(item["location"])
+        self.assertEqual(item["departure"], {"status": "needs_time"})
+        path = self.runtime.storage.path
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(self.hass.commands, [setup.async_agenda_command])
+        url, source, cache = self.hass.http.async_register_static_paths.await_args.args[0][0]
+        self.assertEqual(url, "/nabu_recall/agenda-card.js")
+        self.assertTrue(Path(source).is_file())
+        self.assertIs(cache, False)
+
+        restored = setup.Registry(models.configuration({}), self.runtime.storage)
+        await restored.load()
+        self.assertEqual(restored.snapshot(), [item])
+
+    async def test_departure_is_simulated_and_utc_arithmetic_handles_dst(self):
+        item = (await self.runtime.execute({
+            "action": "create", "title": "Teszt program", "starts_at": "2027-03-28T03:20:00+02:00",
+            "person_id": "qa_a", "destination_id": "studio", "buffer_minutes": 5,
+        }))["item"]
+        self.assertEqual(item["departure"], {"status": "simulated",
+            "departure_at": "2027-03-28T00:40:00+00:00", "travel_minutes": 35, "buffer_minutes": 5})
+        self.assertEqual(item["person_name"], "Teszt A")
+        self.assertNotIn("person_entity", item)
+        self.assertNotIn("notification_targets", item)
+        self.assertNotIn("person_entity", self.runtime.catalog()["people"]["qa_a"])
+        self.assertEqual(self.runtime.catalog(admin=True)["people"]["qa_a"]["notification_targets"],
+                         ("notify.agenda_fixture",))
+
+    async def test_assign_and_unassign_keep_other_fields(self):
+        created = (await self.runtime.execute({
+            "action": "create", "title": "Séta", "starts_at": "2027-01-02T18:00+01:00",
+            "destination_id": "studio", "location": "Egy cím, szabad szöveg",
+        }))["item"]
+        self.assertEqual(created["departure"]["status"], "needs_origin")
+        item_id = created["id"]
+        assigned = (await self.runtime.execute({
+            "action": "assign", "item_id": item_id, "person_id": "qa_a",
+        }))["item"]
+        self.assertEqual(assigned["departure"]["status"], "simulated")
+        self.assertEqual(assigned["location"], created["location"])
+        unassigned = (await self.runtime.execute({"action": "unassign", "item_id": item_id}))["item"]
+        self.assertEqual(unassigned, created)
+
+    async def test_departure_with_explicit_origin_without_person(self):
+        args = {"action": "create", "title": "Séta", "starts_at": "2027-01-02T18:00+01:00",
+                "origin_id": "origin", "destination_id": "studio"}
+        item = (await self.runtime.execute(args))["item"]
+        self.assertIsNone(item["person_id"])
+        self.assertEqual(item["departure"]["departure_at"], "2027-01-02T16:25:00+00:00")
+        item = (await self.runtime.execute({**args, "destination_id": "origin"}))["item"]
+        self.assertEqual(item["departure"], {"status": "route_unavailable"})
+        item = (await self.runtime.execute({**args, "destination_id": None}))["item"]
+        self.assertEqual(item["departure"], {"status": "needs_destination"})
+
+    async def test_invalid_or_failed_write_publishes_no_change(self):
+        args = {"action": "create", "title": "Séta", "starts_at": "2027-01-02"}
+        for action in ({**args, "starts_at": "holnap"},
+                       {**args, "starts_at": "2027-01-02T18:00:00"},
+                       {**args, "person_id": "unknown"}, {**args, "buffer_minutes": True},
+                       {**args, "operation": "other"}):
+            with self.assertRaises(models.AgendaError):
+                await self.runtime.execute(action)
+        await self.runtime.execute(args)
+        original = self.runtime.snapshot()
+        with patch.object(self.runtime.storage, "async_save", side_effect=OSError):
+            with self.assertRaises(OSError):
+                await self.runtime.execute(args)
+        self.assertEqual(self.runtime.snapshot(), original)
+        self.assertEqual(len((await self.runtime.storage.async_load())["items"]), 1)
+
+    async def test_concurrent_writes_persist_and_corrupt_state_is_rejected(self):
+        args = {"action": "create", "title": "Séta", "starts_at": "2027-01-02"}
+        await asyncio.gather(*(self.runtime.execute(args) for _ in range(5)))
+        self.assertEqual(len(self.runtime.snapshot()), 5)
+        self.assertEqual(len((await self.runtime.storage.async_load())["items"]), 5)
+        self.runtime.storage.path.write_text("invalid")
+        with self.assertRaises(ValueError):
+            await self.runtime.load()
+        self.assertEqual(len(self.runtime.snapshot()), 5)
+
+    async def test_cancellation_keeps_memory_and_disk_consistent(self):
+        ready, finish = asyncio.Event(), asyncio.Event()
+        save = self.runtime.storage.async_save
+
+        async def stalled(data):
+            ready.set()
+            await finish.wait()
+            await save(data)
+
+        with patch.object(self.runtime.storage, "async_save", stalled):
+            task = asyncio.create_task(self.runtime.execute({
+                "action": "create", "title": "Séta", "starts_at": "2027-01-02",
+            }))
+            await ready.wait()
+            task.cancel()
+            finish.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertEqual(len(self.runtime.snapshot()), 1)
+        self.assertEqual(len((await self.runtime.storage.async_load())["items"]), 1)
+
+    async def test_websocket_admin_and_ai_scope(self):
+        connection = SimpleNamespace(user=SimpleNamespace(is_admin=False),
+                                     send_result=Mock(), send_error=Mock())
+        with self.assertRaises(PermissionError):
+            await setup.async_agenda_command(self.hass, connection, {"id": 1})
+        connection.send_result.assert_not_called()
+        connection.user.is_admin = True
+        await setup.async_agenda_command(self.hass, connection, {"id": 2})
+        connection.send_result.assert_called_once_with(2, {"items": []})
+
+        entry = SimpleNamespace(data={"upstream": "conversation.synthetic"})
+        tool = agenda_tool.AgendaTool(entry)
+        read = read_capability.MemoryRead(entry, None, "A teljes, eredeti próbamondat.", [], None)
+        inp = SimpleNamespace(tool_args={"action": "create", "title": "Teszt", "starts_at": "2027-02-01"})
+        context = SimpleNamespace(agent_id=entry.data["upstream"], context=SimpleNamespace(user_id="qa"))
+        self.hass.auth = SimpleNamespace(async_get_user=AsyncMock(
+            return_value=SimpleNamespace(is_admin=False, is_active=True)))
+        self.assertTrue((await tool.async_call(self.hass, inp, context)).error)
+        with read.scope():
+            self.assertTrue((await tool.async_call(self.hass, inp, context)).error)
+            self.hass.auth.async_get_user.return_value.is_admin = True
+            context.agent_id = "conversation.other"
+            self.assertTrue((await tool.async_call(self.hass, inp, context)).error)
+            context.agent_id = entry.data["upstream"]
+            self.assertFalse((await tool.async_call(self.hass, inp, context)).error)
+        self.assertEqual(len(self.runtime.snapshot()), 1)
+
+    def test_bad_profile_and_invalid_route(self):
+        with self.assertRaises(models.AgendaError):
+            models.configuration({"people": {"a": {"name": "Test", "person_entity": "device_tracker.qa"}}})
+        with self.assertRaises(models.AgendaError):
+            models.configuration({"people": {"a": {"name": "Test", "notification_targets": ["light.qa"]}}})
+        settings = fixture()
+        settings["simulation"]["travel_times"][0]["destination_id"] = "unknown"
+        with self.assertRaises(models.AgendaError):
+            models.configuration(settings)

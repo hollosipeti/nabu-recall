@@ -1,0 +1,258 @@
+/* Compact day-grouped Lovelace Agenda, adapted from the visual design at d79ca55. */
+(() => {
+  const TAG = "nabu-recall-agenda";
+  const DAY = 86400000;
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const el = (type, cls, value) => {
+    const node = document.createElement(type);
+    if (cls) node.className = cls;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  };
+  const time = (value, zone) => new Intl.DateTimeFormat("hu-HU", {
+    timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(value));
+  const day = (value, zone) => {
+    if (DATE.test(value)) return value;
+    const instant = new Date(value);
+    if (!Number.isFinite(instant.getTime()) || !value) return null;
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(instant);
+    return ["year", "month", "day"].map(type => parts.find(part => part.type === type).value).join("-");
+  };
+  const shift = (value, count) => new Date(Date.parse(value + "T00:00:00Z") + DAY * count).toISOString();
+  const dayLabel = (value) => new Intl.DateTimeFormat("hu-HU", {
+    timeZone: "UTC", weekday: "long", month: "long", day: "numeric",
+  }).format(new Date(value + "T12:00:00Z"));
+
+  const sheet = `
+    :host { display:block; min-width:0; container-type:inline-size }
+    ha-card { overflow:hidden; --rule:var(--divider-color); --quiet:var(--secondary-text-color); color:var(--primary-text-color) }
+    header { display:flex; align-items:center; gap:8px; padding:3px 8px; min-height:37px;
+      background:var(--secondary-background-color,var(--card-background-color)); border-bottom:1px solid var(--rule) }
+    h2 { flex:1; text-align:center; font-size:16px; font-weight:650; margin:0 }
+    button { background:transparent; color:inherit; border:0; min-height:44px; min-width:44px;
+      cursor:pointer; font:inherit; border-radius:7px }
+    button:focus-visible, summary:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px }
+    button:hover, summary:hover { background:rgba(127,127,127,.10) }
+    .content { padding:0 8px 6px; max-height:360px; overflow:auto }
+    .grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:0 8px }
+    @container (min-width:620px) {
+      .grid.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .grid.two > section + section { border-left:1px solid var(--rule); padding-left:8px }
+    }
+    h3 { display:flex; justify-content:space-between; gap:6px; margin:7px 0 1px; padding:7px 3px 0;
+      font-size:12px; text-transform:uppercase; color:var(--quiet); border-top:1px solid var(--rule) }
+    h3:first-child { border-top:0 }
+    .date { font-weight:400; text-align:right }
+    details + details { border-top:1px solid var(--rule) }
+    summary { display:flex; align-items:center; gap:7px; padding:5px 3px; min-height:44px;
+      box-sizing:border-box; list-style:none; cursor:pointer; overflow-wrap:anywhere }
+    summary::-webkit-details-marker { display:none }
+    summary ha-icon { color:#e5a025; --mdc-icon-size:20px; flex:none }
+    .calendar ha-icon { color:#64a5ed }
+    .body { flex:1; min-width:0; font-size:14px; font-weight:600 }
+    .meta { font-size:12px; color:var(--quiet); line-height:1.35; font-weight:400 }
+    .time { font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums }
+    summary .chevron { color:var(--quiet); --mdc-icon-size:16px }
+    details[open] .chevron { transform:rotate(180deg) }
+    .detail { padding:2px 6px 6px 30px }
+    .empty { color:var(--quiet); text-align:center; padding:9px 0 }
+    .error { color:var(--error-color); padding:6px 3px }
+  `;
+
+  const eventTime = value => typeof value === "string" ? value : value?.dateTime || value?.date;
+
+  function eventsForWindow(items, calendars, zone, now, days) {
+    const today = day(now, zone);
+    const end = shift(today, days).slice(0, 10);
+    const rows = [
+      ...items.map(item => ({...item, start: item.starts_at})),
+      ...calendars.map(event => ({title: event.summary, start: eventTime(event.start),
+                                  end: eventTime(event.end),
+                                  source: event.source, calendar: true})),
+    ].flatMap(row => {
+      const starts = day(row.start, zone);
+      if (!starts || starts >= end) return [];
+      if (starts < today) {
+        const finish = day(row.end, zone);
+        if (!finish || finish < today || (finish === today &&
+            (DATE.test(row.end) || time(row.end, zone) === "00:00"))) return [];
+      }
+      return [{...row, day: starts < today ? today : starts, allDay: DATE.test(row.start)}];
+    });
+    rows.sort((a, b) => a.day.localeCompare(b.day) || Number(b.allDay) - Number(a.allDay) ||
+      (a.allDay ? 0 : Date.parse(a.start) - Date.parse(b.start)) ||
+      a.title.localeCompare(b.title, "hu"));
+    return {today, rows};
+  }
+
+  class Agenda extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({mode: "open"});
+      this.setConfig({});
+    }
+
+    static getStubConfig() { return {title: "Nabu Recall Agenda", days: 7, calendars: []}; }
+
+    setConfig(config) {
+      this.config = {...Agenda.getStubConfig(), ...config};
+      if (![1, 7, 14, 30].includes(this.config.days)) this.config.days = 7;
+      this.config.calendars = Array.isArray(config.calendars) ? [...new Set(config.calendars
+        .filter(id => typeof id === "string" && /^calendar\.[a-z0-9_]+$/.test(id)))].slice(0, 12) : [];
+      this.generation = (this.generation || 0) + 1;
+      this.items = [];
+      this.events = [];
+      this.errors = [];
+      this.loading = true;
+      this.render();
+      this.refresh();
+    }
+
+    set hass(value) {
+      const changed = !this.home || value.user?.id !== this.home.user?.id ||
+        value.user?.is_admin !== this.home.user?.is_admin ||
+        value.config?.time_zone !== this.home.config?.time_zone;
+      this.home = value;
+      if (changed) this.setConfig(this.config);
+    }
+
+    connectedCallback() {
+      this.refresh();
+      if (!this.timer) this.timer = setInterval(() => this.refresh(), 60000);
+    }
+
+    disconnectedCallback() {
+      clearInterval(this.timer);
+      this.timer = null;
+      this.generation++;
+    }
+
+    getCardSize() { return 5; }
+
+    async refresh() {
+      if (!this.isConnected || !this.home || this.busy === this.generation) return;
+      const generation = this.generation;
+      this.busy = generation;
+      const home = this.home;
+      const zone = home.config?.time_zone || "UTC";
+      try {
+        if (!home.user?.is_admin) {
+          this.errors = ["Az Agenda megnyitásához adminisztrátori jogosultság kell."];
+          return;
+        }
+        const today = day(Date.now(), zone);
+        const query = new URLSearchParams({start: shift(today, -1), end: shift(today, this.config.days + 1)});
+        const calendars = this.config.calendars;
+        const [agenda, ...events] = await Promise.allSettled([
+          home.callWS({type: "nabu_recall/agenda"}),
+          ...calendars.map(id => home.callApi("GET", "calendars/" + encodeURIComponent(id) + "?" + query)),
+        ]);
+        if (generation !== this.generation || !this.isConnected) return;
+        this.errors = [];
+        this.items = agenda.status === "fulfilled" && Array.isArray(agenda.value?.items) ? agenda.value.items : [];
+        if (agenda.status === "rejected") this.errors.push("Az Agenda nem elérhető.");
+        this.events = events.flatMap((result, index) => {
+          const id = calendars[index];
+          const source = home.states[id]?.attributes?.friendly_name || id;
+          if (result.status === "fulfilled" && Array.isArray(result.value)) {
+            return result.value.filter(event => event.start && event.end && typeof event.summary === "string")
+              .map(event => ({...event, source}));
+          }
+          this.errors.push("Naptár nem elérhető: " + source);
+          return [];
+        });
+      } catch {
+        if (generation === this.generation) this.errors = ["Az Agenda frissítése sikertelen."];
+      } finally {
+        if (this.busy === generation) this.busy = null;
+        if (generation === this.generation && this.isConnected) {
+          this.loading = false;
+          this.render();
+        }
+      }
+    }
+
+    render() {
+      const zone = this.home?.config?.time_zone || "UTC";
+      const expanded = new Set([...this.shadowRoot.querySelectorAll("details[open]")].map(node => node.dataset.key));
+      const scroll = this.shadowRoot.querySelector(".content")?.scrollTop || 0;
+      const style = el("style", "", sheet);
+      const card = el("ha-card");
+      const header = el("header");
+      const icon = el("ha-icon");
+      icon.setAttribute("icon", "mdi:calendar-clock");
+      icon.setAttribute("aria-hidden", "true");
+      const button = el("button", "", "↻");
+      button.type = "button";
+      button.setAttribute("aria-label", "Frissítés");
+      button.onclick = () => this.refresh();
+      header.append(icon, el("h2", "", this.config.title), button);
+      const content = el("div", "content");
+      for (const error of this.errors) content.append(el("div", "error", error));
+      if (this.loading) content.append(el("div", "empty", "Betöltés…"));
+      else {
+        const {today, rows} = eventsForWindow(this.items, this.events, zone, Date.now(), this.config.days);
+        const groups = [rows.filter(row => row.day === today), rows.filter(row => row.day !== today)]
+          .filter(group => group.length);
+        const grid = el("div", "grid" + (groups.length === 2 ? " two" : ""));
+        for (const group of groups) {
+          const section = el("section");
+          let previous;
+          for (const row of group) {
+            if (previous !== row.day) {
+              const heading = el("h3");
+              heading.append(el("span", "", row.day === today ? "Ma" : dayLabel(row.day)));
+              if (row.day === today) heading.append(el("span", "date", dayLabel(row.day)));
+              section.append(heading);
+              previous = row.day;
+            }
+            const details = el("details");
+            details.dataset.key = row.id || JSON.stringify([row.source, row.start, row.end, row.title]);
+            details.open = expanded.has(details.dataset.key);
+            const summary = el("summary", row.calendar ? "calendar" : "");
+            const icon = el("ha-icon");
+            icon.setAttribute("icon", row.calendar ? "mdi:calendar-outline" : "mdi:calendar-account");
+            icon.setAttribute("aria-hidden", "true");
+            const body = el("div", "body", row.title);
+            const plan = row.departure;
+            const meta = [row.source, row.person_name, row.location || row.destination_name].filter(Boolean);
+            let info = "Nincs indulási becslés.";
+            if (plan?.status === "simulated") {
+              const date = day(plan.departure_at, zone);
+              meta.push("Szimulált indulás: " + (date === row.day ? "" : dayLabel(date) + " ") +
+                time(plan.departure_at, zone));
+              info = "Menetidő: " + plan.travel_minutes + " perc";
+              if (plan.buffer_minutes) info += " · tartalék " + plan.buffer_minutes + " perc";
+            } else if (row.calendar) {
+              info = row.allDay ? "Egész napos naptáresemény" : "Vége: " + time(row.end, zone);
+            }
+            if (meta.length) body.append(el("div", "meta", meta.join(" · ")));
+            const chevron = el("ha-icon", "chevron");
+            chevron.setAttribute("icon", "mdi:chevron-down");
+            chevron.setAttribute("aria-hidden", "true");
+            summary.append(icon, body, el("span", "time", row.allDay ? "Egész nap" : time(row.start, zone)), chevron);
+            details.append(summary, el("div", "meta detail", info));
+            section.append(details);
+          }
+          grid.append(section);
+        }
+        if (groups.length) content.append(grid);
+        else if (!this.errors.length) content.append(el("div", "empty", "Nincs esemény a kiválasztott időszakban."));
+      }
+      card.append(header, content);
+      this.shadowRoot.replaceChildren(style, card);
+      content.scrollTop = scroll;
+    }
+  }
+
+  if (!customElements.get(TAG)) customElements.define(TAG, Agenda);
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some(card => card.type === TAG)) {
+    window.customCards.push({type: TAG, name: "Nabu Recall Agenda",
+      description: "Naptár, személyhez rendelt programok és szimulált indulás", preview: false});
+  }
+  if (typeof module !== "undefined" && module.exports) module.exports = {day, eventsForWindow};
+})();

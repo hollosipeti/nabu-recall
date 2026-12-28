@@ -1,0 +1,31 @@
+/* Run from the repository root with gjs tests/test_agenda_card.js. */
+const GLib = imports.gi.GLib;
+const source = GLib.file_get_contents("custom_components/nabu_recall/agenda/frontend/agenda-card.js")[1];
+const module = {exports: {}};
+const elements = new Map();
+const customElements = {get: tag => elements.get(tag), define: (tag, element) => elements.set(tag, element)};
+const window = {};
+const HTMLElement = class {};
+eval(new TextDecoder().decode(source));
+const {eventsForWindow} = module.exports;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const zone = "Europe/Budapest";
+const result = eventsForWindow(
+  [{id:"1", title:"Egész napos", starts_at:"2027-01-03"},
+   {id:"2", title:"Rendelt program", starts_at:"2027-01-02T23:15:00Z"},
+   {id:"3", title:"Kieső", starts_at:"2027-01-04"}],
+  [{summary:"Folyamatban", start:{date:"2027-01-01"}, end:{date:"2027-01-04"}, source:"Teszt"},
+   {summary:"Már lezárt", start:{date:"2027-01-01"}, end:{date:"2027-01-03"}, source:"Teszt"}],
+  zone, Date.parse("2027-01-02T23:05:00Z"), 1
+);
+assert(result.today === "2027-01-03", "Local midnight");
+assert(result.rows.length === 3, "Window and exclusive all-day end");
+assert(result.rows[0].allDay && result.rows[1].allDay, "All-day rows first");
+assert(result.rows[2].id === "2", "Agenda appears after all-day calendar entries");
+assert(result.rows[2].day === "2027-01-03", "UTC input uses the HA time zone");
+assert(elements.has("nabu-recall-agenda"), "Lovelace custom element registered");
+print("Agenda Lovelace PASS: 6 assertions");

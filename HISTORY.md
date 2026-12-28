@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## Agenda – első fejlesztési szakasz (integráció 5.1.0-alpha.1)
+
+Külön ág indult a `v5.0.1` tagból. A Lovelace kártya a `d79ca55` kompakt vizuális elrendezését használja. Az Agenda saját strukturált tárolót és csak szimulációs személypozíció- és menetidő-szolgáltatót kapott. A természetes kéréseket az eredeti Assist ügynök értelmezi. A szakasz határait, a fejlesztői mintakonfigurációt és az adatkezelést az [Agenda dokumentáció](docs/AGENDA_PHASE1_HU.md) rögzíti.
+
+Ellenőrzés: 660 helyi Python-teszt sikeres. A kártya időzóna- és dátumszűrési tesztjei, valamint a böngészős asztali és mobil renderpróba sikeresek. A ha-dev Core külön ideiglenes folyamatában a WebSocket-létrehozás, a tárolás, a szimulált indulás és az Assist-eszközséma működött. Az aktív integrációt nem cseréltük ki.
+
 ## 2026. december 28. – beépített webkeresés visszaállítása (5.0.1-alpha.2)
 
 A tulajdonos kérésére az elkülönített keresőeszköz és az APP webes végpontja kikerült. A Recall előellenőrzése a kiválasztott OpenAI Conversation ügynök Assist-jogosultságát ellenőrzi. A szolgáltatói webkeresés állása nem tiltja le a Recallt. Az engedélyezés és a közös beszélgetési kontextus adatvédelmi következménye a README-ben szerepel.

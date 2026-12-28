@@ -95,5 +95,5 @@ def native_only(contents):
     names = [getattr(item, "tool_name", "") for item in contents
              if getattr(item, "role", None) == "tool_result"]
     return bool(names) and all(isinstance(name, str) and
-                               (name.startswith("intent__") or name == "homeassistant__GetLiveContext")
+                               (name.startswith("intent__") or name in {"homeassistant__GetLiveContext", "nabu_recall__agenda"})
                                for name in names)
