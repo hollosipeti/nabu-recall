@@ -2,6 +2,12 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 5.1.1 – Agenda beállítása a Home Assistant felületén
+
+Az Agenda grafikus beállítómenüt, Home Assistant-entitásválasztókat, mentett helyszínkezelést és célzott próbaértesítést kapott. A HA frontendje betölti a Lovelace modult, a kártya grafikus szerkesztője minden megjelenítési beállítást kezel. Az érvényes régi YAML-beállítások egyszer kerülnek át az integráció beállításaiba, a korábbi programok és kézbesítési nyugták az eredeti tárolóban maradnak.
+
+A ha-dev ellenőrzött mentése `eef47760`. Az APP és az integráció 5.1.1, a futó forrásfájlok egyeztek a Git-csomaggal. A régi négy személyprofil és öt Agenda-program megmaradt. Újraindítás nélkül sikerült naptárat állítani és visszaállítani, valamint teszthelyszínt létrehozni, módosítani és eltávolítani. Chrome-ban megjelent a natív Agenda-beállítóűrlap, az automatikusan betöltött kártya és a vizuális szerkesztő. A mobilküldési útvonalat szimulált célponttal ellenőriztük. A ha-devben fizikai Companion-cél nem volt regisztrálva. Fizetős AI-hívás nem történt.
+
 ## 5.1.0 – stabil Agenda-kiadás
 
 A tulajdonos a hat azonos memóriakontroll eredményének ismeretében kérte a stabil kiadást. A kiadási változtatás az APP és az integráció verziójelzéseire, valamint a dokumentációra és a verzióellenőrző tesztekre terjedt ki. A változásnapló rögzíti a mindkét verziót érintő memória-eszközválasztási kockázatot, a mobilkézbesítés éles ellenőrzését és a teljes mentés követelményét. [Élő eredmények](qa/AGENDA_510_LIVE_HU.md) · [Változásnapló](nabu_recall/CHANGELOG.md)
