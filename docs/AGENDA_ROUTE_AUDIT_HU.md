@@ -1,6 +1,6 @@
 # Agenda – útvonalkérés kiadási ellenőrzése
 
-**Döntés:** az útvonalírás védelme igazolt a ha-dev rendszerben. Az éles telepítés teljes elfogadását a kéretlen szóbeli megjegyzés miatt még nem javasoljuk.
+**Legfrissebb eredmény:** a kéretlen útvonalírás és a szóbeli megjegyzés javítása igazolt a ha-dev rendszerben. Az 5.1.2-alpha.5 ugyanabból az ellenőrzött mentési bizonylatból állítja elő a naptári visszaigazolást. Az alábbi korábbi mérés az alpha.3 állapotot dokumentálja.
 
 ## Bizonyíték az eredeti hibáról
 
@@ -22,3 +22,12 @@ Az **alpha.2** promptpontosítása önmagában nem működött. Az **alpha.3** m
 Két valódi Waze-lekérdezés szimulált indulási pontokkal 16 és 20 perces menetidőt adott. 110 helyi teszt sikeres. A két ha-dev élő kör összesen nyolc Assist-kérést használt. A mesterséges naptári eseményeket eltávolítottuk.
 
 **Ellenőrzött ha-dev állapot:** APP 5.1.1, integráció 5.1.2-alpha.3, `0c2c888` forrásazonosság, `b6ffe93b` mentés. A működő naptármotor, a TTS és automatizációs konfiguráció, valamint az éles rendszer változatlan maradt.
+
+
+## Alpha.4 és alpha.5 célzott elfogadás
+
+Az alpha.4 tesztben a kifejezett útvonalkérés létrehozta az útvonalat Próbabázistól Próbamúzeumig. Ugyanabban a beszélgetésben az „Inkább a stúdió legyen a cél” kérés csak a célpontot cserélte le. Az indulási pont és az eseményazonosító változatlan volt, egy esemény maradt a naptárban, emlékeztető nélkül. A modell a kéretlenül megkísérelt műveletet még a semleges eszközválasz után is megemlítette.
+
+Az alpha.5 a címre alapozott, kéretlen Agenda-kísérletnél az adott forduló egyetlen igazolt naptári mentéséből készíti a felhasználói választ. A sikeres Agenda-módosítást, a helyi eszközhívást vagy külön naptárlekérdezést is tartalmazó forduló a normál válaszúton marad. A javítás a modell válaszszövegét nem vizsgálja és nem csonkítja.
+
+A megismételt eredeti mentési kérésre a tényleges válasz „Beírtam a naptárba: »Agenda útvonalpróba 1729960«, 2027. 01. 06. 14:00–14:30.” lett. Egy esemény keletkezett, útvonal és más Agenda-adat nélkül, majd a futtató törölte. Az alpha.5 végleges forrása d6ad1ee, az ellenőrzött ha-dev mentés a8df13a4. Tíz célzott helyi teszt sikerült. Összesen négy célzott élő kérés futott, teljes regresszió nélkül.

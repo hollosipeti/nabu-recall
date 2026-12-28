@@ -3520,6 +3520,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A válasz 14:00–14:30-at közölt, az esemény és a metaadatok változatlanok maradtak."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "automated_qa",
+          "app": "5.1.1",
+          "integration": "5.1.2-alpha.5",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Egyetlen esemény mentődött útvonal nélkül. A magyar válasz kizárólag az igazolt 14:00–14:30 közötti naptári eseményt erősítette meg."
         }
       ]
     }

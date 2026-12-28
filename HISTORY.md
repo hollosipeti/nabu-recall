@@ -1,3 +1,7 @@
+## 5.1.2-alpha.5 – tiszta naptári visszaigazolás
+
+Az alpha.4 három ha-dev próbájából a kért útvonal és a rövid magyar követő korrekció sikerült. A semleges eszközválasz még nem távolította el a kéretlen művelet megjegyzését. Az alpha.5 az egyetlen igazolt naptári mentés strukturált eredményéből ad visszaigazolást ebben az esetben. A megismételt eredeti magyar mondat egy eseményt hozott létre és csak a naptári mentést igazolta vissza. Tíz célzott helyi ellenőrzés sikerült. A telepített forrás d6ad1ee, az ellenőrzött ha-dev mentés a8df13a4. [Kiadási ellenőrzés](docs/AGENDA_ROUTE_AUDIT_HU.md).
+
 ## 5.1.2-alpha.3 – az útvonalmódosítás forrásának ellenőrzése
 
 Az alpha.2 eszközleírása önmagában nem akadályozta meg a hibát. Az Agenda Assisten keresztüli indulási- vagy célpontíráshoz most a modell által idézett, az aktuális felhasználói fordulóból és az esemény címén kívülről származó részlet szükséges. A Python az idézet eredetét ellenőrzi, a szándékot továbbra is az AI értelmezi. Nincs új AI-hívás; a normál naptári és személy-hozzárendelési műveletek változatlanok.
