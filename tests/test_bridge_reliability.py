@@ -149,7 +149,10 @@ class BridgeReliabilityTests(unittest.IsolatedAsyncioTestCase):
         server.ai = FakeAI()
         response = await self.client.post("/bridge/recall", json={"query":"Kapcsold fel a lámpát!"}, headers=self.headers)
         self.assertEqual((await response.json())["context"], "")
-        server.store.add_turn("Kapcsold fel a lámpát!", "Felkapcsoltam.")
+        logged = await self.client.post("/bridge/turn", headers=self.headers, json={
+            "user": "Kapcsold fel a lámpát!", "assistant": "Felkapcsoltam.", "native_only": True,
+        })
+        self.assertEqual(logged.status, 200)
         await server.process_pending()
         self.assertEqual(server.ai.search_calls, 0)
         self.assertEqual(server.ai.learn_calls, 0)

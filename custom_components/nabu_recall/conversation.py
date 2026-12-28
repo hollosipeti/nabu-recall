@@ -8,14 +8,12 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
-from .exact_recall import extract_precise
 from .memory_tool import MemoryRead, assist_upstream, native_only
-from .current_preference_reply import extract_current_preference
 from .repo_instructions import compose_instructions
 from .calendar_mutation import calendar_user_text, calendar_turn, discard_series_delete_confirmation
 from .calendar_engine import resolve_series_reply
 from .calendar_draft import bind_draft
-from .calendar_guard import calendar_read_question, fresh_calendar_result, has_write, calendar_tool_scope
+from .calendar_guard import calendar_tool_scope, unverified_calendar_read
 import re
 
 _LOGGER = logging.getLogger(__name__)
@@ -216,7 +214,7 @@ class RecallAgent(ConversationEntity):
         turn_token = calendar_turn.set(state)
         try:
             result = await self._process_turn(user_input)
-            if "unbound_calendar_draft" in state:
+            if "unbound_calendar_draft" in state or "unbound_calendar_evidence" in state:
                 bind_draft(self.hass, state, result.conversation_id)
             if state.get("calendar_draft_pending"):
                 result.continue_conversation = True
@@ -296,9 +294,6 @@ class RecallAgent(ConversationEntity):
             verified = read.outcome["message"]
             if read.outcome.get("additional_request") is True and verified not in answer:
                 verified = (verified + " " + answer).strip()
-        elif memory:
-            exact_answer = extract_precise(user_input.text, memory)
-            verified = exact_answer or extract_current_preference(user_input.text, memory)
         if verified:
             answer = verified
             result.response.async_set_speech(answer)
@@ -333,9 +328,8 @@ class RecallAgent(ConversationEntity):
                 chat._nabu_historical_answers = tuple(prior[-12:])
             contents = chat.content[start:]
             correction = prepared_prompt or series_message or write_error(contents) or calendar_reply or verified
-            if correction is None and calendar_read_question(user_input.text):
-                if not fresh_calendar_result(contents) and not has_write(contents):
-                    correction = "A naptárból most nem kaptam ellenőrzött, friss választ."
+            if correction is None:
+                correction = unverified_calendar_read(contents)
             if correction is not None:
                 answer = correction
                 result.response.async_set_speech(answer)

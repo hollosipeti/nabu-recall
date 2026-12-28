@@ -31,7 +31,7 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
     async def test_distinct_sources_and_skipped_last_turn(self):
         a = self.store.add_turn("A próbadoboz piros.", "Értem.")
         b = self.store.add_turn("A tesztmérő kék.", "Értem.")
-        c = self.store.add_turn("Mi van ma a naptárban?", "Nincs esemény.")
+        c = self.store.add_turn("Mi van ma a naptárban?", "Nincs esemény.", processed=True)
         await self.run_worker([
             {"action":"add", "fact":"A próbadoboz piros.", "source_turn":a},
             {"action":"add", "fact":"A tesztmérő kék.", "source_turn":b},
@@ -54,7 +54,7 @@ class LearningProvenanceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_single_learnable_source_ignores_skipped_turn(self):
         a = self.store.add_turn("A próbadoboz piros.", "Értem.")
-        self.store.add_turn("Mi van ma a naptárban?", "Nincs esemény.")
+        self.store.add_turn("Mi van ma a naptárban?", "Nincs esemény.", processed=True)
         await self.run_worker([{"action":"add", "fact":"A próbadoboz piros."}])
         self.assertEqual(self.store.memory_list()[0]["source_turn"], a)
 

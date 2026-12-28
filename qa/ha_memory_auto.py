@@ -339,7 +339,7 @@ try:
    'historical_only_count':history_only_count,
    'max_turn':latest['id'] if latest else 0,
    'last_user_sha256':hashlib.sha256(latest['user_text'].encode()).hexdigest() if latest else None,
-   'last_processed':bool(latest['processed']) if latest else None}
+   'last_processed':latest['processed']==1 if latest else None}
  protected=req.get('protected_calendar_turns',{})
  if protected and obj!='salon':raise RuntimeError('invalid protected scope')
  def is_target_turn(row):

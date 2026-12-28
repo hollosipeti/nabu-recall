@@ -12,7 +12,7 @@ from .calendar_mutation import (SeriesConfirmationRequired, edit_event, ensure_c
     calendar_write_lock, validate_recurrence, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
 from .google_calendar import create_google_event, google_target, delete_confirmed_series
-from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key
+from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key, record_query_targets
 
 def available_calendars(hass, llm_context, default_id):
     """Explicitly configured default plus calendars exposed to this assistant."""
@@ -262,16 +262,24 @@ class CalendarEngine:
         events.sort(key=lambda pair: event_sort_key(pair[0], start.tzinfo))
         if period == "next":
             events = events[:1]
+        presented = [{**present_event(event), "calendar": eid,
+                      "observed_start": event["start"],
+                      **({"event_uid": event["uid"]} if event.get("uid") else {}),
+                      "calendar_name": calendars[eid]["name"]} for event, eid in events]
+        targets = []
+        for (event, _), item in zip(events, presented):
+            starts = event_sort_key(event, start.tzinfo)
+            identity = {key: item[key] for key in ("calendar", "observed_start", "event_uid") if key in item}
+            targets.append({**identity, "title": event.get("summary", ""),
+                            "date": starts.astimezone(now.tzinfo).date().isoformat()})
+        record_query_targets(hass, targets, complete=not failed and period != "next")
         return {
             "title_filter": title, "title_filter_is_literal": True,
             "calendar": requested[0] if len(requested) == 1 else "all",
             "calendars_queried": [eid for eid in requested if eid not in failed],
             "calendars_failed": failed,
             "range_start": start.isoformat(), "range_end": end.isoformat(), "period": period,
-            "events": [{**present_event(event), "calendar": eid,
-                        "observed_start": event["start"],
-                        **({"event_uid": event["uid"]} if event.get("uid") else {}),
-                        "calendar_name": calendars[eid]["name"]} for event, eid in events],
+            "events": presented,
             "event_count": len(events),
         }
 

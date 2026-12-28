@@ -14,11 +14,9 @@ from ai import AI, OpenAIRequestError
 from fact_bridge import SPEAKER
 from key_vault import KeyVault
 from dashboard import create_dashboard
-from policy import filter_memory_operations
-from shopping_filter import is_shopping_list_action
-from learning_source import assertion_turn, credible_extracted_fact, live_agenda_only, routine_control_only, simple_preference_query
+from learning_source import live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
-from management import DELETE, calendar_mutation_command, operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -76,7 +74,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.1', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.2', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -100,7 +98,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.1"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.2"})
 
 async def log_turn(request):
     data = await request.json()
@@ -117,7 +115,7 @@ async def log_turn(request):
     disposition = data.get("memory_action")
     if disposition not in (None, "rejected"):
         raise web.HTTPBadRequest()
-    done = native_only or disposition == "rejected" or operation_kind(user) is not None or calendar_mutation_command(user)
+    done = native_only or disposition == "rejected"
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
                              processed=done)
     if not done:
@@ -396,6 +394,28 @@ class StaleLearningSnapshot(Exception):
     """The model no longer has current evidence for its proposal."""
 
 
+async def review_old_learning(operations, turns, snapshot):
+    if not isinstance(operations, list) or not operations:
+        return {}, []
+    evidence, affected, overflow = store.retirement_context(turns)
+    guarded = {i: op for i, op in enumerate(operations[:24], 1)
+               if isinstance(op, dict) and type(op.get("source_turn")) is int
+               and op["source_turn"] in affected}
+    if not guarded:
+        return {}, evidence
+    approval = None
+    if not overflow:
+        try:
+            approval = await ai.review_learning(
+                [{"plan_id": i, "plan": op} for i, op in guarded.items()],
+                [turn for turn in turns if turn["id"] in affected], snapshot, evidence)
+        except OpenAIRequestError:
+            LOG.warning("Learning retirement review unavailable")
+    approved = approval.get("approved_plan_ids") if isinstance(approval, dict) else None
+    ids = {i for i in approved if type(i) is int} if isinstance(approved, list) else set()
+    return {i: i in ids for i in guarded}, evidence
+
+
 async def process_pending():
     if not ai:
         return
@@ -412,21 +432,21 @@ async def process_pending():
             if not pending:
                 break
             try:
-                # A shopping-list task is an action, not durable user knowledge.
-                # Keep the complete original transcript in the 45-day journal.
-                learnable = [row for row in store.current_turns(pending) if assertion_turn(row["user_text"]) and
-                             not live_agenda_only(row["user_text"]) and
-                             not routine_control_only(row["user_text"]) and
-                             not DELETE.search(row["user_text"]) and
-                             not calendar_mutation_command(row["user_text"]) and
-                             not is_shopping_list_action(
-                                 row["user_text"], row["assistant_text"])]
+                review_count = 0
+                omitted_relevant = 0
+                reviewed_plans = {}
+                retirement_evidence = []
+                # Exclude retired history by stored provenance. The model
+                # determines whether an eligible user turn contains a fact.
+                learnable = store.current_turns(pending)
                 if learnable:
                     # Small memory stores already fit in one extraction request.
                     # No keyword-planning call is needed when every fact is included.
                     all_small = store.memory_list(41)
                     if len(all_small) <= 40:
                         candidates = all_small
+                        relevant = []
+                        recent_memories = all_small
                     else:
                         recent_memories = all_small[:40]
                         terms = await ai.search_terms(" ".join(
@@ -440,17 +460,20 @@ async def process_pending():
                         by_id = {r["id"]: r for r in recent_memories + relevant}
                         candidates = list(by_id.values())[:160]
                     if fact_bridge is not None:
-                        snapshot, selected, links = fact_bridge.candidates([m["id"] for m in candidates])
+                        snapshot, selected, links, omitted_relevant = fact_bridge.learning_candidates(
+                            [m["id"] for m in relevant], [m["id"] for m in recent_memories])
+                        if omitted_relevant:
+                            LOG.warning("Learning context limit: %d matching entities omitted", omitted_relevant)
                         operations = await ai.learn(learnable, candidates, facts={
                             "snapshot": selected, "speaker_id": SPEAKER,
                             "legacy_fact_ids": [f["id"] for f in selected["facts"] if links[f["id"]]["opaque"]],
                         })
+                        reviewed_plans, retirement_evidence = await review_old_learning(operations, learnable, selected)
                     else:
                         operations = await ai.learn(learnable, candidates)
-                        safe = [op for op in filter_memory_operations(
-                            operations, [x["user_text"] for x in learnable])
-                                if op.get("action") in ("add", "update") and
-                                credible_extracted_fact(op.get("fact"))]
+                        safe = [op for op in operations if isinstance(op, dict)
+                                and op.get("action") in ("add", "update")
+                                and isinstance(op.get("fact"), str) and op["fact"].strip()]
                 else:
                     operations = []
                     safe = []
@@ -474,17 +497,20 @@ async def process_pending():
                         raise StaleLearningSnapshot
                     pending_ids = [x["id"] for x in pending]
                     if fact_bridge is not None and learnable:
-                        changed = fact_bridge.commit_learning(
-                            operations, snapshot, selected, links, source_ids, pending_ids)
+                        changed, review_count = fact_bridge.commit_learning(
+                            operations, snapshot, selected, links, source_ids, pending_ids,
+                            incomplete_candidates=bool(omitted_relevant), reviewed_plans=reviewed_plans,
+                            retirement_evidence=retirement_evidence)
                     else:
                         store.apply_learning_batch(safe, pending_ids)
                         changed = len(safe)
                 replanned = False
                 skipped = len(pending) - len(learnable)
                 state["last_learn"] = (
-                    f"{len(pending)} párbeszéd feldolgozva, {changed} memória-művelet, "
-                    f"{skipped} nem tanulható párbeszéd kihagyva.")
-                LOG.info("AI extraction OK: %d turns, %d operations", len(pending), changed)
+                    f"{len(pending) - review_count} párbeszéd feldolgozva, {changed} memória-művelet, "
+                    f"{skipped} nem tanulható párbeszéd kihagyva."
+                    + (f" {review_count} párbeszéd átnézendő." if review_count else ""))
+                LOG.info("AI extraction: %d turns, %d operations, %d for review", len(pending), changed, review_count)
             except StaleLearningSnapshot:
                 if replanned:
                     state["last_learn"] = "Ismételt adatváltozás, a feldolgozás függőben maradt."
@@ -553,6 +579,14 @@ async def recall(request):
             memories = []
         if historical_lookup:
             memories = []
+        retirement_args = {}
+        protected_turns = set()
+        if not historical_lookup and time_range is None and not HISTORY.search(query):
+            evidence, protected_turns, overflow = store.retirement_context(turns)
+            if overflow:
+                turns = [turn for turn in turns if turn["id"] not in protected_turns]
+            elif evidence:
+                retirement_args["retirements"] = evidence
         # Current named-person preference questions are answered only from
         # confirmed durable memories. Historical turns remain stored and
         # retrievable when explicitly asking what was said earlier.
@@ -578,9 +612,9 @@ async def recall(request):
         if historical_lookup and turns:
             selection = await ai.recall(query, turns, [], active_history=active_history, historical=True)
         elif active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
-            selection = await ai.recall(query, turns, memories, active_history=active_history)
+            selection = await ai.recall(query, turns, memories, active_history=active_history, **retirement_args)
         else:
-            selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+            selection = await ai.recall(query, turns, memories, **retirement_args) if (turns or memories) else {}
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
@@ -588,6 +622,10 @@ async def recall(request):
         if historical_lookup or time_range is not None or HISTORY.search(query) or not (turns or memories):
             mask = []
         tids = set(x for x in selection.get("turn_ids", []) if type(x) is int)
+        if protected_turns:
+            approved = selection.get("safe_retirement_turn_ids")
+            safe_ids = {i for i in approved if type(i) is int} if isinstance(approved, list) else set()
+            tids.difference_update(protected_turns - safe_ids)
         mids = set(x for x in selection.get("memory_ids", []) if type(x) is int)
         LOG.info("Recall selection: durable_ids=%s, journal_ids=%s",
                  sorted(mids), sorted(tids))

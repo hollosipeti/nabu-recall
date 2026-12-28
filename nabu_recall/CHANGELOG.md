@@ -1,3 +1,26 @@
+## 5.0.2
+
+- Az elutasított tanulási tervek átnézendők maradnak. Nagy emléktárban a tanulás először a releváns entitások összetartozó tényeit kapja meg.
+- A tanulás értelmezését és az általános kérdések megválaszolását az AI végzi. Az ellenőrzött eszközműveletek és írások védelme megmarad.
+- A törölt értékek visszatanulás elleni védelmet kapnak, a történeti keresés és az érintetlen tények megmaradnak.
+- Javult a többfordulós naptári pontosítás és a naplókeresés ékezetkezelése.
+
+## 5.0.2-alpha.3 — történeti védelem és naptári pontosítás
+
+- A törölt vagy felülírt emlék régi forrása alapján a tanulás külön ellenőrzést kap. Azonos régi tényt a Python is letilt, a történeti visszakeresés megmarad.
+- Rövid naptári pontosítás felhasználhatja ugyanannak a beszélgetésnek a friss, egyértelmű naptártalálatát. Írás előtt a szolgáltatói azonosító és jogosultság továbbra is ellenőrzött.
+- A naplókeresés ékezet- és kisbetűfüggetlen.
+
+## 5.0.2-alpha.2 — tanulási és válaszadási hibajavítás
+
+- A háttértanulás a teljes szöveg jelentését az AI-ra bízza. Az elutasított műveletek és a történetivé jelölt források továbbra is ki vannak zárva.
+- A magyar szövegminták nem írják felül a válaszadó szövegét. A strukturált eszközeredmények alapján érvényesített naptár- és memóriaírási védelem megmaradt.
+
+## 5.0.2-alpha.1 — háttértanulási hibajavítás
+
+- Az elutasított vagy levágott tanulási terv forrása átnézendőként látszik a naplóban. A független érvényes sorok feldolgozása folytatódik.
+- A háttértanulás a 160 tényes kereten belül a releváns entitások teljes tényeit részesíti előnyben. Kimaradó releváns csoport esetén a rendszer jelzi a korlátot és az átnézendő sorokat.
+
 ## 5.0.1
 
 - A Home Assistant beépített OpenAI-webkeresése és a Nabu Recall ugyanazon az Assist pipeline-on használható.

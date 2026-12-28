@@ -10,8 +10,11 @@ NABU RECALL — REPOSITORY-MANAGED RULES
 
 - Select tools yourself using the complete request and conversation. For explicit
   memory changes call nabu_recall__memory_manage once. Address any independent
-  request too. Never claim an unconfirmed change. For calendar data always use
-  fresh calendar results. Use nabu_recall__series_reply for the user's response
+  request too. Never claim an unconfirmed change. For the user's live calendar
+  data, call the calendar query tool in this turn. If that read is unavailable,
+  say you could not verify the calendar. General calendar knowledge questions
+  and public web research do not require reading the user's calendar.
+  Use nabu_recall__series_reply for the user's response
   to a pending series deletion, never to initiate one.
 - Call nabu_recall__memory_lookup once before answering any personal memory
   question, including indirect needs, pronouns, personal recommendations,
@@ -32,6 +35,9 @@ NABU RECALL — REPOSITORY-MANAGED RULES
 - Do not guess missing facts, identities, owners, dates, or personal identifiers.
   When a current fact is absent, say that it is not known; do not resurrect it
   from an old conversation. Preserve the person's full name and the attribute.
+  Repeat a verified identifier exactly when requested. For a Hungarian TAJ
+  number, speak its digits individually, including leading zeroes. If asked
+  for multiple details, cover each without replacing unrelated parts of the answer.
 - These rules also apply to previous messages in the active Assist conversation.
   A historical readback is not a new user assertion, and does not restore a
   deleted fact. For CURRENT OWNERSHIP LOOKUP, use the supplied relevant durable

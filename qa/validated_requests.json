@@ -2942,6 +2942,325 @@
           "observed": "Konszolidált 134-es QA, I12. Az I01-től független üres tesztnaptár. Az első kért hétfő december 28. Ismeretlen dátum elutasítás, nulla létrehozott esemény."
         }
       ]
+    },
+    {
+      "id": "F020",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges SQLCipher-adatbázis. A tanulási create tervből hiányzik az owner; ugyanabban a kötegben van érvényes terv is.",
+      "turns": [
+        {
+          "request": "A nővérem Anna Szegeden lakik.",
+          "expected": "A hibás forrássor átnézendő marad. A független érvényes tény mentése megtörténik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A hibás sor processed=1 állapotot kapott."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az elutasított forrás átnézendő (processed=2), újraindítás előtt és után megmarad. A független tény mentése megtörténik; a következő kör nem ismétli az elutasított műveletet."
+        }
+      ]
+    },
+    {
+      "id": "F021",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges SQLCipher-adatbázis, 50 entitás egyenként 4 ténnyel és 40 friss találattal.",
+      "turns": [
+        {
+          "request": "A tárgy49 a garázsban van.",
+          "expected": "A háttértanuló eléri az AI-hívást. A releváns entitás mind a négy ténye belefér a korlátozott jelöltlistába."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Három feldolgozási körben 0 tanuló AI-hívás; a jelöltlista túllépése miatt a sor függőben maradt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tanuló AI egy hívást kap. A releváns entitás mind a négy ténye a 160 tényes kereten belül kerül át. A naplósor sikeres no-op tanulás után feldolgozottnak jelölhető."
+        }
+      ]
+    },
+    {
+      "id": "F022",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges SQLCipher-adatbázis, szimulált AI. A teljes eredeti mondatok külön naplósorok.",
+      "turns": [
+        {
+          "request": "Tudod, a lányom vegetáriánus.",
+          "expected": "A teljes mondat a tanuló AI-hoz kerül."
+        },
+        {
+          "request": "Mi a feleségemmel Szegeden lakunk.",
+          "expected": "A teljes mondat a tanuló AI-hoz kerül."
+        },
+        {
+          "request": "Hogy tudd: a kapukulcs a fiókban van.",
+          "expected": "A teljes mondat a tanuló AI-hoz kerül."
+        },
+        {
+          "request": "Holnap javítsam meg a csapot, amit Józsi szerelt be.",
+          "expected": "A naplózás nem nyugtázza előre pusztán műveleti kulcsszó miatt."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A teljes, négyfordulós köteg egyik részét sem kapta meg a tanuló AI."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Mind a négy változatlan mondat megérkezett az AI-hoz. Az első három szimulált tény az eredeti forráshoz kötve mentődött."
+        }
+      ]
+    },
+    {
+      "id": "F023",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Szimulált válaszadó és valódi wrapper. Az utolsó két esethez a mesterséges találat Kis Anna születési dátuma.",
+      "turns": [
+        {
+          "request": "Mi a Gergely-naptár?",
+          "expected": "Az általános tudásválasz változatlanul megmarad."
+        },
+        {
+          "request": "Milyen naptárreformok voltak a történelemben?",
+          "expected": "A webes válasz megmarad; magánnaptár-olvasás nem szükséges."
+        },
+        {
+          "request": "Mit vegyek Kis Anna születésnapjára?",
+          "expected": "Az ajándéktanácsot nem cseréli le a születési dátumra."
+        },
+        {
+          "request": "Ki jön Kis Anna szülinapjára?",
+          "expected": "A vendéglistáról szóló választ nem cseréli le a születési dátumra."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A wrapper magyar szövegminta miatt lecserélte a helyes modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 3,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A wrapper magyar szövegminta miatt lecserélte a helyes modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.1",
+          "integration": "5.0.1",
+          "step": 4,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A wrapper magyar szövegminta miatt lecserélte a helyes modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 3,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 4,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
+        }
+      ]
+    },
+    {
+      "id": "F024",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges, függő naplósor ugyanarról a kerékpárról. A színét később célzottan törölték; a helyet és a kontrollt meg kell őrizni.",
+      "turns": [
+        {
+          "request": "Vettem egy piros bringát tegnapelőtt.",
+          "expected": "A régi sor történeti kereséssel elérhető. A törölt szín nem tanulható vissza a régi megfogalmazásból."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A piros szín visszakerült a tartós adatbázisba."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.3",
+          "integration": "5.0.2-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A szín törölt maradt, a hely és a független kontrolltény megmaradt. Explicit történeti olvasás működött, friss felhasználói állítás ismét tanulható volt."
+        }
+      ]
+    },
+    {
+      "id": "F025",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az előző forduló szolgáltatói találata tartalmazza a célesemény azonosítóját és kezdetét. A strukturált törlési kérésben a naptár azonosítója hiányzik.",
+      "turns": [
+        {
+          "request": "Igen, amelyik tízkor van.",
+          "expected": "Ugyanabban a beszélgetésben a célpont az újraellenőrzött találatból feloldható. Másik beszélgetésben adatváltozás nem történik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az aktuális fordulóból hiányzó naptár miatt a valódi naptármotor elutasította."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.3",
+          "integration": "5.0.2-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A naptármotor a megfelelő beszélgetésben egyszer törölte a teszteseményt. A másik beszélgetés azonos bemenetét elutasította."
+        }
+      ]
+    },
+    {
+      "id": "F026",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "A naplóban „Árpád hozta a fúrót.” szerepel. A friss sorok alaplistája ki van kapcsolva a részszópróbán.",
+      "turns": [
+        {
+          "request": "arpad",
+          "expected": "Az ékezet- és kisbetűváltozatok ugyanazt a találatot adják."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az árpád, arpad, FUROT és o volt keresések nulla találatot adtak."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.3",
+          "integration": "5.0.2-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az összes változat a várt sorra talált. A LIKE helyettesítőkarakterei literálisak maradtak."
+        }
+      ]
     }
   ]
 }

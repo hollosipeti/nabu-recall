@@ -58,6 +58,20 @@ def has_write(contents):
     return any(getattr(item, "role", None) == "tool_result"
                and getattr(item, "tool_name", None) in _WRITES for item in contents)
 
+
+def unverified_calendar_read(contents):
+    """Only a selected calendar query can trigger a read failure message."""
+    attempted = any(
+        (getattr(item, "role", None) == "tool_result" and getattr(item, "tool_name", None) == _QUERY)
+        or (getattr(item, "role", None) == "assistant"
+            and any(getattr(call, "tool_name", None) == _QUERY
+                    for call in getattr(item, "tool_calls", None) or ()))
+        for item in contents
+    )
+    if attempted and not fresh_calendar_result(contents) and not has_write(contents):
+        return "A naptárból most nem kaptam ellenőrzött, friss választ."
+    return None
+
 def calendar_write_error(contents):
     """Report the actual rejected operation, not a model's claim of success."""
     results = [getattr(item, "result", None) for item in contents

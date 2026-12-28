@@ -16,6 +16,28 @@ Külön ág indult a `v5.0.1` tagból. A Lovelace kártya a `d79ca55` kompakt vi
 
 Ellenőrzés: 660 helyi Python-teszt sikeres. A kártya időzóna- és dátumszűrési tesztjei, valamint a böngészős asztali és mobil renderpróba sikeresek. A ha-dev Core külön ideiglenes folyamatában a WebSocket-létrehozás, a tárolás, a szimulált indulás és az Assist-eszközséma működött. Az aktív integrációt nem cseréltük ki.
 
+## 5.0.2 – a kiadásjelölt ellenőrzése
+
+A ha-dev célzott próbáin átment az 1., 2., 3. és 5. átadási javítás, a tartós memória visszaolvasása, a naptári mentés, a beépített webkeresés és a lámpavezérlés. A teszt után a lámpák és a tesztesemény állapotát ellenőriztük. A stabil verziószámra előkészített konténerben a valódi 5.0.1 forrásból előállított normál és WAL-fixture 252 tartós sora, a napló, az archívum, a kulcs és a beállítások megmaradtak. Az azonos feltételű teljesítmény-összehasonlítás nyitott. Részletek a [kiadási ellenőrzésben](qa/RELEASE_502_HU.md).
+
+## 5.0.2-alpha.3 – a 4., 6. és 7. átadási hiba
+
+A 5.0.2-alpha.2 ágon 6 helyi ellenőrzés bukott (3 teszteset, az ékezetes keresés 4 külön változatával). A régi, másként megfogalmazott naplósorból visszatanult a törölt kerékpárszín. Az előző fordulóban ellenőrzött naptáreseményhez naptárnevet kért a rövid pontosítás során, a naplókeresés pedig eltérően kezelte az ékezeteket.
+
+A törölt és felülírt értékek visszatanulás elleni bizonyítéka a titkosított adatbázisba kerül a módosítással együtt. A bizonyíték csak a művelet előtt létező forrásokra vonatkozik. A jóváhagyott jelölteknél is külön tiltás védi az azonos régi értéket. A régi sor történeti kereséssel elérhető. A másként megfogalmazott jelentések azonosságát az AI auditálja, ezért a parafrázisok teljes körű felismerése nem determinisztikus. Bizonytalan vagy túl nagy ellenőrzési körben a régi érintett adat nem használható aktuális tényként igazolás nélkül. A normál megőrzési időn túl a védelmi rekordok is lejárnak.
+
+A naptári kiegészítés beszélgetéshez, integrációhoz, felhasználóhoz és eszközhöz kötött, legfeljebb ötperces lekérdezési eredményből származik. Több jelölt vagy hiányos lekérdezés esetén marad a pontosítás. Írás előtt a rendszer újra lekérdezi a célpontot és ellenőrzi a jogosultságot. A napló a meglévő Unicode-normalizálást használja. Az APP HTTP-munkamenetei és a 8. átadási pont változatlanok.
+
+## 5.0.2-alpha.2 – a háttértanulás és a válaszadás 2. és 5. hibája
+
+Az alpha.1 helyi regressziójában négy ellenőrzés bukott. A magyar mondatkezdések és műveleti kulcsszavak miatt az eredeti mondatok nem jutottak el a tanuló modellhez. A válaszoló wrapper általános naptári kérdését naptárhibára, a születésnapi ajándék- és vendégkérdést születési dátumra cserélte. Az alpha.2 a teljes jogosult felhasználói szöveget küldi a tanulónak. A naplózást és a forrásazonosítást továbbra is a Python végzi, az elutasított és történetivé jelölt sorokat kizárja. A modell dönti el, van-e tartós tény. Az Assist az AI-választ változtatás nélkül adja át, kivéve ha tényleges, strukturált eszközeredmény igazol kikényszerítendő hibát vagy visszaigazolást. A személyes azonosítók pontos hangformátumát a repó utasítása rögzíti. A teljes helyi regresszió 659 PASS, 0 FAIL, 0 SKIP. A helyi AI-szimuláció a szerződést igazolja. Élő szemantikai pontosságot és válaszidőt nem mértünk.
+
+## 5.0.2-alpha.1 – háttértanulás, az átadás 1. és 3. hibája
+
+Az 5.0.1-en valódi SQLCipher-adatbázissal, szimulált AI-válaszokkal négy bukó ellenőrzés igazolta a hibákat. A hibás, a válaszkorlát feletti és a hibás burkolatú terv forrássorai sikeresen nyugtázódtak. A 200 tényes eset három körben egyszer sem érte el a tanuló modellt.
+
+A hibás sor átnézendőként marad a 45 napos naplóban. Elutasított tervnél nincs automatikus ismételt írás. Az átmeneti feldolgozási hibák továbbra is függőben maradnak. A tények, a szöveges sorok és a forrássor állapota egy tranzakcióban változik. A 160 tényes tanulási lista előbb teljes releváns entitásokat választ, majd a maradék helyet friss adatokkal tölti fel. A kihagyott releváns csoportok darabszáma naplózódik. Hiányos releváns előzmény mellett új entitás létrehozása elutasítandó, és az igazolatlan források átnézendők. A kézi memóriaműveletek jelöltkiválasztása változatlan. A javítás után 656 helyi teszt sikeres, 0 hiba és 0 kihagyás.
+
 ## 2026. december 28. – beépített webkeresés visszaállítása (5.0.1-alpha.2)
 
 A tulajdonos kérésére az elkülönített keresőeszköz és az APP webes végpontja kikerült. A Recall előellenőrzése a kiválasztott OpenAI Conversation ügynök Assist-jogosultságát ellenőrzi. A szolgáltatói webkeresés állása nem tiltja le a Recallt. Az engedélyezés és a közös beszélgetési kontextus adatvédelmi következménye a README-ben szerepel.
