@@ -1,0 +1,260 @@
+"""Agenda metadata attached to events already present in Home Assistant calendars."""
+import asyncio
+from dataclasses import dataclass, replace
+from datetime import datetime, time, timedelta
+from hashlib import sha256
+import json
+from urllib.parse import quote
+
+from .model import AgendaError, collection, entity_id, fields, identifier, ITEM_ID, when
+from .registry import ITEM_FIELDS, MAX_ITEMS, MAX_RECEIPTS, occurrence, parse_item
+
+METADATA = tuple(key for key in ITEM_FIELDS if key not in ("title", "starts_at"))
+
+
+def calendar_ids(values):
+    return [entity_id(value, "calendar") for value in collection(values, 12, list)]
+
+
+def event_reference(calendar_key, uid, instance=None):
+    if not calendar_key or not isinstance(uid, str) or not uid:
+        return None
+    return sha256(json.dumps([calendar_key, uid, instance], ensure_ascii=False).encode()).hexdigest()[:32]
+
+
+@dataclass(frozen=True)
+class Event:
+    calendar: str
+    calendar_key: str | None
+    uid: str | None
+    instance: str | None
+    title: str
+    start: object
+    end: object
+    location: str | None
+
+    @property
+    def id(self):
+        return event_reference(self.calendar_key, self.uid, self.instance)
+
+
+def calendar_reference(hass, calendar, uid, instance=None):
+    if not uid:
+        return None
+    from homeassistant.helpers import entity_registry as er
+
+    record = er.async_get(hass).async_get(calendar)
+    return event_reference(record.id if record else None, uid, instance)
+
+
+class CalendarFeed:
+    def __init__(self, hass):
+        self.hass = hass
+
+    def _entity(self, entity_id):
+        from homeassistant.components.calendar.const import DATA_COMPONENT
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(self.hass)
+        component = self.hass.data.get(DATA_COMPONENT)
+        entity = component.get_entity(entity_id) if component else None
+        if entity is None or not entity.available:
+            raise AgendaError("calendar_unavailable")
+        return entity, registry.async_get(entity_id)
+
+    def entity_id(self, calendar_key):
+        from homeassistant.helpers import entity_registry as er
+
+        record = er.async_get(self.hass).async_get(calendar_key)
+        return record.entity_id if record else None
+
+    def color(self, calendar):
+        from homeassistant.helpers import entity_registry as er
+
+        record = er.async_get(self.hass).async_get(calendar)
+        return record.options.get("calendar", {}).get("color") if record else None
+
+    async def read(self, calendar, start, end):
+        entity, record = self._entity(calendar)
+        async with asyncio.timeout(12):
+            values = await entity.async_get_events(self.hass, start, end)
+        return [
+            Event(calendar, record.id if record else None,
+                  None if row.rrule and not row.recurrence_id else row.uid,
+                  row.recurrence_id, row.summary, row.start, row.end, row.location or None)
+            for row in values
+        ]
+
+    async def current_for_dispatch(self, event):
+        """Google can serve a cached HA snapshot. Confirm the exact live occurrence."""
+        entity, record = self._entity(event.calendar)
+        if record is None or record.platform != "google":
+            return True  # Overlay.verify has just fetched the provider's window.
+        from ..google_calendar import _BASE, _bound, _google_request
+
+        description = getattr(entity, "entity_description", None)
+        if description is None or description.search or description.event_type:
+            return False
+        entry = self.hass.config_entries.async_get_entry(record.config_entry_id)
+        service = getattr(getattr(entry, "runtime_data", None), "service", None)
+        auth = getattr(service, "_auth", None)
+        calendar_id = getattr(entity, "calendar_id", None)
+        if not calendar_id or not callable(getattr(auth, "async_get_access_token", None)):
+            return False
+        url = _BASE + quote(calendar_id, safe="") + "/events"
+        request = _google_request(self.hass, auth)
+        if event.instance:
+            candidates = [await request("GET", url + "/" + quote(event.instance, safe=""))]
+        else:
+            result = await request("GET", url, params={"iCalUID": event.uid, "showDeleted": "false"})
+            if result.get("nextPageToken"):
+                return False
+            candidates = result.get("items", [])
+        matches = [raw for raw in candidates if raw.get("iCalUID") == event.uid
+                   and raw.get("status") == "confirmed"
+                   and (raw.get("id") == event.instance and raw.get("recurringEventId")
+                        if event.instance else not (raw.get("recurringEventId") or raw.get("recurrence")))]
+        if len(matches) != 1:
+            return False
+        raw = matches[0]
+        return (_bound(raw["start"]) == event.start and _bound(raw["end"]) == event.end
+                and raw.get("summary", "") == event.title and (raw.get("location") or None) == event.location)
+
+
+class Overlay:
+    def __init__(self, registry, feed):
+        self.registry = registry
+        self.feed = feed
+        self.default = None
+        self.live = {}
+        self.live_events = {}
+
+    def calendars(self):
+        return list(self.registry.config.calendars or ((self.default,) if self.default else ()))
+
+    def legacy(self):
+        return [self.registry.view(item) for item in self.registry.items.values() if item.calendar_key is None]
+
+    @staticmethod
+    def _window(observed, zone):
+        day = observed.astimezone(zone).date() if isinstance(observed, datetime) else observed
+        return datetime.combine(day, time.min, zone), datetime.combine(day + timedelta(days=1), time.min, zone)
+
+    async def _read(self, calendar, start, end):
+        try:
+            return await self.feed.read(calendar, start, end)
+        except Exception:
+            return None
+
+    async def attach(self, calendar, reference, observed, values, *, zone=None, remove=False, legacy_id=None):
+        from datetime import timezone
+
+        identifier(reference, ITEM_ID)
+        fields(values, METADATA)
+        events = await self._read(calendar, *self._window(observed, zone or timezone.utc))
+        matches = [event for event in events or [] if event.id == reference and event.start == observed]
+        if len(matches) != 1:
+            raise AgendaError("event_not_verified")
+        event = matches[0]
+        async with self.registry.lock:
+            staged = dict(self.registry.items)
+            current = staged.get(reference)
+            receipts = dict(self.registry.receipts)
+            legacy = None
+            if legacy_id is not None:
+                legacy = staged.get(identifier(legacy_id, ITEM_ID))
+                if (legacy is None or legacy.calendar_key or legacy.migrated_to
+                        or current is not None or remove):
+                    raise AgendaError("legacy_link_conflict")
+                staged[legacy.id] = replace(legacy, migrated_to=reference)
+            if current is not None and current.calendar_key != event.calendar_key:
+                raise AgendaError("event_not_verified")
+            if remove:
+                if current is not None:
+                    staged.pop(reference)
+                    await self.registry._commit(staged, self.registry.receipts)
+                    self.registry.departures.pop(reference, None)
+                return {"metadata_removed": reference}
+            if current is None and len(staged) >= MAX_ITEMS:
+                raise AgendaError("agenda_full")
+            source = current or legacy
+            metadata = {key: getattr(source, key) for key in METADATA} if source else {}
+            item = parse_item(reference, {**metadata, **values, "title": event.title,
+                                         "starts_at": event.start.isoformat()}, self.registry.config)
+            item = replace(item, calendar_key=event.calendar_key)
+            if item != current:
+                if legacy is not None:
+                    for (item_id, target), receipt in self.registry.receipts.items():
+                        if item_id == legacy.id:
+                            receipts[(reference, target)] = replace(receipt, item_id=reference, occurrence=occurrence(item))
+                    if len(receipts) > MAX_RECEIPTS:
+                        raise AgendaError("reminder_receipts_full")
+                staged[reference] = item
+                await self.registry._commit(staged, receipts)
+                self.registry.departures.pop(reference, None)
+            return self.registry.view(item)
+
+    def row(self, event, color):
+        item = self.registry.items.get(event.id)
+        metadata = self.registry.view(replace(item, title=event.title, starts_at=event.start.isoformat())) if item else {}
+        if item and (self.live.get(item.id) is None or self.live[item.id].starts_at != event.start.isoformat()):
+            if self.registry.config.waze_region:
+                metadata["departure"] = {"status": "not_scheduled"}
+        return {**metadata, "id": event.id, "calendar": event.calendar, "color": color,
+                "title": event.title, "starts_at": event.start.isoformat(), "end": event.end.isoformat(),
+                "location": metadata.get("location") or event.location, "observed_start": event.start.isoformat(),
+                "departure": metadata.get("departure", {"status": "not_scheduled"})}
+
+    async def rows(self, calendars, start, end):
+        groups = await asyncio.gather(*(self._read(calendar, start, end) for calendar in calendars))
+        events, unavailable = [], []
+        for calendar, group in zip(calendars, groups):
+            if group is None:
+                unavailable.append(calendar)
+                continue
+            color = self.feed.color(calendar) if hasattr(self.feed, "color") else None
+            events.extend(self.row(event, color or self.registry.config.colors.get(calendar)) for event in group)
+        return {"events": events, "failed": unavailable, "legacy": self.legacy()}
+
+    async def refresh_reminders(self, now, end):
+        saved = self.registry.items
+        linked = {item.calendar_key: self.feed.entity_id(item.calendar_key)
+                  for item in saved.values() if item.calendar_key and item.remind}
+        calendars = tuple(dict.fromkeys(value for value in linked.values() if value))
+        groups = await asyncio.gather(*(self._read(calendar, now, end) for calendar in calendars))
+        events = {}
+        for group in groups:
+            for event in group or ():
+                if event.id in saved:
+                    events.setdefault(event.id, []).append(event)
+        async with self.registry.lock:
+            current, current_events = {}, {}
+            if saved is self.registry.items:
+                for reference, matches in events.items():
+                    item = saved[reference]
+                    if item.remind and len(matches) == 1:
+                        event = matches[0]
+                        fresh = replace(item, title=event.title, starts_at=event.start.isoformat(),
+                                        location=item.location or event.location)
+                        previous = self.live.get(reference)
+                        current[reference] = (previous if previous == fresh and
+                                              self.live_events.get(reference) == event else fresh)
+                        current_events[reference] = event
+            for reference, previous in self.live.items():
+                if reference not in current or current[reference] is not previous:
+                    self.registry.departures.pop(reference, None)
+            self.live, self.live_events = current, current_events
+
+    async def verify(self, item):
+        calendar = self.feed.entity_id(item.calendar_key)
+        if not calendar:
+            return False
+        start = when(item.starts_at)
+        try:
+            events = await self.feed.read(calendar, start, start + timedelta(seconds=1))
+            candidates = [event for event in events if event.id == item.id]
+            return (len(candidates) == 1 and candidates[0].start == start
+                    and candidates[0] == self.live_events.get(item.id)
+                    and await self.feed.current_for_dispatch(candidates[0]))
+        except Exception:
+            return False

@@ -11,12 +11,13 @@ LOOKUP_INTERVAL = timedelta(minutes=5)
 
 
 class Reminders:
-    def __init__(self, registry, travel, notifier=None, clock=None):
+    def __init__(self, registry, travel, notifier=None, clock=None, overlay=None):
         self.registry = registry
         self.config = registry.config
         self.travel = travel
         self.notify = notifier
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.overlay = overlay
         self._running = False
         self._previous = {}
         self._routes = asyncio.Semaphore(4)
@@ -26,10 +27,13 @@ class Reminders:
             return
         self._running = True
         try:
-            self._previous = {key: value for key, value in self._previous.items()
-                              if self.registry.items.get(key) is value[0]}
             now = self.clock()
-            items = tuple(item for item in self.registry.items.values() if item.remind)
+            if self.overlay:
+                await self.overlay.refresh_reminders(now, now + LOOKAHEAD)
+            current = self._items()
+            self._previous = {key: value for key, value in self._previous.items()
+                              if current.get(key) is value[0]}
+            items = tuple(item for item in current.values() if item.remind)
             await asyncio.gather(*(self._evaluate(item, now) for item in items))
         finally:
             self._running = False
@@ -45,6 +49,8 @@ class Reminders:
             registry.departures[item.id] = {"status": "needs_origin"}
             return
         destination = self.config.destinations.get(item.destination_id)
+        if destination is None and self.overlay:
+            destination = item.location
         if not destination:
             registry.departures[item.id] = {"status": "needs_destination"}
             return
@@ -100,12 +106,18 @@ class Reminders:
                 try:
                     if not self.notify.available(target):
                         continue
-                    if await registry.claim(item, target, self.clock()):
+                    if self.overlay and not await self.overlay.verify(item):
+                        registry.departures.pop(item.id, None)
+                        return
+                    if self._current(item, starts) and await registry.claim(item, target, self.clock()):
                         await self.notify.send(target, item, plan)
                 except (AgendaError, OSError, RuntimeError, TimeoutError):
                     # An ambiguous push result must not produce an automatic retry.
                     _LOGGER.warning("Agenda reminder could not be completed")
 
+    def _items(self):
+        return self.overlay.live if self.overlay else self.registry.reminder_items()
+
     def _current(self, item, starts):
-        return (self.registry.config is self.config and self.registry.items.get(item.id) is item
+        return (self.registry.config is self.config and self._items().get(item.id) is item
                 and self.clock() < starts)

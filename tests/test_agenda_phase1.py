@@ -27,10 +27,10 @@ def require_admin(handler):
 
 
 PACKAGE = "_agenda_phase1_test"
-parent = module(PACKAGE, __path__=[str(ROOT)])
+parent = module(PACKAGE, __path__=[str(ROOT)], AGENDA_OWNER="nabu_recall_agenda_owner")
 with patch.dict(sys.modules, {
     PACKAGE: parent,
-    "probatio": module("probatio", Schema=lambda fields: fields, Required=lambda name: name,
+    "probatio": module("probatio", Schema=lambda fields: Mock(side_effect=lambda value: value), Required=lambda name: name,
                        Optional=lambda name: name, In=lambda values: values),
     "homeassistant": module("homeassistant"),
     "homeassistant.components": module("homeassistant.components", websocket_api=SimpleNamespace(
@@ -206,13 +206,15 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
             await setup.async_agenda_command(self.hass, connection, {"id": 1})
         connection.send_result.assert_not_called()
         connection.user.is_admin = True
-        await setup.async_agenda_command(self.hass, connection, {"id": 2})
-        connection.send_result.assert_called_once_with(2, {"items": [], "calendars": ()})
+        await setup.async_agenda_command(self.hass, connection, {"id": 2,
+            "start": "2027-01-02T00:00:00+00:00", "end": "2027-01-03T00:00:00+00:00"})
+        connection.send_result.assert_called_once_with(2, {"events": [], "failed": [], "legacy": []})
 
-        entry = SimpleNamespace(data={"upstream": "conversation.synthetic"})
+        entry = SimpleNamespace(entry_id="fixture", data={"upstream": "conversation.synthetic"})
+        self.hass.data[parent.AGENDA_OWNER] = entry.entry_id
         tool = agenda_tool.AgendaTool(entry)
         read = read_capability.MemoryRead(entry, None, "A teljes, eredeti próbamondat.", [], None)
-        inp = SimpleNamespace(tool_args={"action": "create", "title": "Teszt", "starts_at": "2027-02-01"})
+        inp = SimpleNamespace(tool_args={"action": "catalog"})
         context = SimpleNamespace(agent_id=entry.data["upstream"], context=SimpleNamespace(user_id="qa"))
         self.hass.auth = SimpleNamespace(async_get_user=AsyncMock(
             return_value=SimpleNamespace(is_admin=False, is_active=True)))
@@ -223,8 +225,11 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
             context.agent_id = "conversation.other"
             self.assertTrue((await tool.async_call(self.hass, inp, context)).error)
             context.agent_id = entry.data["upstream"]
-            self.assertFalse((await tool.async_call(self.hass, inp, context)).error)
-        self.assertEqual(len(self.runtime.snapshot()), 1)
+            with patch.object(tool, "_execute", new_callable=AsyncMock,
+                              return_value={"people": {}}) as execute:
+                self.assertFalse((await tool.async_call(self.hass, inp, context)).error)
+                execute.assert_awaited_once()
+        self.assertEqual(len(self.runtime.snapshot()), 0)
 
     def test_configuration_accepts_home_assistant_yaml_container_subclasses(self):
         class NodeDict(dict):

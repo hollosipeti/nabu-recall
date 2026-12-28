@@ -1,3 +1,7 @@
+## 5.1.2-alpha.1 – Agenda a meglévő naptárak fölött
+
+Az 5.1.1 éles próbájában a naptárban mentett eseményt a külön Agenda-tár nem találta meg (F029). Az új integráció a natív naptáreseményhez és ismétlődésnél az adott előforduláshoz kapcsolja az opcionális személyt, helyszínt és értesítést. Az Agenda-eszköz kizárólag kiegészítő adatot módosít. A meglévő APP 5.1.1 futásidejű kódja változatlan. A korábbi Agenda-tár külön fájlban marad, az archív bejegyzések meglévő eseményhez kifejezett megerősítéssel kapcsolhatók. A Google-eseményt az automatikus küldés előtt a szolgáltatónál is ellenőrizzük. A lámpavezérlés és a történeti memória külön vizsgálat marad.
+
 # Nabu Recall — korábbi fejlesztési történet / Previous development history
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.

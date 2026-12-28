@@ -93,6 +93,7 @@ class AgendaConfig:
     position_max_age: int
     notifications: bool
     calendars: tuple[str, ...]
+    colors: dict[str, str]
 
 
 def boolean(value):
@@ -108,9 +109,14 @@ def collection(value, limit, kind):
 
 
 def configuration(raw):
-    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications", "calendars"))
+    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications", "calendars", "colors"))
     calendars = tuple(dict.fromkeys(entity_id(item, "calendar") for item in
                                     collection(raw.get("calendars", []), 12, list)))
+    colors = {}
+    for key, rgb in collection(raw.get("colors", {}), 50, dict).items():
+        if not isinstance(rgb, list) or len(rgb) != 3:
+            raise AgendaError("invalid_calendar_color")
+        colors[entity_id(key, "calendar")] = "#" + "".join(f"{number(channel, 0, 255):02x}" for channel in rgb)
     allow_assist = boolean(raw.get("allow_assist", False))
     notifications = boolean(raw.get("notifications", False))
     waze = raw.get("waze")
@@ -157,4 +163,4 @@ def configuration(raw):
         routes[pair] = number(route["minutes"], 0, 1440)
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
-                        allow_assist, region, destinations, max_age, notifications, calendars)
+                        allow_assist, region, destinations, max_age, notifications, calendars, colors)

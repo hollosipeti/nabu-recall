@@ -26,6 +26,8 @@ class Item:
     destination_id: str | None = None
     buffer_minutes: int = 0
     remind: bool = False
+    calendar_key: str | None = None
+    migrated_to: str | None = None
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,8 @@ class Receipt:
 
 
 def occurrence(item):
+    if item.calendar_key is not None:
+        return sha256(item.id.encode()).hexdigest()
     return sha256((item.starts_at + "\0" + item.title).encode()).hexdigest()
 
 
@@ -76,8 +80,12 @@ class Registry:
         items = fields(raw, ("items", "receipts"), ("items",))["items"]
         parsed = {}
         for data in collection(items, MAX_ITEMS, list):
-            fields(data, ("id", *ITEM_FIELDS), ("id",))
-            item = parse_item(data["id"], {k: v for k, v in data.items() if k != "id"})
+            fields(data, ("id", "calendar_key", "migrated_to", *ITEM_FIELDS), ("id",))
+            item = parse_item(data["id"], {k: v for k, v in data.items() if k not in ("id", "calendar_key", "migrated_to")})
+            if data.get("calendar_key") is not None:
+                item = replace(item, calendar_key=text(data["calendar_key"]))
+            if data.get("migrated_to") is not None:
+                item = replace(item, migrated_to=identifier(data["migrated_to"], ITEM_ID))
             if item.id in parsed:
                 raise AgendaError("duplicate_item")
             parsed[item.id] = item
@@ -121,6 +129,9 @@ class Registry:
         return {**asdict(item), "person_name": person.name if person else None,
                 "destination_name": self.config.locations.get(destination), "departure": estimate}
 
+    def reminder_items(self):
+        return self.items
+
     def snapshot(self):
         return [self.view(item) for item in sorted(self.items.values(), key=lambda row: row.starts_at)]
 
@@ -150,7 +161,8 @@ class Registry:
             return False
         cutoff = now - timedelta(days=2)
         staged = {key: receipt for key, receipt in self.receipts.items()
-                  if receipt.item_id in self.items or when(receipt.claimed_at) >= cutoff}
+                  if (receipt.item_id in self.items or when(receipt.claimed_at) >= cutoff
+                      or receipt.occurrence == sha256(receipt.item_id.encode()).hexdigest())}
         if len(staged) >= MAX_RECEIPTS:
             raise AgendaError("reminder_receipts_full")
         key = (item.id, target)

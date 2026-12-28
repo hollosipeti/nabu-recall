@@ -583,14 +583,17 @@ async def create_google_event(hass, target, title, start, end, *, location=""):
     reserve_calendar_write()
     recovered = False
     try:
-        verify(await request("POST", url, json=body))
+        saved = await request("POST", url, json=body)
+        verify(saved)
     except Exception:
         try:
-            verify(await request("GET", url + "/" + quote(event_id, safe="")))
+            saved = await request("GET", url + "/" + quote(event_id, safe=""))
+            verify(saved)
             recovered = True
         except Exception:
             await refresh_result(entity)
             raise ValueError("A létrehozás nem igazolt; ellenőrizd a naptárt, ne ismételd meg automatikusan.") from None
     synced = await refresh_result(entity)
     return {"status": "created", "provider": "google", "event_id": event_id,
-            "recovered_by_readback": recovered, "ha_sync_confirmed": synced}
+            "recovered_by_readback": recovered, "ha_sync_confirmed": synced,
+            **({"event_uid": saved["iCalUID"]} if saved.get("iCalUID") else {})}

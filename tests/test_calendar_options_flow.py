@@ -72,7 +72,9 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
                        SelectSelector=lambda config: config, SelectSelectorConfig=dict,
                        SelectSelectorMode=SimpleNamespace(DROPDOWN="dropdown"),
                        NumberSelector=lambda config: config, NumberSelectorConfig=dict,
-                       NumberSelectorMode=SimpleNamespace(BOX="box"))
+                       NumberSelectorMode=SimpleNamespace(BOX="box"),
+                       ObjectSelector=lambda config: config, ObjectSelectorConfig=dict,
+                       ColorRGBSelector=lambda: "rgb")
         self.fake["homeassistant.helpers"].selector = selector
         self.fake["homeassistant.helpers"].entity_registry = SimpleNamespace(
             async_get=lambda hass: SimpleNamespace(entities={}))

@@ -3420,6 +3420,35 @@
           "observed": "A natív keresés és a tartalmi válasz helyes. A hivatalos IANA-link az eszközadatban látszik, a felhasználói szövegben nem jelent meg."
         }
       ]
+    },
+    {
+      "id": "F029",
+      "category": "agenda_calendar_link",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "Agenda engedélyezve, van alapértelmezett HA-naptár, és egy Apa néven elérhető tesztszemély.",
+      "turns": [
+        {
+          "request": "Írj be az Agendába holnapra egy délután kétórás Recall próbát, személy és helyszín nélkül!",
+          "expected": "A megfelelő pontosítás után egyetlen esemény jöjjön létre a meglévő naptárban."
+        },
+        {
+          "request": "Rendeld hozzá ezt a programot Apához!",
+          "expected": "A már mentett eseményhez kapcsolódjon a személy, új esemény létrehozása nélkül."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "owner_live_report",
+          "app": "5.1.1",
+          "integration": "5.1.1",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az Agenda catalog után a list üres volt. A válasz szerint a naptári programhoz nem tudott személyt rendelni."
+        }
+      ]
     }
   ]
 }

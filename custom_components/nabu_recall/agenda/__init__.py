@@ -1,26 +1,32 @@
 """Optional Agenda setup, separate from the stable conversation platforms."""
 import asyncio
 from pathlib import Path
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import probatio
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 
-from .model import AgendaError, configuration
+from .model import AgendaError, configuration, entity_id, fields, when
 from .registry import Registry
 from .storage import AgendaStorage
+from . import overlay
 
 DATA_KEY = "nabu_recall_agenda"
 _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = CARD_PATH + "?v=5.1.1"
+CARD_URL = CARD_PATH + "?v=5.1.2-alpha.1"
 
 
 @websocket_api.websocket_command({
     probatio.Required("type"): "nabu_recall/agenda",
-    probatio.Optional("operation"): dict,
+    probatio.Optional("start"): str,
+    probatio.Optional("end"): str,
+    probatio.Optional("calendars"): list,
+    probatio.Optional("link_legacy"): dict,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -30,13 +36,24 @@ async def async_agenda_command(hass, connection, msg):
         connection.send_error(msg["id"], "agenda_unavailable", "Agenda unavailable")
         return
     try:
-        if "operation" in msg:
-            result = await runtime.execute(msg["operation"], admin=True)
-        else:
-            result = {"items": runtime.snapshot(), "calendars": runtime.config.calendars}
+        if "link_legacy" in msg:
+            keys = ("legacy_id", "calendar", "agenda_event_id", "observed_start")
+            args = fields(msg["link_legacy"], keys, keys)
+            result = await runtime.overlay.attach(entity_id(args["calendar"], "calendar"),
+                args["agenda_event_id"], when(args["observed_start"]), {},
+                zone=ZoneInfo(hass.config.time_zone), legacy_id=args["legacy_id"])
+            connection.send_result(msg["id"], result)
+            return
+
+        start = datetime.fromisoformat(msg["start"])
+        end = datetime.fromisoformat(msg["end"])
+        if start.tzinfo is None or end.tzinfo is None or not timedelta(0) < end - start <= timedelta(days=34):
+            raise AgendaError("invalid_calendar_window")
+        calendars = tuple(dict.fromkeys(overlay.calendar_ids(msg.get("calendars", runtime.overlay.calendars()))))
+        result = await runtime.overlay.rows(calendars, start, end)
     except AgendaError as exc:
         connection.send_error(msg["id"], str(exc), "Invalid Agenda operation")
-    except (OSError, RuntimeError):
+    except (KeyError, ValueError, OSError, RuntimeError):
         connection.send_error(msg["id"], "agenda_unavailable", "Agenda storage unavailable")
     else:
         connection.send_result(msg["id"], result)
@@ -53,7 +70,7 @@ async def async_register(hass):
     hass.data[_LOADED] = True
 
 
-async def async_enable(hass, raw_config, *, enabled=True):
+async def async_enable(hass, raw_config, *, enabled=True, default_calendar=None):
     config = configuration(raw_config)
     lock = hass.data.setdefault(_LOCK, asyncio.Lock())
     async with lock:
@@ -62,15 +79,20 @@ async def async_enable(hass, raw_config, *, enabled=True):
         if runtime is None:
             if not enabled:
                 return
-            storage = AgendaStorage(hass.config.path(".storage", DATA_KEY + ".json"),
-                                    hass.async_add_executor_job)
+            storage = AgendaStorage(hass.config.path(".storage", DATA_KEY + "_overlay.json"),
+                                    hass.async_add_executor_job,
+                                    fallback=hass.config.path(".storage", DATA_KEY + ".json"))
             runtime = Registry(config, storage)
             await runtime.load()
+            runtime.overlay = overlay.Overlay(runtime, overlay.CalendarFeed(hass))
         async with runtime.lock:
             previous = hass.data.pop(_SCHEDULER, None)
             if previous:
                 previous()
             runtime.config = config
+            runtime.overlay.default = default_calendar
+            runtime.overlay.live = {}
+            runtime.overlay.live_events = {}
             runtime.departures.clear()
             if not enabled:
                 hass.data.pop(DATA_KEY, None)
@@ -81,8 +103,6 @@ async def async_enable(hass, raw_config, *, enabled=True):
 
 def _schedule(hass, runtime, config):
     if config.waze_region:
-        from datetime import timedelta
-
         from homeassistant.const import EVENT_HOMEASSISTANT_STOP
         from homeassistant.helpers.event import async_track_time_interval
 
@@ -90,7 +110,7 @@ def _schedule(hass, runtime, config):
         from .reminders import Reminders
 
         reminders = Reminders(runtime, Waze(hass, config),
-                              Mobile(hass) if config.notifications else None)
+                              Mobile(hass) if config.notifications else None, overlay=runtime.overlay)
         unsubscribe = async_track_time_interval(hass, reminders.tick, timedelta(minutes=1))
 
         async def stop(_event):

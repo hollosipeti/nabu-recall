@@ -52,6 +52,45 @@ class AgendaOptions:
             "agenda_general", "agenda_people", "agenda_locations", "agenda_test_phone",
         ])
 
+    def _records_selector(self, kind, records):
+        label = "Személy" if kind == "people" else "Helyszín"
+        existing = {"": "Új " + label.lower(), **{
+            key: row["name"] if isinstance(row, dict) else row for key, row in records.items()
+        }}
+        common = {
+            "id": {"label": "Meglévő " + label.lower(), "selector": pick(existing)},
+            "name": {"label": "Név", "required": True, "selector": selector.TextSelector()},
+        }
+        if kind == "people":
+            common.update({
+                "person_entity": {"label": "Személy entitás", "selector": entity("person")},
+                "device_tracker": {"label": "Telefon helyzete", "selector": entity("device_tracker")},
+                "notification_targets": {"label": "Értesítési célok", "selector": pick(
+                    self._phones(value for row in records.values()
+                                 for value in row.get("notification_targets", [])), multiple=True)},
+            })
+        else:
+            common["waze_destination"] = {"label": "Waze-cím", "selector": selector.TextSelector()}
+        return selector.ObjectSelector(selector.ObjectSelectorConfig(
+            fields=common, multiple=True, label_field="name",
+        ))
+
+    @staticmethod
+    def _update_records(raw, kind, rows):
+        previous = raw.get(kind, {})
+        updated = {}
+        for row in rows:
+            key = row.get("id") or uuid4().hex
+            if (row.get("id") and key not in previous) or key in updated:
+                raise AgendaError("invalid_config_id")
+            updated[key] = {field: value for field, value in row.items() if field != "id"}
+        raw[kind] = updated
+        if kind == "locations" and (simulation := raw.get("simulation")):
+            simulation["positions"] = {key: value for key, value in simulation.get("positions", {}).items()
+                                       if value in updated}
+            simulation["travel_times"] = [route for route in simulation.get("travel_times", [])
+                                          if route["origin_id"] in updated and route["destination_id"] in updated]
+
     async def async_step_agenda_general(self, user_input=None):
         record = self._record()
         raw = record["config"]
@@ -78,6 +117,20 @@ class AgendaOptions:
                     min=1, max=1440, step=1, mode=selector.NumberSelectorMode.BOX)),
             vol.Required("notifications", default=current["notifications"]): selector.BooleanSelector(),
         }
+        for key in ("people", "locations"):
+            records = raw.get(key, {})
+            current[key] = [{"id": uid, **(row if isinstance(row, dict) else {"name": row})}
+                            for uid, row in records.items()]
+            fields[vol.Optional(key)] = self._records_selector(key, records)
+        color_rows = [{"calendar": key, "rgb": value} for key, value in raw.get("colors", {}).items()]
+        current["colors"] = color_rows
+        fields[vol.Optional("colors")] = selector.ObjectSelector(selector.ObjectSelectorConfig(
+            fields={
+                "calendar": {"label": "Naptár", "required": True, "selector": entity("calendar")},
+                "rgb": {"label": "Szín, ha a HA nem ad meg színt", "required": True,
+                        "selector": selector.ColorRGBSelector()},
+            }, multiple=True, label_field="calendar",
+        ))
         error = None
         if user_input is not None:
             current.update(user_input)
@@ -94,6 +147,13 @@ class AgendaOptions:
                 if user_input["travel"] != "simulation":
                     raw.pop("simulation", None)
             try:
+                for key in ("people", "locations"):
+                    if key in user_input:
+                        self._update_records(raw, key, user_input[key])
+                if "colors" in user_input:
+                    raw["colors"] = {row["calendar"]: row["rgb"] for row in user_input["colors"]}
+                    if len(raw["colors"]) != len(user_input["colors"]):
+                        raise AgendaError("duplicate_calendar_color")
                 return self._save(record)
             except AgendaError as exc:
                 error = "agenda_waze_required" if str(exc) == "notifications_require_waze" else "agenda_invalid"

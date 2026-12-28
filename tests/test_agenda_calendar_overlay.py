@@ -1,0 +1,109 @@
+"""Calendar overlay acceptance, with synthetic provider events and a fake clock."""
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock
+
+from test_agenda_phase1 import fixture, models, setup
+
+overlay = setup.overlay
+
+NOW = datetime(2027, 1, 2, 10, tzinfo=timezone.utc)
+START = NOW + timedelta(hours=1)
+CALENDAR = "calendar.qa"
+
+
+def event(uid="stable", *, instance=None, title="Cím", start=START):
+    return overlay.Event(CALENDAR, "registry", uid, instance, title,
+                         start, start + timedelta(hours=1), None)
+
+
+class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.storage = SimpleNamespace(async_load=AsyncMock(return_value=None), async_save=AsyncMock())
+        self.registry = setup.Registry(models.configuration(fixture()), self.storage)
+        self.feed = SimpleNamespace(read=AsyncMock(return_value=[event()]), entity_id=lambda _: CALENDAR)
+        self.overlay = overlay.Overlay(self.registry, self.feed)
+
+    async def attach(self, ref=None):
+        return await self.overlay.attach(CALENDAR, (ref or event()).id, START, {"person_id": "qa_a"})
+
+    async def test_existing_event_is_decorated_once_by_identity_and_keeps_link_after_move(self):
+        await self.attach()
+        moved = event(title="Átnevezve", start=START + timedelta(days=1))
+        other = event("other", title="Átnevezve", start=moved.start)
+        self.feed.read.return_value = [moved, other]
+        rows = await self.overlay.rows([CALENDAR], NOW, NOW + timedelta(days=3))
+        self.assertEqual(len(rows["events"]), 2)
+        self.assertEqual(rows["events"][0]["person_name"], "Teszt A")
+        self.assertEqual(rows["events"][0]["title"], "Átnevezve")
+        self.assertIsNone(rows["events"][1].get("person_name"))
+        self.assertEqual(moved.id, event().id)
+        self.assertNotEqual(event(instance="exception-a").id, event(instance="exception-b").id)
+        self.storage.async_load.return_value = self.storage.async_save.await_args.args[0]
+        restored = setup.Registry(self.registry.config, self.storage)
+        await restored.load()
+        self.assertEqual(restored.items[event().id].calendar_key, "registry")
+
+    async def test_legacy_is_preserved_and_provider_delete_is_never_replaced(self):
+        await self.registry.execute({"action":"create","title":"Régi","starts_at":START.isoformat()})
+        await self.attach()
+        self.feed.read.return_value = []
+        rows = await self.overlay.rows([CALENDAR], NOW, NOW + timedelta(days=3))
+        self.assertEqual(rows["events"], [])
+        self.assertEqual(rows["legacy"][0]["title"], "Régi")
+        self.assertFalse(await self.overlay.verify(self.registry.items[event().id]))
+
+    async def test_ambiguous_stale_or_missing_identity_cannot_attach(self):
+        for events in [[], [event(uid=None)], [event(), event()]]:
+            self.feed.read.return_value = events
+            with self.assertRaises(models.AgendaError):
+                await self.attach()
+        self.storage.async_save.assert_not_awaited()
+
+    async def test_stale_google_state_suppresses_dispatch_and_live_occurrence_is_sent_once(self):
+        from unittest.mock import Mock
+        from test_agenda_reminders import reminders as reminder_module
+
+        config = fixture()
+        config.pop("simulation")
+        config.update(waze={"region": "eu"}, notifications=True)
+        self.registry.config = models.configuration(config)
+        await self.overlay.attach(CALENDAR, event().id, START, {
+            "person_id": "qa_a", "location": "Teszt Waze cél", "remind": True,
+        })
+        travel = SimpleNamespace(estimate=AsyncMock(return_value={
+            "status": "waze", "departure_at": NOW.isoformat(),
+        }))
+        mobile = SimpleNamespace(available=Mock(return_value=True), send=AsyncMock())
+        verify_provider = AsyncMock(return_value=False)
+        self.feed.current_for_dispatch = verify_provider
+        reminder = reminder_module.Reminders(self.registry, travel, mobile, lambda: NOW,
+                                             overlay=self.overlay)
+        await reminder.tick()
+        verify_provider.assert_awaited_once()
+        mobile.send.assert_not_awaited()
+        self.assertEqual(self.registry.receipts, {})
+        verify_provider.return_value = True
+        await reminder.tick()
+        await reminder.tick()
+        mobile.send.assert_awaited_once()
+        self.assertIn((event().id, "notify.agenda_fixture"), self.registry.receipts)
+        self.feed.read.return_value = []
+        await reminder.tick()
+        self.assertEqual(self.overlay.live, {})
+        mobile.send.assert_awaited_once()
+
+    async def test_archive_link_preserves_original_and_moves_notification_receipt(self):
+        old = (await self.registry.execute({
+            "action": "create", "title": "Régi", "starts_at": START.isoformat(),
+            "person_id": "qa_a", "remind": True,
+        }))["item"]
+        await self.registry.claim(self.registry.items[old["id"]], "notify.agenda_fixture", NOW)
+        await self.overlay.attach(CALENDAR, event().id, START, {}, legacy_id=old["id"])
+        self.assertEqual(self.registry.items[old["id"]].migrated_to, event().id)
+        self.assertEqual(self.registry.items[event().id].person_id, "qa_a")
+        self.assertFalse(self.registry.unclaimed(self.registry.items[event().id],
+                                                 ["notify.agenda_fixture"], NOW))
+        with self.assertRaises(models.AgendaError):
+            await self.overlay.attach(CALENDAR, event().id, START, {}, legacy_id=old["id"])

@@ -1,5 +1,5 @@
 """The existing Assist agent selects Agenda operations and supplies typed values."""
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import probatio
@@ -8,6 +8,8 @@ from homeassistant.helpers.llm import Tool, ToolAnnotations, ToolResult
 from ..memory_tool import active_read
 from . import DATA_KEY
 from .model import AgendaError, when
+from .overlay import METADATA
+from .. import AGENDA_OWNER
 
 
 def present_local_time(result, zone_name):
@@ -37,32 +39,38 @@ class AgendaTool(Tool):
     name = "nabu_recall__agenda"
     title = "Manage Agenda and departure reminders"
     description = (
-        "Use for explicit Recall Agenda requests, including departure estimates and reminders. "
-        "Use list for existing Agenda items, catalog for configured person and route location IDs, "
-        "create to store an Agenda item, update to change its supplied fields, delete to remove it, "
-        "assign to set a person and unassign to clear it. For changes or removal, resolve the exact "
-        "Agenda item with list and ask if ambiguous. Do not use for ordinary calendar requests. "
-        "For create, supply title and starts_at as ISO date (all-day) or ISO timestamp with offset. "
-        "Person, location, route endpoints and buffer are optional. Preserve unknown or omitted "
-        "values as absent. A supplied location label is display text only. Pick IDs from catalog; "
-        "never guess IDs. Set remind true only if the user requests a departure reminder; false cancels it. "
-        "Supply item and person IDs for assign. Supply only item ID for unassign or delete. "
-        "Do not treat a missing person or place as an error. Answer in the user's language and "
-        "label estimates according to their status. Use the returned time values in the indicated "
-        "Home Assistant time zone. Do not claim a calendar write or that a reminder was delivered."
+        "Manage optional people, routes and departure reminders on existing calendar events, "
+        "including natural follow-ups such as assigning the program just saved. "
+        "Use calendar_create with the configured default for saving, and calendar_edit for "
+        "calendar changes or deletions. This tool cannot create, move or delete a calendar event. "
+        "Use catalog for configured person and route IDs. For attach or detach copy calendar, "
+        "agenda_event_id and observed_start from a freshly verified calendar result or the "
+        "calendar event just created in this conversation. Ask if the target is ambiguous. "
+        "Use list with an ISO date and optionally an inclusive end_date and person_id for "
+        "assigned appointments. For an explicit departure calculation use list with estimate_departure=true "
+        "and the relevant person and date range. Person and location are optional. "
+        "Use attach with only the fields to change; clear_person and clear_location remove "
+        "those fields. Set remind true only if a departure reminder is requested. "
+        "Use detach only to remove all Agenda metadata, never to delete a calendar event. "
+        "Never guess IDs or claim an unverified write or notification."
     )
-    annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=False, open_world=False)
+    annotations = ToolAnnotations(read_only=False, destructive=True, idempotent=True, open_world=False)
     parameters = probatio.Schema({
-        probatio.Required("action"): probatio.In(["catalog", "list", "create", "update", "delete", "assign", "unassign"]),
-        probatio.Optional("item_id"): str,
-        probatio.Optional("title"): str,
-        probatio.Optional("starts_at"): str,
+        probatio.Required("action"): probatio.In(["catalog", "list", "attach", "detach"]),
+        probatio.Optional("calendar"): str,
+        probatio.Optional("agenda_event_id"): str,
+        probatio.Optional("observed_start"): str,
+        probatio.Optional("date"): str,
+        probatio.Optional("end_date"): str,
+        probatio.Optional("estimate_departure"): bool,
         probatio.Optional("person_id"): str,
         probatio.Optional("location"): str,
         probatio.Optional("origin_id"): str,
         probatio.Optional("destination_id"): str,
         probatio.Optional("buffer_minutes"): int,
         probatio.Optional("remind"): bool,
+        probatio.Optional("clear_person"): bool,
+        probatio.Optional("clear_location"): bool,
     })
 
     def __init__(self, entry):
@@ -73,6 +81,7 @@ class AgendaTool(Tool):
         read = active_read(self.entry)
         context = llm_context.context
         if (runtime is None or not runtime.config.allow_assist or read is None
+                or hass.data.get(AGENDA_OWNER) != self.entry.entry_id
                 or self.entry.data.get("upstream") != llm_context.agent_id
                 or context is None or not context.user_id):
             return ToolResult(data={"error": "Agenda unavailable for this request"}, error=True)
@@ -81,11 +90,80 @@ class AgendaTool(Tool):
             return ToolResult(data={"error": "Agenda requires an authenticated administrator"}, error=True)
         try:
             zone_name = hass.config.time_zone
-            # Validate the configured zone before a write; the database uses UTC.
-            ZoneInfo(zone_name)
-            result = await runtime.execute(tool_input.tool_args)
+            values = self.parameters(tool_input.tool_args)
+            result = await self._execute(hass, runtime, llm_context, dict(values), ZoneInfo(zone_name))
             return ToolResult(data=present_local_time(result, zone_name))
         except AgendaError as exc:
             return ToolResult(data={"error": str(exc)}, error=True)
-        except (OSError, RuntimeError):
+        except (TypeError, KeyError, ValueError, OSError, RuntimeError):
             return ToolResult(data={"error": "Agenda storage unavailable"}, error=True)
+
+
+    async def _execute(self, hass, runtime, llm_context, values, zone):
+        from ..calendar_engine import available_calendars, check_control
+        from .model import fields, resolve
+
+        action = values.pop("action")
+        overlay = runtime.overlay
+        if action == "catalog":
+            fields(values, ())
+            return {**runtime.catalog(), "calendars": overlay.calendars()}
+        allowed = available_calendars(hass, llm_context, overlay.default)
+        if action == "list":
+            fields(values, ("date", "end_date", "person_id", "calendar", "estimate_departure"), ("date",))
+            person = resolve(runtime.config.people, values.get("person_id"))
+            start = when(values["date"])
+            end = when(values.get("end_date", values["date"]))
+            if (isinstance(start, datetime) or isinstance(end, datetime)
+                    or not 0 <= (end - start).days <= 30):
+                raise AgendaError("invalid_calendar_window")
+            if "calendar" in values:
+                selection = [values["calendar"]]
+            else:
+                linked = (overlay.feed.entity_id(item.calendar_key) for item in runtime.items.values()
+                          if item.calendar_key and (not person or item.person_id == person))
+                selection = list(dict.fromkeys([*(eid for eid in overlay.calendars() if eid in allowed),
+                                                *(eid for eid in linked if eid in allowed)]))
+            if any(calendar not in allowed for calendar in selection):
+                raise AgendaError("calendar_unavailable")
+            result = await overlay.rows(selection, datetime.combine(start, time.min, zone),
+                                        datetime.combine(end + timedelta(days=1), time.min, zone))
+            items = [row for row in result["events"] if not person or row.get("person_id") == person]
+            if values.get("estimate_departure") and runtime.config.waze_region:
+                from .providers import Waze
+
+                now = datetime.now(zone)
+                candidates = [row for row in items if isinstance(when(row["starts_at"]), datetime)
+                              and when(row["starts_at"]) > now]
+                candidates.sort(key=lambda row: when(row["starts_at"]))
+                if candidates:
+                    row = candidates[0]
+                    person_config = runtime.config.people.get(row.get("person_id"))
+                    destination = (runtime.config.destinations.get(row.get("destination_id"))
+                                   or row.get("location"))
+                    if not person_config or not person_config.position_entity:
+                        row["departure"] = {"status": "needs_origin"}
+                    elif not destination:
+                        row["departure"] = {"status": "needs_destination"}
+                    else:
+                        row["departure"] = await Waze(hass, runtime.config).estimate(
+                            person_config.position_entity, destination,
+                            when(row["starts_at"]), row.get("buffer_minutes", 0), now)
+            return {"items": items, "calendars_failed": result["failed"]}
+
+        keys = ("calendar", "agenda_event_id", "observed_start")
+        fields(values, keys if action == "detach" else (*keys, *METADATA, "clear_person", "clear_location"), keys)
+        calendar, reference, start = (values.pop(key) for key in keys)
+        if calendar not in allowed or not allowed[calendar]["available"]:
+            raise AgendaError("calendar_unavailable")
+        await check_control(hass, llm_context.context, calendar)
+        if values.pop("clear_person", False):
+            if "person_id" in values:
+                raise AgendaError("conflicting_metadata")
+            values["person_id"] = None
+        if values.pop("clear_location", False):
+            if "location" in values or "destination_id" in values:
+                raise AgendaError("conflicting_metadata")
+            values.update(location=None, destination_id=None)
+        result = await overlay.attach(calendar, reference, when(start), values, zone=zone, remove=action == "detach")
+        return {"item": result} if action == "attach" else result

@@ -8,9 +8,10 @@ from .model import AgendaError
 
 
 class AgendaStorage:
-    def __init__(self, path, executor):
+    def __init__(self, path, executor, *, fallback=None):
         self.path = Path(path)
         self.executor = executor
+        self.fallback = Path(fallback) if fallback is not None else None
 
     async def async_load(self):
         return await self.executor(self._load)
@@ -19,10 +20,15 @@ class AgendaStorage:
         await self.executor(self._save, data)
 
     def _load(self):
-        if self.path.is_symlink():
+        record = self._read(self.path)
+        return self._read(self.fallback) if record is None and self.fallback else record
+
+    @staticmethod
+    def _read(path):
+        if path.is_symlink():
             raise AgendaError("invalid_storage")
         try:
-            with self.path.open(encoding="utf-8") as file:
+            with path.open(encoding="utf-8") as file:
                 record = json.load(file)
         except FileNotFoundError:
             return None

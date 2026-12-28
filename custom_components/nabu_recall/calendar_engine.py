@@ -73,6 +73,17 @@ async def read_calendars(hass, llm_context, ids, start, end):
     return result if isinstance(result, dict) else {}
 
 
+
+def agenda_reference(hass, calendar, uid, instance=None, *, observed_start=None):
+    if not hass.data.get("nabu_recall_agenda") or not uid:
+        return {}
+    from .agenda.overlay import calendar_reference
+
+    reference = calendar_reference(hass, calendar, uid, instance)
+    if reference is None:
+        return {}
+    return {"agenda_event_id": reference, **({"observed_start": observed_start} if observed_start else {})}
+
 async def check_control(hass, context, target):
     user_id = getattr(context, "user_id", None)
     if user_id:
@@ -265,6 +276,8 @@ class CalendarEngine:
         presented = [{**present_event(event), "calendar": eid,
                       "observed_start": event["start"],
                       **({"event_uid": event["uid"]} if event.get("uid") else {}),
+                      **agenda_reference(hass, eid, None if event.get("rrule") and not event.get("recurrence_id")
+                                         else event.get("uid"), event.get("recurrence_id")),
                       "calendar_name": calendars[eid]["name"]} for event, eid in events]
         targets = []
         for (event, _), item in zip(events, presented):
@@ -388,6 +401,7 @@ class CalendarEngine:
             if rule is None and google is not None:
                 result = await create_google_event(hass, google, title, start, end, location=location)
                 return {**result, "calendar": target, "title": title, **actual,
+                        **agenda_reference(hass, target, result.get("event_uid"), observed_start=start.isoformat()),
                         "verified_write": result.get("status") == "created"}
             component = hass.data.get(DATA_COMPONENT)
             entity = component.get_entity(target) if component else None
@@ -427,10 +441,12 @@ class CalendarEngine:
                     blocking=True, context=llm_context.context,
                 )
             current = await read_matches() if previous is not None else None
+        verified = current is not None and len(current - previous) == 1 and previous <= current
         return {
             "status": "service_call_succeeded",
             "calendar": target, "title": title, **actual,
-            "verified_write": current is not None and len(current - previous) == 1
-            and previous <= current,
+            "verified_write": verified,
+            **(agenda_reference(hass, target, next(iter(current - previous)), observed_start=start.isoformat())
+               if verified and rule is None else {}),
         }
 

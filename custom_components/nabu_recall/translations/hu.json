@@ -77,6 +77,9 @@
       "agenda_general": {
         "title": "Általános beállítások, naptárak és Waze",
         "data": {
+          "people": "Személyek és értesítési célok",
+          "locations": "Mentett helyszínek",
+          "colors": "Naptárszínek",
           "enabled": "Agenda bekapcsolása",
           "allow_assist": "Agenda elérése adminisztrátori Assistból",
           "calendars": "Az Agenda kártya alapértelmezett naptárai",

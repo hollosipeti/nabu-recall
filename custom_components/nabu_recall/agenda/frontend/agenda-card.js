@@ -131,6 +131,7 @@
       else delete this.config.calendars;
       this.generation = (this.generation || 0) + 1;
       this.items = [];
+      this.legacy = [];
       this.events = [];
       this.errors = [];
       this.loading = true;
@@ -171,33 +172,24 @@
           return;
         }
         const today = day(Date.now(), zone);
-        const query = new URLSearchParams({start: shift(today, -1), end: shift(today, this.config.days + 1)});
-        let agenda;
-        try {
-          agenda = await home.callWS({type: "nabu_recall/agenda"});
-        } catch {
-          agenda = null;
-        }
-        if (generation !== this.generation || !this.isConnected) return;
-        const calendars = this.config.calendars ?? calendarIds(agenda?.calendars);
-        const events = await Promise.allSettled(calendars.map(id =>
-          home.callApi("GET", "calendars/" + encodeURIComponent(id) + "?" + query)));
-        if (generation !== this.generation || !this.isConnected) return;
-        this.errors = [];
-        this.items = Array.isArray(agenda?.items) ? agenda.items : [];
-        if (!agenda) this.errors.push("Engedélyezd az Agendát a Nabu Recall integráció beállításaiban.");
-        this.events = events.flatMap((result, index) => {
-          const id = calendars[index];
-          const source = home.states[id]?.attributes?.friendly_name || id;
-          if (result.status === "fulfilled" && Array.isArray(result.value)) {
-            return result.value.filter(event => event.start && event.end && typeof event.summary === "string")
-              .map(event => ({...event, source}));
-          }
-          this.errors.push("Naptár nem elérhető: " + source);
-          return [];
+        const agenda = await home.callWS({
+          type: "nabu_recall/agenda",
+          start: shift(today, -1), end: shift(today, this.config.days + 1),
+          ...(this.config.calendars ? {calendars: this.config.calendars} : {}),
         });
+        if (generation !== this.generation || !this.isConnected) return;
+        const name = id => home.states[id]?.attributes?.friendly_name || id;
+        this.errors = agenda.failed.map(id => "Naptár nem elérhető: " + name(id));
+        this.legacy = agenda.legacy;
+        this.items = agenda.events.map(event => ({...event, calendar: true, source: name(event.calendar)}));
+        this.events = [];
       } catch {
-        if (generation === this.generation) this.errors = ["Az Agenda frissítése sikertelen."];
+        if (generation === this.generation) {
+          this.items = [];
+          this.events = [];
+          this.legacy = [];
+          this.errors = ["Az Agenda frissítése sikertelen."];
+        }
       } finally {
         if (this.busy === generation) this.busy = null;
         if (generation === this.generation && this.isConnected) {
@@ -225,6 +217,45 @@
       const content = el("div", "content");
       if (this.config.max_height) content.style.maxHeight = this.config.max_height + "px";
       for (const error of this.errors) content.append(el("div", "error", error));
+      if (this.legacy.length) {
+        const archive = el("details");
+        archive.append(el("summary", "", "Korábbi Agenda-bejegyzések (" + this.legacy.length + ")"));
+        for (const record of this.legacy) {
+          const line = el("div", "detail");
+          line.append(el("div", "", record.starts_at + " · " + record.title));
+          if (record.migrated_to) {
+            line.append(el("span", "meta", "Hozzárendelve"));
+          } else {
+            const select = el("select");
+            select.setAttribute("aria-label", "Meglévő naptári esemény kiválasztása");
+            select.add(new Option("Meglévő naptári esemény kiválasztása", ""));
+            const candidates = this.items.filter(event => event.id);
+            candidates.forEach((event, index) => select.add(new Option(
+              event.starts_at + " · " + event.title + " · " + event.source, String(index))));
+            const link = el("button", "", "Hozzárendelés");
+            link.disabled = true;
+            select.onchange = () => { link.disabled = !select.value; };
+            link.onclick = async () => {
+              const event = candidates[Number(select.value)];
+              if (!event || !window.confirm("Hozzárendeled a korábbi Agenda-adatokat a kiválasztott eseményhez?")) return;
+              link.disabled = true;
+              try {
+                await this.home.callWS({type: "nabu_recall/agenda", link_legacy: {
+                  legacy_id: record.id, calendar: event.calendar, agenda_event_id: event.id,
+                  observed_start: event.observed_start,
+                }});
+                await this.refresh();
+              } catch {
+                this.errors.push("A hozzárendelés nem igazolható. Frissítsd a kártyát.");
+                this.render();
+              }
+            };
+            line.append(select, link);
+          }
+          archive.append(line);
+        }
+        content.append(archive);
+      }
       if (this.loading) content.append(el("div", "empty", "Betöltés…"));
       else {
         const {today, rows} = eventsForWindow(this.items, this.events, zone, Date.now(), this.config.days);
@@ -249,6 +280,7 @@
             const icon = el("ha-icon");
             icon.setAttribute("icon", row.calendar ? "mdi:calendar-outline" : "mdi:calendar-account");
             icon.setAttribute("aria-hidden", "true");
+            if (row.color && CSS.supports("color", row.color)) icon.style.color = row.color;
             const body = el("div", "body", row.title);
             const plan = row.departure;
             const meta = [row.source, row.person_name, row.location || row.destination_name].filter(Boolean);

@@ -76,6 +76,9 @@
       "agenda_general": {
         "title": "General, calendars and travel",
         "data": {
+          "people": "People and notification targets",
+          "locations": "Saved places",
+          "colors": "Calendar colors",
           "enabled": "Enable Agenda",
           "allow_assist": "Make Agenda available to Assist admins",
           "calendars": "Calendars shown on the Agenda card by default",
