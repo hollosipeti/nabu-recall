@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Aktuális MAIN: APP 5.0.1 + HA-integráció 5.0.1.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Aktuális MAIN: APP 5.0.2 + HA-integráció 5.0.2.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló és intelligens naptárkezelés a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 ## Mi változott a 4.x óta?
 
@@ -74,7 +74,7 @@ A második komponens a Home Assistant fájlrendszerébe kerül; nem az APP rész
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben az 5.0.1 verziót, majd:
+A telepítő csak a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Az APP-hoz, a memóriaadatokhoz és az OpenAI Instructions mezőhöz nem nyúl. Ellenőrizd a kiírt manifestben az 5.0.2 verziót, majd:
 
 ```sh
 ha core restart

@@ -1,3 +1,10 @@
+## 5.0.2
+
+- Az elutasított tanulási tervek átnézendők maradnak. Nagy emléktárban a tanulás először a releváns entitások összetartozó tényeit kapja meg.
+- A tanulás értelmezését és az általános kérdések megválaszolását az AI végzi. Az ellenőrzött eszközműveletek és írások védelme megmarad.
+- A törölt értékek visszatanulás elleni védelmet kapnak, a történeti keresés és az érintetlen tények megmaradnak.
+- Javult a többfordulós naptári pontosítás és a naplókeresés ékezetkezelése.
+
 ## 5.0.2-alpha.3 — történeti védelem és naptári pontosítás
 
 - A törölt vagy felülírt emlék régi forrása alapján a tanulás külön ellenőrzést kap. Azonos régi tényt a Python is letilt, a történeti visszakeresés megmarad.

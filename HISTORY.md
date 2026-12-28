@@ -2,6 +2,10 @@
 
 Ez **történeti archívum**, nem a jelenlegi telepítési útmutató. A korabeli állítások (például titkosítatlan SQLite) a régi kiadásokra vonatkoznak. Az aktív MAIN kiadás állapota a [README](README.md) és [státusz](docs/STATUS_HU.md) fájlban olvasható. A korábbi ágak nevei és kiadási adatai kizárólag a történeti tapasztalatokhoz tartoznak.
 
+## 5.0.2 – a kiadásjelölt ellenőrzése
+
+A ha-dev célzott próbáin átment az 1., 2., 3. és 5. átadási javítás, a tartós memória visszaolvasása, a naptári mentés, a beépített webkeresés és a lámpavezérlés. A teszt után a lámpák és a tesztesemény állapotát ellenőriztük. A stabil verziószámra előkészített konténerben a valódi 5.0.1 forrásból előállított normál és WAL-fixture 252 tartós sora, a napló, az archívum, a kulcs és a beállítások megmaradtak. Az azonos feltételű teljesítmény-összehasonlítás nyitott. Részletek a [kiadási ellenőrzésben](qa/RELEASE_502_HU.md).
+
 ## 5.0.2-alpha.3 – a 4., 6. és 7. átadási hiba
 
 A 5.0.2-alpha.2 ágon 6 helyi ellenőrzés bukott (3 teszteset, az ékezetes keresés 4 külön változatával). A régi, másként megfogalmazott naplósorból visszatanult a törölt kerékpárszín. Az előző fordulóban ellenőrzött naptáreseményhez naptárnevet kért a rövid pontosítás során, a naplókeresés pedig eltérően kezelte az ékezeteket.

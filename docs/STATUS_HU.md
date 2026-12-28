@@ -1,8 +1,10 @@
-# MAIN — APP 5.0.0 és HA-integráció 5.0.0
+# Nabu Recall – kiadási állapot
+
+Az APP és a HA-integráció 5.0.2 kiadásjelöltjének ellenőrzéseit és a nyitott kiadási feltételt a [kiadási lap](../qa/RELEASE_502_HU.md) rögzíti. Fő rendszeren csak ellenőrzött mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg.
+
+## Történeti referencia: APP és HA-integráció 5.0.0
 
 A kiadás alapja az APP alpha.20 és integráció alpha.12. A célzott élő naptárregresszió 15/15 PASS; a teljes 134-es futás az előző integrációs alfán készült. A memória, történeti elkülönítés és naptárkezelés új architektúráját a [README](../README.md) és [változásnapló](../nabu_recall/CHANGELOG.md) ismerteti. [Aktuális elfogadási állapot és nyitott esetek](RELEASE_500_HU.md).
-
-A fő rendszer frissítése előtt teljes ellenőrzött mentés szükséges. Az APP és az integráció külön frissítendő, azonos 5.0.0 verzióra. A recovery csatorna külön megőrzendő. Új funkció csak a [minőségi kapu](QUALITY_GATE_HU.md) és tulajdonosi jóváhagyás szerint indulhat.
 
 ---
 
