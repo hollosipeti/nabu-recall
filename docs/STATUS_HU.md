@@ -1,6 +1,14 @@
-# MAIN — APP 4.2.0 és HA-integráció 4.2.1
+# MAIN — APP 5.0.0 és HA-integráció 5.0.0
 
-A fejlesztési ág helyi 5.0.0 előkészítését és az elfogadási korlátokat a [kiadási lap](RELEASE_500_HU.md) rögzíti.
+A kiadás alapja az APP alpha.20 és integráció alpha.12. A célzott élő naptárregresszió 15/15 PASS; a teljes 134-es futás az előző integrációs alfán készült. A memória, történeti elkülönítés és naptárkezelés új architektúráját a [README](../README.md) és [változásnapló](../nabu_recall/CHANGELOG.md) ismerteti. [Aktuális elfogadási állapot és nyitott esetek](RELEASE_500_HU.md).
+
+A fő rendszer frissítése előtt teljes ellenőrzött mentés szükséges. Az APP és az integráció külön frissítendő, azonos 5.0.0 verzióra. A recovery csatorna külön megőrzendő. Új funkció csak a [minőségi kapu](QUALITY_GATE_HU.md) és tulajdonosi jóváhagyás szerint indulhat.
+
+---
+
+## Történeti referencia: 4.2.0 APP / 4.2.1 integráció
+
+Az alábbi korábbi állapot és teszteredmények történeti feljegyzések, nem az 5.0.0 telepítési vagy elfogadási utasításai.
 
 2026. december 20. A [kudarcelemzés](../HISTORY.md) a lezárt Proactive-kísérlet tapasztalatait rögzíti. A főág nem tartalmazza a kiegészítőt, az indulásfigyelést, a Waze-alapú értesítéseket vagy a helyszínpontosító párbeszédet.
 

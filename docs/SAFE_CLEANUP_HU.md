@@ -1,6 +1,6 @@
 # Nabu Recall — biztonsági mentés és naplókarbantartás
 
-**Állapot:** a 4.2.0 alkalmazás (3.3.1 működési alap) biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A visszaállításhoz a korábban elkészített, ellenőrzött HA-mentéseket használd.
+**Állapot:** az 5.0.0 alkalmazás biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A visszaállításhoz a korábban elkészített, ellenőrzött HA-mentéseket használd.
 
 ## Forgó memória kézzel kijelölt, VÉGLEGES törlése
 
@@ -13,7 +13,7 @@ Törlés előtt készíts ellenőrzött, konzisztens HA-mentést. A biztonsági 
 ## Miért kell külön mentés?
 
 A `/data/recall.sqlite3` SQLCipherrel titkosított adatbázis. A hozzá tartozó
-`/data/recall.key` fájl nélkül a másolat nem olvasható. Az aktív SQLite WAL
+`/data/recall.key` fájl nélkül a másolat nem olvasható. Az API-kulcstárat (`/data/key_vault/openai.sqlite3`) és a hozzá tartozó `/data/key_vault/openai.key` fájlt is együtt kell menteni. A mentés érzékeny adat; régi mentés a migráció előtti Supervisor API-kulcsot is tartalmazhatja. Az aktív SQLite WAL
 (`recall.sqlite3-wal`, `recall.sqlite3-shm`) miatt **élő fájlrendszerből a
 `recall.sqlite3` egyszerű kimásolása nem konzisztens biztonsági mentés**.
 
@@ -29,7 +29,7 @@ ilyen hivatkozásokat, miközben maga az emlék megmarad.
 2. Ellenőrizd, hogy a mentés elkészült és a fájl elérhető. Ha lehet, őrizd
    meg egy második, helyben biztonságosan tárolt példányban is.
 3. Biztosítsd, hogy a mentésben a titkosított `recall.sqlite3` **és**
-   a `recall.key` is benne van; a konzisztenciát a támogatott
+   a `recall.key` is benne van, továbbá az API-kulcstár és a hozzá tartozó kulcs; a konzisztenciát a támogatott
    HA alkalmazásmentés kezelje. Ne hagyatkozz kizárólag a fájlméretre.
 4. Egy elkülönített Home Assistant tesztkörnyezetben végezz visszaállítási
    próbát. Ellenőrizd a napló és az emlékek darabszámát, néhány
@@ -46,7 +46,7 @@ beszélgetésrészleteket nyilvános GitHub-repóba vagy hibajegybe.
 
 ## Visszaállítás — hiba esetén
 
-A 4.1.0-ról 3.3.1-re az APP eltávolítása vagy kényszerített downgrade tilos. A 4.2.0 MAIN normál verziófrissítés, a külön adatmegőrzési kapu sikeres; lásd [4.1.0 → 4.2.0](UPGRADE_410_HU.md). A proaktív funkciók nem működnek ebben a kiadásban; az ehhez tartozó Core-adatokat is mentsd. A régi main archívuma nem telepítési utasítás.
+A MAIN 5.0.0 frissítéshez ne távolítsd el az APP-ot és ne válts csatornát. A korábbi [4.1.0 → 4.2.0 adatmegőrzési kapu](UPGRADE_410_HU.md) történeti referencia. A proaktív funkciók nem működnek ebben a kiadásban; az ehhez tartozó Core-adatokat is mentsd. A régi main archívuma nem telepítési utasítás.
 
 - Előbb állítsd le a hibás folyamatot; ne futtass további naplótisztítást.
 - A Home Assistant támogatott biztonsági mentés-visszaállító felületén
@@ -57,6 +57,10 @@ A 4.1.0-ról 3.3.1-re az APP eltávolítása vagy kényszerített downgrade tilo
 - A visszaállítás a mentés pillanatára visz vissza: a később írt naplók
   és emlékek elveszhetnek. Ne hajtsd végre ezt ellenőrizetlenül az éles
   rendszerben.
+
+## Teljes tesztmemória ürítése (csak fejlesztői rendszer)
+
+A kikapcsolt alapértékű `developer_mode` engedélyezése után a jelszóval védett dashboardon a tesztmemória végleges ürítése elérhető. Eltávolítja a tartós tényeket és a visszatanulás APP-beli forrásait, a konfigurációt és kulcsokat megőrzi. Éles rendszerben ne használd; előzetesen ellenőrzött mentés szükséges.
 
 ## Előnézet értelmezése
 
