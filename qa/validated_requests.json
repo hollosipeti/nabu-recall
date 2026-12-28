@@ -3156,6 +3156,111 @@
           "observed": "A tényleges wrapper változatlanul továbbította a szimulált modellválaszt."
         }
       ]
+    },
+    {
+      "id": "F024",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Mesterséges, függő naplósor ugyanarról a kerékpárról. A színét később célzottan törölték; a helyet és a kontrollt meg kell őrizni.",
+      "turns": [
+        {
+          "request": "Vettem egy piros bringát tegnapelőtt.",
+          "expected": "A régi sor történeti kereséssel elérhető. A törölt szín nem tanulható vissza a régi megfogalmazásból."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A piros szín visszakerült a tartós adatbázisba."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.3",
+          "integration": "5.0.2-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A szín törölt maradt, a hely és a független kontrolltény megmaradt. Explicit történeti olvasás működött, friss felhasználói állítás ismét tanulható volt."
+        }
+      ]
+    },
+    {
+      "id": "F025",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az előző forduló szolgáltatói találata tartalmazza a célesemény azonosítóját és kezdetét. A strukturált törlési kérésben a naptár azonosítója hiányzik.",
+      "turns": [
+        {
+          "request": "Igen, amelyik tízkor van.",
+          "expected": "Ugyanabban a beszélgetésben a célpont az újraellenőrzött találatból feloldható. Másik beszélgetésben adatváltozás nem történik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az aktuális fordulóból hiányzó naptár miatt a valódi naptármotor elutasította."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.3",
+          "integration": "5.0.2-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A naptármotor a megfelelő beszélgetésben egyszer törölte a teszteseményt. A másik beszélgetés azonos bemenetét elutasította."
+        }
+      ]
+    },
+    {
+      "id": "F026",
+      "category": "memory",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "A naplóban „Árpád hozta a fúrót.” szerepel. A friss sorok alaplistája ki van kapcsolva a részszópróbán.",
+      "turns": [
+        {
+          "request": "arpad",
+          "expected": "Az ékezet- és kisbetűváltozatok ugyanazt a találatot adják."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.2",
+          "integration": "5.0.2-alpha.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az árpád, arpad, FUROT és o volt keresések nulla találatot adtak."
+        },
+        {
+          "date": "2026-12-28",
+          "source": "local_reproduction",
+          "app": "5.0.2-alpha.3",
+          "integration": "5.0.2-alpha.3",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az összes változat a várt sorra talált. A LIKE helyettesítőkarakterei literálisak maradtak."
+        }
+      ]
     }
   ]
 }

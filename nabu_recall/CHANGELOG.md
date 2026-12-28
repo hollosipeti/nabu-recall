@@ -1,3 +1,9 @@
+## 5.0.2-alpha.3 — történeti védelem és naptári pontosítás
+
+- A törölt vagy felülírt emlék régi forrása alapján a tanulás külön ellenőrzést kap. Azonos régi tényt a Python is letilt, a történeti visszakeresés megmarad.
+- Rövid naptári pontosítás felhasználhatja ugyanannak a beszélgetésnek a friss, egyértelmű naptártalálatát. Írás előtt a szolgáltatói azonosító és jogosultság továbbra is ellenőrzött.
+- A naplókeresés ékezet- és kisbetűfüggetlen.
+
 ## 5.0.2-alpha.2 — tanulási és válaszadási hibajavítás
 
 - A háttértanulás a teljes szöveg jelentését az AI-ra bízza. Az elutasított műveletek és a történetivé jelölt források továbbra is ki vannak zárva.

@@ -214,7 +214,7 @@ class RecallAgent(ConversationEntity):
         turn_token = calendar_turn.set(state)
         try:
             result = await self._process_turn(user_input)
-            if "unbound_calendar_draft" in state:
+            if "unbound_calendar_draft" in state or "unbound_calendar_evidence" in state:
                 bind_draft(self.hass, state, result.conversation_id)
             if state.get("calendar_draft_pending"):
                 result.continue_conversation = True

@@ -27,6 +27,15 @@ class StoreTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in self.store.current_turns(self.store.recent_turns())], [other])
         self.assertIn(source, [r["id"] for r in self.store.recent_turns()])
 
+    def test_journal_search_folds_hungarian_case_accents_and_escapes_wildcards(self):
+        target = self.store.add_turn("Árpád hozta a fúrót.", "Ő volt.", processed=True)
+        literal = self.store.add_turn("A próba 10%_os.", "Rendben.", processed=True)
+        self.store.add_turn("A próba 100Xos.", "Rendben.", processed=True)
+        for word in ("Árpád", "árpád", "arpad", "FUROT", "o volt"):
+            with self.subTest(word=word):
+                self.assertEqual([r["id"] for r in self.store.candidates([word], recent=0)], [target])
+        self.assertEqual([r["id"] for r in self.store.candidates(["10%_os"], recent=0)], [literal])
+
     def test_verbatim(self):
         turn_id = self.store.add_turn("Jegyezd meg!", "Rendben.", "abc")
         row = self.store.pending()[0]

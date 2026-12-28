@@ -1085,6 +1085,40 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(empty.async_get_events.await_count,1)
         self.assertEqual(match.async_get_events.await_count,3)
 
+    async def test_engine_resolves_short_followup_from_fresh_scoped_query(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        now, event, empty, match = self.setup_auto_edit()
+        self.services.async_call = AsyncMock(return_value={
+            "calendar.test": {"events": []},
+            "calendar.second": {"events": [{"summary": event.summary, "uid": event.uid,
+                "start": event.start.isoformat(), "end": event.end.isoformat()}]},
+        })
+        state = {"conversation_id": "agenda-clarification", "entry_id": "test"}
+        day = event.start.date().isoformat()
+        with patch.object(self.library.dt_util, "now", return_value=now):
+            token = calendar_turn.set(dict(state))
+            try:
+                tool = self.library.QueryCalendarTool("calendar.test")
+                found = await tool.async_call(self.hass, SimpleNamespace(tool_args={"period": "tomorrow"}), self.ctx)
+                self.assertFalse(found.error, found.data)
+            finally:
+                calendar_turn.reset(token)
+            tool = self.library.EditCalendarTool("calendar.test")
+            args = {"action": "delete", "title": event.summary, "date": day,
+                    "event_uid": event.uid, "observed_start": event.start.isoformat()}
+            for conversation_id, succeeds in (("other-chat", False), (state["conversation_id"], True)):
+                token = calendar_turn.set({**state, "conversation_id": conversation_id})
+                utterance = calendar_user_text.set("Igen, amelyik tízkor van.")
+                try:
+                    result = await tool.async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
+                    self.assertEqual(result.error, not succeeds, result.data)
+                finally:
+                    calendar_user_text.reset(utterance)
+                    calendar_turn.reset(token)
+            match.async_delete_event.assert_awaited_once_with(event.uid, recurrence_id=None)
+            empty.async_delete_event.assert_not_awaited()
+
     async def test_engine_auto_move_preserves_duration(self):
         now,event,empty,match=self.setup_auto_edit()
         result=await self.auto_edit_call(now,{"action":"update","title":"Próba","date":"2026-12-03","new_start":"15:00"},

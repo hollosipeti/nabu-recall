@@ -3,7 +3,7 @@ from secrets import token_hex
 from time import monotonic
 
 from .calendar_mutation import calendar_turn
-from .calendar_ranges import iso_day
+from .calendar_ranges import iso_day, normalize_title
 
 _MAX_DRAFTS = 64
 _TTL = 300
@@ -45,9 +45,61 @@ def save_draft(hass, draft):
 
 def bind_draft(hass, turn, conversation_id):
     draft = turn.pop("unbound_calendar_draft", None)
-    if draft is not None and conversation_id:
+    evidence = turn.pop("unbound_calendar_evidence", None)
+    if conversation_id and (draft is not None or evidence is not None):
         turn["conversation_id"] = conversation_id
+    if draft is not None and conversation_id:
         save_draft(hass, draft)
+    if evidence is not None and conversation_id:
+        remember_query(hass, evidence)
+
+
+def query_evidence(hass):
+    items = hass.data.setdefault("nabu_recall_calendar_evidence", {})
+    now = monotonic()
+    for key in [key for key, evidence in items.items() if evidence["expires"] <= now]:
+        del items[key]
+    return items
+
+
+def remember_query(hass, evidence):
+    key = draft_key()
+    turn = calendar_turn.get()
+    if key is None:
+        if turn is not None:
+            turn["unbound_calendar_evidence"] = evidence
+        return
+    items = query_evidence(hass)
+    if key not in items and len(items) >= _MAX_DRAFTS:
+        del items[next(iter(items))]
+    items[key] = evidence
+
+
+def record_query_targets(hass, events, *, complete):
+    remember_query(hass, {"events": events[:100], "complete": complete and len(events) <= 100,
+                          "expires": monotonic() + _TTL})
+
+
+def resolve_query_target(hass, values):
+    """Derive a missing calendar only from a scoped, recent provider result."""
+    if values.get("calendar") or not values.get("title") or not values.get("date"):
+        return values
+    turn = calendar_turn.get() or {}
+    evidence = query_evidence(hass).get(draft_key()) or turn.get("unbound_calendar_evidence")
+    if evidence is None or evidence["expires"] <= monotonic() or not evidence["complete"]:
+        return values
+    title = normalize_title(values["title"])
+    match = [event for event in evidence["events"]
+             if event["date"] == values["date"] and normalize_title(event["title"]) == title
+             and ("event_uid" not in values or event.get("event_uid") == values["event_uid"])
+             and ("observed_start" not in values or event["observed_start"] == values["observed_start"])
+             and ("original_start" not in values
+                  or event["observed_start"] == values["original_start"]
+                  or event["observed_start"][11:16] == values["original_start"])]
+    if len(match) != 1:
+        return values
+    return {**values, **{key: match[0][key] for key in ("calendar", "observed_start", "event_uid")
+                        if key in match[0]}}
 
 
 def clear_draft(hass):
@@ -160,6 +212,7 @@ def edit_plan(hass, values):
     missing = [key for key in ("action", "title", "date") if not merged.get(key)]
     if "date" in merged:
         iso_day(merged["date"])
+    merged = resolve_query_target(hass, merged)
     series_delete = merged.get("action") == "delete" and merged.get("scope") == "series"
     if mode == "stage" or old or series_delete:
         missing.extend(key for key in ("calendar",) if not merged.get(key))

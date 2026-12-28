@@ -41,6 +41,9 @@ class Store:
         CREATE INDEX IF NOT EXISTS turns_created ON turns(created);
         CREATE TABLE IF NOT EXISTS historical_only(
             turn_id INTEGER PRIMARY KEY, created INTEGER NOT NULL, digest BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS retired_memory_evidence(
+            id INTEGER PRIMARY KEY, retired_at INTEGER NOT NULL, last_turn_id INTEGER NOT NULL,
+            before_text TEXT NOT NULL, after_text TEXT);
         CREATE TABLE IF NOT EXISTS edit_receipts(
             operation_id TEXT PRIMARY KEY NOT NULL, fingerprint BLOB NOT NULL,
             legacy INTEGER NOT NULL, created INTEGER NOT NULL,
@@ -107,6 +110,7 @@ class Store:
                 f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables}
             for table in tables:
                 self.db.execute(f"DELETE FROM {table}")
+            self.db.execute("DELETE FROM retired_memory_evidence")
         return counts
 
     def processed(self, ids):
@@ -120,6 +124,7 @@ class Store:
             self.db.execute("DELETE FROM edit_receipts WHERE legacy=1 AND created < ?", (cutoff,))
             deleted = self.db.execute("DELETE FROM turns WHERE created < ?", (cutoff,)).rowcount
             self.db.execute("DELETE FROM historical_only WHERE created < ?", (cutoff,))
+            self.db.execute("DELETE FROM retired_memory_evidence WHERE retired_at < ?", (cutoff,))
             # Archived transcripts have exactly the same 45-day retention.
             self.db.execute("DELETE FROM journal_archive WHERE created < ?", (cutoff,))
             # Reversible old memory edits expire after seven days, so deleted facts
@@ -139,9 +144,13 @@ class Store:
         for term in terms[:12]:
             if not isinstance(term, str) or not 2 <= len(term) <= 80:
                 continue
+            term = _search_fold(term)
+            if len(term) < 2:
+                continue
             term = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             sql = ("SELECT id,created,user_text,assistant_text FROM turns WHERE created>=? "
-                   "AND (user_text LIKE ? ESCAPE '\\' OR assistant_text LIKE ? ESCAPE '\\') "
+                   "AND (unicode_fold(user_text) LIKE ? ESCAPE '\\' "
+                   "OR unicode_fold(assistant_text) LIKE ? ESCAPE '\\') "
                    "ORDER BY id DESC LIMIT ?")
             for r in self.db.execute(sql, (cutoff, "%" + term + "%", "%" + term + "%", max_matches)):
                 if r["id"] not in seen:
@@ -379,24 +388,63 @@ class Store:
         return [t for t in turns if t["id"] not in suppressed
                 or self._fingerprint(t) != suppressed[t["id"]]]
 
-    def _retire_sources(self, operations):
+    def retirement_context(self, turns):
+        """Bounded evidence and the old journal IDs to which it actually applies."""
+        if not turns:
+            return [], set(), False
+        rows = [dict(row) for row in self.db.execute(
+            "SELECT retired_at,last_turn_id,before_text,after_text FROM retired_memory_evidence "
+            "WHERE retired_at >= ? AND last_turn_id >= ? ORDER BY id DESC LIMIT 65",
+            (min(turn["created"] for turn in turns), min(turn["id"] for turn in turns)))]
+        if len(rows) > 64:
+            return [], {turn["id"] for turn in turns}, True
+        affected = set()
+        evidence = []
+        for row in rows:
+            old_ids = [turn["id"] for turn in turns if turn["id"] <= row["last_turn_id"]
+                       and turn["created"] <= row["retired_at"]]
+            if old_ids:
+                affected.update(old_ids)
+                evidence.append({"turn_ids": old_ids, "before": row["before_text"], "after": row["after_text"]})
+        return evidence, affected, False
+
+    def _retire_sources(self, operations, *, exact_only=False):
         """Keep transcripts readable as history, including after archive restore."""
-        stemmer = snowballstemmer.stemmer("hungarian")
-        anchors = {op["anchor"].casefold() for op in operations}
-        stems = {stemmer.stemWord(a) or a for a in anchors}
+        stemmer = snowballstemmer.stemmer("hungarian") if not exact_only else None
+        evidence_words = []
         sources = set()
+        last_turn_id = self.db.execute(
+            "SELECT COALESCE(MAX(id),0) FROM "
+            "(SELECT id FROM turns UNION ALL SELECT id FROM journal_archive)").fetchone()[0]
+        now = int(time.time())
         for op in operations:
             row = self.db.execute("SELECT fact,source_turn FROM memories WHERE id=?",
                                   (op["id"],)).fetchone()
             if row is None or row["fact"] != op["before"]:
                 raise ValueError("Stale memory plan")
             sources.add(row["source_turn"])
+            if stemmer:
+                anchor = stemmer.stemWord(op["anchor"].casefold())
+                words = {stemmer.stemWord(word) for word in re.findall(r"\w{3,}", op["before"].casefold())}
+                required = {
+                    stemmer.stemWord(word)
+                    for field in ("owner", "value")
+                    for word in re.findall(r"\w+", (op.get(field) or "").casefold())
+                }
+                evidence_words.append((anchor, words, required))
+            if last_turn_id:
+                self.db.execute(
+                    "INSERT INTO retired_memory_evidence(retired_at,last_turn_id,before_text,after_text) "
+                    "VALUES(?,?,?,?)", (now, last_turn_id, op["before"], op.get("fact")))
         for table in ("turns", "journal_archive"):
             for turn in self.db.execute(
                     f"SELECT id,created,user_text,assistant_text FROM {table}"):
-                text = (turn["user_text"] + " " + turn["assistant_text"]).casefold()
+                turn_words = {stemmer.stemWord(word) for word in re.findall(
+                    r"\w+", (turn["user_text"] + " " + turn["assistant_text"]).casefold())} if stemmer else set()
                 if turn["id"] in sources or any(
-                        stemmer.stemWord(word) in stems for word in re.findall(r"\w+", text)):
+                        anchor in turn_words and required <= turn_words
+                        and len(words & turn_words) >= min(2, len(words))
+                        for anchor, words, required in evidence_words):
                     self.db.execute("INSERT OR REPLACE INTO historical_only VALUES(?,?,?)",
                                     (turn["id"], turn["created"], self._fingerprint(turn)))
 

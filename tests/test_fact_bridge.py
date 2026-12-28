@@ -492,6 +492,63 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.memory_list(), candidates)
         self.assertEqual(self.store.recent_turns()[0]["processed"], 2)
 
+    async def test_deleted_fact_is_not_relearned_from_alias_in_an_old_pending_turn(self):
+        self.store.enable_fact_memory()
+        bridge = self.store.fact_bridge
+        original = self.store.add_turn("A kerékpárom piros.", "Rendben.", processed=True)
+        alias = self.store.add_turn("Vettem egy piros bringát tegnapelőtt.", "Rendben.")
+        unrelated = self.store.add_turn("A próbakendő is piros.", "Rendben.")
+        full, _, links = bridge.candidates([])
+        bridge.commit([{"op": "create", "label": "kerékpár", "owner": None, "facts": [
+            {"property": "szín", "value": "piros"},
+            {"property": "hely", "value": "garázs"},
+        ]}], full, links, lambda: None, ("seed", b"seed", 0, "add", "ok"))
+        old, = self.store.memory_search(["piros"])
+        self.store.db.execute("UPDATE memories SET source_turn=? WHERE id=?", (original, old["id"]))
+        self.store.db.commit()
+        full, _, links = bridge.candidates([])
+        fid = next(f["id"] for f in full["facts"] if f["property"] == "szín")
+        bridge.commit([{"op": "delete", "id": fid}], full, links, lambda: None,
+                      ("drop", b"drop", 0, "delete", "ok"))
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"plans": [
+                {"source_turn": alias, "operations": [{"op": "add", "entity_id": 1,
+                    "property": "szín", "value": "piros"}]},
+                {"source_turn": unrelated, "operations": [{"op": "create", "owner": None,
+                    "label": "próbakendő", "facts": [{"property": "szín", "value": "piros"}]}]},
+            ]},
+            {"approved_plan_ids": [1, 2]},
+        ])
+        await server.process_pending()
+        self.assertEqual({row["fact"] for row in self.store.memory_list()},
+                         {"kerékpár — hely: garázs", "próbakendő — szín: piros"})
+        self.assertIn(alias, [row["id"] for row in self.store.candidates(["bringa"], recent=0)])
+        self.assertIn(unrelated, [row["id"] for row in self.store.current_turns(self.store.recent_turns())])
+
+        from ai import SearchTerms
+        historical = SearchTerms(["bringa"])
+        historical.historical = True
+        self.model.search_terms = AsyncMock(side_effect=[["bringa"], historical])
+        self.model.json_answer = AsyncMock(return_value={"turn_ids": [alias], "memory_ids": []})
+        request = AsyncMock()
+        request.json.return_value = {"query": "Hol van a bringám?", "on_demand": True}
+        current = json.loads((await server.recall(request)).text)
+        self.assertNotIn("piros bringát", current["context"])
+        request.json.return_value["query"] = "Korábban mit mondtam a bringámról?"
+        history = json.loads((await server.recall(request)).text)
+        self.assertIn("piros bringát", history["context"])
+        self.assertIn("EXPLICIT PAST-STATE LOOKUP", history["context"])
+
+        added = self.store.add_turn("A kerékpárom ismét piros.", "Rendben.")
+        self.model.json_answer = AsyncMock(return_value={"plans": [
+            {"source_turn": added, "operations": [{"op": "add", "entity_id": 1,
+                "property": "szín", "value": "piros"}]},
+        ]})
+        await server.process_pending()
+        self.model.json_answer.assert_awaited_once()
+        self.assertIn("kerékpár — szín: piros", [row["fact"] for row in self.store.memory_list()])
+
+
     async def test_learning_rejects_deletion_and_an_unrelated_source(self):
         self.store.apply([{"action": "add", "fact": "A próbadoboz kék, és a pincében van."}])
         self.store.enable_fact_memory()

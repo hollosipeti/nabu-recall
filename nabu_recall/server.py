@@ -74,7 +74,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.2-alpha.2', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.0.2-alpha.3', 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -98,7 +98,7 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.2-alpha.2"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.0.2-alpha.3"})
 
 async def log_turn(request):
     data = await request.json()
@@ -394,6 +394,28 @@ class StaleLearningSnapshot(Exception):
     """The model no longer has current evidence for its proposal."""
 
 
+async def review_old_learning(operations, turns, snapshot):
+    if not isinstance(operations, list) or not operations:
+        return {}, []
+    evidence, affected, overflow = store.retirement_context(turns)
+    guarded = {i: op for i, op in enumerate(operations[:24], 1)
+               if isinstance(op, dict) and type(op.get("source_turn")) is int
+               and op["source_turn"] in affected}
+    if not guarded:
+        return {}, evidence
+    approval = None
+    if not overflow:
+        try:
+            approval = await ai.review_learning(
+                [{"plan_id": i, "plan": op} for i, op in guarded.items()],
+                [turn for turn in turns if turn["id"] in affected], snapshot, evidence)
+        except OpenAIRequestError:
+            LOG.warning("Learning retirement review unavailable")
+    approved = approval.get("approved_plan_ids") if isinstance(approval, dict) else None
+    ids = {i for i in approved if type(i) is int} if isinstance(approved, list) else set()
+    return {i: i in ids for i in guarded}, evidence
+
+
 async def process_pending():
     if not ai:
         return
@@ -412,6 +434,8 @@ async def process_pending():
             try:
                 review_count = 0
                 omitted_relevant = 0
+                reviewed_plans = {}
+                retirement_evidence = []
                 # Exclude retired history by stored provenance. The model
                 # determines whether an eligible user turn contains a fact.
                 learnable = store.current_turns(pending)
@@ -444,6 +468,7 @@ async def process_pending():
                             "snapshot": selected, "speaker_id": SPEAKER,
                             "legacy_fact_ids": [f["id"] for f in selected["facts"] if links[f["id"]]["opaque"]],
                         })
+                        reviewed_plans, retirement_evidence = await review_old_learning(operations, learnable, selected)
                     else:
                         operations = await ai.learn(learnable, candidates)
                         safe = [op for op in operations if isinstance(op, dict)
@@ -474,7 +499,8 @@ async def process_pending():
                     if fact_bridge is not None and learnable:
                         changed, review_count = fact_bridge.commit_learning(
                             operations, snapshot, selected, links, source_ids, pending_ids,
-                            incomplete_candidates=bool(omitted_relevant))
+                            incomplete_candidates=bool(omitted_relevant), reviewed_plans=reviewed_plans,
+                            retirement_evidence=retirement_evidence)
                     else:
                         store.apply_learning_batch(safe, pending_ids)
                         changed = len(safe)
@@ -553,6 +579,14 @@ async def recall(request):
             memories = []
         if historical_lookup:
             memories = []
+        retirement_args = {}
+        protected_turns = set()
+        if not historical_lookup and time_range is None and not HISTORY.search(query):
+            evidence, protected_turns, overflow = store.retirement_context(turns)
+            if overflow:
+                turns = [turn for turn in turns if turn["id"] not in protected_turns]
+            elif evidence:
+                retirement_args["retirements"] = evidence
         # Current named-person preference questions are answered only from
         # confirmed durable memories. Historical turns remain stored and
         # retrievable when explicitly asking what was said earlier.
@@ -578,9 +612,9 @@ async def recall(request):
         if historical_lookup and turns:
             selection = await ai.recall(query, turns, [], active_history=active_history, historical=True)
         elif active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
-            selection = await ai.recall(query, turns, memories, active_history=active_history)
+            selection = await ai.recall(query, turns, memories, active_history=active_history, **retirement_args)
         else:
-            selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
+            selection = await ai.recall(query, turns, memories, **retirement_args) if (turns or memories) else {}
         mask = selection.get("obsolete_history_ids", [])
         allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
         mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
@@ -588,6 +622,10 @@ async def recall(request):
         if historical_lookup or time_range is not None or HISTORY.search(query) or not (turns or memories):
             mask = []
         tids = set(x for x in selection.get("turn_ids", []) if type(x) is int)
+        if protected_turns:
+            approved = selection.get("safe_retirement_turn_ids")
+            safe_ids = {i for i in approved if type(i) is int} if isinstance(approved, list) else set()
+            tids.difference_update(protected_turns - safe_ids)
         mids = set(x for x in selection.get("memory_ids", []) if type(x) is int)
         LOG.info("Recall selection: durable_ids=%s, journal_ids=%s",
                  sorted(mids), sorted(tids))
