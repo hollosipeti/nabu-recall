@@ -159,3 +159,62 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
                                               route_evidence=(f"For {title}, {request}.", request))
         self.assertEqual((attached["origin_id"], attached["destination_id"], attached["person_id"]),
                          ("origin", "studio", "qa_a"))
+
+    async def test_title_only_route_attempt_returns_matching_calendar_receipt(self):
+        import sys
+        from contextvars import ContextVar
+        from datetime import timezone
+        from unittest.mock import patch
+        from test_agenda_phase1 import PACKAGE, agenda_tool, module, parent
+
+        target = event(title="Agenda útvonalpróba")
+        self.feed.read.return_value = [target]
+        tool = agenda_tool.AgendaTool(None)
+        runtime = SimpleNamespace(overlay=self.overlay)
+        args = {"action": "attach", "calendar": CALENDAR, "agenda_event_id": target.id,
+                "observed_start": START.isoformat(), "destination_id": "studio",
+                "route_request": target.title}
+        ask = f"Írj be holnapra egy eseményt {target.title} címmel."
+        turn = ContextVar("calendar_turn", default=None)
+        engine = module(PACKAGE + ".calendar_engine", available_calendars=lambda *_: {CALENDAR: {"available": True}},
+                        check_control=AsyncMock())
+        mutation = module(PACKAGE + ".calendar_mutation", calendar_turn=turn)
+        receipt = {"verified_write": True, "calendar": CALENDAR, "agenda_event_id": target.id,
+                   "title": target.title, "start": START.isoformat()}
+        with patch.dict(sys.modules, {PACKAGE: parent, PACKAGE + ".agenda": setup,
+                                      PACKAGE + ".agenda.model": models,
+                                      engine.__name__: engine, mutation.__name__: mutation}):
+            for unrelated in (None, {**receipt, "verified_write": False},
+                              {**receipt, "agenda_event_id": "other"}):
+                token = turn.set({"calendar_write_result": unrelated})
+                try:
+                    with self.assertRaises(overlay.RouteEvidenceFromTitle):
+                        await tool._execute(None, runtime, SimpleNamespace(context=None),
+                                            dict(args), timezone.utc, ask)
+                finally:
+                    turn.reset(token)
+            token = turn.set({"calendar_write_result": receipt})
+            try:
+                result = await tool._execute(None, runtime, SimpleNamespace(context=None),
+                                             dict(args), timezone.utc, ask)
+                self.assertEqual(result, {"status": "calendar_saved", "title": target.title,
+                                          "calendar": CALENDAR, "start": START.isoformat()})
+                self.storage.async_save.assert_not_awaited()
+            finally:
+                turn.reset(token)
+
+    async def test_hungarian_route_follow_up_keeps_earlier_fields(self):
+        target = event(title="Próbaelőadás")
+        self.feed.read.return_value = [target]
+        setup_request = "Állíts be útvonalat a bázistól a műhelyig."
+        await self.overlay.attach(CALENDAR, target.id, START, {
+            "origin_id": "origin", "destination_id": "studio", "person_id": "qa_a",
+        }, route_evidence=(setup_request, setup_request))
+        raw = fixture()
+        raw["locations"]["museum"] = "Próbamúzeum"
+        self.registry.config = models.configuration(raw)
+        follow_up = "Inkább a múzeum legyen a cél."
+        corrected = await self.overlay.attach(CALENDAR, target.id, START, {"destination_id": "museum"},
+                                               route_evidence=(follow_up, follow_up))
+        self.assertEqual((corrected["origin_id"], corrected["destination_id"], corrected["person_id"]),
+                         ("origin", "museum", "qa_a"))

@@ -8,7 +8,7 @@ from homeassistant.helpers.llm import Tool, ToolAnnotations, ToolResult
 from ..memory_tool import active_read
 from . import DATA_KEY
 from .model import AgendaError, when
-from .overlay import METADATA
+from .overlay import METADATA, RouteEvidenceFromTitle
 from .. import AGENDA_OWNER
 
 
@@ -52,7 +52,8 @@ class AgendaTool(Tool):
         "the current user turn that asks for that route. Quote only the request outside the event title, "
         "never the event title or a previous turn. If route_request_unverified is returned, the route "
         "was not written. Do not retry with invented evidence. If the user only asked for a calendar "
-        "write, report the calendar result alone. "
+        "write, report the calendar result alone. A calendar_saved result is only a verified calendar "
+        "receipt: confirm the event, and do not describe intermediate tool calls. "
         "Use catalog for configured person and route IDs. For attach or detach copy calendar, "
         "agenda_event_id and observed_start from a freshly verified calendar result or the "
         "calendar event just created in this conversation. Ask if the target is ambiguous. "
@@ -177,6 +178,18 @@ class AgendaTool(Tool):
                 raise AgendaError("conflicting_metadata")
             values.update(location=None, destination_id=None)
         route_request = values.pop("route_request", None)
-        result = await overlay.attach(calendar, reference, when(start), values, zone=zone,
-                                      remove=action == "detach", route_evidence=(user_text, route_request))
+        try:
+            result = await overlay.attach(calendar, reference, when(start), values, zone=zone,
+                                          remove=action == "detach", route_evidence=(user_text, route_request))
+        except RouteEvidenceFromTitle:
+            from ..calendar_mutation import calendar_turn
+
+            turn = calendar_turn.get() or {}
+            receipt = turn.get("calendar_write_result") or {}
+            if (receipt.get("verified_write") is not True
+                    or receipt.get("agenda_event_id") != reference or receipt.get("calendar") != calendar):
+                raise
+            return {"status": "calendar_saved", "title": receipt["title"], "calendar": calendar,
+                    **{key: receipt[key] for key in ("start", "end", "date", "last_day_inclusive")
+                       if key in receipt}}
         return {"item": result} if action == "attach" else result

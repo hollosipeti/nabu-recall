@@ -121,6 +121,10 @@ class CalendarFeed:
                 and raw.get("summary", "") == event.title and (raw.get("location") or None) == event.location)
 
 
+class RouteEvidenceFromTitle(AgendaError):
+    """The supplied evidence occurs only inside the event title."""
+
+
 def verify_route_request(source_text, request, title):
     """Check provenance outside the event title; the model interprets the clause."""
     quote = request.strip().casefold() if isinstance(request, str) else ""
@@ -130,8 +134,11 @@ def verify_route_request(source_text, request, title):
     # Require the supplied clause to occur outside every literal title mention.
     # This compares data boundaries only, independent of the language in use.
     surrounding_text = source_text.casefold().split(literal_title)
-    if not any(quote in segment for segment in surrounding_text):
-        raise AgendaError("route_request_unverified")
+    if any(quote in segment for segment in surrounding_text):
+        return
+    if len(surrounding_text) > 1 and quote in literal_title:
+        raise RouteEvidenceFromTitle("route_request_unverified")
+    raise AgendaError("route_request_unverified")
 
 
 class Overlay:
