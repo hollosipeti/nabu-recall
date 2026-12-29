@@ -145,6 +145,7 @@ class Geocoder:
     async def resolve(self, destination, endpoint, country):
         if not endpoint:
             return "geocode_disabled", None
+        destination = re.sub(r"(?<=\s)u\.?\s*(?=\d)", "utca ", destination, flags=re.IGNORECASE)
         key = (endpoint, country, " ".join(destination.casefold().split()))
         async with self._lock:
             cached = self._cache.get(key)

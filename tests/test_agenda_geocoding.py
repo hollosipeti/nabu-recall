@@ -36,6 +36,15 @@ class GeocodingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(geo.choose_result({"features": addresses}, "Budapest, Szent György tér 3"),
                          ("geocode_not_found", None))
 
+    async def test_abbreviated_street_uses_same_resolved_coordinates_and_cache(self):
+        rows = [feature("", "Budapest", 19.045, street="Fő utca", number="12")]
+        request = AsyncMock(return_value={"features": rows})
+        adapter = geo.Geocoder(request)
+        for label in ("Budapest, Fő u. 12.", "Budapest, Fő u12.", "Budapest, Fő utca 12."):
+            self.assertEqual(await adapter.resolve(label, geo.DEFAULT_ENDPOINT, "HU"), ("ok", "47.5,19.045"))
+        request.assert_awaited_once()
+        self.assertEqual(request.await_args.args[1]["q"], "Budapest, Fő utca 12.")
+
     async def test_serialized_cache_and_ambiguity(self):
         first = feature("Példa intézmény", "Budapest", 19.0)
         second = feature("Példa intézmény", "Budapest", 19.2)

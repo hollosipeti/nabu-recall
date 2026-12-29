@@ -35,6 +35,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A ha-dev próbán a kérés holnapi 11 órás változata egy natív eseményt hozott létre olvasható otthon helyszínnel. Az Agenda automatikusan hozzárendelte a személyt, és valódi Waze-művelettel 34 percet számolt szintetikus helyzetből."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.0",
+          "integration": "5.2.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A mellékelt Assist-nyomkövetés igazolja a helyszín elhagyását és a Google-esemény ellenőrzött mentését. Egy külön kérésben („Írd be a naptárba, hogy Apa érjen haza ma, 11 órára, [anonimizált utca u30].”) a modell u. 30. alakban adta át a helyszínt, a mentés és a HA-szinkron sikeres volt. A két futás nem tartalmaz Agenda-becslési vagy értesítési eredményt."
         }
       ]
     },

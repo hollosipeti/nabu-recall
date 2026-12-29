@@ -309,6 +309,24 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.services.calls[-1][2]["start_date_time"],"2026-11-24T15:30:00+01:00")
         self.assertEqual(self.services.calls[-1][2]["end_date_time"],"2026-11-24T16:00:00+01:00")
 
+    async def test_home_arrival_fills_only_the_omitted_location(self):
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        tool = self.library.CreateCalendarTool("calendar.test")
+        for extra, expected in (({"omit_location": True}, "Otthon"),
+                                ({"location": "Budapest, Fő u. 12."}, "Budapest, Fő u. 12.")):
+            turn = calendar_turn.set({})
+            utterance = calendar_user_text.set("Írd be a naptárba, hogy Apa érjen haza ma, 11 órára"
+                                               + (", " + extra["location"] if "location" in extra else ""))
+            try:
+                args = {"mode": "commit", "title": "Apa érjen haza", "date": "2026-11-24",
+                        "start_hour": 11, "schedule": "timed", **extra}
+                result = await tool.async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
+                self.assertFalse(result.error, result.data)
+                self.assertEqual(self.services.calls[-1][2]["location"], expected)
+            finally:
+                calendar_user_text.reset(utterance)
+                calendar_turn.reset(turn)
+
     async def test_creation_validation_does_not_consume_write_slot(self):
         from _nabu_test_package.calendar_mutation import calendar_turn
         token = calendar_turn.set({})
