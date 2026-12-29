@@ -1,14 +1,14 @@
 """Agenda metadata attached to events already present in Home Assistant calendars."""
 import asyncio
 from dataclasses import dataclass, replace
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 from hashlib import sha256
 import json
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from .model import AgendaError, collection, entity_id, fields, identifier, ITEM_ID, when
-from .registry import ITEM_FIELDS, MAX_ITEMS, MAX_RECEIPTS, occurrence, parse_item
+from .registry import ITEM_FIELDS, MAX_ITEMS, MAX_RECEIPTS, Item, occurrence, parse_item
 
 METADATA = tuple(key for key in ITEM_FIELDS if key not in ("title", "starts_at"))
 
@@ -222,18 +222,42 @@ class Overlay:
                 self.registry.departures.pop(reference, None)
                 self.live.pop(reference, None)
                 self.live_events.pop(reference, None)
-            return self.registry.view(item)
+            return self.registry.view(self._event_item(event, item), include_estimate=False)
+
+    def _event_item(self, event, saved=None):
+        config = self.registry.config
+        item = saved or Item(event.id, event.title, event.start.isoformat(), calendar_key=event.calendar_key)
+        person_id = config.person_id(item.person_id)
+        if person_id is None:
+            title = " ".join(event.title.casefold().split())
+            matches = set()
+            for key, person in config.people.items():
+                names = (self.registry.person_name(person), *config.historical_names.get(key, ()))
+                for name in names:
+                    prefix = " ".join(name.casefold().split())
+                    if (prefix and title.startswith(prefix)
+                            and title[len(prefix):len(prefix) + 1] in ("", " ", ":", "-", "–", "—")):
+                        matches.add(key)
+            if len(matches) == 1:
+                person_id, = matches
+        return replace(item, title=event.title, starts_at=event.start.isoformat(), person_id=person_id,
+                       location=item.location or event.location)
 
     def row(self, event, color):
-        item = self.registry.items.get(event.id)
-        metadata = self.registry.view(replace(item, title=event.title, starts_at=event.start.isoformat())) if item else {}
-        if item and (self.live.get(item.id) is None or self.live[item.id].starts_at != event.start.isoformat()):
-            if self.registry.config.waze_region:
-                metadata["departure"] = {"status": "not_scheduled"}
+        saved = self.registry.items.get(event.id)
+        item = self._event_item(event, saved)
+        current = self.live.get(event.id) == item and self.live_events.get(event.id) == event
+        metadata = self.registry.view(item, include_estimate=current)
+        if event.id is None and isinstance(event.start, datetime) and self.registry.config.waze_region:
+            metadata["departure"] = {"status": "unverified_event"}
+        elif (metadata["departure"]["status"] == "pending_estimate"
+              and isinstance(event.start, datetime) and event.start <= datetime.now(timezone.utc)):
+            metadata["departure"] = {"status": "event_started"}
         return {**metadata, "id": event.id, "calendar": event.calendar, "color": color,
+                "assigned_person_id": self.registry.config.person_id(saved.person_id) if saved else None,
                 "title": event.title, "starts_at": event.start.isoformat(), "end": event.end.isoformat(),
                 "location": metadata.get("location") or event.location, "observed_start": event.start.isoformat(),
-                "departure": metadata.get("departure", {"status": "not_scheduled"})}
+                "departure": metadata["departure"]}
 
     async def rows(self, calendars, start, end):
         groups = await asyncio.gather(*(self._read(calendar, start, end) for calendar in calendars))
@@ -249,23 +273,23 @@ class Overlay:
     async def refresh_reminders(self, now, end):
         saved = self.registry.items
         linked = {item.calendar_key: self.feed.entity_id(item.calendar_key)
-                  for item in saved.values() if item.calendar_key and (item.remind or item.person_id)}
-        calendars = tuple(dict.fromkeys(value for value in linked.values() if value))
+                  for item in saved.values() if item.calendar_key}
+        calendars = tuple(dict.fromkeys((*self.calendars(), *(value for value in linked.values() if value))))
         groups = await asyncio.gather(*(self._read(calendar, now, end) for calendar in calendars))
         events = {}
         for group in groups:
             for event in group or ():
-                if event.id in saved:
+                if event.id is not None:
                     events.setdefault(event.id, []).append(event)
         async with self.registry.lock:
             current, current_events = {}, {}
             if saved is self.registry.items:
                 for reference, matches in events.items():
-                    item = saved[reference]
-                    if (item.remind or item.person_id) and len(matches) == 1:
+                    if len(matches) == 1:
                         event = matches[0]
-                        fresh = replace(item, title=event.title, starts_at=event.start.isoformat(),
-                                        location=item.location or event.location)
+                        fresh = self._event_item(event, saved.get(reference))
+                        if not fresh.person_id:
+                            continue
                         previous = self.live.get(reference)
                         current[reference] = (previous if previous == fresh and
                                               self.live_events.get(reference) == event else fresh)

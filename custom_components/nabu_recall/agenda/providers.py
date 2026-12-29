@@ -36,23 +36,23 @@ class Waze:
                 state = self.hass.states.get(entity)
         origin = coordinates(state)
         if origin is None:
-            return None
+            return "needs_origin", None
         timestamp = getattr(state, "last_reported", None) or state.last_updated
         if not isinstance(timestamp, datetime) or timestamp.tzinfo is None or not (
                 timedelta(0) <= now - timestamp <= self.max_age):
-            return None
-        return entity, origin
+            return "stale_origin", None
+        return "ok", (entity, origin)
 
     async def estimate(self, entity, destination, starts, buffer_minutes, now):
         started = monotonic()
-        position = self._origin(entity, now)
+        status, position = self._origin(entity, now)
         if position is None:
             _LOGGER.debug("Agenda: nem érhető el friss helyadat")
-            return {"status": "needs_origin"}
+            return {"status": status}
         _, origin = position
         services = self.hass.services
         if not services.has_service("waze_travel_time", "get_travel_times"):
-            return {"status": "route_unavailable"}
+            return {"status": "waze_unavailable"}
         try:
             async with asyncio.timeout(12):
                 data = await services.async_call("waze_travel_time", "get_travel_times", {
@@ -60,8 +60,9 @@ class Waze:
                 }, blocking=True, return_response=True)
         except (exceptions.HomeAssistantError, OSError, RuntimeError, TimeoutError, ValueError):
             return {"status": "route_unavailable"}
-        if self._origin(entity, now + timedelta(seconds=monotonic() - started)) != position:
-            return {"status": "needs_origin"}
+        status, fresh = self._origin(entity, now + timedelta(seconds=monotonic() - started))
+        if fresh != position:
+            return {"status": status if fresh is None else "needs_origin"}
         routes = data.get("routes") if isinstance(data, dict) else None
         if not isinstance(routes, list):
             return {"status": "route_unavailable"}
@@ -96,6 +97,21 @@ class Mobile:
 
     def available(self, target):
         return self._service(target) is not None
+
+    def automatic_targets(self, person):
+        state = self.hass.states.get(person.person_entity) if person.person_entity else None
+        source = state.attributes.get("source") if state is not None else person.device_tracker
+        if not isinstance(source, str) or not source.startswith("device_tracker."):
+            return ()
+        registry = entity_registry.async_get(self.hass)
+        tracker = registry.async_get(source)
+        if tracker is None or tracker.platform != "mobile_app" or not tracker.device_id:
+            return ()
+        matches = tuple(entry.entity_id for entry in registry.entities.values()
+                        if entry.domain == "notify" and entry.platform == "mobile_app"
+                        and entry.device_id == tracker.device_id and not entry.disabled
+                        and self.available(entry.entity_id))
+        return matches if len(matches) == 1 else ()
 
     async def send(self, target, item, _plan):
         await self.async_send(target, f"Ideje elindulni: {item.title}")

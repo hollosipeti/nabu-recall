@@ -1,4 +1,5 @@
 """Calendar overlay acceptance, with synthetic provider events and a fake clock."""
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 import unittest
@@ -28,6 +29,48 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
 
     async def attach(self, ref=None):
         return await self.overlay.attach(CALENDAR, (ref or event()).id, START, {"person_id": "qa_a"})
+
+    async def test_native_title_resolves_one_configured_person_without_writing_metadata(self):
+        manual = replace(event(title="Teszt A fodrász"), location="Teszt cél")
+        self.overlay.default = CALENDAR
+        self.feed.read.return_value = [manual]
+        await self.overlay.refresh_reminders(NOW, NOW + timedelta(days=2))
+        item = self.overlay.live[manual.id]
+        self.assertEqual((item.person_id, item.location), ("qa_a", "Teszt cél"))
+        row = self.overlay.row(manual, None)
+        self.assertEqual(row["person_id"], "qa_a")
+        self.assertIsNone(row["assigned_person_id"])
+        self.assertEqual(self.registry.items, {})
+        self.storage.async_save.assert_not_awaited()
+
+        updated = fixture()
+        updated["people"]["qa_b"]["name"] = "Teszt A"
+        self.registry.config = models.configuration(updated)
+        await self.overlay.refresh_reminders(NOW, NOW + timedelta(days=2))
+        self.assertNotIn(manual.id, self.overlay.live)
+        self.assertIsNone(self.overlay.row(manual, None)["person_id"])
+
+    async def test_duplicate_people_preserve_legacy_reference_and_receipt(self):
+        raw = fixture()
+        raw["people"]["old_alias"] = {"name": "Régi név", "person_entity": "person.agenda_qa",
+                                      "notification_targets": ["notify.second_fixture"]}
+        settings = models.configuration(raw)
+        await self.attach()
+        current = self.registry.items[event().id]
+        await self.registry.claim(current, "notify.agenda_fixture", NOW)
+        self.storage.async_load.return_value = {
+            "items": [asdict(replace(current, person_id="old_alias"))],
+            "receipts": [asdict(row) for row in self.registry.receipts.values()],
+        }
+        restored = setup.Registry(settings, self.storage, lambda _: "Név a HA-ból")
+        await restored.load()
+        self.assertEqual(restored.items[current.id].person_id, "old_alias")
+        self.assertEqual(restored.snapshot()[0]["person_id"], "qa_a")
+        self.assertEqual(restored.snapshot()[0]["person_name"], "Név a HA-ból")
+        self.assertNotIn("old_alias", restored.catalog()["people"])
+        targets = settings.people["qa_a"].notification_targets
+        self.assertEqual(targets, ("notify.agenda_fixture", "notify.second_fixture"))
+        self.assertEqual(restored.unclaimed(current, targets, NOW), ["notify.second_fixture"])
 
     async def test_feed_passes_the_same_window_in_the_ha_timezone(self):
         zone = ZoneInfo("Europe/Budapest")

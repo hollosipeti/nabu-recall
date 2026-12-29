@@ -47,6 +47,37 @@ A kiadás-előkészítés célzott eredménye 23 Python-teszt és 19 Lovelace-el
 
 A meglévő CI ellenőrzőlépéseinek helyi futása PASS. A Python 3.12 csomag- és szintaxisellenőrzése, valamint mind a 702 unit teszt sikerült. A valódi HAOS APP Docker-buildje és a csomagolt szerver importja sikerült. Az archivált 4.1.0-ból előállított tiszta és WAL SQLCipher-fixture egyenként 252/252 tartós sort őrzött meg, az írási és újraindítási ellenőrzéssel együtt. A Python 3.13 naptár-workflow 106 tesztje is sikerült.
 
+### 5.2.2-alpha.1 – automatikus indulás, fejlesztői ellenőrzés
+
+Az F032 éles nyomában az esemény és a személy–helyszín-hozzárendelés sikeres. A mentéskor a korábbi becslés kiürült, ezért a közvetlen választ `not_scheduled` állapot jelölte. Az eseményszintű `remind: false` a későbbi automatikus küldést is kizárta. A nyom a következő ütemezőfutásról nem tartalmaz eredményt. [F032](../qa/validated_requests.json)
+
+Helyben 100 célzott Python-regresszió, 106 naptárteszt és 19 Lovelace-ellenőrzés sikerült. A ha-dev próbán az 5.2.2-alpha.1 integráció egy natív, cím alapján személyhez rendelt eseményhez 6 perc Waze-menetidőt számolt a szimulált aktív telefonpozícióból. A próba az Agenda automatikus ütemezőjén futott, kikapcsolt küldéssel. A rögzített idejű tesztben az eseményszintű jelölés nélküli értesítési HA-művelethívások és az ismétlésvédelem sikeresek. Ebben a körben az eredeti 09:20-as kérés jelöltön való megismétlése, a fizikai kézbesítés és a hallható bemondás még nem volt ellenőrizve.
+
+Az 5.2.2-alpha.1 DEV-próbára alkalmas. A stabil kiadási kapu nyitott. [Migrációk és kiadási feltételek](AGENDA_522_MIGRATION_HU.md)
+
+### 5.2.1 és 5.2.2-alpha.1 – páros ha-dev ellenőrzés
+
+Mindkét verziót ugyanazon a ha-dev HUN Assist folyamaton, azonos OpenAI-beállításokkal, az 5.2.0-s APP-pal és ugyanazzal a kezdetben üres helyi tesztnaptárral vizsgáltuk. A két kérés szövege és sorrendje azonos volt. A teszt első lépése jövőbeli, 09:20-as hazaérkezési esemény létrehozása volt, szintetikus címmel és helyadattal. A második lépés ugyanennek az eseménynek a visszakeresése volt. A kérések közötti tervezett szünet 7 másodperc volt. A válaszidő az Assist-kérés indításától a válasz végéig tart, az Agenda háttérbecslését külön figyeltük.
+
+| Ellenőrzés | HA-integráció 5.2.1 | HA-integráció 5.2.2-alpha.1 |
+| --- | --- | --- |
+| 09:20-as esemény mentése | PASS · 6,366 s · 3 HA OpenAI-hívás | PASS · 6,295 s · 4 HA OpenAI-hívás |
+| Esemény visszakeresése | FAIL · 2,895 s · 2 HA OpenAI-hívás | PASS · 3,205 s · 3 HA OpenAI-hívás |
+| Pontosság a két kérésen | 1/2 | 2/2 |
+| Medián és rang szerinti p95 | 4,630 s és 6,366 s | 4,750 s és 6,295 s |
+| HA OpenAI-kérések és sikeres APP API-válaszok | 5 és 2 | 7 és 2 |
+| A 09:20-as esemény Agenda-eredménye | Nincs személy és indulási terv | Feloldott személy, Waze: 6 perc, indulási idő kiszámolva |
+
+A személyfeloldást, a Waze-becslést és az indulási tervet az Agenda háttérfutásából olvastuk vissza. A jelöltön a régi duplikált személyazonosító, az eseményazonosító és a küldési nyugta megmaradt az újraolvasáskor, miközben a személylista egyetlen bejegyzést mutatott. A rögzített idővel futtatott tesztben az indulás előtt nulla értesítési hívás volt, esedékességkor otthon egy mobil- és egy Assist-hívás indult, távollétben egy mobilhívás indult. A következő ütemezőfutás nulla új hívást adott. A fizikai kézbesítés és a hallható bemondás **nem ellenőrzött**. A teszteseményeket töröltük, a DEV stabil integrációját és Agenda-tárolóját visszaállítottuk.
+
+A meglévő kiadási CI lépései helyben sikerültek. 705 Python-teszt, 106 külön naptárteszt, 19 Lovelace-ellenőrzés, HAOS Docker-build, konténeres import és a két SQLCipher-adatmegőrzési ellenőrzés futott le. Mindkét történeti fixture-ben 252/252 tartós sor megmaradt.
+
+A mentési fordulóban mindkét verzió két naptári mentőeszköz-hívást végzett. A jelölt ezután használta az Agenda-eszközt is. A többlet OpenAI-kérés ehhez az Agenda-eszközlépéshez tartozott. A mentés után a személy feloldódott, és a Waze-becslés háttérben elkészült. A mérésből nem állapítható meg, hogy az Agenda-eszköz pontosan mely mezőket állította be.
+
+A visszakeresési fordulóban a jelölt két naptári lekérdezést végzett, a stabil verzió egyet. A jelölt helyes választ adott, a stabil válasz nem azonosította az eseményt. A mérés az eszközneveket rögzítette, a két lekérdezés paramétereit és köztes eredményét nem. A második lekérdezés feleslegessége nem igazolható. A két többlethívás miatt a futásidejű viselkedésen nem változtattunk.
+
+A helyi kiadási jelölt az **5.2.2-es HA-integráció az 5.2.0-s APP mellé**. A kiadási CI lépései azonos futásidejű kódon sikerültek. Az automatikus értesítési műveletek igazoltak. A fizikai telefonos kézbesítés és a hallható bemondás még nem ellenőrzött. A közzététel tulajdonosi jóváhagyásra vár.
+
 ## Történeti referencia: APP és HA-integráció 5.0.0
 
 A kiadás alapja az APP alpha.20 és integráció alpha.12. A célzott élő naptárregresszió 15/15 PASS; a teljes 134-es futás az előző integrációs alfán készült. A memória, történeti elkülönítés és naptárkezelés új architektúráját a [README](../README.md) és [változásnapló](../nabu_recall/CHANGELOG.md) ismerteti. [Az 5.0.0 korabeli elfogadási állapota és nyitott esetei](RELEASE_500_HU.md).

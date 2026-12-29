@@ -76,7 +76,6 @@
       "agenda_general": {
         "title": "Általános beállítások, naptárak és Waze",
         "data": {
-          "locations": "Mentett helyszínek",
           "colors": "Naptárszínek",
           "enabled": "Agenda bekapcsolása",
           "allow_assist": "Agenda elérése adminisztrátori Assistból",
@@ -99,20 +98,18 @@
       "agenda_person_add": {
         "title": "Személy hozzáadása",
         "data": {
-          "name": "Megjelenített név",
           "person_entity": "Home Assistant személy",
-          "device_tracker": "Telefon vagy más helyzetkövető (opcionális felülírás)",
-          "notification_targets": "Értesítendő telefonok"
-        }
+          "notification_targets": "Értesítendő telefonok felülírása"
+        },
+        "description": "Alapértelmezésben az Agenda a HA-személy aktív helyzetforrását és egyértelműen azonosítható Companion telefonját használja. Szükség esetén válassz másik értesítési célt."
       },
       "agenda_person_edit": {
         "title": "Személy szerkesztése",
         "data": {
-          "name": "Megjelenített név",
           "person_entity": "Home Assistant személy",
-          "device_tracker": "Telefon vagy más helyzetkövető (opcionális felülírás)",
-          "notification_targets": "Értesítendő telefonok"
-        }
+          "notification_targets": "Értesítendő telefonok felülírása"
+        },
+        "description": "Alapértelmezésben az Agenda a HA-személy aktív helyzetforrását és egyértelműen azonosítható Companion telefonját használja. Szükség esetén válassz másik értesítési célt."
       },
       "agenda_person_select": {
         "title": "Személy kiválasztása",
@@ -162,7 +159,8 @@
       "agenda_invalid": "Ellenőrizd az Agenda beállításait.",
       "agenda_waze_required": "Az értesítések bekapcsolásához válaszd a Waze-t.",
       "agenda_phone_unavailable": "A telefon jelenleg nem elérhető.",
-      "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést."
+      "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést.",
+      "agenda_duplicate_person": "Ez a Home Assistant-személy már szerepel az Agendában."
     },
     "abort": {
       "agenda_other_entry": "Válaszd az Agenda beállításait kezelő Nabu Recall-integrációt.",

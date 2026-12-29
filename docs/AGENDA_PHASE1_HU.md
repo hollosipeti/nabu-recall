@@ -22,6 +22,8 @@ A **Személyek és telefonok** alatt választhatsz már létező Home Assistant-
 
 Az 5.2.1-alpha.1-ben a kézzel felvett naptáreseményt az Agenda kártyán nyisd le, válaszd ki a személyt, majd mentsd a hozzárendelést. A katalógusban szereplő személy csak a hozzárendelés után lesz az esemény alapértelmezett kiindulási forrása. Ha külön telefonos helyzetkövetőt választottál, az Agenda annak friss koordinátáit használja. Egyébként a Home Assistant személy aktív helyzetforrását követi. [Home Assistant személyek és helyzetkövetők](https://www.home-assistant.io/integrations/person/)
 
+Az **5.2.2 tesztverzióban** a HA-személy adja a nevet és az aktív helyzetforrást. Az Agenda az aktív Companion helyzetkövető eszközéhez tartozó egyetlen elérhető mobilértesítési entitást automatikusan választja. Ha nincs egyértelmű egyezés, az értesítési cél a **Személyek és telefonok** menüben választható ki. A kártyán az **Automatikus felismerés** a cím elején keres egy egyértelmű személynevet, például „Apa fodrász”. A kézi személy-hozzárendelés elsőbbséget élvez. [Migráció és kiadási feltételek](AGENDA_522_MIGRATION_HU.md)
+
 A **Próbaértesítés küldése** menüpontban válaszd ki a telefont. A Home Assistant sikerjelzése a küldési művelet elfogadását jelenti. A tényleges beérkezést a készüléken ellenőrizd. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
 
 ## Indulási emlékeztetők
@@ -31,6 +33,8 @@ Az általános beállításokban válaszd a **Waze** menetidő-szolgáltatót é
 Az Agenda a natív naptár eseményeihez rögzíti az emlékeztetőt. A küldési foglalás újraindítás vagy elveszett válasz esetén is megakadályozza a bizonytalan küldés automatikus megismétlését.
 
 Az 5.2.1-alpha.1-ben a kézzel felvett eseményhez a kártyán kapcsold be az **Indulási emlékeztető** beállítást. Az Agenda percenként ellenőrzi a következő két nap eseményeit és az esedékességkor friss menetidővel számol. A választható **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a kijelölt HA-személy `home` állapotát figyeli, ennek hiányában a hozzárendelt helyzetkövetőét. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
+
+Az **5.2.2 tesztverzióban** a következő két nap megfelelő naptáreseményeihez a becslés automatikusan készül. A globális kapcsoló a kézbesítést vezérli. A kártya a megoldható hiányt vagy szolgáltatáshibát jelzi, például az elavult helyadatot vagy a hiányzó úti célt.
 
 **Használati példa:** „Írd be holnap 14 órára a műszaki megbeszélést!” → „Rendeld hozzá ezt a programot Apához!” → szükség esetén külön kérésben add meg a célpontot és kérj indulási emlékeztetőt. A már létrejött eseményhez kerülnek a kiegészítések; nem kell újra beírni a programot. Az egyszerű próbaüzenet csak a kézbesítési cél ellenőrzésére szolgál; a Waze-alapú automatikus időzítést külön kell ellenőrizni.
 

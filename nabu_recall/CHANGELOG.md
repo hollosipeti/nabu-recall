@@ -1,3 +1,17 @@
+## 5.2.2 — Automatikus Agenda-indulás a HA-integrációban
+
+- Kiadási verziópár: HA-integráció 5.2.2 és APP 5.2.0.
+- A HA-személy adja a nevet és az aktív helyzetforrást. Az egyértelmű Companion-értesítési cél automatikusan választható, és kézzel is felülírható. A duplikált személyrekordok egy választásként jelennek meg, az eseményhivatkozások és a küldési nyugták megmaradnak.
+- A személy, célhelyszín és időpont alapján automatikus indulási becslés készül. A globális kapcsoló szabályozza a küldést. Az Agenda az egyértelmű címkezdő személynevet is felismeri, és külön jelzi a becslés hiányzó előfeltételét.
+- Az automatikus értesítési műveletek igazoltak. A fizikai telefonos kézbesítés és a hallható bemondás még nem ellenőrzött.
+- Kiadási ellenőrzések: 705 Python-teszt, 106 naptárteszt, 19 Lovelace-ellenőrzés, HAOS Docker-build és import, valamint két SQLCipher-adatmegőrzési próba. [Páros DEV-mérés](../docs/STATUS_HU.md#521-és-522-alpha1--páros-ha-dev-ellenőrzés) · [Migráció és visszaállítás](../docs/AGENDA_522_MIGRATION_HU.md)
+
+### 5.2.2-alpha.1 — Automatikus Agenda-indulás
+
+- A név és az aktív helyzetforrás a HA-személytől érkezik. Az ismétlődő Agenda-személyek egy választásként jelennek meg, a korábbi hivatkozások továbbra is feloldhatók.
+- A kézi és az Assistból létrehozott eseményeknél az Agenda automatikusan számol, ha rendelkezésre áll a személy, az úti cél és az időpont. A küldést a globális kapcsoló szabályozza. Az egyértelmű címkezdő személynév segíti a hozzárendelést.
+- Külön állapotot kapott az elavult helyadat, a hiányzó személy vagy cél, a hiányzó Waze-szolgáltatás és a folyamatban lévő becslés.
+
 ## 5.2.1 — Agenda-javítások a HA-integrációban
 
 - A kézzel felvett eseményhez az Agenda kártyán rendelhető személy és indulási emlékeztető. Az Agenda a HA helyi időzónájában kérdezi le a naptárakat, és a hozzárendelt telefon vagy a személy aktív helyzetforrásának friss adataiból számol indulást.

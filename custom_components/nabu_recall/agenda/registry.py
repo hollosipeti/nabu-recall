@@ -52,7 +52,10 @@ def parse_item(item_id, data, config=None):
         if value is not None:
             identifier(value)
             if config:
-                resolve(config.people if name == "person_id" else config.locations, value)
+                if name == "person_id":
+                    value = resolve(config.people, config.person_id(value))
+                else:
+                    resolve(config.locations, value)
         values[name] = value
     label = data.get("location")
     starts_at = when(data["starts_at"])
@@ -65,13 +68,14 @@ def parse_item(item_id, data, config=None):
 
 
 class Registry:
-    def __init__(self, config, storage):
+    def __init__(self, config, storage, person_name=None):
         self.config = config
         self.storage = storage
         self.lock = asyncio.Lock()
         self.items = {}
         self.receipts = {}
         self.departures = {}
+        self._person_name = person_name
 
     async def load(self):
         raw = await self.storage.async_load()
@@ -109,26 +113,42 @@ class Registry:
         self.items, self.receipts = parsed, receipts
 
     def catalog(self, *, admin=False):
-        people = {key: asdict(value) if admin else {"name": value.name}
+        people = {key: {**(asdict(value) if admin else {}), "name": self.person_name(value)}
                   for key, value in self.config.people.items()}
         return {"people": people, "locations": self.config.locations, "calendars": self.config.calendars,
                 "notifications_enabled": self.config.notifications}
 
-    def view(self, item):
-        person = self.config.people.get(item.person_id)
+    def person_name(self, person):
+        return ((self._person_name(person.person_entity) if self._person_name and person.person_entity else None)
+                or person.name)
+
+    def view(self, item, *, include_estimate=True):
+        person_id = self.config.person_id(item.person_id)
+        person = self.config.people.get(person_id)
         destination = item.destination_id if item.destination_id in self.config.locations else None
         origin = item.origin_id if item.origin_id in self.config.locations else None
-        if self.config.waze_region:
-            estimate = self.departures.get(item.id)
+        if not isinstance(when(item.starts_at), datetime):
+            estimate = {"status": "needs_time"}
+        elif self.config.waze_region:
+            estimate = self.departures.get(item.id) if include_estimate else None
             if estimate is None:
-                status = "not_scheduled" if isinstance(when(item.starts_at), datetime) else "needs_time"
+                if person is None:
+                    status = "needs_person"
+                elif not person.position_entity:
+                    status = "needs_origin"
+                elif not (self.config.destinations.get(destination) or item.location):
+                    status = "needs_destination"
+                else:
+                    status = "pending_estimate"
                 estimate = {"status": status}
-        else:
+        elif self.config.simulation_enabled:
             estimate = self.config.simulator.estimate(
                 starts_at=when(item.starts_at), person_entity=person.position_entity if person else None,
                 origin=origin, destination=destination, buffer_minutes=item.buffer_minutes,
             )
-        return {**asdict(item), "person_name": person.name if person else None,
+        else:
+            estimate = {"status": "travel_disabled"}
+        return {**asdict(item), "person_id": person_id, "person_name": self.person_name(person) if person else None,
                 "destination_name": self.config.locations.get(destination), "departure": estimate}
 
     def reminder_items(self):
@@ -204,7 +224,7 @@ class Registry:
                     item = parse_item(target, {**values, **changes}, self.config)
                 else:
                     person = identifier(payload["person_id"]) if action == "assign" else None
-                    item = replace(current, person_id=resolve(self.config.people, person))
+                    item = replace(current, person_id=resolve(self.config.people, self.config.person_id(person)))
             else:
                 raise AgendaError("invalid_action")
             duplicate = next((other for other in staged.values()

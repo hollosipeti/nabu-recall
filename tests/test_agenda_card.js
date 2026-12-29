@@ -64,15 +64,13 @@ async function checkEventAssignment() {
   const form = cardPrototype.eventOptions.call(card, {
     calendar: true, calendarId: "calendar.qa", id: "event_id", observed_start: "2027-01-03T08:15:00+01:00",
   });
-  const [person, reminder] = form.children.map(field => field.children[0]);
-  reminder.checked = true;
-  await form.submit({preventDefault() {}});
-  assert(calls.length === 0, "A new reminder needs a selected person");
+  const person = form.children[0].children[0];
+  assert(form.children.length === 3, "Only the person selector, save button, and status are shown");
   person.value = "person_a";
   await form.submit({preventDefault() {}});
   assert(calls[0].set_event.calendar === "calendar.qa", "Save uses the calendar entity ID");
-  assert(calls[0].set_event.person_id === "person_a" && calls[0].set_event.remind,
-    "Save keeps the selected person and explicit reminder opt-in");
+  assert(calls[0].set_event.person_id === "person_a" && !Object.hasOwn(calls[0].set_event, "remind"),
+    "Save keeps the selected person and leaves automation to the global setting");
 }
 
 checkEventAssignment().then(() => print("Agenda Lovelace PASS: 19 assertions")).catch(error => {

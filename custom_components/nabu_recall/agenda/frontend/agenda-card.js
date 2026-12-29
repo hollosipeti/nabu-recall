@@ -10,8 +10,15 @@
   const departureMessages = {
     needs_time: "Az induláshoz kezdési időpont kell.",
     needs_origin: "A kijelölt személy friss helyadata nem érhető el.",
+    stale_origin: "A kijelölt személy utolsó helyadata túl régi.",
+    needs_person: "Válassz személyt az indulás kiszámításához.",
     needs_destination: "Az induláshoz beállított úti cél kell.",
-    route_unavailable: "A menetidő jelenleg nem érhető el.",
+    waze_unavailable: "A Home Assistant Waze menetidőszolgáltatása nem érhető el.",
+    route_unavailable: "A Waze nem adott használható menetidőt ehhez az útvonalhoz.",
+    travel_disabled: "A menetidőszámítás ki van kapcsolva.",
+    pending_estimate: "Az Agenda a következő ellenőrzéskor számolja ki az indulást.",
+    unverified_event: "Az eseménynek nincs ellenőrizhető naptárazonosítója.",
+    event_started: "Az esemény már elkezdődött.",
     not_scheduled: "Nincs indulási becslés.",
   };
   const el = (type, cls, value) => {
@@ -207,37 +214,28 @@
       const form = el("form", "meta detail");
       const personLabel = el("label", "", "Személy ");
       const person = el("select");
-      person.append(new Option("Nincs kijelölve", ""));
+      person.append(new Option("Automatikus felismerés", ""));
       for (const [id, entry] of Object.entries(this.people)) {
         person.append(new Option(entry.name, id));
       }
-      if (row.person_id && !this.people[row.person_id]) {
-        person.append(new Option("A korábbi személy nem érhető el", row.person_id));
+      if (row.assigned_person_id && !this.people[row.assigned_person_id]) {
+        person.append(new Option("A korábbi személy nem érhető el", row.assigned_person_id));
       }
-      person.value = row.person_id || "";
+      person.value = row.assigned_person_id || "";
       personLabel.append(person);
       form.append(personLabel);
-      const reminder = el("input");
-      reminder.type = "checkbox";
-      reminder.checked = Boolean(row.remind);
-      const reminderLabel = el("label", "", "Indulási emlékeztető ");
-      reminderLabel.append(reminder);
       const save = el("button", "", "Mentés");
       const status = el("div", "error");
       status.setAttribute("role", "status");
-      form.append(reminderLabel, save, status);
+      form.append(save, status);
       form.addEventListener("submit", async event => {
         event.preventDefault();
-        if (reminder.checked && (!person.value || !this.people[person.value])) {
-          status.textContent = "Az emlékeztetőhöz válassz személyt.";
-          return;
-        }
         save.disabled = true;
         status.textContent = "";
         try {
           await this.home.callWS({type: "nabu_recall/agenda", set_event: {
             calendar: row.calendarId, agenda_event_id: row.id, observed_start: row.observed_start,
-            person_id: person.value || null, remind: reminder.checked,
+            person_id: person.value || null,
           }});
           await this.refresh();
         } catch {
@@ -342,7 +340,7 @@
                 time(plan.departure_at, zone));
               info = "Menetidő: " + plan.travel_minutes + " perc";
               if (plan.buffer_minutes) info += " · tartalék " + plan.buffer_minutes + " perc";
-            } else if (row.calendar && (!info || (!row.person_id && !row.remind))) {
+            } else if (row.calendar && !info) {
               info = row.allDay ? "Egész napos naptáresemény" : "Vége: " + time(row.end, zone);
             }
             if (meta.length) body.append(el("div", "meta", meta.join(" · ")));

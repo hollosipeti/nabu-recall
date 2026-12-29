@@ -175,14 +175,20 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         flow._config_entry.options = chosen["data"]
         self.assertEqual(chosen["data"]["calendar_entity"], "calendar.family")
         self.assertEqual(chosen["data"]["agenda"]["config"]["calendars"], ["calendar.work"])
-        self.assertIn("notification_targets", (await flow.async_step_agenda_person_add())["data_schema"])
-        chosen = await flow.async_step_agenda_person_add({"name": "Teszt", "person_entity": "person.example",
-            "device_tracker": "device_tracker.example", "notification_targets": ["notify.mobile_app_test"]})
+        form = (await flow.async_step_agenda_person_add())["data_schema"]
+        self.assertIn("notification_targets", form)
+        self.assertNotIn("name", form)
+        self.assertNotIn("device_tracker", form)
+        chosen = await flow.async_step_agenda_person_add({"person_entity": "person.example",
+            "notification_targets": ["notify.mobile_app_test"]})
         flow._config_entry.options = chosen["data"]
         person, = chosen["data"]["agenda"]["config"]["people"].values()
-        self.assertEqual(person["device_tracker"], "device_tracker.example")
+        self.assertEqual(person, {"person_entity": "person.example", "notification_targets": ["notify.mobile_app_test"]})
+        duplicate = await flow.async_step_agenda_person_add({"person_entity": "person.example"})
+        self.assertEqual(duplicate["errors"], {"base": "agenda_duplicate_person"})
         general = await flow.async_step_agenda_general()
         self.assertNotIn("people", general["data_schema"])
+        self.assertNotIn("locations", general["data_schema"])
         self.assertIn("voice_satellite", general["data_schema"])
         changed = await flow.async_step_agenda_general({
             "enabled": True, "allow_assist": True, "calendars": ["calendar.work"],

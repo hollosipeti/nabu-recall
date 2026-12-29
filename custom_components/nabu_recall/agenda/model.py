@@ -1,5 +1,5 @@
 """Structured Agenda configuration. Identifiers are opaque, not natural language."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 import re
 
@@ -91,7 +91,7 @@ class Person:
 
     @property
     def position_entity(self):
-        return self.device_tracker or self.person_entity
+        return self.person_entity or self.device_tracker
 
 
 @dataclass(frozen=True)
@@ -107,6 +107,12 @@ class AgendaConfig:
     calendars: tuple[str, ...]
     colors: dict[str, str]
     voice_satellite: str | None = None
+    person_aliases: dict[str, str] = field(default_factory=dict)
+    historical_names: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    simulation_enabled: bool = False
+
+    def person_id(self, key):
+        return self.person_aliases.get(key, key)
 
 
 def boolean(value):
@@ -157,15 +163,32 @@ def configuration(raw):
                 destinations[key] = text(value["waze_destination"], 300)
             value = value["name"]
         locations[key] = text(value)
-    people = {}
+    people, known_people, aliases, names = {}, {}, {}, {}
     for key, value in collection(raw.get("people", {}), 100, dict).items():
-        fields(value, ("name", "person_entity", "notification_targets", "device_tracker"), ("name",))
+        fields(value, ("name", "person_entity", "notification_targets", "device_tracker"))
         person = value.get("person_entity")
         tracker = value.get("device_tracker")
         targets = tuple(dict.fromkeys(entity_id(target, "notify") for target in
                                       collection(value.get("notification_targets", []), 12, list)))
-        people[identifier(key)] = Person(text(value["name"]), person if person is None else entity_id(person, "person"),
-                                        targets, None if tracker is None else entity_id(tracker, "device_tracker"))
+        key = identifier(key)
+        person = entity_id(person, "person") if person is not None else None
+        tracker = entity_id(tracker, "device_tracker") if tracker is not None else None
+        name = text(value["name"]) if "name" in value else person
+        if name is None:
+            raise AgendaError("invalid_fields")
+        primary = known_people.get(person) if person else None
+        if primary is not None:
+            aliases[key] = primary
+            previous = people[primary]
+            merged = tuple(dict.fromkeys((*previous.notification_targets, *targets)))
+            people[primary] = replace(previous, notification_targets=merged)
+            if "name" in value:
+                names[primary].append(name)
+        else:
+            people[key] = Person(name, person, targets, tracker)
+            names[key] = [name] if "name" in value else []
+            if person:
+                known_people[person] = key
     sim = fields(raw.get("simulation", {}), ("positions", "travel_times"))
     positions = {}
     for key, value in collection(sim.get("positions", {}), 100, dict).items():
@@ -180,4 +203,5 @@ def configuration(raw):
         routes[pair] = number(route["minutes"], 0, 1440)
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
-                        allow_assist, region, destinations, max_age, notifications, calendars, colors, satellite)
+                        allow_assist, region, destinations, max_age, notifications, calendars, colors, satellite,
+                        aliases, {key: tuple(value) for key, value in names.items()}, "simulation" in raw)

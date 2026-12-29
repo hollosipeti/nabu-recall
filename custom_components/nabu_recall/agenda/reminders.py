@@ -45,7 +45,7 @@ class Reminders:
         if not isinstance(starts, datetime) or not now < starts <= now + LOOKAHEAD:
             registry.departures.pop(item.id, None)
             return
-        person = self.config.people.get(item.person_id)
+        person = self.config.people.get(self.config.person_id(item.person_id))
         if not person or not person.position_entity:
             _LOGGER.debug("Agenda: nincs az eseményhez rendelt helyzetforrás")
             registry.departures[item.id] = {"status": "needs_origin"}
@@ -56,9 +56,10 @@ class Reminders:
         if not destination:
             registry.departures[item.id] = {"status": "needs_destination"}
             return
-        targets = (registry.unclaimed(item, person.notification_targets, now)
-                   if self.notify and item.remind else [])
-        if self.notify and item.remind and person.notification_targets and not targets:
+        dispatch = self.notify and (self.overlay is not None or item.remind)
+        configured_targets = (person.notification_targets or self.notify.automatic_targets(person)) if dispatch else ()
+        targets = registry.unclaimed(item, configured_targets, now) if configured_targets else []
+        if configured_targets and not targets:
             return
         voice = self.config.voice_satellite
         if targets and voice:
@@ -68,7 +69,8 @@ class Reminders:
             if not self._current(item, starts):
                 return
             previous = self._previous.get(item.id)
-            if previous and previous[0] is item and now - previous[1] < LOOKUP_INTERVAL:
+            if (previous and previous[0] is item and now - previous[1] < LOOKUP_INTERVAL
+                    and previous[2]["status"] not in ("needs_origin", "stale_origin")):
                 plan = previous[2]
             else:
                 plan = await self.travel.estimate(person.position_entity, destination,

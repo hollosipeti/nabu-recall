@@ -37,7 +37,7 @@ def present_local_time(result, zone_name):
 class AgendaTool(Tool):
     integration = "nabu_recall"
     name = "nabu_recall__agenda"
-    title = "Manage Agenda and departure reminders"
+    title = "Agenda és indulási idő"
     description = (
         "Manage optional people, routes and departure reminders on existing calendar events, "
         "including natural follow-ups such as assigning the program just saved. "
@@ -64,7 +64,8 @@ class AgendaTool(Tool):
         "estimate_person_id. This uses their position without changing the saved assignment. "
         "If nobody is assigned or specified, ask whose position to use. "
         "Use attach with only the fields to change; clear_person and clear_location remove "
-        "those fields. Set remind true only if a departure reminder is requested. "
+        "those fields. Estimates are automatic when the event has a person, destination and start time. "
+        "The global Agenda setting controls delivery. Do not promise delivery based on an attachment. "
         "Use detach only to remove all Agenda metadata, never to delete a calendar event. "
         "Never guess IDs. In the answer report only the requested actions that the tools actually verified."
     )
@@ -128,8 +129,8 @@ class AgendaTool(Tool):
         if action == "list":
             fields(values, ("date", "end_date", "person_id", "calendar", "estimate_departure",
                             "estimate_person_id", "agenda_event_id"), ("date",))
-            person = resolve(runtime.config.people, values.get("person_id"))
-            estimate_person = resolve(runtime.config.people, values.get("estimate_person_id"))
+            person = resolve(runtime.config.people, runtime.config.person_id(values.get("person_id")))
+            estimate_person = resolve(runtime.config.people, runtime.config.person_id(values.get("estimate_person_id")))
             start = when(values["date"])
             end = when(values.get("end_date", values["date"]))
             if (isinstance(start, datetime) or isinstance(end, datetime)
@@ -139,7 +140,7 @@ class AgendaTool(Tool):
                 selection = [values["calendar"]]
             else:
                 linked = (overlay.feed.entity_id(item.calendar_key) for item in runtime.items.values()
-                          if item.calendar_key and (not person or item.person_id == person))
+                          if item.calendar_key and (not person or runtime.config.person_id(item.person_id) == person))
                 selection = list(dict.fromkeys([*(eid for eid in overlay.calendars() if eid in allowed),
                                                 *(eid for eid in linked if eid in allowed)]))
             if any(calendar not in allowed for calendar in selection):

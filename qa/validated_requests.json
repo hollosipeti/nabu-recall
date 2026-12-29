@@ -4,6 +4,61 @@
   "description": "Tulajdonos által jóváhagyott természetes kérések és változatlanul megőrzött hibaesetek; a mondat jóváhagyása nem jelent sikeres végrehajtást.",
   "cases": [
     {
+      "id": "F032",
+      "category": "agenda",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az éles integráció 5.2.1, a helyi időpont 09:20. A naptárírás és a személy–helyszín-hozzárendelés sikeres. A címet anonimizáltuk. A futás nem tartalmaz későbbi ütemező- vagy Waze-eredményt.",
+      "turns": [
+        {
+          "request": "Ird be a naptárba, ma 9.20-ra, hogy Apa érjen haza! Cím: [anonimizált cím]",
+          "expected": "A sikeresen felvett és hozzárendelt időzített eseményhez automatikusan készül indulási becslés vagy látszik a hiányzó előfeltétel."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.0",
+          "integration": "5.2.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A sikeres Agenda attach válasza remind=false és departure.status=not_scheduled volt. A kézi becsléshez vagy a későbbi ütemezéshez nincs megfigyelés."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "local_reproduction",
+          "app": "5.2.0",
+          "integration": "5.2.2-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A szintetikus, hozzárendelt esemény eseményszintű jelölés nélkül kapott indulási becslést. Rögzített idővel az ütemező csak esedékességkor hívta a megfelelő HA műveleteket, ismétlés nélkül."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.0",
+          "integration": "5.2.2-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Ha-dev, natív naptáresemény mesterséges, cím elején szereplő HA-személlyel és friss, szimulált aktív helyzetforrással. Az automatikus Agenda-ütemező 6 perc Waze-menetidőt adott, külön becsléskérés nélkül. Az automatikus küldés ki volt kapcsolva. Az eredeti éles hangkérés nem futott újra."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.0",
+          "integration": "5.2.2-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Páros élő ha-dev HUN Assist, jövőbeli 09:20-as hazaérkezés, helyi tesztnaptár és szintetikus cím. Egyetlen esemény keletkezett. Az Agenda az automatikus futásban feloldotta a személyt, 6 perc Waze-menetidőt és indulási tervet adott. Külön becsléskérés nem volt. A fizikai kézbesítést nem figyeltük meg."
+        }
+      ]
+    },
+    {
       "id": "F031",
       "category": "home_assistant",
       "kind": "dialogue",

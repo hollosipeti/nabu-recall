@@ -1,1 +1,1 @@
-{"domain":"nabu_recall","name":"Nabu Recall","version":"5.2.1","documentation":"https://github.com/hollosipeti/nabu-recall","config_flow":true,"requirements":[],"iot_class":"local_push","after_dependencies":["frontend"],"dependencies":["llm","calendar"]}
+{"domain":"nabu_recall","name":"Nabu Recall","version":"5.2.2","documentation":"https://github.com/hollosipeti/nabu-recall","config_flow":true,"requirements":[],"iot_class":"local_push","after_dependencies":["frontend"],"dependencies":["llm","calendar"]}

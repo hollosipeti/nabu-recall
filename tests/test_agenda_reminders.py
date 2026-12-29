@@ -39,6 +39,25 @@ def config():
 
 
 class FixedDepartureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mobile_override_resolution_uses_the_active_trackers_exact_device(self):
+        tracker = SimpleNamespace(platform="mobile_app", device_id="right_device")
+        target = SimpleNamespace(entity_id=TARGET, domain="notify", platform="mobile_app",
+                                 device_id="right_device", disabled=False)
+        other = SimpleNamespace(entity_id=SECOND, domain="notify", platform="mobile_app",
+                                device_id="other_device", disabled=False)
+        registry = SimpleNamespace(entities={TARGET: target, SECOND: other})
+        registry.async_get = {"device_tracker.qa_phone": tracker, TARGET: target, SECOND: other}.get
+        hass = SimpleNamespace(
+            states={"person.agenda_qa": SimpleNamespace(attributes={"source": "device_tracker.qa_phone"}),
+                    TARGET: SimpleNamespace(state="unknown"), SECOND: SimpleNamespace(state="unknown")},
+            registry=registry, services=SimpleNamespace(has_service=Mock(return_value=True)),
+        )
+        person = models.configuration(config()).people["qa_a"]
+        mobile = providers.Mobile(hass)
+        self.assertEqual(mobile.automatic_targets(person), (TARGET,))
+        other.device_id = tracker.device_id
+        self.assertEqual(mobile.automatic_targets(person), ())
+
     async def test_notification_calls_at_0809(self):
         zone = ZoneInfo("Europe/Budapest")
         departure = datetime(2026, 12, 30, 8, 9, tzinfo=zone)
@@ -66,7 +85,7 @@ class FixedDepartureTests(unittest.IsolatedAsyncioTestCase):
                 feed = SimpleNamespace(read=AsyncMock(return_value=[event]), entity_id=lambda _: calendar,
                                        current_for_dispatch=AsyncMock(return_value=True))
                 overlay = setup.overlay.Overlay(runtime, feed)
-                await overlay.attach(calendar, event.id, starts, {"person_id": "qa_a", "remind": True})
+                await overlay.attach(calendar, event.id, starts, {"person_id": "qa_a"})
                 action = AsyncMock(side_effect=service)
                 hass = SimpleNamespace(
                     states={
@@ -210,12 +229,12 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         item = await self.create()
         self.hass.services.has_service.return_value = False
         await self.runner.tick()
-        self.assertEqual(self.runtime.departures[item["id"]], {"status": "route_unavailable"})
+        self.assertEqual(self.runtime.departures[item["id"]], {"status": "waze_unavailable"})
         self.hass.services.has_service.return_value = True
         self.states["person.agenda_qa"].last_updated = NOW - timedelta(hours=2)
         self.now += timedelta(minutes=6)
         await self.runner.tick()
-        self.assertEqual(self.runtime.departures[item["id"]], {"status": "needs_origin"})
+        self.assertEqual(self.runtime.departures[item["id"]], {"status": "stale_origin"})
         self.states["person.agenda_qa"].last_updated = self.now
         self.states["person.agenda_qa"].attributes["latitude"] = float("nan")
         self.now += timedelta(minutes=6)

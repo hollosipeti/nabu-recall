@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = CARD_PATH + "?v=5.2.1"
+CARD_URL = CARD_PATH + "?v=5.2.2"
 
 
 @websocket_api.websocket_command({
@@ -47,10 +47,10 @@ async def async_agenda_command(hass, connection, msg):
             return
         if "set_event" in msg:
             keys = ("calendar", "agenda_event_id", "observed_start", "person_id", "remind")
-            args = fields(msg["set_event"], keys, keys)
+            args = fields(msg["set_event"], keys, keys[:-1])
             result = await runtime.overlay.attach(entity_id(args["calendar"], "calendar"),
                 args["agenda_event_id"], when(args["observed_start"]),
-                {key: args[key] for key in ("person_id", "remind")},
+                {"person_id": args["person_id"]},
                 zone=ZoneInfo(hass.config.time_zone))
             connection.send_result(msg["id"], result)
             return
@@ -93,7 +93,11 @@ async def async_enable(hass, raw_config, *, enabled=True, default_calendar=None)
             storage = AgendaStorage(hass.config.path(".storage", DATA_KEY + "_overlay.json"),
                                     hass.async_add_executor_job,
                                     fallback=hass.config.path(".storage", DATA_KEY + ".json"))
-            runtime = Registry(config, storage)
+            def person_name(entity):
+                state = getattr(hass, "states", {}).get(entity)
+                return state.name if state is not None else None
+
+            runtime = Registry(config, storage, person_name)
             await runtime.load()
             runtime.overlay = overlay.Overlay(runtime, overlay.CalendarFeed(hass))
         async with runtime.lock:
