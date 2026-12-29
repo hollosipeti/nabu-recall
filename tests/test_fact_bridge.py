@@ -49,6 +49,39 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
                 for table in ("memories", "turns", "journal_archive",
                               "maintenance_history", "historical_only", "edit_receipts")}
 
+    async def test_agenda_reads_only_matching_current_durable_addresses(self):
+        self.store.enable_fact_memory()
+        db = self.store.db
+        with db:
+            eid = db.execute("INSERT INTO entity(label,owner) VALUES(?,?)", ("Teszt A", None)).lastrowid
+            db.execute("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)",
+                       (eid, "munkahely címe", "1000 Mintaváros, Fő utca 10."))
+        with db:
+            db.execute("INSERT INTO memories(created,updated,fact) VALUES(1,1,?)",
+                       ("A Fogorvos címe: 1000 Mintaváros, Kert utca 15.",))
+        self.store.fact_bridge.sync()
+        self.store.add_turn("A Fogorvos címe: 1000 Mintaváros, Másik utca 9.", "", processed=True)
+
+        async def lookup(label, people):
+            request = AsyncMock()
+            request.json.return_value = {"label": label, "people": people}
+            return json.loads((await server.agenda_place(request)).body)
+
+        with patch.object(server, "ai", None):
+            self.assertEqual(await lookup("Munkahely", ["Teszt A"]),
+                             {"status": "ok", "address": "1000 Mintaváros, Fő utca 10"})
+            self.assertEqual(await lookup("Munkahely", ["Teszt B"]), {"status": "not_found"})
+            self.assertEqual(await lookup("Fogorvos", ["Teszt A"]),
+                             {"status": "ok", "address": "1000 Mintaváros, Kert utca 15"})
+            with db:
+                db.execute("INSERT INTO memories(created,updated,fact) VALUES(1,1,?)",
+                           ("Fogorvos címe: 1000 Mintaváros, Másik utca 9.",))
+            self.store.fact_bridge.sync()
+            self.assertEqual(await lookup("Fogorvos", ["Teszt A"]), {"status": "ambiguous"})
+            with db:
+                db.execute("DELETE FROM memories")
+            self.assertEqual(await lookup("Fogorvos", ["Teszt A"]), {"status": "not_found"})
+
     async def request(self, text, action, conversation_id="", operation_id=None):
         data = {"utterance": text, "intent": {"action": action},
                 "conversation_id": conversation_id}

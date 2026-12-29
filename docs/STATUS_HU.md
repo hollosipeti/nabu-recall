@@ -1,8 +1,24 @@
 # Nabu Recall – kiadási állapot
 
-Az aktuális MAIN az **5.2.0 APP és 5.2.0 HA-integráció**. Az Agenda opcionális, és az integráció beállításaiban konfigurálható. A valódi Waze-lekérdezés sikerült szimulált helyadatokkal, a fizikai mobilkézbesítést az üzemeltető ellenőrzi. A memóriakereső időnként kimarad, amikor a modell a megjegyzett tárgyat HA-eszközként kezeli. A hiba az 5.0.2 és az Agenda kiadásjelöltjén egyaránt előfordult. Fő rendszeren ellenőrzött teljes mentés után frissítsd az APP-ot és az integrációt. A recovery csatornát őrizd meg. [Történeti 5.1.0 élő kiadási bizonyíték](../qa/AGENDA_510_LIVE_HU.md) · [Agenda beállítása](AGENDA_PHASE1_HU.md)
+A közzétett MAIN verziópár **APP 5.2.0 és HA-integráció 5.2.2**. Az 5.2.3 az elkülönített javítóágon várja a közzétételi jóváhagyást.
 
-Az 5.2.0 az elfogadott Agenda-kiadásjelölt működését tartalmazza. A következő fejlesztési ciklus alapja a családi használat visszajelzése. [Agenda audit](AGENDA_ROUTE_AUDIT_HU.md) · [Frissítés és visszaállítás](UPGRADE_520_HU.md)
+## 5.2.3 – helyi stabil kiadásjelölt
+
+- APP és HA-integráció egyaránt 5.2.3. A kézi eseményhez egyértelmű, aktuális tartós címtény használható. A kifejezett cím elsőbbségét, a régi napló kizárását, a személyhez kötést, a többes találatot és a törlés utáni állapotot teszt ellenőrzi.
+- Az izolált APP tényleges HTTP-próbája igazolta a hitelesítést és a pontos címtény visszaadását. Az új útvonalpróbán a helyi APP szintetikus címtényét egy Photon-lekérdezés oldotta fel, a DEV Waze egy hívással **8 percet** számolt. Az indulási hely szintetikus volt.
+- A valódi DEV Chrome-felületen hat magyar szakasz egyetlen görgethető űrlapon jelent meg. Helyben elérhető a HA-személymező. A frontend betöltötte az `agenda-card-5.2.3.js` modult, és regisztrálta az Agenda-kártyát. A próba után az 5.2.1-es DEV-integráció és az Agenda-tároló visszaállt.
+- Helyi kiadási ellenőrzés: **709 Python-teszt, 106 naptárteszt, 19 Lovelace-ellenőrzés** sikeres. A Docker-build és import sikeres. A 4.1.0 és az előző 5.2.0 APP pontos kódjából készített négy SQLCipher-próba egyenként 252/252 tartós sort, valamint a naplót, az archívumot, a kulcsot és az opciókat is megőrizte.
+- Az automatikus értesítési HA-művelethívások és az ismétlésvédelem igazoltak. A fizikai telefonos kézbesítés és a hallható bemondás még nem ellenőrzött.
+
+## 2026. december 29. – az 5.2.2 tulajdonosi mérése és DEV-reprodukciója
+
+A tulajdonos éles próbáján a Google-mentés és a HA-szinkron, az automatikus személyfelismerés és a duplikált személyek összevonása sikerült. Az eseményenkénti jelölőnégyzet böngészőfrissítés után eltűnt. A változatlan munkahelyi helyadatot az integráció túl réginek minősítette. A puszta „haza” kérésnél a naptáríró elhagyta a helyszínt. A HÉV-állomás, a Nyugati pályaudvar és a megadott magáncím útvonaltervezése sikertelen volt. A natív Waze személy és otthon zóna között négy útvonalat adott, a leggyorsabb 24,8 perc volt 12,971 km-en.
+
+A `fc1240c` DEV-próbáján ugyanabból a szintetikus, nyolcórás helyzetből a natív Waze az otthon zónához négy útvonalat adott. Az állomásnevek, a Nyugati tér és egy nyilvános, rövidített utcacím közvetlenül szövegként hibát adtak. A javítóág adaptere a DEV Waze-műveletén az otthonhoz 34, a szentendrei HÉV-állomáshoz 27, a Nyugati pályaudvarhoz és a Nyugati térhez 12 percet számolt.
+
+A nyilvános budapesti próbacím irányítószám nélkül több találatot adott, ezért az adapter pontosítást jelzett és nem hívta a Waze-t. Irányítószámmal a rövidített és a kiírt utcanév egyaránt 9 percet adott. A kiírt változat a gyorsítótárazott koordinátát használta. Hét célzott helyi teszt igazolta többek közt az elhagyott otthon helyszín pótlását, a kifejezett cím megőrzését és az értesítési műveletek ismétlésvédelmét. A lakcímet nem továbbítottuk.
+
+A DEV teljes telepítési próba továbbra is a futó Supervisor Core-frissítés miatt függő. A szolgáltatáspróba a javítóág adapterével és valódi DEV Waze-művelettel futott, szintetikus pozícióból. A fizikai kézbesítés és a hallható bemondás nem ellenőrzött.
 
 ## 5.2.3-alpha.1 – Agenda-címfeloldás és beállítások
 

@@ -35,9 +35,14 @@ class Waze:
         point = coordinates(state)
         return (entity, point) if point is not None else None
 
-    async def _destination(self, destination):
+    async def _destination(self, destination, *, memory=None, label=None, people=()):
         status, destination = self.config.destination(destination)
         if not destination:
+            if status == "needs_destination" and memory and label:
+                status, target = await self._memory_destination(memory, label, people)
+                if target:
+                    return await self._destination(target)
+                return status, None
             return status, None
         if home_label(destination):
             destination = "zone.home"
@@ -47,7 +52,14 @@ class Waze:
                      if location_key(zone.name) == key and (point := coordinates(zone))}
             if len(zones) > 1:
                 return "geocode_ambiguous", None
-            return ("ok", next(iter(zones))) if zones else ("needs_destination", None)
+            if zones:
+                return "ok", next(iter(zones))
+            if memory:
+                status, target = await self._memory_destination(memory, destination, people)
+                if target:
+                    return await self._destination(target)
+                return status, None
+            return "needs_destination", None
         if COORDINATE_TEXT.fullmatch(destination):
             point = literal_coordinates(destination)
             return ("ok", point) if point else ("geocode_not_found", None)
@@ -60,7 +72,19 @@ class Waze:
         country = getattr(self.hass.config, "country", None)
         return await for_hass(self.hass).resolve(destination, self.config.geocoder_url, country)
 
-    async def estimate(self, entity, destination, starts, buffer_minutes, now):
+    @staticmethod
+    async def _memory_destination(memory, label, people):
+        if not people or not 1 <= len(label) <= 120:
+            return "needs_destination", None
+        result = await memory(label, list(people))
+        address = result.get("address")
+        status = result.get("status")
+        if status == "ok" and isinstance(address, str) and 1 <= len(address) <= 200 and address.isprintable():
+            return "ok", address
+        return {"ambiguous": "geocode_ambiguous", "unavailable": "memory_unavailable"}.get(
+            status, "needs_destination"), None
+
+    async def estimate(self, entity, destination, starts, buffer_minutes, now, **destination_context):
         position = self._origin(entity)
         if position is None:
             _LOGGER.debug("Agenda: nem érhető el használható helyadat")
@@ -69,7 +93,7 @@ class Waze:
         services = self.hass.services
         if not services.has_service("waze_travel_time", "get_travel_times"):
             return {"status": "waze_unavailable"}
-        status, target = await self._destination(destination)
+        status, target = await self._destination(destination, **destination_context)
         if target is None:
             return {"status": status}
         try:
@@ -90,8 +114,11 @@ class Waze:
             return {"status": "no_route"}
         minutes = math.ceil(min(valid))
         departure = starts - timedelta(minutes=minutes + buffer_minutes)
-        return {"status": "waze", "departure_at": departure.isoformat(),
+        plan = {"status": "waze", "departure_at": departure.isoformat(),
                 "travel_minutes": minutes, "buffer_minutes": buffer_minutes}
+        if not destination and destination_context.get("label"):
+            plan["location_label"] = destination_context["label"]
+        return plan
 
 
 class Mobile:

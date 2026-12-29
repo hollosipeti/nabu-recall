@@ -8,6 +8,7 @@ import logging
 import os
 import time
 from aiohttp import web
+from agenda_places import lookup_address
 from store import Store
 from scope import Plan, removal_only, validate_plan_detailed
 from ai import AI, OpenAIRequestError
@@ -31,6 +32,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
+VERSION = "5.2.3"
 _learning_task = None
 
 
@@ -74,7 +76,7 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
                       "not imply that all durable memories of the subject are absent.")
 
 
-state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': '5.2.0', 'diagnostics': []}
+state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': VERSION, 'diagnostics': []}
 
 
 def record_diagnostic(event):
@@ -98,7 +100,22 @@ async def authorization(request, handler):
     return await handler(request)
 
 async def ping(request):
-    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": "5.2.0"})
+    return web.json_response({"ok": True, "ai_ready": ai is not None, "version": VERSION})
+
+
+async def agenda_place(request):
+    data = await request.json()
+    if not isinstance(data, dict):
+        raise web.HTTPBadRequest()
+    label, people = data.get("label"), data.get("people")
+    if (not isinstance(label, str) or not 1 <= len(label) <= 120 or not label.isprintable()
+            or not isinstance(people, list) or not 1 <= len(people) <= 12
+            or any(not isinstance(name, str) or not 1 <= len(name) <= 120 or not name.isprintable()
+                   for name in people)):
+        raise web.HTTPBadRequest()
+    if store.fact_bridge is None:
+        raise web.HTTPServiceUnavailable()
+    return web.json_response(lookup_address(store.db, label, people))
 
 async def log_turn(request):
     data = await request.json()
@@ -715,6 +732,7 @@ async def cleanup(app):
 
 app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)
+app.router.add_post("/bridge/agenda_place", agenda_place)
 app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)

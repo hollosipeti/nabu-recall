@@ -260,7 +260,8 @@ class Overlay:
         return {**metadata, "id": event.id, "calendar": event.calendar, "color": color,
                 "assigned_person_id": self.registry.config.person_id(saved.person_id) if saved else None,
                 "title": event.title, "starts_at": event.start.isoformat(), "end": event.end.isoformat(),
-                "location": metadata.get("location") or event.location, "observed_start": event.start.isoformat(),
+                "location": metadata.get("location") or event.location or metadata["departure"].get("location_label"),
+                "observed_start": event.start.isoformat(),
                 "departure": metadata["departure"]}
 
     async def rows(self, calendars, start, end):

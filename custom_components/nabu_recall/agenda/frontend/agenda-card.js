@@ -12,6 +12,7 @@
     needs_origin: "A kijelölt személy használható HA-helyadata nem érhető el.",
     needs_person: "Válassz személyt az indulás kiszámításához.",
     needs_destination: "Az induláshoz beállított úti cél kell.",
+    memory_unavailable: "A tartós helyadatok szolgáltatása jelenleg nem érhető el.",
     waze_unavailable: "A Home Assistant Waze menetidőszolgáltatása nem érhető el.",
     route_unavailable: "A Waze nem adott használható menetidőt ehhez az útvonalhoz.",
     no_route: "A Waze nem talált útvonalat a feloldott célhoz.",

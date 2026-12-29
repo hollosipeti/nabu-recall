@@ -20,6 +20,17 @@ class Bridge:
     async def ping(self):
         return (await self.post("ping", {})).get("ok") is True
 
+    async def agenda_place(self, label, people):
+        try:
+            response = await self.post("agenda_place", {"label": label, "people": people}, timeout=3)
+        except aiohttp.ClientResponseError as error:
+            if error.status == 404:
+                return {"status": "not_found"}
+            return {"status": "unavailable"}
+        except (aiohttp.ClientError, OSError, TimeoutError, ValueError):
+            return {"status": "unavailable"}
+        return response if isinstance(response, dict) else {"status": "unavailable"}
+
     async def recall(self, query, active_history=None):
         payload = {"query": query, "on_demand": True}
         if active_history:

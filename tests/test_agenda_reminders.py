@@ -1,5 +1,6 @@
 """Simulated current positions, Waze responses and mobile pushes through the Agenda."""
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import importlib
 from pathlib import Path
@@ -167,6 +168,28 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         await reminders.Reminders(restarted, providers.Waze(self.hass, self.config),
                                   self.notifier, lambda: self.now).tick()
         self.assertEqual(len(self.pushes), 1)
+
+    async def test_native_event_uses_memory_only_if_location_is_absent(self):
+        from test_agenda_calendar_overlay import event
+
+        manual = event(title="Teszt A Fogorvos", start=NOW + timedelta(hours=2))
+        manual_explicit = replace(manual, uid="explicit", location="48.5,19.5")
+        feed = SimpleNamespace(read=AsyncMock(return_value=[manual, manual_explicit]))
+        overlay = setup.overlay.Overlay(self.runtime, feed)
+        overlay.default = manual.calendar
+        memory = AsyncMock(return_value={"status": "ok", "address": "1000 Mintaváros, Fő utca 1"})
+        geocoder = SimpleNamespace(resolve=AsyncMock(return_value=("ok", "48.5,19.5")))
+        self.hass.config = SimpleNamespace(country="HU")
+        self.hass.data = {"nabu_recall_agenda_geocoder": geocoder}
+        runner = reminders.Reminders(self.runtime, providers.Waze(self.hass, self.config),
+                                      clock=lambda: self.now, overlay=overlay, memory=memory)
+        await runner.tick()
+        memory.assert_awaited_once_with("Fogorvos", ["Teszt A"])
+        geocoder.resolve.assert_awaited_once()
+        self.assertEqual(overlay.row(manual, None)["location"], "Fogorvos")
+        self.assertEqual(overlay.row(manual_explicit, None)["location"], "48.5,19.5")
+        self.assertEqual(self.runtime.departures[manual.id]["status"], "waze")
+        self.assertEqual(self.runtime.departures[manual_explicit.id]["status"], "waze")
 
     async def test_fresh_tracker_used_even_when_person_state_is_old(self):
         person = self.states["person.agenda_qa"]

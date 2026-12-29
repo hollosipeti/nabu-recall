@@ -1,3 +1,12 @@
+## 5.2.3 — Agenda-címfeloldás és egységes magyar beállítások
+
+- Kiadási verziópár: APP 5.2.3 és HA-integráció 5.2.3.
+- Az Agenda a szöveges célt ellenőrzött koordinátára oldja fel a választott Photon-végponton. A naptári helyszín olvasható marad. A kártya külön jelzi a bizonytalan címet, a szolgáltatáshibát és a hiányzó útvonalat.
+- Helyszín nélküli kézi eseményhez az APP egyértelmű tartós címténye is használható. A naptárban megadott konkrét helyszín elsőbbséget élvez. Az APP olvasási művelete AI-hívás nélkül fut.
+- Megszűnt a helyadatkor-korlát. A meglévő esemény-hozzárendelések, küldési nyugták és APP-adatok megmaradnak a frissítéskor.
+- A magyar beállítások egyetlen űrlapon szerkeszthetők. Az Agenda-kártyát a frontend verziózott címen tölti be.
+- Az automatikus mobil- és Assist-művelethívásokat, valamint az ismétlésvédelmet rögzített idővel igazoltuk. A fizikai telefonos kézbesítés és a hallható bemondás még nem ellenőrzött. [Agenda használata](../docs/AGENDA_PHASE1_HU.md)
+
 ### 5.2.3-alpha.1 — Agenda-címfeloldás és egységes beállítások
 
 - Fejlesztői verziópár: HA-integráció 5.2.3-alpha.1 és APP 5.2.0.

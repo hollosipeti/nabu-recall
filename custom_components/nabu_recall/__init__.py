@@ -24,11 +24,16 @@ async def _async_agenda_options(hass, entry):
         return
     from .agenda import async_enable
     from .agenda.model import AgendaError
+    from .gateway import Bridge
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
     record = entry.options.get(AGENDA_OPTIONS, {})
+    url, token = entry.data.get("url"), entry.data.get("token")
+    memory = Bridge(async_get_clientsession(hass), url, token).agenda_place if url and token else None
     try:
         await async_enable(hass, record.get("config", {}), enabled=record.get("enabled", False),
-                           default_calendar=entry.options.get("calendar_entity", entry.data.get("calendar_entity")))
+                           default_calendar=entry.options.get("calendar_entity", entry.data.get("calendar_entity")),
+                           memory=memory)
     except (AgendaError, OSError, RuntimeError) as exc:
         _LOGGER.warning("Optional Nabu Recall Agenda unavailable (%s)", type(exc).__name__)
 

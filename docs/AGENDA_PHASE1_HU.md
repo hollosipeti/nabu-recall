@@ -12,7 +12,7 @@ A korábbi külön Agenda-bejegyzéseket a kártya archívuma mutatja. Egy már 
 
 ## Bekapcsolás
 
-Az **5.2.3 fejlesztői verzióban** nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** űrlapot. Az alapértelmezett írási naptár, a kártyán megjelenített naptárak és az összes Agenda-beállítás ezen az egy görgethető felületen található.
+Az **5.2.3-as verzióban** nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** űrlapot. Az alapértelmezett írási naptár, a kártyán megjelenített naptárak és az összes Agenda-beállítás ezen az egy görgethető felületen található.
 
 Ha egy kézzel felvett esemény a HA naptárnézetében látszik, az Agendában viszont nem jelenik meg, ellenőrizd az esemény naptárát és az Agenda naptárlistáját. A kártya saját naptárlistája felülírhatja az integráció alapértelmezett listáját. Az Assist eléréshez a nem alapértelmezett naptárt a Home Assistantban is tedd elérhetővé az Assist számára. A személyre szűrt Agenda-lekérdezés a már hozzárendelt eseményeket adja vissza.
 
@@ -20,7 +20,7 @@ Ha egy kézzel felvett esemény a HA naptárnézetében látszik, az Agendában 
 
 A **Személyek és telefonok** szakaszban a meglévő HA-személyeket használhatod. Az üres sorban választhatsz új személyt, a telefonos cél ugyanott adható meg. Egyértelmű egyezésnél az Agenda az aktív helyzetforráshoz tartozó Companion-telefont választja. Az esemény címének elején álló személynevet automatikusan felismeri. A kártyán kiválasztott személy elsőbbséget élvez. [Home Assistant személyek és helyzetkövetők](https://www.home-assistant.io/integrations/person/)
 
-Az **Útvonaltervezés és mentett helyek** szakaszban névhez rendelhetsz címet, koordinátát vagy meglévő HA-zónát. A „haza” az otthon koordinátáira mutat. A „munkahely” és a „szokásos helyszín” egyértelmű egyezéshez mentett helyet vagy HA-zónát igényel. Hangkérésnél az Assist ellenőrzött tartós emlék alapján is tisztázhatja a helyet. A kézi naptárbejegyzések feldolgozása a naptár és a HA adatait, valamint a mentett helyeket használja.
+Az **Útvonaltervezés és mentett helyek** szakaszban névhez rendelhetsz címet, koordinátát vagy meglévő HA-zónát. A „haza” az otthon koordinátáira mutat. A „munkahely” és a „szokásos helyszín” egyértelmű egyezéshez mentett helyet vagy HA-zónát igényel. Hangkérésnél az Assist ellenőrzött tartós emlék alapján is tisztázhatja a helyet. Helyszín nélküli kézi bejegyzésnél az Agenda a címben szereplő személynév után álló helynevet pontos egyezéssel keresi az APP aktuális, tartós címadataiban. Például az „Apa Fogorvos” eseményhez a „Fogorvos címe: 1000 Mintaváros, Kert utca 15.” alakú tartós emlék használható. A személyhez tartozó „Munkahely” és „Szokásos helyszín” egyezéshez a címnek az adott személyhez kell tartoznia. Több egyezésnél a kártya pontosítást kér. A kifejezetten megadott naptári helyszín elsőbbséget élvez.
 
 A **Próbaértesítés mentéskor** mezőben választhatsz telefont. A művelet elfogadása után a tényleges beérkezést a készüléken ellenőrizd. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
 
@@ -28,7 +28,7 @@ A **Próbaértesítés mentéskor** mezőben választhatsz telefont. A művelet 
 
 Válaszd a **Waze** menetidő-szolgáltatót és a megfelelő régiót. Az Agenda a következő két nap megfelelő eseményeihez automatikusan számol, a legutóbbi érvényes helyadatból. Hiányzó vagy érvénytelen helyzetnél a kártya megjelöli az okot. [HA Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/)
 
-Szöveges cél esetén az Agenda a beállított Photon-végpontnak küldi a célhelyszín megnevezését. A Waze az indulási és célkoordinátát kapja meg. A naptári helyszín olvasható marad. A nyilvános Photon végpont helyett saját HTTPS-végpontot is megadhatsz. Üres mezővel a külső címfeloldás kikapcsolható. A kártya külön jelzi a bizonytalan vagy feloldhatatlan helyet, a szolgáltatáshibát és a hiányzó útvonalat. [Photon](https://github.com/komoot/photon)
+Szöveges cél esetén az Agenda a beállított Photon-végpontnak küldi a célhelyszín megnevezését. A Waze az indulási és célkoordinátát kapja meg. A naptári helyszín olvasható marad. A nyilvános Photon végpont helyett saját HTTPS-végpontot is megadhatsz. Üres mezővel a külső címfeloldás kikapcsolható. A kártya külön jelzi a bizonytalan vagy feloldhatatlan helyet, a szolgáltatáshibát és a hiányzó útvonalat. [Photon](https://github.com/komoot/photon) A címfeloldó a cél szövegét kapja meg. A személy neve, a kiindulási koordináta és a többi emlékadat a címfeloldóhoz nem kerül. A Waze az útvonalhoz a két koordinátát kapja meg. A feloldott címet az Agenda helyben gyorsítótárazza. Külső címfeloldás nélkül a HA-zónák és a beállított koordináták továbbra is használhatók.
 
 A globális kapcsoló szabályozza az automatikus értesítést. Az **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a küldési nyugtával védi az eseményt az ismétléstől. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
 

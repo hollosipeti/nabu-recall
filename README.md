@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Kiadási verziópár: APP 5.2.0 + HA-integráció 5.2.2.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Kiadási verziópár: APP 5.2.3 + HA-integráció 5.2.3.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.2 migráció és visszaállítás](docs/AGENDA_522_MIGRATION_HU.md)
 
@@ -69,7 +69,7 @@ Az APP saját modellbeállítása például `gpt6luna`; a HA OpenAI Conversation
 
 ### 3.2 HA-integráció
 
-A második komponens külön települ a Home Assistant fájlrendszerébe. Ha már az 5.2.0-s APP fut, ehhez a kiadáshoz elég az integrációt 5.2.2-re frissíteni. HACS-telepítés esetén ott válaszd az 5.2.2-es integrációt. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
+A második komponens külön települ a Home Assistant fájlrendszerébe. Az Agenda tartós helyfeloldásához az 5.2.3-as APP és integráció együtt szükséges. HACS-telepítés esetén ott válaszd az 5.2.3-as integrációt. Az APP-ot a Home Assistant alkalmazáskezelőjében frissítsd. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
@@ -110,7 +110,7 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
 3. Frissítsd külön a HA-integrációt a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
-4. Ellenőrizd az **5.2.0-s APP** és az **5.2.2-es HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+4. Ellenőrizd az **5.2.3-as APP** és az **5.2.3-as HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
