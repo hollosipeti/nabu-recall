@@ -1,6 +1,7 @@
 """Offline regression tests for HA IntentResponse structure; no HA imports."""
 import ast
 from pathlib import Path
+from time import monotonic
 from types import SimpleNamespace
 import unittest
 
@@ -210,6 +211,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "extract_spoken_answer": extract_spoken_answer,
             "_LOGGER": SimpleNamespace(warning=lambda *args: None),
             "calendar_tool_scope": calendar_tool_scope,
+            "monotonic": monotonic,
             "unverified_calendar_read": unverified_calendar_read,
             "suppress_nested_text": nullcontext,
             "_passthrough": nullcontext,

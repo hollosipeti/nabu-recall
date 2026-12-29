@@ -218,6 +218,12 @@ def edit_plan(hass, values):
         missing.extend(key for key in ("calendar",) if not merged.get(key))
         if not (merged.get("event_uid") or merged.get("observed_start")):
             missing.append("event_identity")
+    if merged.get("action") == "move":
+        if not merged.get("destination_calendar"):
+            missing.append("destination_calendar")
+        if "event_identity" not in missing and (
+                not merged.get("calendar") or not (merged.get("event_uid") and merged.get("observed_start"))):
+            missing.append("event_identity")
     if merged.get("action") == "update" and merged.get("event_type") != "all_day" and not any(
         key in merged for key in ("new_title", "new_location", "new_start", "new_end", "new_rrule")
     ):

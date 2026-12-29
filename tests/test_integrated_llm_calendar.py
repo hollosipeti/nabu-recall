@@ -122,6 +122,86 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
     def get_tools(self):
         return self.library.async_get_tools(self.hass, self.ctx, "assist")
 
+    async def test_unrequested_calendar_does_not_override_default(self):
+        from _nabu_test_package.calendar_mutation import calendar_turn, calendar_user_text
+        self.states.append(SimpleNamespace(entity_id="calendar.other", name="Másik",
+                                          state="off", attributes={"supported_features": 1}))
+        self.hass.exposed.add("calendar.other")
+        tool = self.library.CreateCalendarTool("calendar.test")
+        for request, extra, target in (
+                ("Írd be a naptárba a Holnapi próbát 15 órára!", {"calendar": "calendar.other"}, "calendar.test"),
+                ("Írd be a Másik naptárba a Holnapi próbát 15 órára!", {}, "calendar.other"),
+                ("Írd be a „Másik” naptárba a Holnapi próbát 15 órára!", {}, "calendar.other")):
+            turn = calendar_turn.set({})
+            utterance = calendar_user_text.set(request)
+            try:
+                args = {"mode": "commit", "title": "Holnapi próba", "date": "2026-11-24",
+                        "start_hour": 15, **extra}
+                result = await tool.async_call(self.hass, SimpleNamespace(tool_args=args), self.ctx)
+                self.assertFalse(result.error, result.data)
+                self.assertEqual(self.services.calls[-1][2]["entity_id"], target)
+            finally:
+                calendar_user_text.reset(utterance)
+                calendar_turn.reset(turn)
+
+    def test_calendar_prompt_separates_event_lookup_from_departure(self):
+        from _nabu_test_package.repo_instructions import NABU_RULES
+        tools = self.get_tools()
+        self.assertIn("Configured default writing calendar: calendar.test", tools.prompt)
+        self.assertIn("Use the Agenda tool directly for departure", tools.prompt)
+        self.assertIn("Use Agenda directly for", NABU_RULES)
+        self.assertNotIn("For every calendar read", tools.prompt)
+
+    async def test_google_move_one_provider_write_and_both_readbacks(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package import google_calendar
+        from _nabu_test_package.calendar_mutation import calendar_turn
+        start = datetime(2026, 11, 24, 15, tzinfo=TZ)
+        end = datetime(2026, 11, 24, 16, tzinfo=TZ)
+        event = SimpleNamespace(uid="uid", summary="Próba", start=start, end=end, rrule=None, recurrence_id=None)
+        item = {"id": "provider-id", "etag": "etag", "iCalUID": "uid", "summary": "Próba",
+                "start": {"dateTime": start.isoformat()}, "end": {"dateTime": end.isoformat()},
+                "description": "Szintetikus leírás", "location": "Teszt cím"}
+        request = AsyncMock(side_effect=[{"items": [item]}, {"items": []}, item,
+                                         {"items": []}, {"items": [item]}])
+        token = calendar_turn.set({})
+        try:
+            with patch.object(google_calendar, "_google_request", return_value=request), \
+                    patch.object(google_calendar, "refresh_result", AsyncMock(return_value=True)):
+                outcome = await google_calendar.move_google_event(self.hass, (None, None, "A"), (None, None, "B"),
+                                                                  "calendar.a", "calendar.b", event)
+            writes = [call for call in request.await_args_list if call.args[0] != "GET"]
+            self.assertEqual([call.args[0] for call in writes], ["POST"])
+            self.assertEqual(writes[0].kwargs["params"]["destination"], "B")
+            self.assertTrue(writes[0].args[1].endswith("/events/provider-id/move"))
+            self.assertTrue(outcome["verified_write"])
+            self.assertEqual(outcome["calendar"], "calendar.b")
+        finally:
+            calendar_turn.reset(token)
+
+    def test_native_target_evidence_uses_only_current_request_and_real_area(self):
+        from _nabu_test_package.assist_targets import target_question
+        switch = SimpleNamespace(name="HassTurnOn")
+        area = {"area": "Lenti fürdő"}
+        self.assertEqual(target_question(switch, area, "Kapcsold fel a lámpát!"), "Hol kapcsoljam fel?")
+        self.assertIsNone(target_question(switch, area, "A lenti fürdőben."))
+        self.assertIsNone(target_question(switch, {}, "Kapcsold fel a lámpát!", origin=("Lenti fürdő",)))
+        self.assertIsNotNone(target_question(SimpleNamespace(name="HassTurnOff"), {"area": "Nappali"},
+                                             "Tökéletes, lekapcsolhatod mindet"))
+        prior = {("entity_id", "light.qatest")}
+        self.assertIsNone(target_question(SimpleNamespace(name="HassTurnOff"), {"entity_id": "light.qatest"},
+                                         "Tökéletes, lekapcsolhatod mindet", previous=prior))
+        self.assertIsNotNone(target_question(SimpleNamespace(name="HassTurnOff"), {"area": "Nappali"},
+                                            "Tökéletes, lekapcsolhatod mindet", previous=prior))
+        live_action = SimpleNamespace(name="homeassistant__call_action")
+        aliases = {("area", "bath"): {"bath", "Lenti fürdő"}}
+        payload = {"action": "light.turn_on", "target": {"area_id": "bath"}}
+        self.assertEqual(target_question(live_action, payload, "Kapcsold fel a lámpát!", aliases=aliases),
+                         "Hol kapcsoljam fel?")
+        self.assertIsNone(target_question(live_action, payload, "A lenti fürdőben.", aliases=aliases))
+        self.assertEqual(target_question(SimpleNamespace(name="HassGetState"), {"area": "Nappali"},
+                                         "Hány fok van?", temperature=True), "Hol szeretnéd tudni a hőmérsékletet?")
+
     async def test_memory_tool_bound_to_live_turn_only_without_calendar(self):
         import asyncio
         from contextlib import nullcontext

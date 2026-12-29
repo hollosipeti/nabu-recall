@@ -19,6 +19,7 @@ class AgendaError(ValueError):
 def agenda_error_message(error):
     return {
         "event_not_verified": "Az esemény nem azonosítható. Frissítsd az Agendát.",
+        "invalid_event_reference": "Az esemény címét az eseményszűrőben add meg. Az azonosító az Agenda találatából származik.",
         "unknown_id": "A kiválasztott személy vagy helyszín már nem érhető el.",
         "calendar_unavailable": "A naptár nem érhető el.",
         "legacy_link_conflict": "Az eseményhez már tartozik hozzárendelés.",

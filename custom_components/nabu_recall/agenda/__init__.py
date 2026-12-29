@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = "/nabu_recall/agenda-card-5.2.3.js"
+CARD_URL = "/nabu_recall/agenda-card-5.2.4-alpha.1.js"
 
 
 @websocket_api.websocket_command({
@@ -106,6 +106,7 @@ async def async_enable(hass, raw_config, *, enabled=True, default_calendar=None,
             if previous:
                 previous()
             runtime.config = config
+            runtime.memory = memory
             runtime.overlay.default = default_calendar
             runtime.overlay.live = {}
             runtime.overlay.live_events = {}

@@ -1,6 +1,18 @@
 # Nabu Recall – kiadási állapot
 
-A közzétett MAIN verziópár **APP 5.2.0 és HA-integráció 5.2.2**. Az 5.2.3 az elkülönített javítóágon várja a közzétételi jóváhagyást.
+A közzétett MAIN verziópár **APP 5.2.3 és HA-integráció 5.2.3**. Az 5.2.4-alpha.1 fejlesztői integráció kiadása a külön javítóágon készül.
+
+## 5.2.4-alpha.1 – az 5.2.3-as éles tapasztalatok
+
+- Az 5.2.3 tulajdonosi próbáján az automatikus mobilértesítés **PASS**. A hallható automatikus Assist-bemondás továbbra sem igazolt.
+- Az F031 és az F034–F039 esetek a közös QA-nyilvántartásban szerepelnek. Az F039-nél a korábbi helyiségkontekstus hibája gyanú, a pontos előfeltétel és tényleges hatókör továbbra is nyitott. [Validált kérések](../qa/validated_requests.json)
+- A betűjeles házszám helyi hibája reprodukálható volt. Nyilvános 8/A próbacímmel, szintetikus indulási helyről egy Photon- és egy valódi DEV Waze-hívás **7 percet** adott. Az éles magáncímet nem továbbítottuk.
+- A naptárközi áthelyezés a natív Google-műveletet használja azonos fiókban elérhető két írható naptár között. A kód a forrást és a célt is visszaolvassa. Az Agenda a célhoz tartozó hozzárendelést és nyugtát a Google-írás előtt megőrzi, bizonytalan eredményre újabb írás nem indul. Ismétlődő, speciális vagy naptárszolgáltatók közötti áthelyezés a jelenlegi kiadásjelöltben nem áll rendelkezésre. [Google Calendar Events.move](https://developers.google.com/workspace/calendar/api/v3/reference/events/move)
+- A DEV prompt-audit az összeállított rendszerutasítás és az eszközök szűkített összegzésével ellenőrizte a közvetlen Agenda-útvonalat, az alapértelmezett írási naptárt és az eltávolított, minden olvasást a naptáreszközhöz irányító szabályt. A kiadási ellenőrzés bizalmas szöveget nem ment. [Utasítások és kiadási kapu](../NABU_RECALL_PROMPT.md)
+- A helyi kiadási ellenőrzésben 716 Python-teszt, 106 naptárteszt, 19 Lovelace-ellenőrzés, Docker-build, Docker-import és négy SQLCipher-adatmegőrzési próba sikeres.
+- A DEV két engedélyezett tesztnaptárából az egyik Google, a másik helyi naptár. A Google–Google áthelyezés élő próbájához külön második írható QA Google-naptár szükséges. A szimulált szolgáltató és az Agenda-tároló próbája sikeres.
+- Az első DEV-párbeszédpróbán a hely nélküli lámpakérés kapcsolás nélkül visszakérdezett (4,6905 s), a követő forduló nem kapcsolt (3,6503 s). A két hőmérsékleti próba 1,9017 s és 2,7851 s alatt teljesült. A DEV HUN Assist konfigurált modellje eltér a kért `gpt6luna` modelltől, és a webkeresés be van kapcsolva. A kért modellel az élő elfogadási kapu nyitott. Az éles rendszert a fejlesztői próbák nem érintették.
+
 
 ## 5.2.3 – helyi stabil kiadásjelölt
 

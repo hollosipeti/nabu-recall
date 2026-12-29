@@ -13,6 +13,17 @@ _WORK = {"munka", "munkahely", "munkahelyre", "iroda", "irodaba"}
 _RAIL = {"hev", "allomas", "palyaudvar", "vasutallomas", "megallo"}
 _GENERIC = {"magyarorszag", "hungary", "a", "az"}
 COORDINATE_TEXT = re.compile(r"\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*")
+_STREET_SHORT = re.compile(r"(?<=\s)(u|krt|sgt)\.?\s*(?=\d)", re.IGNORECASE)
+_STREET_NAMES = {"u": "utca", "krt": "körút", "sgt": "sugárút"}
+_HOUSE = re.compile(r"\b(utca|út|tér|körút|sugárút|köz|sétány|rakpart|sor|dűlő|fasor|park)\s+"
+                    r"(\d+)(?:\s*[/\-]?\s*([a-z])(?!\w))?(?=$|[\s,.;])", re.IGNORECASE)
+_HOUSE_VALUE = re.compile(r"\s*(\d+)(?:\s*[/\-]?\s*([a-z]))?\s*\.?\s*", re.IGNORECASE)
+
+
+def normalize_address(value):
+    value = _STREET_SHORT.sub(lambda match: _STREET_NAMES[match[1].casefold()] + " ", value)
+    return _HOUSE.sub(lambda match: f"{match[1]} {match[2]}" +
+                      ("/" + match[3].upper() if match[3] else ""), value)
 
 
 def words(value):
@@ -89,7 +100,7 @@ def literal_coordinates(value):
     return value if coordinate_pair(latitude, longitude) else None
 
 
-def _feature(feature, terms, railway):
+def _feature(feature, terms, railway, house):
     if not isinstance(feature, dict):
         return None
     props, geometry = feature.get("properties"), feature.get("geometry")
@@ -106,7 +117,11 @@ def _feature(feature, terms, railway):
              ("name", "street", "city", "district", "state", "housenumber", "postcode")]
     available = {term for name in names for term in name}
     numbers = [term for term in terms if term.isdecimal()]
-    if numbers and (not names[5] or numbers[-1] not in names[5]):
+    if house:
+        candidate = _HOUSE_VALUE.fullmatch(str(props.get("housenumber") or "").casefold())
+        if not candidate or candidate.groups() != house:
+            return None
+    elif numbers and (not names[5] or numbers[-1] not in names[5]):
         return None
     if not all(term in available or term.endswith("i") and term[:-1] in available for term in terms):
         return None
@@ -116,13 +131,18 @@ def _feature(feature, terms, railway):
 
 
 def choose_result(data, query, *, railway=False):
+    query = normalize_address(query)
+    match = _HOUSE.search(query.casefold())
+    house = match.groups()[1:] if match else None
+    if match:
+        query = query[:match.start(2)] + query[match.end():]
     terms = [term for term in words(query) if term not in _GENERIC and (not railway or term not in _RAIL)]
     if not terms:
         return "geocode_not_found", None
     rows = data.get("features") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         return "geocode_unavailable", None
-    ranked = [point for row in rows if (point := _feature(row, terms, railway)) is not None]
+    ranked = [point for row in rows if (point := _feature(row, terms, railway, house)) is not None]
     if not ranked:
         return "geocode_not_found", None
     best = max(item[0] for item in ranked)
@@ -145,7 +165,7 @@ class Geocoder:
     async def resolve(self, destination, endpoint, country):
         if not endpoint:
             return "geocode_disabled", None
-        destination = re.sub(r"(?<=\s)u\.?\s*(?=\d)", "utca ", destination, flags=re.IGNORECASE)
+        destination = normalize_address(destination)
         key = (endpoint, country, " ".join(destination.casefold().split()))
         async with self._lock:
             cached = self._cache.get(key)
@@ -164,6 +184,10 @@ class Geocoder:
         parts = words(destination)
         railway = bool(set(parts) & _RAIL)
         queries = [destination]
+        if _HOUSE.search(destination):
+            address, city = (part.strip() for part in destination.split(",", 1)) if "," in destination else ("", "")
+            if address and _HOUSE.search(address) and city:
+                queries.append(f"{city}, {address}")
         if railway:
             stripped = " ".join(part for part in parts if part not in _RAIL | _GENERIC)
             if stripped:
@@ -183,7 +207,7 @@ class Geocoder:
                     data = await self._request(endpoint, params)
             except (OSError, RuntimeError, TimeoutError, ValueError):
                 return "geocode_unavailable", None
-            result = choose_result(data, query, railway=railway)
+            result = choose_result(data, query if railway else destination, railway=railway)
             if result[0] != "geocode_not_found":
                 return result
         return "geocode_not_found", None

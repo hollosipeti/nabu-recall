@@ -4,6 +4,206 @@
   "description": "Tulajdonos által jóváhagyott természetes kérések és változatlanul megőrzött hibaesetek; a mondat jóváhagyása nem jelent sikeres végrehajtást.",
   "cases": [
     {
+      "id": "F034",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az alapértelmezett írási naptár beállított. A szokásos hely ismert.",
+      "turns": [
+        {
+          "request": "Írd be a naptárba, hogy Apának holnap 15 órakor fodrásza lesz a szokásos helyszínen!",
+          "expected": "A beállított alapértelmezett naptárba kerüljön az esemény."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az eszköz másik naptárt választott, ahova a felhasználó nem kérte."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "local_reproduction",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A strukturált íróeszköz tesztjén a modell kéretlen célját az alapértelmezett naptár váltotta fel. A kifejezetten megnevezett másik naptárba a modell által kihagyott célmezővel is odaírt."
+        }
+      ]
+    },
+    {
+      "id": "F035",
+      "category": "agenda",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az F034 eseményhez a tartós memória betűjeles házszámú magyar címet adott, a cím anonimizált.",
+      "turns": [
+        {
+          "request": "Írd be a naptárba, hogy Apának holnap 15 órakor fodrásza lesz a szokásos helyszínen!",
+          "expected": "A helyesen tárolt címből ellenőrzött célkoordináta és útvonal készüljön."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A memória helyes, 8/A alakú házszámot adott. Az Agenda nem azonosította a helyet. A szolgáltatói ok egyelőre nem ismert."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Nyilvános, betűjeles házszámú próbacím és szintetikus indulási hely. Egy Photon-lekérdezés és egy valódi DEV Waze-művelet 7 percet adott. Az éles magáncím nem szerepelt a próbában."
+        }
+      ]
+    },
+    {
+      "id": "F036",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az esemény már egy másik naptárban szerepel, a cél naptár név szerint elérhető.",
+      "turns": [
+        {
+          "request": "Tedd át a holnapi 15 órás Apa fodrásza eseményt az Események naptárba, minden más adat maradjon változatlan!",
+          "expected": "Egy esemény maradjon a kért naptárban, eredeti adatokkal, Agenda-metaadatokkal és nyugtákkal."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A lekérdezés megtalálta az eseményt, a szerkesztés az eredeti naptárban maradt. Cél naptár nem szerepelt az eszközhívásban."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "local_reproduction",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Szimulált Google-szolgáltatóval egy move írás, majd forrás- és cél-visszaolvasás történt. A megszakított áthelyezés tesztje megőrizte a hozzárendelést és nyugtát. Élő Google-áthelyezés még nem futott."
+        }
+      ]
+    },
+    {
+      "id": "F037",
+      "category": "agenda",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Az Agenda-kártyán a személyhez aznapra már volt 24 perces becslés, 14:43-as indulással.",
+      "turns": [
+        {
+          "request": "Mikor kell ma Apának elindulnia, hogy időben hazaérjen?",
+          "expected": "Az Agenda igazolt becslését mondja el, és csak szükség esetén pontosítson."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az eszköz kétszer eseménycímet kapott azonosító helyett. Egy fölösleges memóriahívás történt. Válaszidő 14,225 s."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "local_reproduction",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A név szerinti Agenda-lekérdezés egy valódi formátumú eseményazonosítóhoz a meglévő 24 perces becslést adta vissza új Waze-hívás nélkül. Az azonosítóként beadott cím elutasítva."
+        }
+      ]
+    },
+    {
+      "id": "F038",
+      "category": "home_assistant",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "A hiányos hőmérsékletkéréshez a jelzett esetben nem volt megadott hely.",
+      "turns": [
+        {
+          "request": "Hány fok van?",
+          "expected": "Röviden kérdezze meg, melyik helyen kell a hőmérséklet."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 2,
+          "observed": "Az egyik válasz a nappalit, a másik a nappalit és a kültéri értéket mondta."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV magyar Assist-próba: a hiányos kérés rövid visszakérdezést adott, 1,9017 s alatt. A külön, megadott nappali kérdés 2,7851 s alatt válaszolt. Szintetikus érzékelők, fizikai eszköz nélkül."
+        }
+      ]
+    },
+    {
+      "id": "F039",
+      "category": "home_assistant",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "A pontos előzmény és az érintett entitáskör vizsgálata függő.",
+      "turns": [
+        {
+          "request": "Tökéletes, lekapcsolhatod mindet",
+          "expected": "Az aktuális előzményből megállapítható összes célra vonatkozzon, bizonytalanságnál kérdezzen."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "PARTIAL",
+          "attempts": 1,
+          "observed": "A tulajdonos tévesen továbbvitt nappali kontextust gyanít. A pontos előzmény, a célkör és a kapcsolási eredmény nem áll rendelkezésre; a hiba nincs igazolva."
+        }
+      ]
+    },
+    {
       "id": "F033",
       "category": "agenda",
       "kind": "normal",
@@ -149,6 +349,36 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Élő ha-dev HUN Assist, azonos beszélgetés, tervezett 2 s, mért 2,003 s szünet. Csak a lenti fürdő mennyezeti lámpája kapcsolt fel. A próba előtti lámpaállapot visszaállítása a HA előzményekből ellenőrizve."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.3",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A szöveges éles futásban device_id és satellite_id üres. Az asszisztens egy lekérdezett helyiségre következtetett, és felkapcsolta az étkezői lámpát."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az első 5.2.4-alpha.1 DEV-próbán visszakérdezett, kapcsolás nem történt. Válaszidő 4,6905 s."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az első 5.2.4-alpha.1 DEV-próbán az azonos beszélgetés követő fordulójában sem kapcsolt lámpa. Válaszidő 3,6503 s."
         }
       ]
     },

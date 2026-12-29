@@ -1,5 +1,6 @@
 """Agenda metadata attached to events already present in Home Assistant calendars."""
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, time, timedelta, timezone
 from hashlib import sha256
@@ -224,6 +225,44 @@ class Overlay:
                 self.live.pop(reference, None)
                 self.live_events.pop(reference, None)
             return self.registry.view(self._event_item(event, item), include_estimate=False)
+
+    @asynccontextmanager
+    async def prepare_move(self, source, target, uid, title, starts):
+        """Stage destination metadata durably before any provider write."""
+        _, origin = self.feed._entity(source)
+        _, destination = self.feed._entity(target)
+        if origin is None or destination is None:
+            raise AgendaError("event_not_verified")
+        src, dst = (event_reference(record.id, uid) for record in (origin, destination))
+        registry = self.registry
+        async with registry.lock:
+            items, receipts = dict(registry.items), dict(registry.receipts)
+            source_item = items.get(src, Item(src, title, starts.isoformat(), calendar_key=origin.id))
+            dest_item = replace(source_item, id=dst, title=title, starts_at=starts.isoformat(),
+                                calendar_key=destination.id)
+            if dst in items and items[dst] != dest_item:
+                raise AgendaError("legacy_link_conflict")
+            for (reference, target_id), receipt in registry.receipts.items():
+                if reference != src:
+                    continue
+                moved = replace(receipt, item_id=dst, occurrence=occurrence(dest_item))
+                if receipts.get((dst, target_id), moved) != moved:
+                    raise AgendaError("legacy_link_conflict")
+                receipts[(dst, target_id)] = moved
+            items[dst] = dest_item
+            if len(items) > MAX_ITEMS or len(receipts) > MAX_RECEIPTS:
+                raise AgendaError("agenda_full")
+            await registry._commit(items, receipts)
+
+            async def finish():
+                remaining = {key: (replace(item, migrated_to=dst) if item.migrated_to == src else item)
+                             for key, item in items.items() if key != src}
+                await registry._commit(remaining, {key: value for key, value in receipts.items() if key[0] != src})
+                registry.departures.pop(src, None)
+                self.live.pop(src, None)
+                self.live_events.pop(src, None)
+
+            yield finish
 
     def _event_item(self, event, saved=None):
         config = self.registry.config

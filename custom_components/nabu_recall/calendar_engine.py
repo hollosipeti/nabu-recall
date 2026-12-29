@@ -1,6 +1,7 @@
 """Shared calendar execution engine. No AI or tool schema dependencies."""
 from contextlib import AsyncExitStack
 import asyncio
+import re
 from datetime import datetime, time, timedelta
 from homeassistant.components.homeassistant import async_should_expose
 from homeassistant.components.calendar.const import CalendarEntityFeature, DATA_COMPONENT
@@ -11,7 +12,7 @@ from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_t
 from .calendar_mutation import (SeriesConfirmationRequired, edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
-from .google_calendar import create_google_event, google_target, delete_confirmed_series
+from .google_calendar import create_google_event, google_target, delete_confirmed_series, move_google_event
 from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key, record_query_targets
 
 def available_calendars(hass, llm_context, default_id):
@@ -44,6 +45,20 @@ def select_calendar(calendars, target):
     if len(matches) != 1:
         raise ValueError("A naptár nem található vagy nem egyértelmű")
     return matches[0]
+
+
+def named_calendar(info, entity_id, utterance):
+    """Validate a model-proposed calendar against the request, after tool selection."""
+    text = normalize_title(re.sub(r'[„"][^”"]+[”"]', "", utterance))
+    quoted = normalize_title(utterance)
+    for label in (info["name"], *info["aliases"], entity_id):
+        name = re.escape(normalize_title(label))
+        if name and (re.search(rf"(?<!\w){name}\s+naptar(?:a?ba|ban|hoz|ra)?\b", text)
+                     or re.search(rf'[„"]{name}[”"]\s+naptar(?:a?ba|ban|hoz|ra)?\b', quoted)
+                     or re.search(rf"(?<!\w)naptar(?:a?ba|ban|hoz|ra)?\s*[:=]\s*{name}(?!\w)", text)
+                     or re.fullmatch(rf"(?:a[z]?\s+)?{name}[.!? ]*", text)):
+            return True
+    return False
 
 
 def event_sort_key(event, tz):
@@ -141,6 +156,13 @@ class CalendarEngine:
         return available_calendars(self.hass, self.context, self.default_id)
 
     async def edit(self, values):
+        utterance = calendar_user_text.get()
+        if values.get("action") == "update" and utterance and re.search(
+                r"\bnaptar(?:a?ba)\b", normalize_title(utterance)):
+            candidates = self.calendars()
+            source = select_calendar(candidates, values["calendar"]) if values.get("calendar") else None
+            if any(eid != source and named_calendar(info, eid, utterance) for eid, info in candidates.items()):
+                raise ValueError("Másik naptárba helyezéshez add meg az áthelyezést és a cél naptárat.")
         return await self._with_draft(edit_plan, self._edit, values)
 
     async def _edit(self, values):
@@ -152,6 +174,10 @@ class CalendarEngine:
         if ("event_uid" in values or "observed_start" in values) and "calendar" not in values:
             raise ValueError("Az ellenőrzött eseményhez add meg a találat naptárát")
         values["date"] = iso_day(values["date"]).isoformat()
+        if values["action"] == "move":
+            return await self._move(calendars, values, now)
+        if "destination_calendar" in values:
+            raise ValueError("Másik naptárba helyezéshez az áthelyezési művelet szükséges.")
         if "calendar" in values:
             target = select_calendar(calendars, values["calendar"])
             async with calendar_write_lock(hass, target):
@@ -163,6 +189,31 @@ class CalendarEngine:
             # narrower destructive retry. The user must clarify in a new turn.
             block_calendar_write()
             raise
+
+    async def _move(self, calendars, values, now):
+        if (set(values) - {"action", "scope", "calendar", "destination_calendar", "title", "date",
+                           "event_uid", "observed_start", "original_start"}
+                or values.get("scope", "single") != "single"):
+            raise ValueError("Egyszerre csak egy esemény helyezhető át, az adatai módosítása nélkül.")
+        source, target = (select_calendar(calendars, values[key]) for key in ("calendar", "destination_calendar"))
+        utterance = calendar_user_text.get()
+        if source == target or (utterance and not named_calendar(calendars[target], target, utterance)):
+            raise ValueError("Nevezd meg egyértelműen a másik naptárat.")
+        hass = self.hass
+        async with AsyncExitStack() as locks:
+            for eid in sorted((source, target)):
+                await locks.enter_async_context(calendar_write_lock(hass, eid))
+                await check_control(hass, self.context.context, eid)
+            origin, destination = (self.google_resolver(hass, eid, self.google_enabled) for eid in (source, target))
+            if not origin or not destination or origin[1] is not destination[1] or origin[2] == destination[2]:
+                raise ValueError("Áthelyezéshez két írható Google-naptár kell ugyanabban a meglévő fiókban.")
+            start = datetime.combine(iso_day(values["date"]), time.min, now.tzinfo)
+            events = await origin[0].async_get_events(hass, start, start + timedelta(days=1))
+            event = select_event_candidate(find_event_candidates(events, values, now), values, now)
+            if not event.uid or event.rrule or event.recurrence_id:
+                raise ValueError("Ismétlődő vagy azonosító nélküli esemény nem helyezhető át.")
+            runtime = hass.data.get("nabu_recall_agenda")
+            return await move_google_event(hass, origin, destination, source, target, event, runtime)
 
     async def _auto_edit(self, calendars, values, now):
         hass = self.hass
@@ -297,6 +348,15 @@ class CalendarEngine:
         }
 
     async def create(self, values):
+        utterance = calendar_user_text.get()
+        if utterance and values.get("mode") != "cancel":
+            calendars = self.calendars()
+            named = [eid for eid, info in calendars.items() if named_calendar(info, eid, utterance)]
+            if len(named) > 1:
+                raise ValueError("Melyik naptárba mentsem az eseményt?")
+            values = {key: value for key, value in values.items() if key != "calendar"}
+            if named:
+                values["calendar"] = named[0]
         if values.get("omit_location") and not values.get("location") and home_arrival(calendar_user_text.get()):
             values = {**values, "omit_location": False, "location": "Otthon"}
         return await self._with_draft(create_plan, self._create, values)

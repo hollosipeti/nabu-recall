@@ -23,6 +23,17 @@ def feature(name, city, lon, *, street="", number="", rail=False):
 
 
 class GeocodingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_hungarian_lettered_house_number_requires_exact_suffix(self):
+        wrong = feature("", "Mintaváros", 19.04, street="Példa utca", number="8")
+        wrong_letter = feature("", "Mintaváros", 19.041, street="Példa utca", number="8/B")
+        right = feature("", "Mintaváros", 19.042, street="Példa utca", number="8A")
+        for label in ("Példa u. 8/A, Mintaváros", "Mintaváros, Példa utca 8 A",
+                      "Mintaváros, Példa u8A"):
+            self.assertEqual(geo.choose_result({"features": [wrong, wrong_letter]}, label),
+                             ("geocode_not_found", None))
+            self.assertEqual(geo.choose_result({"features": [wrong, wrong_letter, right]}, label),
+                             ("ok", "47.5,19.042"))
+
     async def test_hungarian_place_and_numbered_address_use_provider_coordinates(self):
         rows = [feature("Nyugati tér", "Budapest", 19.04),
                 feature("Nyugati pályaudvar", "Budapest", 19.05, rail=True)]

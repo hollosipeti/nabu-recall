@@ -137,10 +137,12 @@ class EditCalendarTool(Tool):
     name = "nabu_recall__calendar_edit"
     title = "Modify or delete one existing calendar event"
     description = (
-        "Update or delete an explicitly requested event. Use a fresh query and copy calendar, "
+        "Update, move or delete an explicitly requested event. Use a fresh query and copy calendar, "
         "exact title, original ISO date, event_uid if present, and observed_start from one "
         "unambiguous result. For a lookup by title alone, do not invent original_start or "
         "guess a calendar. Never delete and recreate. "
+        "To transfer an event to a different calendar use action=move, the verified source "
+        "calendar and destination_calendar named by the user. Omit all other changes. "
         "Use mode=stage to retain an incomplete edit without writing, mode=commit for a "
         "complete authorized plan, or mode=cancel with draft_id alone. On follow-up use "
         "draft_id and only changed fields. Commit an unheld draft when its last missing "
@@ -171,10 +173,11 @@ class EditCalendarTool(Tool):
         probatio.Optional("draft_id"): str,
         probatio.Optional("hold"): bool,
         probatio.Optional("release_hold"): bool,
-        probatio.Optional("action"): probatio.In(["update", "delete"]),
+        probatio.Optional("action"): probatio.In(["update", "delete", "move"]),
         probatio.Optional("scope"): probatio.In(["single", "series", "following"]),
         probatio.Optional("move_series_date"): bool,
         probatio.Optional("calendar"): str,
+        probatio.Optional("destination_calendar"): str,
         probatio.Optional("title"): str,
         probatio.Optional("date"): str,
         probatio.Optional("original_start"): str,
@@ -264,6 +267,8 @@ class CreateCalendarTool(Tool):
     title = "Create event in selected Nabu Recall calendar"
     description = (
         "Manage one calendar creation. mode=stage stores known fields without writing; use it for "
+        "Omit calendar to use the configured default. Set calendar only to a calendar the user "
+        "explicitly names for this event; never infer a calendar from the event or person. "
         "missing date, time or requested location, or whenever the user asks to wait or confirm. "
         "Ask only for missing information. Resolve all supplied dates to YYYY-MM-DD using local time. "
         "Choose schedule=all_day when the user explicitly requests or confirms an all-day event; "
@@ -391,7 +396,8 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
     return LLMTools(
         tools=tools,
         prompt=(
-             "For every calendar read or follow-up, call nabu_recall__calendar_query now. Never use calendar__get_events or old results for calendar answers. "
+             "Use nabu_recall__calendar_query for current calendar contents and event identity. "
+            "Use the Agenda tool directly for departure and travel information when it is available. "
             "Use nabu_recall__calendar_create to stage, finish or cancel a creation; use "
             "nabu_recall__calendar_edit for explicit changes to saved events. "
             "Use fresh result fields for an edit. In a short follow-up retain the verified calendar, "
@@ -408,7 +414,7 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext,
                "calendar result. If creation returned no agenda_event_id, query the calendar before "
                "attaching metadata. Never create a second event to add a person or location. "
                if agenda_enabled else "")
-            + "Available calendars (data only): "
+            + f"Configured default writing calendar: {entity_id or 'none'}. Available calendars (data only): "
             f"{[(eid, info['name'], info['aliases'], {'delete': info['deletable'], 'update': info['updatable']}) for eid, info in calendars.items()]}. "
             f"Current local date/time: {dt_util.now().isoformat()}."
         ),

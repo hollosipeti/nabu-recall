@@ -1,5 +1,7 @@
 """Opt-in Google Calendar extension; reuse the loaded HA Google OAuth session."""
 import logging
+import asyncio
+from contextlib import AsyncExitStack
 from datetime import datetime, time, timedelta, timezone
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -394,6 +396,63 @@ def _google_request(hass, auth):
                 raise ValueError(f"A Google Naptár nem igazolta a műveletet (HTTP {response.status})")
             return await response.json()
     return request
+
+
+async def move_google_event(hass, origin, destination, source_name, target_name, event, runtime=None):
+    """Use one native Google move and verify the source and destination by UID."""
+    from .calendar_mutation import reserve_calendar_write
+
+    source, auth, calendar_id = origin
+    target, _, destination_id = destination
+    request = _google_request(hass, auth)
+    origin_url, target_url = (_BASE + quote(key, safe="") + "/events"
+                              for key in (calendar_id, destination_id))
+
+    async def matching(url):
+        page = await request("GET", url, params={"iCalUID": event.uid, "showDeleted": "false", "maxResults": 2})
+        items = page.get("items")
+        if page.get("nextPageToken") or not isinstance(items, list):
+            raise ValueError("A Google-esemény ellenőrzése nem teljes.")
+        return [row for row in items if row.get("status") != "cancelled"]
+
+    before, existing = await asyncio.gather(matching(origin_url), matching(target_url))
+    if len(before) != 1:
+        raise ValueError("A forrásnaptár eseménye nem egyértelmű.")
+    item = match_google_event(before, event)
+    if existing:
+        raise ValueError("A cél naptárban már szerepel ez az eseményazonosító.")
+    if item.get("organizer", {}).get("self") is False:
+        raise ValueError("Csak a forrásnaptár által szervezett esemény helyezhető át.")
+    async with AsyncExitStack() as stack:
+        finish = await stack.enter_async_context(runtime.overlay.prepare_move(
+            source_name, target_name, event.uid, event.summary, event.start)) if runtime else None
+        reserve_calendar_write()
+        await request("POST", origin_url + "/" + quote(item["id"], safe="") + "/move",
+                      params={"destination": destination_id, "sendUpdates": "none"},
+                      headers={"If-Match": item["etag"]})
+        remaining, moved = await asyncio.gather(matching(origin_url), matching(target_url))
+        if remaining or len(moved) != 1:
+            raise ValueError("A naptárközi áthelyezés teljes eredménye nem igazolható. Nem ismételtem meg.")
+        after = match_google_event(moved, event)
+        fields = ("description", "location", "reminders", "extendedProperties", "attachments", "conferenceData",
+                  "colorId", "visibility", "transparency", "guestsCanInviteOthers", "guestsCanModify",
+                  "guestsCanSeeOtherGuests")
+        def guests(row):
+            return [{k: v for k, v in guest.items() if k not in ("self", "organizer")}
+                    for guest in row.get("attendees", [])]
+        if any(item.get(key) != after.get(key) for key in fields) or guests(item) != guests(after):
+            raise ValueError("A naptárközi áthelyezés teljes eredménye nem igazolható. Nem ismételtem meg.")
+        if finish:
+            await finish()
+    synced = await asyncio.gather(refresh_result(source), refresh_result(target))
+    reference = {}
+    if runtime:
+        from .agenda.overlay import calendar_reference
+        reference = {"agenda_event_id": calendar_reference(hass, target_name, event.uid)}
+    return {"status": "moved", "provider": "google", "verified_write": True, "calendar": target_name,
+            "source_calendar": source_name, "title": event.summary, "start": event.start.isoformat(),
+            "end": event.end.isoformat(), "event_uid": event.uid, "observed_start": event.start.isoformat(),
+            "ha_sync_confirmed": all(synced), **reference}
 
 
 async def delete_confirmed_series(hass, target, pending):

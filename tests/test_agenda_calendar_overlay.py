@@ -50,6 +50,36 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(manual.id, self.overlay.live)
         self.assertIsNone(self.overlay.row(manual, None)["person_id"])
 
+    async def test_departure_list_matches_person_and_reuses_verified_estimate(self):
+        import sys
+        from unittest.mock import patch
+        from test_agenda_phase1 import PACKAGE, agenda_tool, module, parent
+        from test_agenda_reminders import config
+
+        starts = datetime(2099, 1, 2, 15, 7, tzinfo=timezone.utc)
+        arrival = event(title="Teszt A hazaérkezés", start=starts)
+        unrelated = event("other", title="Teszt A fodrász", start=starts)
+        self.registry.config = models.configuration(config())
+        self.overlay.default = CALENDAR
+        self.registry.overlay = self.overlay
+        self.feed.read.return_value = [arrival, unrelated]
+        await self.overlay.refresh_reminders(starts - timedelta(hours=2), starts + timedelta(hours=2))
+        departure = (starts - timedelta(minutes=24)).isoformat()
+        self.registry.departures[arrival.id] = {"status": "waze", "departure_at": departure, "travel_minutes": 24}
+        engine = module(PACKAGE + ".calendar_engine", available_calendars=lambda *_: {CALENDAR: {"available": True}},
+                        check_control=AsyncMock())
+        args = {"action": "list", "date": "2099-01-02", "estimate_departure": True,
+                "person_name": "Teszt A", "arrival_home": True}
+        with patch.dict(sys.modules, {PACKAGE: parent, engine.__name__: engine,
+                                      PACKAGE + ".agenda.model": models}):
+            tool = agenda_tool.AgendaTool(None)
+            result = await tool._execute(None, self.registry, None, dict(args), timezone.utc, "")
+            self.assertEqual([(row["id"], row["departure"]["departure_at"]) for row in result["items"]],
+                             [(arrival.id, departure)])
+            with self.assertRaisesRegex(models.AgendaError, "invalid_event_reference"):
+                await tool._execute(None, self.registry, None,
+                                    {**args, "agenda_event_id": arrival.title}, timezone.utc, "")
+
     async def test_duplicate_people_preserve_legacy_reference_and_receipt(self):
         raw = fixture()
         raw["people"]["old_alias"] = {"name": "Régi név", "person_entity": "person.agenda_qa",
@@ -71,6 +101,29 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
         targets = settings.people["qa_a"].notification_targets
         self.assertEqual(targets, ("notify.agenda_fixture", "notify.second_fixture"))
         self.assertEqual(restored.unclaimed(current, targets, NOW), ["notify.second_fixture"])
+
+    async def test_move_stages_destination_metadata_and_receipt_before_provider_write(self):
+        appointment = event(title="Teszt A fodrász")
+        self.feed.read.return_value = [appointment]
+        await self.attach(appointment)
+        source = self.registry.items[appointment.id]
+        await self.registry.claim(source, "notify.agenda_fixture", NOW)
+        self.feed._entity = lambda calendar: (None, SimpleNamespace(
+            id="registry" if calendar == CALENDAR else "destination_registry"))
+        target = replace(appointment, calendar="calendar.target", calendar_key="destination_registry")
+
+        with self.assertRaises(RuntimeError):
+            async with self.overlay.prepare_move(CALENDAR, "calendar.target",
+                                                 appointment.uid, appointment.title, appointment.start):
+                raise RuntimeError("uncertain provider response")
+        self.assertIn(appointment.id, self.registry.items)
+        self.assertEqual(self.registry.items[target.id].person_id, source.person_id)
+        self.assertEqual(self.registry.unclaimed(self.registry.items[target.id], ["notify.agenda_fixture"], NOW), [])
+        async with self.overlay.prepare_move(CALENDAR, "calendar.target", appointment.uid,
+                                             appointment.title, appointment.start) as finish:
+            await finish()
+        self.assertNotIn(appointment.id, self.registry.items)
+        self.assertEqual(self.registry.receipts[(target.id, "notify.agenda_fixture")].claimed_at, NOW.isoformat())
 
     async def test_feed_passes_the_same_window_in_the_ha_timezone(self):
         zone = ZoneInfo("Europe/Budapest")

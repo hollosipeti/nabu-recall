@@ -10,6 +10,19 @@ _LOGGER = logging.getLogger(__name__)
 LOOKAHEAD = timedelta(days=2)
 LOOKUP_INTERVAL = timedelta(minutes=5)
 
+def memory_route_context(registry, person_id, person, title, memory):
+    if not memory:
+        return {}
+    names = tuple(dict.fromkeys(filter(None, (registry.person_name(person),
+        *registry.config.historical_names.get(person_id, ())))))
+    title = title.strip()
+    for name in sorted(names, key=len, reverse=True):
+        match = re.match(re.escape(name) + r"(?:[\s:–—-]+|$)", title, re.IGNORECASE)
+        if match:
+            title = title[match.end():].strip()
+            break
+    return {"memory": memory, "people": names[:12], "label": title}
+
 
 class Reminders:
     def __init__(self, registry, travel, notifier=None, clock=None, overlay=None, memory=None):
@@ -130,17 +143,8 @@ class Reminders:
                     _LOGGER.warning("Az Agenda indulási értesítése nem igazolható")
 
     async def _estimate(self, item, person, destination, starts):
-        context = {}
-        if self.memory and self.overlay:
-            names = tuple(dict.fromkeys(filter(None, (self.registry.person_name(person),
-                *self.config.historical_names.get(item.person_id, ())))))
-            title = item.title.strip()
-            for name in sorted(names, key=len, reverse=True):
-                match = re.match(re.escape(name) + r"(?:[\s:–—-]+|$)", title, re.IGNORECASE)
-                if match:
-                    title = title[match.end():].strip()
-                    break
-            context = {"memory": self.memory, "people": names[:12], "label": title}
+        context = memory_route_context(self.registry, item.person_id, person, item.title,
+                                       self.memory if self.overlay else None)
         return await self.travel.estimate(person.position_entity, destination,
                                           starts, item.buffer_minutes, self.clock(), **context)
 

@@ -20,7 +20,7 @@ def unconfirmed_calendar_reply(result):
     if status in {"pending", "ready_for_commit"}:
         labels = {"title":"esemény neve", "date":"nap", "time":"kezdési időpont",
                   "location":"helyszín", "calendar":"naptár", "event_identity":"esemény",
-                  "action":"művelet", "change":"módosítás"}
+                  "action":"művelet", "change":"módosítás", "destination_calendar":"cél naptár"}
         missing = [labels[key] for key in result.get("missing", []) if key in labels]
         location = result.get("location")
         prefix = f"A helyszín: {location}. " if location else ""
@@ -132,7 +132,7 @@ def calendar_write_error(contents):
 
 
 @contextmanager
-def calendar_tool_scope(chat_log):
+def calendar_tool_scope(chat_log, text=None, turn=None, previous_targets=()):
     """Filter only the current chat's API object, after HA prepares its tools.
 
     HA 2026.11 ChatLog is per conversation. Restore the instance method and
@@ -147,10 +147,15 @@ def calendar_tool_scope(chat_log):
     async def provide(*args, **kwargs):
         await original(*args, **kwargs)
         api = chat_log.llm_api
-        if api is not None and any(tool.name == _QUERY for tool in api.tools):
+        if api is not None:
             before = api.tools
-            after = [tool for tool in before if tool.name != _NATIVE]
-            if len(after) != len(before):
+            after = [tool for tool in before if tool.name != _NATIVE or not any(
+                item.name == _QUERY for item in before)]
+            if text is not None:
+                from .assist_targets import guarded_tool, VerifiedTarget
+                after = [VerifiedTarget(tool, text, turn, previous_targets) if guarded_tool(tool) and
+                         not isinstance(tool, VerifiedTarget) else tool for tool in after]
+            if after != before:
                 changed.append((api, before))
                 api.tools = after
     chat_log.async_provide_llm_data = provide

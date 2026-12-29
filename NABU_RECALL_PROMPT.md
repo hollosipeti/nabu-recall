@@ -12,15 +12,13 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 | Explicit emlékmentés/-javítás/-törlés OpenAI-utasítás | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.manage` | `/app/ai.py` |
 | Memóriavisszakeresés, keresőkifejezések, optimalizálási javaslatok OpenAI-utasításai | [`nabu_recall/ai.py`](nabu_recall/ai.py) — `AI.recall`, `AI.search_terms`, `AI.optimize_memories` | `/app/ai.py` |
 
-**Az 5.2.0 HA-integráció és APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban találhatók. A naptári eszközleírásokat a `llm.py`, a végrehajtást a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` tartalmazza. A Python-fájlokban található szövegek az aktív rendszerutasítások.
+**A HA-integráció és az APP aktív forrásai.** A tényalapú memóriatervező és auditor a [`fact_memory.py`](nabu_recall/fact_memory.py), az örökölt összetett emlék átalakításának szabályai a [`legacy_conversion.py`](nabu_recall/legacy_conversion.py) fájlban találhatók. A naptári eszközleírásokat a `llm.py`, a végrehajtást a `calendar_engine.py`, `calendar_mutation.py` és `google_calendar.py` tartalmazza. A Python-fájlokban található szövegek az aktív rendszerutasítások.
 
 ## Mit szerkeszthet a felhasználó?
 
 Az eredeti **Home Assistant → OpenAI Conversation → Instructions** mező **megmarad és szabadon szerkeszthető**. Ide tartozhatnak a felhasználó saját stílus-, személyiség-, beszéd-, otthon- és eszközvezérlési szokásai.
 
-Ha a cél nélküli lámpakapcsolásnál pontosítást szeretnél, add ezt az upstream ügynök **Instructions** mezőjéhez:
-
-> Lámpakapcsolás előtt azonosítsd a kért lámpát vagy helyiséget az aktuális kérés és a közvetlen beszélgetési előzmény alapján. Ha a cél nem egyértelmű, a válaszod a pontosító kérdéssel érjen véget, például „Melyik lámpára vagy helyiségre gondolsz?” A pontosításig ne futtass kapcsolóeszközt. Ha a következő válasz megadja a célpontot, az előző kérés műveletét csak a pontosított célon hajtsd végre. Ha a felhasználó egyértelműen több helyiséget ad meg, kezeld mindegyiket.
+A natív kapcsolási eszköz célját az integráció az eszköz kiválasztása után ellenőrzi. Az ellenőrzés az aktuális kérésben megnevezett célra vagy a tényleges Assist-eszköz helyiségére támaszkodik. Ha hiányzik a cél, a beszélgetés a pontosítással folytatódik. A saját stílusbeállításokhoz használható az upstream Instructions mező.
 
 A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a mezőben**. Ezeket automatikusan betölti az integráció: a `repo_instructions.py` a válaszadó beszélgetéshez, az `llm.py` a HA Assist naptáreszközeihez, az `ai.py` a külön memóriafeldolgozó OpenAI API-hívásaihoz tartozik.
 
@@ -34,6 +32,15 @@ A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a 
 4. A naptári eszközök a szükséges adatok hiányában függő tervezetet kezelnek. A Python a friss naptárállapot alapján ellenőrzi a célpontot és a műveletet; a Google-bővítés opcionális. A natív HA-eszközvezérlést az upstream ügynök eszközei végzik.
 
 Az APP külön API-hívásai a repó saját utasításait kapják. A HA OpenAI Instructions mező közvetlenül a válaszadó ügynöknél érvényesül. Az Agenda külön eszközként választható, ha az Agenda-konfiguráció engedélyezi az Assist-hozzáférést. Az Agenda meglévő naptáreseményhez kapcsolja a személyt, helyszíneket és értesítést. Az útvonalírás alapja az esemény címén kívüli, az aktuális kérésből idézett részlet; a jelentést az AI értelmezi, a Python ellenőrzi a műveletet. Az indulási időt és az értesítést a strukturált Agenda-adatok alapján a Home Assistant kezeli. [Agenda audit](docs/AGENDA_ROUTE_AUDIT_HU.md).
+
+## Kötelező stabil kiadási ellenőrzés
+
+DEV-en hasonlítsd össze a ténylegesen összeállított rendszerutasítást és eszközleírásokat. Ellenőrizd az upstream HA Instructions, a repós szabályok és a dinamikus eszközök hatáskörét. A naplóban csak az ellenőrzések kimenetele, az eszköznevek és az összesített mérések szerepeljenek.
+
+- A személyes tényt a memóriaeszköz adja. Az APP külön memóriapromptjai a mentést, keresést és auditot irányítják.
+- Az aktuális naptáreseményhez és azonosítóhoz a naptár eszköze kell. Az indulási időhöz az Agenda legyen az első és egyetlen szükséges forrás, ha a találat egyértelmű.
+- Naptárírásnál az alapértelmezett naptár legyen a cél. Másik naptárhoz kifejezett utasítás kell.
+- A HA pontosítási próbái igazolják a művelethívások és az állapotváltozások eredményét mindkét fordulóban. A régi, kézzel bemásolt promptblokkokat keresd ütközésként.
 
 ## Biztonságos ellenőrzés
 

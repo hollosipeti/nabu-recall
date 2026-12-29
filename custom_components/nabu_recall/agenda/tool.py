@@ -7,7 +7,8 @@ from homeassistant.helpers.llm import Tool, ToolAnnotations, ToolResult
 
 from ..memory_tool import active_read
 from . import DATA_KEY
-from .model import AgendaError, agenda_error_message, when
+from .geocoding import home_in_title, home_label
+from .model import AgendaError, ITEM_ID, agenda_error_message, when
 from .overlay import METADATA, RouteEvidenceFromTitle
 from .. import AGENDA_OWNER
 
@@ -57,11 +58,14 @@ class AgendaTool(Tool):
         "Use catalog for configured person and route IDs. For attach or detach copy calendar, "
         "agenda_event_id and observed_start from a freshly verified calendar result or the "
         "calendar event just created in this conversation. Ask if the target is ambiguous. "
-        "Use list with an ISO date and optionally an inclusive end_date and person_id for "
-        "assigned appointments. For an explicit departure calculation use list with estimate_departure=true "
-        "and agenda_event_id from the verified listing if more than one event matches. "
-        "If the user explicitly names the person for a one-time estimate, look up their ID and pass "
-        "estimate_person_id. This uses their position without changing the saved assignment. "
+        "For a departure question call Agenda list with the ISO arrival date and "
+        "estimate_departure=true. Pass person_name (the spoken person's base name) and "
+        "optionally event_title or arrival_home=true to narrow results in the same call. "
+        "Use the returned departure and real event ID. The backend reuses a current estimate "
+        "or computes it once for a unique match. Do not query memory or the calendar for a departure. "
+        "Use agenda_event_id only when you already have the actual ID. If several events match, "
+        "ask the user which event; never use its title as an ID. "
+        "For an expressly requested one-time position override pass estimate_person_id. "
         "If nobody is assigned or specified, ask whose position to use. "
         "Use attach with only the fields to change; clear_person and clear_location remove "
         "those fields. Estimates are automatic when the event has a person, destination and start time. "
@@ -79,6 +83,9 @@ class AgendaTool(Tool):
         probatio.Optional("end_date"): str,
         probatio.Optional("estimate_departure"): bool,
         probatio.Optional("person_id"): str,
+        probatio.Optional("person_name"): str,
+        probatio.Optional("event_title"): str,
+        probatio.Optional("arrival_home"): bool,
         probatio.Optional("estimate_person_id"): str,
         probatio.Optional("location"): str,
         probatio.Optional("route_request"): str,
@@ -118,6 +125,7 @@ class AgendaTool(Tool):
 
     async def _execute(self, hass, runtime, llm_context, values, zone, user_text):
         from ..calendar_engine import available_calendars, check_control
+        from ..calendar_ranges import normalize_title
         from .model import fields, resolve
 
         action = values.pop("action")
@@ -128,9 +136,21 @@ class AgendaTool(Tool):
         allowed = available_calendars(hass, llm_context, overlay.default)
         if action == "list":
             fields(values, ("date", "end_date", "person_id", "calendar", "estimate_departure",
-                            "estimate_person_id", "agenda_event_id"), ("date",))
+                            "estimate_person_id", "agenda_event_id", "person_name", "event_title",
+                            "arrival_home"), ("date",))
+            reference = values.get("agenda_event_id")
+            if reference and not ITEM_ID.fullmatch(reference):
+                raise AgendaError("invalid_event_reference")
             person = resolve(runtime.config.people, runtime.config.person_id(values.get("person_id")))
             estimate_person = resolve(runtime.config.people, runtime.config.person_id(values.get("estimate_person_id")))
+            if name := values.get("person_name"):
+                people = [key for key, entry in runtime.config.people.items()
+                          if normalize_title(name) in {
+                              normalize_title(alias) for alias in (runtime.person_name(entry),
+                                  *runtime.config.historical_names.get(key, ())) if alias}]
+                if len(people) != 1 or (person and person != people[0]):
+                    return {"items": [], "status": "person_not_identified"}
+                person = people[0]
             start = when(values["date"])
             end = when(values.get("end_date", values["date"]))
             if (isinstance(start, datetime) or isinstance(end, datetime)
@@ -147,28 +167,38 @@ class AgendaTool(Tool):
                 raise AgendaError("calendar_unavailable")
             result = await overlay.rows(selection, datetime.combine(start, time.min, zone),
                                         datetime.combine(end + timedelta(days=1), time.min, zone))
-            reference = values.get("agenda_event_id")
+            title = normalize_title(values.get("event_title", ""))
             items = [row for row in result["events"]
-                     if (not person or row.get("person_id") == person) and (not reference or row["id"] == reference)]
+                     if (not person or row.get("person_id") == person)
+                     and (not reference or row["id"] == reference)
+                     and (not title or title in normalize_title(row["title"]))
+                     and (not values.get("arrival_home") or home_label(row.get("location") or "")
+                          or home_in_title(row["title"]))]
             if values.get("estimate_departure") and runtime.config.waze_region:
-                from .providers import Waze
-
                 now = datetime.now(zone)
                 candidates = [row for row in items if isinstance(when(row["starts_at"]), datetime)
-                              and when(row["starts_at"]) > now]
+                              and when(row["starts_at"]) > now and row["id"]]
+                items = candidates
                 if len(candidates) == 1:
                     row = candidates[0]
-                    person_config = runtime.config.people.get(estimate_person or row.get("person_id"))
+                    if (not estimate_person or estimate_person == row.get("person_id")) and row["departure"].get("status") == "waze":
+                        return {"items": items, "calendars_failed": result["failed"]}
+                    person_id = estimate_person or row.get("person_id")
+                    person_config = runtime.config.people.get(person_id)
                     destination = (runtime.config.destinations.get(row.get("destination_id"))
-                                   or row.get("location"))
+                                   or (row.get("location") if not row["departure"].get("location_label") else None))
+                    memory = getattr(runtime, "memory", None)
                     if not person_config or not person_config.position_entity:
                         row["departure"] = {"status": "needs_origin"}
-                    elif not destination:
+                    elif not destination and not memory:
                         row["departure"] = {"status": "needs_destination"}
                     else:
+                        from .providers import Waze
+                        from .reminders import memory_route_context
+                        context = memory_route_context(runtime, person_id, person_config, row["title"], memory)
                         row["departure"] = await Waze(hass, runtime.config).estimate(
                             person_config.position_entity, destination,
-                            when(row["starts_at"]), row.get("buffer_minutes", 0), now)
+                            when(row["starts_at"]), row.get("buffer_minutes", 0), now, **context)
             return {"items": items, "calendars_failed": result["failed"]}
 
         keys = ("calendar", "agenda_event_id", "observed_start")

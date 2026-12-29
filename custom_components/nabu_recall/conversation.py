@@ -15,6 +15,7 @@ from .calendar_engine import resolve_series_reply
 from .calendar_draft import bind_draft
 from .calendar_guard import calendar_tool_scope, unverified_calendar_read
 import re
+from time import monotonic
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -278,7 +279,10 @@ class RecallAgent(ConversationEntity):
         read = MemoryRead(self.entry, bridge, user_input.text, candidates, mask)
         read.actions = {"nabu_recall__memory_manage": edit, "nabu_recall__series_reply": resolve}
         start = len(chat.content) if chat is not None else 0
-        with read.scope(), calendar_tool_scope(chat) as write_error:
+        previous_time, previous_targets = getattr(chat, "_nabu_verified_device_targets", (0, ()))
+        if monotonic() - previous_time > 300:
+            previous_targets = ()
+        with read.scope(), calendar_tool_scope(chat, user_input.text, calendar_turn.get(), previous_targets) as write_error:
             with suppress_nested_text() if chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
@@ -289,6 +293,7 @@ class RecallAgent(ConversationEntity):
         memory = read.context or ""
         receipt_reply = None
         if chat is not None:
+            chat._nabu_verified_device_targets = (monotonic(), calendar_turn.get().get("verified_device_targets", ()))
             from .calendar_guard import calendar_receipt_reply
             receipt_reply = calendar_receipt_reply(chat.content[start:], user_input.language)
         answer = receipt_reply or extract_spoken_answer(result)
@@ -334,6 +339,12 @@ class RecallAgent(ConversationEntity):
             correction = prepared_prompt or series_message or write_error(contents) or calendar_reply or verified or receipt_reply
             if correction is None:
                 correction = unverified_calendar_read(contents)
+            clarification = calendar_turn.get().get("target_clarification")
+            if clarification:
+                result.continue_conversation = True
+                if not any(getattr(row, "role", None) == "tool_result"
+                           and getattr(row, "tool_name", "").startswith("nabu_recall__") for row in contents):
+                    correction = clarification
             if correction is not None:
                 answer = correction
                 result.response.async_set_speech(answer)
