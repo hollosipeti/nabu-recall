@@ -140,6 +140,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A név szerinti Agenda-lekérdezés egy valódi formátumú eseményazonosítóhoz a meglévő 24 perces becslést adta vissza új Waze-hívás nélkül. Az azonosítóként beadott cím elutasítva."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "ERROR",
+          "attempts": 1,
+          "observed": "A gpt6luna DEV-próbán az OpenAI végpont HTTP 404 model_not_found hibát adott, Agenda-eszközhívás nélkül. A szintetikus becslés modell általi felhasználása továbbra is nyitott."
         }
       ]
     },
@@ -379,6 +389,26 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az első 5.2.4-alpha.1 DEV-próbán az azonos beszélgetés követő fordulójában sem kapcsolt lámpa. Válaszidő 3,6503 s."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "ERROR",
+          "attempts": 1,
+          "observed": "A gpt6luna DEV-próbán az OpenAI végpont HTTP 404 model_not_found hibát adott, mielőtt eszközfuttatás történhetett. Az eredeti DEV-modell és a webkeresési beállítás visszaállt."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 2,
+          "outcome": "ERROR",
+          "attempts": 1,
+          "observed": "A gpt6luna DEV-próbán a pontosító fordulót is a szolgáltató HTTP 404 model_not_found válasza akadályozta. A lámpák állapota nem változott."
         }
       ]
     },

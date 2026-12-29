@@ -194,7 +194,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(target_question(SimpleNamespace(name="HassTurnOff"), {"area": "Nappali"},
                                             "Tökéletes, lekapcsolhatod mindet", previous=prior))
         live_action = SimpleNamespace(name="homeassistant__call_action")
-        aliases = {("area", "bath"): {"bath", "Lenti fürdő"}}
+        aliases = {("area", "bath"): (None, "bath", "Lenti fürdő")}
         payload = {"action": "light.turn_on", "target": {"area_id": "bath"}}
         self.assertEqual(target_question(live_action, payload, "Kapcsold fel a lámpát!", aliases=aliases),
                          "Hol kapcsoljam fel?")

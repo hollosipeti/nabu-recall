@@ -3,7 +3,7 @@ import re
 
 from .calendar_ranges import normalize_title
 
-_SWITCH = {"HassTurnOn", "HassTurnOff", "HassToggle"}
+_SWITCH = {"HassTurnOn", "HassTurnOff", "HassToggle", "HassLightSet"}
 _READ = {"HassGetState", "GetEntityState", "GetLiveContext", "render_template"}
 _TARGETS = ("area", "floor", "name", "entity_id", "device_id", "label_id")
 _ALL = re.compile(r"\b(?:minden|osszes|all)\b")
