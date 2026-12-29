@@ -8,6 +8,18 @@ guard=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
 
 class CalendarGuardTests(unittest.IsolatedAsyncioTestCase):
+    def test_departure_reply_requires_one_verified_agenda_result(self):
+        reference = "1" * 32
+        data = {"verified_departure": reference, "items": [{"id": reference, "departure": {
+            "status": "waze", "departure_at": "2026-12-29T14:43:00+01:00"}}]}
+        agenda = SimpleNamespace(role="tool_result", tool_name="nabu_recall__agenda",
+                                 result=SimpleNamespace(error=False, data=data))
+        self.assertEqual(guard.agenda_departure_reply([agenda], "hu-HU"), "A javasolt indulás 14:43.")
+        another = SimpleNamespace(role="tool_result", tool_name="nabu_recall__memory_lookup")
+        self.assertIsNone(guard.agenda_departure_reply([agenda, another], "hu-HU"))
+        data["verified_departure"] = "2" * 32
+        self.assertIsNone(guard.agenda_departure_reply([agenda], "hu-HU"))
+
     def test_questions(self):
         for text in ("Mikor lesz a következő körmös?", "Mikor kell leolvasni a vízórát?", "Benne van még a próba a naptárban?"):
             self.assertTrue(guard.calendar_read_question(text))

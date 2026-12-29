@@ -294,8 +294,10 @@ class RecallAgent(ConversationEntity):
         receipt_reply = None
         if chat is not None:
             chat._nabu_verified_device_targets = (monotonic(), calendar_turn.get().get("verified_device_targets", ()))
-            from .calendar_guard import calendar_receipt_reply
-            receipt_reply = calendar_receipt_reply(chat.content[start:], user_input.language)
+            from .calendar_guard import agenda_departure_reply, calendar_receipt_reply
+            contents = chat.content[start:]
+            receipt_reply = (agenda_departure_reply(contents, user_input.language)
+                             or calendar_receipt_reply(contents, user_input.language))
         answer = receipt_reply or extract_spoken_answer(result)
         # Only validate an answer after the agent has chosen its tools.
         verified = None

@@ -1,6 +1,6 @@
 # Nabu Recall – minőségbiztosítási eszközök
 
-Az aktuális 5.2.0 állapotát a [státuszlap](../docs/STATUS_HU.md) és az [Agenda audit](../docs/AGENDA_ROUTE_AUDIT_HU.md), az 5.0.0 történeti állapotát a [kiadási lap](../docs/RELEASE_500_HU.md), a 134 kéréses élő QA és az R/M memóriafuttató használatát a [HA-regresszió útmutató](HA_REGRESSION_HU.md) ismerteti. A korábbi tesztek történeti referenciák. Élő, fizetős AI-hívás csak külön jóváhagyással, elkülönített tesztrendszeren indítható.
+Az aktuális kiadási állapotot a [státuszlap](../docs/STATUS_HU.md) és az [Agenda audit](../docs/AGENDA_ROUTE_AUDIT_HU.md), az 5.0.0 történeti állapotát a [kiadási lap](../docs/RELEASE_500_HU.md), a 134 kéréses élő QA és az R/M memóriafuttató használatát a [HA-regresszió útmutató](HA_REGRESSION_HU.md) ismerteti. A korábbi tesztek történeti referenciák. A ha-dev próbák és a jóváhagyások szabályai az [AGENTS.md-ben](../AGENTS.md#munkakör-és-jóváhagyás) találhatók.
 
 **A közösen gondozott magyar kérésadatbázis:** [validált kérések és hibaesetek](VALIDATED_REQUESTS_HU.md) ([JSON](validated_requests.json)). A tulajdonos jelzett hibáit ebben rögzítjük a javítás előtt.
 
@@ -13,7 +13,7 @@ python qa/context_runner.py
 Ez a dry-run 90 esetet és alapértelmezésben 270 tervezett modellhívást jelez. API-hívást csak explicit --execute kapcsolóval indít. A kulcsot környezeti változóban kell biztosítani (OPENAI_API_KEY), nem repóban vagy argumentumban. Példa fizetős próba:
 
 ```sh
-python qa/context_runner.py --model gpt6luna --execute --limit 3 --repeats 1 --output qa-smoke.json
+python qa/context_runner.py --model gpt-6-luna --execute --limit 3 --repeats 1 --output qa-smoke.json
 ```
 
 A JSON jelentés commitot, modellt, ismétlést, esetazonosítót, elvárt és kapott választ, státuszt, hívási időt és szolgáltatói tokenadatot tartalmaz. Minden eltérés vagy hiba nem nulla kilépési kódot eredményez.

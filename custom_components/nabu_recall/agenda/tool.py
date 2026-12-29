@@ -182,7 +182,7 @@ class AgendaTool(Tool):
                 if len(candidates) == 1:
                     row = candidates[0]
                     if (not estimate_person or estimate_person == row.get("person_id")) and row["departure"].get("status") == "waze":
-                        return {"items": items, "calendars_failed": result["failed"]}
+                        return {"items": items, "calendars_failed": result["failed"], "verified_departure": row["id"]}
                     person_id = estimate_person or row.get("person_id")
                     person_config = runtime.config.people.get(person_id)
                     destination = (runtime.config.destinations.get(row.get("destination_id"))
@@ -199,6 +199,8 @@ class AgendaTool(Tool):
                         row["departure"] = await Waze(hass, runtime.config).estimate(
                             person_config.position_entity, destination,
                             when(row["starts_at"]), row.get("buffer_minutes", 0), now, **context)
+                        if row["departure"].get("status") == "waze":
+                            return {"items": items, "calendars_failed": result["failed"], "verified_departure": row["id"]}
             return {"items": items, "calendars_failed": result["failed"]}
 
         keys = ("calendar", "agenda_event_id", "observed_start")

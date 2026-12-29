@@ -72,6 +72,35 @@ def calendar_receipt_reply(contents, language):
         return None
     return f"Beírtam a naptárba: „{saved['title']}”, {when}."
 
+
+def agenda_departure_reply(contents, language):
+    """Render a standalone, verified departure without relying on model transcription."""
+    if not language or language.split("-", 1)[0].lower() != "hu":
+        return None
+    reads = [item for item in contents if getattr(item, "role", None) == "tool_result"
+             and item.tool_name != "llm__GetDateTime"]
+    if len(reads) != 1 or reads[0].tool_name != "nabu_recall__agenda":
+        return None
+    result = getattr(reads[0], "result", None)
+    if result is None or getattr(result, "error", True) or not isinstance(getattr(result, "data", None), dict):
+        return None
+    data = result.data
+    reference = data.get("verified_departure")
+    items = data.get("items")
+    if not isinstance(reference, str) or not re.fullmatch(r"[a-f0-9]{32}", reference) or not isinstance(items, list):
+        return None
+    if len(items) != 1 or items[0].get("id") != reference:
+        return None
+    plan = items[0].get("departure") or {}
+    if plan.get("status") != "waze":
+        return None
+    try:
+        departure = datetime.fromisoformat(plan["departure_at"])
+    except (KeyError, ValueError, TypeError):
+        return None
+    return f"A javasolt indulás {departure:%H:%M}."
+
+
 def calendar_read_question(text):
     """Recognize explicit calendar questions, not general knowledge or actions."""
     text = " ".join(text.casefold().strip().rstrip("?! .").split())

@@ -179,6 +179,33 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         finally:
             calendar_turn.reset(token)
 
+    async def test_google_move_repairs_and_reads_back_provider_specific_fields(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package import google_calendar
+        start = datetime(2026, 11, 24, 15, tzinfo=TZ)
+        end = datetime(2026, 11, 24, 16, tzinfo=TZ)
+        event = SimpleNamespace(uid="uid", summary="Próba", start=start, end=end, rrule=None, recurrence_id=None)
+        base = {"id": "provider-id", "etag": "etag", "iCalUID": "uid", "summary": event.summary,
+                "start": {"dateTime": start.isoformat()}, "end": {"dateTime": end.isoformat()}}
+        original = {**base, "reminders": {"useDefault": False}, "extendedProperties": {"private": {"fixture": "1"}}}
+        moved = {**base, "etag": "new-version", "reminders": {"useDefault": True}}
+        request = AsyncMock(side_effect=[{"items": [original]}, {"items": []}, moved,
+                                         {"items": []}, {"items": [moved]}, original, {"items": [original]}])
+        backup = SimpleNamespace(async_remove=AsyncMock())
+        save = AsyncMock(return_value=backup)
+        with patch.object(google_calendar, "_google_request", return_value=request), \
+                patch.object(google_calendar, "_save_move_metadata", save), \
+                patch.object(google_calendar, "refresh_result", AsyncMock(return_value=True)):
+            result = await google_calendar.move_google_event(self.hass, (None, None, "A"), (None, None, "B"),
+                                                             "calendar.a", "calendar.b", event)
+        writes = [call for call in request.await_args_list if call.args[0] != "GET"]
+        self.assertEqual([call.args[0] for call in writes], ["POST", "PATCH"])
+        self.assertEqual(writes[1].kwargs["headers"], {"If-Match": "new-version"})
+        self.assertEqual(writes[1].kwargs["json"]["extendedProperties"], {"private": {"fixture": "1"}})
+        save.assert_awaited_once()
+        backup.async_remove.assert_awaited_once()
+        self.assertTrue(result["verified_write"])
+
     def test_native_target_evidence_uses_only_current_request_and_real_area(self):
         from _nabu_test_package.assist_targets import target_question
         switch = SimpleNamespace(name="HassTurnOn")

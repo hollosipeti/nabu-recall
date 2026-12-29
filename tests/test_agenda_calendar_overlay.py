@@ -74,6 +74,7 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
                                       PACKAGE + ".agenda.model": models}):
             tool = agenda_tool.AgendaTool(None)
             result = await tool._execute(None, self.registry, None, dict(args), timezone.utc, "")
+            self.assertEqual(result["verified_departure"], arrival.id)
             self.assertEqual([(row["id"], row["departure"]["departure_at"]) for row in result["items"]],
                              [(arrival.id, departure)])
             with self.assertRaisesRegex(models.AgendaError, "invalid_event_reference"):

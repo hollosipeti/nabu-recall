@@ -1,4 +1,29 @@
-# 5.0.0-alpha.2 integráció – az ügynök választ eszközt
+# Nabu Recall – architektúra és forrástérkép
+
+## Kötelező futásidejű határok
+
+- Két külön telepített komponens működik: a HA-integráció és a SQLCipher-adatbázist kezelő APP. Az eredeti HA OpenAI Conversation és a natív HA-eszközök megmaradnak.
+- Az upstream ügynök kapja először a teljes eredeti mondatot és az aktív beszélgetési kontextust. Előzetes Pythonos, kulcsszavas vagy regexes szándékfelismerés, darabolás, helyi relevanciaszűrés és külön osztályozó AI tilos. Ez a naptárra, az azonosítókra, a preferenciákra, az írásra, a megerősítésre és a vegyes kérésekre is vonatkozik. A konfigurációs, hozzáférési és adatvédelmi feltételek szövegtől függetlenek. Az útvonalteszt ellenőrzi a sorrendet és az eredeti bemenet azonosságát. A HA korlátait az érintett útmutatóban dokumentáld.
+- A helyi szemantikai emlékkeresés az ügynök által választott memóriaeszköz része. A háttértanulás a választás után működik. Az Agenda háttérütemezője a szűk, olvasási APP-végponton kérhet igazolt tartós címtényt, a naptárban megadott konkrét helyszín elsőbbségével.
+- A memória alapja a 45 napos verbatim, kereshető napló és a lejárat nélküli tartós tények, preferenciák és tervek. A történeti napló visszakereshető, a módosított vagy törölt tény aktuális értékét nem igazolja. Korábbi asszisztensválasz alapján törölt emlék nem tanulható újra. Új felhasználói állítás új tényt alapozhat meg. A közös hangasszisztens nem hitelesített személyazonosság-tár. Banki adat és hitelesítési titok nem kerülhet a tartós tárba.
+- A modell értelmezi a jelentést, a Python ellenőrzi és hajtja végre az írást. Naptárhoz friss adat, pontos eseményazonosító és ellenőrzött eredmény szükséges. A Google-bővítés a meglévő HA OAuth-munkamenetet használja. Bizonytalan írás nem ismételhető vakon. Vegyes kérésben kezeld külön a memóriát, a naptárat és a natív HA-műveletet. Az esemény címe csak eseményadat.
+- Az általános stílus, háztartási preferenciák és eszközhasználati szokások helye az upstream HA OpenAI Instructions mező. A repó kezeli a Nabu memória-, naptár- és Agenda-szabályokat, valamint a kiválasztott natív eszköz céljának futásidejű ellenőrzését. Egy háztartás adatai kizárólag tesztadatként kerülhetnek a repóba. [Utasítások felelősségi köre](../NABU_RECALL_PROMPT.md)
+
+## Forrástérkép
+
+| Terület | Forrás |
+| --- | --- |
+| HA-közvetítés, memóriaművelet, APP-kapcsolat | `custom_components/nabu_recall/conversation.py`, `memory_tool.py`, `gateway.py` |
+| Válaszadási szabályok és az eszközök | `custom_components/nabu_recall/repo_instructions.py`, `llm.py`, `assist_targets.py`, `agenda/tool.py` |
+| Naptárírás és visszaellenőrzés | `custom_components/nabu_recall/calendar_engine.py`, `calendar_mutation.py`, `google_calendar.py`, `calendar_guard.py` |
+| APP bridge, tanulás, memória és használati statisztika | `nabu_recall/server.py`, `ai.py`, `agenda_places.py` |
+| APP tranzakciók, tárolás, keresés és titkosítás | `nabu_recall/store.py`, `encryption.py` |
+| Tények, tanulási források és időhatárok | `nabu_recall/policy.py`, `learning_source.py`, `current_facts.py`, `journal_time.py` |
+| APP karbantartás, naplóvédelem és felület | `nabu_recall/maintenance.py`, `journal_delete.py`, `dashboard.py` |
+| Csomagolás | APP: `nabu_recall/config.yaml`, `run.sh`, `Dockerfile`, `requirements.txt`. Integráció: `custom_components/nabu_recall/manifest.json`. |
+| Telepítés | A [MAIN telepítő](../install_integration.sh) a main ágat fogadja el, és csak az integrációt cseréli. Mentése a `/config/nabu_recall_backups` útvonalon van. Az APP külön frissül. [Mentés és visszaállítás](SAFE_CLEANUP_HU.md) |
+
+## Történeti 5.0.0-alpha.2 integráció – az ügynök választ eszközt
 
 **Történeti architektúra-leírás.** Az alábbi korai alfa-korlátok nem mind érvényesek az 5.2.0-ra. A jelenlegi, opcionálisan bekapcsolható webkeresés, Agenda és telepítés leírását a [README](../README.md), az [Agenda útmutató](AGENDA_PHASE1_HU.md) és a [státuszlap](STATUS_HU.md) tartalmazza.
 
@@ -22,7 +47,7 @@ Az új íróeszközök paraméter nélküliek. A modell nem helyettesítheti saj
 - A HA a kiválasztott OpenAI Conversation albejegyzéshez rendeli a szolgáltatói webkeresést. Az Assist eszközlista ezt nem kapcsolja ki. Nem igazolható privát beállítás esetén szövegtől függetlenül megállunk. Kizárólag Assist API, kifejezetten kikapcsolt webkeresés és egyértelmű Recall-hozzárendelés szükséges.
 - A HA eszközlistát újrahasználhatja. Az eszköz ezért végrehajtáskor kér hozzáférést a pillanatnyi fordulóhoz. Az aktív kontextus átörökítését és a tényleges eszközválasztást élő HA-ban még igazolni kell. Az ügynök saját kontextusablakát az integráció nem szabályozza.
 
-# 5.0.0-alpha.1 – igény szerinti memória
+## Történeti 5.0.0-alpha.1 – igény szerinti memória
 
 Kizárólag helyi fejlesztés az architecture-5.0 ágon. A [felülvizsgálat](ARCHITECTURE_REVIEW_HU.md) a kiinduló állapotot, a [döntésnapló](DECISIONS_HU.md) az alternatívákat rögzíti.
 

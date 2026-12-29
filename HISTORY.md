@@ -429,7 +429,7 @@ A kísérletet lezártuk. Az eseményenkénti párbeszédet a főágból kihagyt
 | A megszakítás új hívást és kettős hibaüzenetet okozott. | A tesztben ellenőrizni kell a lezárást, az írások számát és a kimondott választ is. |
 | 559 sikeres automatikus teszt mellett az élő próba megbukott. | Az előre megadott modellválasz elfedte a valódi eszközválasztást. A korábbi verziók funkcióit tévesen aktuálisnak neveztem. Az ismételt telepítések időt és tokeneket emésztettek fel. |
 
-Új munka előtt olvasd el ezt a bejegyzést. Ellenőrizd az aktuális ág forrását, a valós bemenetet és az eszköz eredményét. Külön közöld a szimuláció, az élő modell és a telepített HA eredményét. Azonos hiba után előbb gépi reprodukció szükséges. A családdal végzett próba ne helyettesítse a fejlesztői ellenőrzést.
+Az itt leírt hibamódok vizsgálatakor ellenőrizd az aktuális ág forrását, a valós bemenetet és az eszköz eredményét. Külön közöld a szimuláció, az élő modell és a telepített HA eredményét. Azonos hiba után előbb gépi reprodukció szükséges. A családdal végzett próba ne helyettesítse a fejlesztői ellenőrzést.
 
 # Nabu Recall – változások
 
@@ -544,3 +544,31 @@ A kísérletet lezártuk. Az eseményenkénti párbeszédet a főágból kihagyt
 
 ## 0.2.0
 - Állapotlap, napló- és tartós memórialista, telepítés, ikon.
+
+
+## Korábbi fejlesztői átadások és kiadási bizonyítékok
+
+### Történeti átadás — 2026-12-19
+
+A következő bejegyzések korabeli állapotjelentések. A bennük szereplő lezárt ágak nevei és verziói nem aktuális telepítési vagy fejlesztési célok.
+
+- Történeti MAIN (4.2.0 APP + integráció): a 3.3.1 (bizonyított alpha.2 APP / alpha.6 integráció) működési logikája változatlan. A recovery 3.3.1 és a régi 4.1.0 main archívuma (archive-main-4.1.0-before-3.3.1) megőrizve. A 4.1.0 → 4.2.0 SQLCipher adatmegőrzési kapu CI 50502168412 és 50502321694 PASS, 252/252 tartós sor mindkét mesterséges példányban változatlan. Az éles frissítés utáni adatellenőrzés függő.
+- 32/32 REST, 4/4 garázs és 6/6 hangpróba PASS; 453/453 CI (50494554953), Docker/import PASS. Teljesítménymérés korlátai, nyitott esetek, proaktív hatókör: docs/STATUS_HU.md. A jelenlegi kiadás tulajdonosi jóváhagyása nem enyhíti a következő fejlesztések minőségi kapuját.
+- További fejlesztés külön ágon. Proaktív emlékeztető, Waze és Agenda nem része a 4.2.0-nak.
+
+### Történeti átadás — 2026-12-05
+
+- Fő kiadás: 3.3.0 APP + integráció, a tesztelt alpha.4 logikája változatlan.
+- Tesztcsatorna: alpha-3.3.0-3, Supervisor ID f4e5f567; a fejlesztői APP és adatai megőrzendők. Az alpha-3.3.0 ág nem a telepített csatorna.
+- Alpha.4 runtime commit 9d3a0601b03b8de7020ef6b6ecd8afb70513a070; CI 47527616178: 414/414, Docker/import PASS. Tulajdonosi élő teszt A1–B6 és C1–E4: 29/29 PASS (a négy jelöletlen esetet a tulajdonos külön megerősítette). Észlelt gyorsulás. Objektív páros teljesítménymérés és nagy mintás AI-mérés még nyitott; a 3.3.0 kiadást a tulajdonos ennek ismeretében kérte. A minőségi kapu elvei változatlanok.
+- Korábbi stabil mentőág: stable-3.2.0-before-3.3.0, commit 550198d80bbafe58c4d8f5a53b263ba1b9cc1cdf; APP 3.0.1, integráció 3.2.0. Az APP visszaállítása HA-mentést igényelhet.
+- A korabeli vizsgálat nyitott pontjai: a source_turn azonosítók esetleges újrahasználata és explicit módosítások provenienciája, élő szemantikai és teljesítményteszt. Ne indíts nagy refaktort mért indok nélkül.
+
+### 3.3.0
+
+Alpha.4: 414/414 determinisztikus teszt, Docker-build/import PASS, tulajdonosi élő HA-teszt 29/29 PASS. Észlelt sebességnövekedés, de nincs azonos feltételű páros teljesítménymérés vagy teljes 300–500 esetes élő szemantikai mérés. A tulajdonos a főkiadást kérte; ez nem jelenti e nyitott mérési célok teljesítését. A további kiadásokra a minőségi kapu változatlan.
+
+
+### 3.3.1
+
+A felhasználó által elfogadott alpha.2 APP / alpha.6 HA-integráció: 32/32 szemantikai REST, 4/4 kézi HA-próba és 6/6 fizikai hangpróba, összesen 42/42. Verzióegységesítés után 453/453 programteszt, HAOS Docker build/import PASS ([CI 50494554953](https://github.com/hollosipeti/nabu-recall/actions/runs/50494554953)). A main kiadását a tulajdonos e konkrétan dokumentált állapot ismeretében kérte. A három páros REST-tesztcsoport átlagideje csökkent, de a naptár mediánja és memória kis mintás p95-je kissé nőtt; ismételt mérés, tokenstatisztika és háttértanulási áteresztőképesség még nyitott. Nincs bizonyított tartós lassulás, de ennek hiányát sem igazolja egy-egy mérés. A jelen jóváhagyás kizárólag erre a változatlan futási logikájú helyreállítási kiadásra vonatkozik, nem írja felül a jövőbeli teljesítménykaput. [Aktuális részletes állapot](docs/STATUS_HU.md).

@@ -2,6 +2,7 @@
 import logging
 import asyncio
 from contextlib import AsyncExitStack
+from hashlib import sha256
 from datetime import datetime, time, timedelta, timezone
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -423,6 +424,10 @@ async def move_google_event(hass, origin, destination, source_name, target_name,
         raise ValueError("A cél naptárban már szerepel ez az eseményazonosító.")
     if item.get("organizer", {}).get("self") is False:
         raise ValueError("Csak a forrásnaptár által szervezett esemény helyezhető át.")
+    metadata = _move_metadata(item)
+    backup = None
+    if not metadata["reminders"]["useDefault"] or any(metadata["extendedProperties"].values()):
+        backup = await _save_move_metadata(hass, calendar_id, item["id"], destination_id, metadata)
     async with AsyncExitStack() as stack:
         finish = await stack.enter_async_context(runtime.overlay.prepare_move(
             source_name, target_name, event.uid, event.summary, event.start)) if runtime else None
@@ -434,16 +439,29 @@ async def move_google_event(hass, origin, destination, source_name, target_name,
         if remaining or len(moved) != 1:
             raise ValueError("A naptárközi áthelyezés teljes eredménye nem igazolható. Nem ismételtem meg.")
         after = match_google_event(moved, event)
-        fields = ("description", "location", "reminders", "extendedProperties", "attachments", "conferenceData",
+        fields = ("description", "location", "attachments", "conferenceData",
                   "colorId", "visibility", "transparency", "guestsCanInviteOthers", "guestsCanModify",
                   "guestsCanSeeOtherGuests")
         def guests(row):
             return [{k: v for k, v in guest.items() if k not in ("self", "organizer")}
                     for guest in row.get("attendees", [])]
-        if any(item.get(key) != after.get(key) for key in fields) or guests(item) != guests(after):
+        def contents_match(candidate):
+            return all(item.get(key) == candidate.get(key) for key in fields) and guests(item) == guests(candidate)
+
+        if not contents_match(after):
             raise ValueError("A naptárközi áthelyezés teljes eredménye nem igazolható. Nem ismételtem meg.")
+        differences = _move_metadata_patch(metadata, _move_metadata(after))
+        if differences:
+            await request("PATCH", target_url + "/" + quote(after["id"], safe=""),
+                          params={"sendUpdates": "none"}, headers={"If-Match": after["etag"]}, json=differences)
+            readback = await matching(target_url)
+            verified = match_google_event(readback, event)
+            if len(readback) != 1 or not contents_match(verified) or _move_metadata(verified) != metadata:
+                raise ValueError("Az áthelyezett esemény emlékeztetői vagy kiterjesztett adatai nem igazolhatók.")
         if finish:
             await finish()
+        if backup:
+            await backup.async_remove()
     synced = await asyncio.gather(refresh_result(source), refresh_result(target))
     reference = {}
     if runtime:
@@ -453,6 +471,43 @@ async def move_google_event(hass, origin, destination, source_name, target_name,
             "source_calendar": source_name, "title": event.summary, "start": event.start.isoformat(),
             "end": event.end.isoformat(), "event_uid": event.uid, "observed_start": event.start.isoformat(),
             "ha_sync_confirmed": all(synced), **reference}
+
+
+def _move_metadata(event):
+    reminders = event.get("reminders") or {}
+    properties = event.get("extendedProperties") or {}
+    use_default = reminders.get("useDefault", True)
+    return {"reminders": {"useDefault": use_default,
+                          **({} if use_default else {"overrides": reminders.get("overrides", [])})},
+            "extendedProperties": {kind: properties.get(kind, {}) for kind in ("private", "shared")}}
+
+
+def _move_metadata_patch(expected, current):
+    patch = {}
+    if expected["reminders"] != current["reminders"]:
+        patch["reminders"] = expected["reminders"]
+    for kind, properties in expected["extendedProperties"].items():
+        existing = current["extendedProperties"][kind]
+        if properties != existing:
+            patch.setdefault("extendedProperties", {})[kind] = {
+                **{key: None for key in existing.keys() - properties.keys()}, **properties}
+    return patch
+
+
+async def _save_move_metadata(hass, source_id, event_id, destination_id, metadata):
+    """Keep the original provider-specific fields through interruption or a failed repair."""
+    from homeassistant.helpers.storage import Store
+
+    digest = sha256((source_id + "\0" + event_id).encode()).hexdigest()
+    store = Store(hass, 1, "nabu_recall_move_" + digest, private=True, atomic_writes=True)
+    record = {"source_calendar": source_id, "source_event": event_id,
+              "destination_calendar": destination_id, "original_fields": metadata}
+    saved = await store.async_load()
+    if saved is not None and saved != record:
+        raise ValueError("Ehhez az eseményhez eltérő, korábbi áthelyezési mentés tartozik.")
+    if saved is None:
+        await store.async_save(record)
+    return store
 
 
 async def delete_confirmed_series(hass, target, pending):

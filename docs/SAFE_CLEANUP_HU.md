@@ -2,6 +2,16 @@
 
 **Állapot:** az 5.0.0 alkalmazás biztonsági mentési és karbantartási útmutatója, a korábban bevezetett forgómemória-törlés szabályaival. A HA-integráció külön naptárjavítása nem változtatja meg a mentési és karbantartási eljárást. A diagnosztikai nézetek csak olvasnak; a külön Kézi karbantartás oldalon titkosított naplóarchiválás, visszaállítás és ellenőrzött memóriaösszevonás lehetséges. A visszaállításhoz a korábban elkészített, ellenőrzött HA-mentéseket használd.
 
+## Adatmegőrzési kapu
+
+A meglévő APP repositoryja, slugja (`nabu_recall`), hostname-je, beállításai, adatútja és kulcsa együtt marad. A titkosított SQLCipher 0.6.2 adatbázis a `/data/recall.sqlite3` fájlban van, a hozzá tartozó helyi kulccsal. Az adatbázist és a kulcsot együtt mentsd. Hiányzó vagy hibás kulcs esetén tilos az adatbázist újrainicializálni. Éles adat csak tulajdonosi ellenőrzéssel használható.
+
+Frissítés előtt ellenőrizd a visszaállítható APP- és Core-mentést. Az aktuális MAIN és a külön recovery csatorna monoton verziója őrizze meg a meglévő telepítések frissíthetőségét. A migráció miatt az éles APP törlése vagy másik csatornán újratelepítése tilos. A kötelező, előző kiadáson alapuló SQLCipher-próbát az új konténerben ellenőrizd. [Kiadási kapu](QUALITY_GATE_HU.md#kötelező-kiadási-kapu)
+
+## Fejlesztői kimenetek védelme
+
+Segédprogramból API-kulcs, token, jelszó, teljes konfiguráció, teljes API-válasz vagy VM-konzolpuffer nem kerülhet kimenetbe, naplóba, jelentésbe vagy kivételüzenetbe. Csak előre engedélyezett konfigurációs mezőket olvass és adj vissza. A távoli hibaüzenetet engedélyezett hibakóddal vagy általános hibatípussal helyettesítsd. A mentésfájlok jogosultsága legfeljebb 0600. Ellenőrzéskor csak lenyomatot vagy szűkített állapotot közölj, a kimeneti határt szintetikus titokkal teszteld.
+
 ## Forgó memória kézzel kijelölt, VÉGLEGES törlése
 
 A Web UI **Memóriakezelés → Forgó memória – végleges törlés** oldalán külön művelet jelent meg. Ez eltér az alább dokumentált, visszaállítható hiányosnapló-archiválástól: **a kijelölt beszélgetéseket ténylegesen törli a titkosított adatbázisból, nem archiválja, és nem ad hozzá visszavonási lehetőséget**.

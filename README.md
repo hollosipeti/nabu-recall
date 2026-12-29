@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Kiadási verziópár: APP 5.2.3 + HA-integráció 5.2.3.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Kiadási verziópár: APP 5.2.3 + HA-integráció 5.2.4.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.2 migráció és visszaállítás](docs/AGENDA_522_MIGRATION_HU.md)
 
@@ -35,7 +35,7 @@ Az Agenda a meglévő HA-naptáreseményekhez ad opcionális indulási emlékezt
 - A HA helyes időzónája (magyarországi használatnál Europe/Budapest).
 - Opcionálisan írható, konfigurált HA-naptár. Az ismétlődő események kibővített kezeléséhez a Google Calendar integráció és a Recall Google-bővítése szükséges.
 
-Az APP saját modellbeállítása például `gpt6luna`; a HA OpenAI Conversation válaszadó modelljét a felhasználó a HA-ban választja ki. A Nabu Recall meglévő OpenAI Instructions mezőjét nem írjuk át. A ChatGPT-előfizetés nem helyettesíti az API-használat díjazását.
+Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversation válaszadó modelljét a felhasználó a HA-ban választja ki. A Nabu Recall meglévő OpenAI Instructions mezőjét nem írjuk át. A ChatGPT-előfizetés nem helyettesíti az API-használat díjazását.
 
 ## 3. Telepítés
 
@@ -59,7 +59,7 @@ Az APP saját modellbeállítása például `gpt6luna`; a HA OpenAI Conversation
 
 | Mező | Beállítás |
 | --- | --- |
-| `openai_model` | Példa: `gpt6luna`; a bevált modellbeállítást ne állítsd át indokolatlanul |
+| `openai_model` | Példa: `gpt-6-luna`; a bevált modellbeállítást ne állítsd át indokolatlanul |
 | `bridge_token` | Legalább 32 karakteres véletlen belső kapcsolati token; generálható: `openssl rand -hex 32` |
 | `dashboard_password` | Jelszó az APP Web UI-jához |
 | `developer_mode` | Alapérték: `false`; éles rendszeren maradjon kikapcsolva |
@@ -69,7 +69,7 @@ Az APP saját modellbeállítása például `gpt6luna`; a HA OpenAI Conversation
 
 ### 3.2 HA-integráció
 
-A második komponens külön települ a Home Assistant fájlrendszerébe. Az Agenda tartós helyfeloldásához az 5.2.3-as APP és integráció együtt szükséges. HACS-telepítés esetén ott válaszd az 5.2.3-as integrációt. Az APP-ot a Home Assistant alkalmazáskezelőjében frissítsd. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
+A második komponens külön települ a Home Assistant fájlrendszerébe. Az Agenda tartós helyfeloldásához az 5.2.3-as APP szükséges. HACS-telepítés esetén ott válaszd az 5.2.4-es integrációt. Az APP-ot a Home Assistant alkalmazáskezelőjében frissítsd. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
@@ -109,14 +109,15 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 | APP | HA-integráció | Mire számíthatsz |
 | --- | --- | --- |
+| 5.2.3 | 5.2.4 | Aktuális verziópár, javított Agenda és Assist, külön APP-frissítés nélkül. |
 | 5.2.3 | 5.2.3 | Teljes Agenda-frissítés, tartós címtényből is feloldható kézi esemény. |
 | 5.2.3 | 5.2.2 | Átmeneti állapot az APP frissítése után. A meglévő Assist- és naptári műveletek a korábbi útvonalakon működnek. |
 | 5.2.0 | 5.2.3 | A HA és a mentett Agenda-helyek továbbra is használhatók. A tartós címtényhez frissítsd az APP-ot is. |
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
-2. Először frissítsd a meglévő MAIN **APP-ot 5.2.3-ra** az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
-3. Ezután frissítsd külön a **HA-integrációt 5.2.3-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
-4. Ellenőrizd az **5.2.3-as APP** és az **5.2.3-as HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+2. Ha a meglévő MAIN APP régebbi, először frissítsd **5.2.3-ra** az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
+3. Ezután frissítsd külön a **HA-integrációt 5.2.4-re** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
+4. Ellenőrizd az **5.2.3-as APP** és az **5.2.4-es HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 Az 5.2.3 adatmegőrzését a 4.1.0 és az 5.2.0 kiadott APP-kódjából létrehozott SQLCipher-mintákon ellenőriztük, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
@@ -209,6 +210,6 @@ Történeti referencia: az 5.1.0 élő elfogadása Agenda-, naptár-, memória-,
 - [Minőségbiztosítási kapu](docs/QUALITY_GATE_HU.md), [fejlesztői szabályok](AGENTS.md)
 - [Változásnapló](nabu_recall/CHANGELOG.md), [korábbi fejlesztéstörténet](HISTORY.md)
 
-A main a stabil használati alap. A fejlesztés külön ágon történik; sem a tárolt adatok, sem az APP azonosítója nem változhat indokolatlanul. Az 5.2.0-t a tulajdonos valós családi használatban ellenőrzi. A következő fejlesztési ciklus a jelzett, reprodukálható hibákra összpontosít; új funkció csak külön jóváhagyással indul. A [HISTORY.md](HISTORY.md) tartalmazza a lezárt kísérletek tanulságait.
+A main a stabil használati alap. A fejlesztés külön ágon történik; sem a tárolt adatok, sem az APP azonosítója nem változhat indokolatlanul. Az aktuális verziókat, a tulajdonosi elfogadást és a nyitott hibákat a [státuszlap](docs/STATUS_HU.md) rögzíti. A kötelező munkarendet az [AGENTS.md](AGENTS.md) tartalmazza. A [HISTORY.md](HISTORY.md) tartalmazza a lezárt kísérletek tanulságait.
 
 Licenc: [MIT](LICENSE).

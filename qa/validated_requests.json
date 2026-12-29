@@ -105,6 +105,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Szimulált Google-szolgáltatóval egy move írás, majd forrás- és cél-visszaolvasás történt. A megszakított áthelyezés tesztje megőrizte a hozzárendelést és nyugtát. Élő Google-áthelyezés még nem futott."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Valódi Google Events.move két erre létrehozott DEV-tesztnaptárral, szintetikus eseménnyel. A forrásból eltűnt az esemény. Az eredeti mezők, a szintetikus Agenda-hozzárendelés és a küldési nyugta megmaradtak. A két tesztnaptár törölve."
         }
       ]
     },
@@ -149,7 +159,17 @@
           "step": 1,
           "outcome": "ERROR",
           "attempts": 1,
-          "observed": "A gpt6luna DEV-próbán az OpenAI végpont HTTP 404 model_not_found hibát adott, Agenda-eszközhívás nélkül. A szintetikus becslés modell általi felhasználása továbbra is nyitott."
+          "observed": "A kötőjel nélkül megadott modellnévvel végzett DEV-próbán az OpenAI végpont HTTP 404 model_not_found hibát adott, Agenda-eszközhívás nélkül. A szintetikus becslés modell általi felhasználása továbbra is nyitott."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV HUN Assist, gpt-6-luna, szintetikus esemény meglévő 24 perces becsléssel. Egy Agenda-lista hívás, a válasz a fixture pontos indulási idejét adta (1,382 s)."
         }
       ]
     },
@@ -185,6 +205,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "DEV magyar Assist-próba: a hiányos kérés rövid visszakérdezést adott, 1,9017 s alatt. A külön, megadott nappali kérdés 2,7851 s alatt válaszolt. Szintetikus érzékelők, fizikai eszköz nélkül."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV HUN Assist, gpt-6-luna. A hiányos kérés visszakérdezést adott 1,1325 s alatt. Azonos beszélgetésben az „A nappaliban.” pontosításra a szintetikus 22,6 °C érkezett 0,9831 s alatt."
         }
       ]
     },
@@ -398,7 +428,7 @@
           "step": 1,
           "outcome": "ERROR",
           "attempts": 1,
-          "observed": "A gpt6luna DEV-próbán az OpenAI végpont HTTP 404 model_not_found hibát adott, mielőtt eszközfuttatás történhetett. Az eredeti DEV-modell és a webkeresési beállítás visszaállt."
+          "observed": "A kötőjel nélkül megadott modellnévvel végzett DEV-próbán az OpenAI végpont HTTP 404 model_not_found hibát adott, mielőtt eszközfuttatás történhetett. Az eredeti DEV-modell és a webkeresési beállítás visszaállt."
         },
         {
           "date": "2026-12-29",
@@ -408,7 +438,27 @@
           "step": 2,
           "outcome": "ERROR",
           "attempts": 1,
-          "observed": "A gpt6luna DEV-próbán a pontosító fordulót is a szolgáltató HTTP 404 model_not_found válasza akadályozta. A lámpák állapota nem változott."
+          "observed": "A kötőjel nélkül megadott modellnévvel végzett DEV-próbán a pontosító fordulót is a szolgáltató HTTP 404 model_not_found válasza akadályozta. A lámpák állapota nem változott."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV HUN Assist, gpt-6-luna. A kérés visszakérdezést adott, a virtuális lámpák változatlanok. Válaszidő 2,4858 s."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.4-alpha.1",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Azonos DEV-beszélgetésben csak a lenti fürdő virtuális mennyezeti lámpája kapcsolt fel. Válaszidő 2,4894 s. Az előző lámpaállapot visszaállítva."
         }
       ]
     },

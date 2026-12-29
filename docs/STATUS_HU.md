@@ -1,20 +1,26 @@
 # Nabu Recall – kiadási állapot
 
-A közzétett MAIN verziópár **APP 5.2.3 és HA-integráció 5.2.3**. Az 5.2.4-alpha.1 fejlesztői integráció kiadása a külön javítóágon készül.
+A közzétett MAIN verziópár **APP 5.2.3 és HA-integráció 5.2.3**. Az 5.2.4 kiadásjelölt HA-integráció a változatlan 5.2.3-as APP mellé készül.
 
-## 5.2.4-alpha.1 – az 5.2.3-as éles tapasztalatok
+
+- A közzétett stabil tag `v5.2.3`. A családi használatból jelentett hibák és a kiadási feltételek állapota az alábbi verziószakaszokban szerepel. [Kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
+
+## 5.2.4 kiadásjelölt – az 5.2.3-as éles tapasztalatok
 
 - Az 5.2.3 tulajdonosi próbáján az automatikus mobilértesítés **PASS**. A hallható automatikus Assist-bemondás továbbra sem igazolt.
 - Az F031 és az F034–F039 esetek a közös QA-nyilvántartásban szerepelnek. Az F039-nél a korábbi helyiségkontekstus hibája gyanú, a pontos előfeltétel és tényleges hatókör továbbra is nyitott. [Validált kérések](../qa/validated_requests.json)
 - A betűjeles házszám helyi hibája reprodukálható volt. Nyilvános 8/A próbacímmel, szintetikus indulási helyről egy Photon- és egy valódi DEV Waze-hívás **7 percet** adott. Az éles magáncímet nem továbbítottuk.
 - A naptárközi áthelyezés a natív Google-műveletet használja azonos fiókban elérhető két írható naptár között. A kód a forrást és a célt is visszaolvassa. Az Agenda a célhoz tartozó hozzárendelést és nyugtát a Google-írás előtt megőrzi, bizonytalan eredményre újabb írás nem indul. Ismétlődő, speciális vagy naptárszolgáltatók közötti áthelyezés a jelenlegi kiadásjelöltben nem áll rendelkezésre. [Google Calendar Events.move](https://developers.google.com/workspace/calendar/api/v3/reference/events/move)
 - A DEV prompt-audit az összeállított rendszerutasítás és az eszközök szűkített összegzésével ellenőrizte a közvetlen Agenda-útvonalat, az alapértelmezett írási naptárt és az eltávolított, minden olvasást a naptáreszközhöz irányító szabályt. A kiadási ellenőrzés bizalmas szöveget nem ment. [Utasítások és kiadási kapu](../NABU_RECALL_PROMPT.md)
-- A helyi kiadási ellenőrzésben 716 Python-teszt, 106 naptárteszt, 19 Lovelace-ellenőrzés, Docker-build, Docker-import és négy SQLCipher-adatmegőrzési próba sikeres.
-- A DEV két engedélyezett tesztnaptárából az egyik Google, a másik helyi naptár. A Google–Google áthelyezés élő próbájához külön második írható QA Google-naptár szükséges. A szimulált szolgáltató és az Agenda-tároló próbája sikeres.
-- Az első DEV-párbeszédpróbán a hely nélküli lámpakérés kapcsolás nélkül visszakérdezett (4,6905 s), a követő forduló nem kapcsolt (3,6503 s). A két hőmérsékleti próba 1,9017 s és 2,7851 s alatt teljesült. A tulajdonos jóváhagyásával külön, kikapcsolt webkeresésű DEV-próba futott `gpt6luna` modellel. Az OpenAI végpont HTTP 404 `model_not_found` hibát adott mindkét F031 fordulóra, a többhelyiséges kapcsolásra és az F037 indulási lekérdezésre, eszközhívás nélkül. Az eredeti OpenAI-beállításokat, a virtuális lámpaállapotot és a stabil DEV-integrációt visszaállítottuk. A kért modellel az élő elfogadási kapu nyitott. Az éles rendszert a fejlesztői próbák nem érintették.
+- A véglegesített verziószámú jelöltön 718 Python-teszt és 106 naptárteszt sikeres. A változatlan Agenda-kártyán korábban 19 Lovelace-ellenőrzés, az 5.2.3-as APP-on Docker-build, Docker-import és négy SQLCipher-adatmegőrzési próba sikeres.
+- A DEV valódi Google-próbája két ideiglenes írható tesztnaptárat használt. A natív áthelyezés megváltoztatta a külön emlékeztetőket és a kiterjesztett mezőket. A javítás ellenőrzött céloldali frissítéssel megőrizte ezeket, az Agenda-hozzárendelést és nyugtát. A forrásból eltűnt az esemény. A tesztnaptárakat a próba után töröltük.
+- A meglévő DEV Assist-modell azonosítója `gpt-6-luna`. A modellvégpont elfogadta ezt az azonosítót. A külön kipróbált, kötőjel nélküli alak HTTP 404 `model_not_found` hibát adott az eszközhívások előtt.
+- A helyes modellel a cél nélküli lámpakérés kapcsolás nélkül visszakérdezett (2,49 s), a pontosítás csak a lenti fürdő virtuális lámpáját kapcsolta (2,49 s). A hőmérsékletkérés visszakérdezett (1,13 s), a pontosításra a nappali 22,6 °C-os tesztértéke érkezett (0,98 s). A HUN Assist szöveges bemenetén futottak a próbák. A modellazonosító és az éles rendszer változatlan maradt.
+- Az F037 eredeti kérésével a HUN Assist egyetlen Agenda-hívásból pontosan a szintetikus eseményhez előkészített indulási időt adta vissza (1,38 s). A próba a hangasszisztens szöveges bemenetén futott, már meglévő 24 perces becsléssel.
 
 
-## 5.2.3 – helyi stabil kiadásjelölt
+## 5.2.3 – a közzétett stabil verzió kiadás előtti mérései
 
 - APP és HA-integráció egyaránt 5.2.3. A kézi eseményhez egyértelmű, aktuális tartós címtény használható. A kifejezett cím elsőbbségét, a régi napló kizárását, a személyhez kötést, a többes találatot és a törlés utáni állapotot teszt ellenőrzi.
 - Az izolált APP tényleges HTTP-próbája igazolta a hitelesítést és a pontos címtény visszaadását. Az új útvonalpróbán a helyi APP szintetikus címtényét egy Photon-lekérdezés oldotta fel, a DEV Waze egy hívással **8 percet** számolt. Az indulási hely szintetikus volt.

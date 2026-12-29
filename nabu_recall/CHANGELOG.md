@@ -1,9 +1,11 @@
-### 5.2.4-alpha.1 — az 5.2.3 éles regresszióinak javítása
+## 5.2.4 — az 5.2.3 éles regresszióinak javítása
 
-- HA-integráció 5.2.4-alpha.1, APP 5.2.3.
+- HA-integráció 5.2.4, APP 5.2.3.
 - Naptáríráskor a beállított alapértelmezett naptár az elsődleges. A natív Google-áthelyezés ellenőrzött, nem ismétlődő eseményhez érhető el két írható, azonos fiókban lévő Google-naptár között.
+- Az áthelyezés megőrzi az egyedi Google-emlékeztetőket, a kiterjesztett mezőket, az Agenda-hozzárendeléseket és a küldési nyugtákat.
 - A betűjeles házszám az ellenőrzött cím része. A hangos indulási lekérdezés közvetlenül az Agendát használja.
 - A natív kapcsolási eszköz célját az aktuális kérés vagy a tényleges eszközhelyiség igazolja. A kiadási kapu része az összeállított prompt és az eszközleírások egyeztetése.
+- Az indulási időt a DEV Assist szöveges bemenetén, a naptárközi áthelyezést valódi Google-tesztnaptárakkal ellenőriztük. A fizikai kézbesítés és a hallható automatikus bemondás ezen a kiadásjelölten nem volt újramérve.
 
 ## 5.2.3 — Agenda-címfeloldás és egységes magyar beállítások
 
