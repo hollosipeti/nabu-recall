@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from .model import AgendaError, collection, entity_id, fields, identifier, ITEM_ID, when
 from .registry import ITEM_FIELDS, MAX_ITEMS, MAX_RECEIPTS, Item, occurrence, parse_item
+from .geocoding import destination_in_title
 
 METADATA = tuple(key for key in ITEM_FIELDS if key not in ("title", "starts_at"))
 
@@ -240,8 +241,11 @@ class Overlay:
                         matches.add(key)
             if len(matches) == 1:
                 person_id, = matches
+        location = item.location or event.location
+        if not (location or item.destination_id) and person_id:
+            location = destination_in_title(event.title)
         return replace(item, title=event.title, starts_at=event.start.isoformat(), person_id=person_id,
-                       location=item.location or event.location)
+                       location=location)
 
     def row(self, event, color):
         saved = self.registry.items.get(event.id)

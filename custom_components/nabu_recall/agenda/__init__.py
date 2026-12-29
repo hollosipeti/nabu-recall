@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = CARD_PATH + "?v=5.2.2"
+CARD_URL = "/nabu_recall/agenda-card-5.2.3-alpha.1.js"
 
 
 @websocket_api.websocket_command({
@@ -73,9 +73,10 @@ async def async_agenda_command(hass, connection, msg):
 async def async_register(hass):
     if hass.data.get(_LOADED):
         return
+    card_file = str(Path(__file__).parent / "frontend" / "agenda-card.js")
     await hass.http.async_register_static_paths([
-        StaticPathConfig(CARD_PATH,
-                         str(Path(__file__).parent / "frontend" / "agenda-card.js"), False)
+        StaticPathConfig(CARD_URL, card_file, False),
+        StaticPathConfig(CARD_PATH, card_file, False),
     ])
     websocket_api.async_register_command(hass, async_agenda_command)
     hass.data[_LOADED] = True

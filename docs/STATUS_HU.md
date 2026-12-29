@@ -4,6 +4,27 @@ Az aktuális MAIN az **5.2.0 APP és 5.2.0 HA-integráció**. Az Agenda opcioná
 
 Az 5.2.0 az elfogadott Agenda-kiadásjelölt működését tartalmazza. A következő fejlesztési ciklus alapja a családi használat visszajelzése. [Agenda audit](AGENDA_ROUTE_AUDIT_HU.md) · [Frissítés és visszaállítás](UPGRADE_520_HU.md)
 
+## 5.2.3-alpha.1 – Agenda-címfeloldás és beállítások
+
+A DEV Home Assistantban APP 5.2.0 mellett futott a fejlesztői integráció. A helyzetadat szintetikus volt, a Home Assistant helyi naptárát, a Photon-címfeloldást és a Waze útvonaltervezését valódi műveletekkel ellenőriztük.
+
+| Esemény a DEV-naptárban | Felvétel | Személy és helyszín az Agendában | Waze-menetidő |
+| --- | --- | --- | ---: |
+| Érjen haza 11 órára | Assist | igen | 34 perc |
+| Szentendrei HÉV-állomás | Assist | igen | 27 perc |
+| Budapesti Nyugati pályaudvar | Assist | igen | 12 perc |
+| Budapest, Szent György tér 2. | Natív naptár | igen | 11 perc |
+
+A három hangkérés egy-egy naptáríró eszközhívással teljesült. Külön szolgáltatáspróbán a Nyugati tér is feloldódott, és a második szentendrei útvonal már a gyorsítótárazott koordinátát használta. A nyolcórás szintetikus indulási helyet a Waze elfogadta. Az éles magáncím helyett budapesti nyilvános intézményi címmel próbáltuk az utcacímet.
+
+A konfiguráció migrációja csak a helyadatkor mezőt távolítja el. Személyazonosítók, esemény-hozzárendelések és küldési nyugták maradnak. A globális küldési kapcsoló és a kettős otthoni művelet továbbra is az ütemező része. A fizikai telefonos kézbesítés és a hallható bemondás ezen a verzión nem ellenőrzött.
+
+Helyi kiadási ellenőrzés: 705 Python-teszt, 106 naptárteszt, 19 Lovelace-ellenőrzés, HAOS Docker-build és import, valamint mindkét 252 soros SQLCipher-migráció sikeres. A rögzített idejű ütemezőpróbán otthon egy mobil- és egy Assist-hívás történt, távollétben egy mobilhívás, az újabb futásban nulla hívás.
+
+A DEV-en az első próba igazolta az egyoldalas, hat szakaszos natív űrlapot. A végleges, párbeszéd nélküli mezők és a verziózott kártyamodul külön DEV-próbáját a Supervisor futó Core-frissítése blokkolta. A DEV 5.2.1-es integrációja és Agenda-tárolója visszaállt. A stabil 5.2.3 kiadási kapuja nyitott.
+
+A kézzel felvett esemény a HA-adatokat és a mentett Agenda-helyszíneket használja. A kizárólag tartós emlékben tárolt hely az Assist memóriaeszközével kereshető vissza. A memória ilyen használata kézi naptárbejegyzés háttérfeldolgozásakor még nyitott kiadási feltétel.
+
 ## 5.2.0 – ellenőrzött és nyitott tételek
 
 - A ha-dev naptári életcikluspróbáján egyetlen esemény jött létre, átütemezésekor a kapcsolat megmaradt, törléskor eltűnt. Közvetlen Google-módosítás és -törlés HA-naptárfrissítés után igazolt.

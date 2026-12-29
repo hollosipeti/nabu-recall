@@ -3,164 +3,89 @@
     "step": {
       "user": {
         "title": "Nabu Recall",
-        "description": "Choose the existing HUN OpenAI conversation agent and provide the internal app address and bridge token.",
+        "description": "Válaszd ki a meglévő HUN OpenAI beszélgetőügynököt, majd add meg a belső alkalmazáscímet és a kapcsolati tokent.",
         "data": {
-          "upstream": "Existing conversation agent",
-          "url": "Internal application URL",
-          "token": "Bridge token",
-          "calendar_entity": "Default calendar"
+          "upstream": "Meglévő beszélgetőügynök",
+          "url": "Belső alkalmazáscím",
+          "token": "Kapcsolati token",
+          "calendar_entity": "Alapértelmezett naptár"
         }
       }
     },
     "error": {
-      "invalid_url": "Use an internal http://host:port address",
-      "invalid_token": "Token must be at least 32 characters",
-      "invalid_agent": "Choose a conversation entity",
-      "cannot_connect": "Could not reach the Nabu Recall app",
-      "invalid_calendar": "Choose a calendar entity"
+      "invalid_url": "Belső http://host:port címet adj meg",
+      "invalid_token": "A token legalább 32 karakteres legyen",
+      "invalid_agent": "Beszélgetőügynököt válassz",
+      "cannot_connect": "A Nabu Recall alkalmazás nem érhető el",
+      "invalid_calendar": "Válassz naptár entitást"
     }
   },
   "options": {
     "step": {
-      "calendar": {
-        "title": "Nabu Recall settings",
-        "description": "Choose a default write calendar. Assist-exposed calendars remain readable without a default.",
-        "data": {
-          "calendar_entity": "Default calendar"
-        }
-      },
       "init": {
-        "title": "Nabu Recall settings",
-        "menu_options": {
-          "calendar": "Default write calendar",
-          "agenda": "Agenda"
+        "title": "Nabu Recall beállításai",
+        "description": "Itt szerkesztheted a kapcsolódást, a naptárakat és az Agenda működését.",
+        "sections": {
+          "connection": {
+            "name": "Kapcsolódás",
+            "description": "A kulcs csak akkor szükséges, ha cserélni szeretnéd.",
+            "data": {
+              "upstream": "OpenAI beszélgetőügynök",
+              "url": "Nabu Recall APP címe",
+              "token": "Új kapcsolati kulcs"
+            }
+          },
+          "calendar_settings": {
+            "name": "Naptárírás",
+            "data": {
+              "calendar_entity": "Alapértelmezett írási naptár",
+              "google_calendar_edit": "Google Naptár szerkesztése meglévő hozzáféréssel"
+            }
+          },
+          "agenda": {
+            "name": "Agenda és naptárak",
+            "data": {
+              "enabled": "Agenda bekapcsolása",
+              "allow_assist": "Agenda elérése adminisztrátori Assistból",
+              "calendars": "Megjelenített naptárak"
+            }
+          },
+          "people_settings": {
+            "name": "Személyek és telefonok",
+            "description": "Az elérhető mobilcélt az Agenda az aktív helyzetforrás alapján választja ki, ha egyértelmű. Új személyhez töltsd ki az üres sort. Eltávolításhoz jelöld be a sor törlését."
+          },
+          "travel_settings": {
+            "name": "Útvonaltervezés és mentett helyek",
+            "description": "A címfeloldó a cél szövegét kapja meg. Üres mező esetén külső címfeloldás nincs.",
+            "data": {
+              "travel": "Menetidő szolgáltatója",
+              "region": "Waze régió",
+              "geocoder_url": "Photon címfeloldó HTTPS-végpontja"
+            }
+          },
+          "delivery": {
+            "name": "Értesítések és bemondás",
+            "data": {
+              "notifications": "Automatikus indulási értesítések",
+              "voice_satellite": "Alapértelmezett hangasszisztens",
+              "test_phone": "Próbaértesítés mentéskor"
+            }
+          }
         }
-      },
-      "agenda": {
-        "title": "Agenda",
-        "menu_options": {
-          "agenda_general": "Általános beállítások, naptárak és Waze",
-          "agenda_people": "Személyek és telefonok",
-          "agenda_locations": "Mentett helyszínek",
-          "agenda_test_phone": "Próbaértesítés küldése"
-        }
-      },
-      "agenda_people": {
-        "title": "Személyek és telefonok",
-        "menu_options": {
-          "agenda_person_add": "Személy hozzáadása",
-          "agenda_person_select": "Személy kiválasztása"
-        }
-      },
-      "agenda_locations": {
-        "title": "Mentett helyszínek",
-        "menu_options": {
-          "agenda_location_add": "Helyszín hozzáadása",
-          "agenda_location_select": "Helyszín kiválasztása"
-        }
-      },
-      "agenda_person_actions": {
-        "title": "Személy kiválasztása",
-        "menu_options": {
-          "agenda_person_edit": "Személy szerkesztése",
-          "agenda_person_delete": "Személy eltávolítása"
-        }
-      },
-      "agenda_location_actions": {
-        "title": "Helyszín kiválasztása",
-        "menu_options": {
-          "agenda_location_edit": "Helyszín szerkesztése",
-          "agenda_location_delete": "Helyszín eltávolítása"
-        }
-      },
-      "agenda_general": {
-        "title": "Általános beállítások, naptárak és Waze",
-        "data": {
-          "colors": "Naptárszínek",
-          "enabled": "Agenda bekapcsolása",
-          "allow_assist": "Agenda elérése adminisztrátori Assistból",
-          "calendars": "Az Agenda kártya alapértelmezett naptárai",
-          "travel": "Menetidő szolgáltatója",
-          "region": "Waze régió",
-          "position_max_age_minutes": "A helyadat maximális kora percben",
-          "notifications": "Automatikus indulási értesítések",
-          "voice_satellite": "Alapértelmezett hangasszisztens az indulási bemondáshoz"
-        },
-        "description": "A személyeket és telefonokat az Agenda Személyek és telefonok menüjében állíthatod be. A hangasszisztens otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést."
-      },
-      "agenda_test_phone": {
-        "title": "Próbaértesítés küldése",
-        "data": {
-          "phone": "Teszttelefon"
-        },
-        "description": "Egy próbaüzenetet küld a kiválasztott telefonra akkor is, ha az automatikus értesítések ki vannak kapcsolva."
-      },
-      "agenda_person_add": {
-        "title": "Személy hozzáadása",
-        "data": {
-          "person_entity": "Home Assistant személy",
-          "notification_targets": "Értesítendő telefonok felülírása"
-        },
-        "description": "Alapértelmezésben az Agenda a HA-személy aktív helyzetforrását és egyértelműen azonosítható Companion telefonját használja. Szükség esetén válassz másik értesítési célt."
-      },
-      "agenda_person_edit": {
-        "title": "Személy szerkesztése",
-        "data": {
-          "person_entity": "Home Assistant személy",
-          "notification_targets": "Értesítendő telefonok felülírása"
-        },
-        "description": "Alapértelmezésben az Agenda a HA-személy aktív helyzetforrását és egyértelműen azonosítható Companion telefonját használja. Szükség esetén válassz másik értesítési célt."
-      },
-      "agenda_person_select": {
-        "title": "Személy kiválasztása",
-        "data": {
-          "item": "Választás"
-        }
-      },
-      "agenda_person_delete": {
-        "title": "Személy eltávolítása",
-        "data": {
-          "confirm": "Eltávolítás jóváhagyása"
-        },
-        "description": "A programok megmaradnak. Ez a személy többé nem kap ezekből emlékeztetőt."
-      },
-      "agenda_location_add": {
-        "title": "Helyszín hozzáadása",
-        "data": {
-          "name": "Megjelenített név",
-          "zone": "Home Assistant zóna",
-          "address": "Cím, ha nincs kiválasztva zóna"
-        }
-      },
-      "agenda_location_edit": {
-        "title": "Helyszín szerkesztése",
-        "data": {
-          "name": "Megjelenített név",
-          "zone": "Home Assistant zóna",
-          "address": "Cím, ha nincs kiválasztva zóna"
-        }
-      },
-      "agenda_location_select": {
-        "title": "Helyszín kiválasztása",
-        "data": {
-          "item": "Választás"
-        }
-      },
-      "agenda_location_delete": {
-        "title": "Helyszín eltávolítása",
-        "data": {
-          "confirm": "Eltávolítás jóváhagyása"
-        },
-        "description": "A programok megmaradnak. Ehhez a helyszínhez többé nem készül útvonal."
       }
     },
     "error": {
-      "invalid_calendar": "Choose a calendar entity",
+      "invalid_calendar": "Válassz érvényes naptárentitást.",
       "agenda_invalid": "Ellenőrizd az Agenda beállításait.",
       "agenda_waze_required": "Az értesítések bekapcsolásához válaszd a Waze-t.",
       "agenda_phone_unavailable": "A telefon jelenleg nem elérhető.",
       "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést.",
-      "agenda_duplicate_person": "Ez a Home Assistant-személy már szerepel az Agendában."
+      "agenda_duplicate_person": "Ez a Home Assistant-személy már szerepel az Agendában.",
+      "invalid_connection": "Ellenőrizd az APP címét, a kapcsolati kulcsot és az ügynököt.",
+      "duplicate_connection": "Ez az APP és beszélgetőügynök már szerepel.",
+      "cannot_connect": "Az APP nem érhető el a megadott címmel és kulccsal.",
+      "invalid_geocoder_url": "Adj meg HTTPS-címet /api végződéssel vagy hagyd üresen.",
+      "agenda_settings_changed": "A beállítások közben megváltoztak. Ellenőrizd az új mezőértékeket, majd ments újra."
     },
     "abort": {
       "agenda_other_entry": "Válaszd az Agenda beállításait kezelő Nabu Recall-integrációt.",
@@ -170,13 +95,5 @@
       "agenda_phone_sent": "A Home Assistant elfogadta a próbaértesítést. A telefonon ellenőrizd a beérkezést."
     }
   },
-  "selector": {
-    "agenda_travel": {
-      "options": {
-        "off": "Kikapcsolva",
-        "waze": "Waze",
-        "simulation": "Meglévő szimuláció megtartása"
-      }
-    }
-  }
+  "selector": {}
 }

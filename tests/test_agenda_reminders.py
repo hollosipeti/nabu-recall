@@ -225,8 +225,8 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view[no_destination["id"]], "needs_destination")
         self.hass.services.async_call.assert_not_called()
 
-    async def test_waze_unavailable_and_stale_or_invalid_position_fail_closed(self):
-        item = await self.create()
+    async def test_waze_accepts_old_valid_position_and_rejects_invalid_coordinates(self):
+        item = await self.create(starts_at=(NOW + timedelta(hours=1)).isoformat())
         self.hass.services.has_service.return_value = False
         await self.runner.tick()
         self.assertEqual(self.runtime.departures[item["id"]], {"status": "waze_unavailable"})
@@ -234,7 +234,9 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         self.states["person.agenda_qa"].last_updated = NOW - timedelta(hours=2)
         self.now += timedelta(minutes=6)
         await self.runner.tick()
-        self.assertEqual(self.runtime.departures[item["id"]], {"status": "stale_origin"})
+        self.assertEqual(self.runtime.departures[item["id"]]["status"], "waze")
+        self.hass.services.async_call.assert_awaited_once()
+        self.hass.services.async_call.reset_mock()
         self.states["person.agenda_qa"].last_updated = self.now
         self.states["person.agenda_qa"].attributes["latitude"] = float("nan")
         self.now += timedelta(minutes=6)

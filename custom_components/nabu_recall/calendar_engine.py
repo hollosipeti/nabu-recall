@@ -7,7 +7,7 @@ from homeassistant.components.calendar.const import CalendarEntityFeature, DATA_
 from homeassistant.helpers import entity_registry as er, intent
 from homeassistant.util import dt as dt_util
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window
-from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title
+from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title, home_arrival
 from .calendar_mutation import (SeriesConfirmationRequired, edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
     calendar_write_lock, validate_recurrence, calendar_user_text,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
@@ -297,6 +297,8 @@ class CalendarEngine:
         }
 
     async def create(self, values):
+        if values.get("omit_location") and not values.get("location") and home_arrival(calendar_user_text.get()):
+            values = {**values, "omit_location": False, "location": "Otthon"}
         return await self._with_draft(create_plan, self._create, values)
 
     async def _with_draft(self, planner, execute, values):

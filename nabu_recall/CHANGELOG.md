@@ -1,3 +1,11 @@
+### 5.2.3-alpha.1 — Agenda-címfeloldás és egységes beállítások
+
+- Fejlesztői verziópár: HA-integráció 5.2.3-alpha.1 és APP 5.2.0.
+- A Waze ellenőrzött célkoordinátát kap. Az Agenda az otthont a HA-ból, az egyéb célokat mentett helyből, HA-zónából vagy Photon-címfeloldással azonosítja. A naptári helyszín olvasható marad. A kártya külön jelzi a címfeloldási és az útvonalhibákat.
+- A Waze az utolsó érvényes HA-pozíciót használja. A helyadatkor mező automatikusan kikerül a mentett beállításból. Az esemény-hozzárendelések és a küldési nyugták a meglévő Agenda-tárolóban maradnak.
+- A magyar beállítások egyetlen űrlapon szerkeszthetők. Az Agenda-kártya a frissítéshez verziózott JavaScript-URL-t kapott.
+- Az automatikus mobil- és Assist-művelethívásokat, valamint az ismétlésvédelmet rögzített idővel igazoltuk. A fizikai telefonos kézbesítés és a hallható bemondás még nem ellenőrzött. [DEV-eredmények és kiadási feltételek](../docs/STATUS_HU.md#523-alpha1--agenda-címfeloldás-és-beállítások)
+
 ## 5.2.2 — Automatikus Agenda-indulás a HA-integrációban
 
 - Kiadási verziópár: HA-integráció 5.2.2 és APP 5.2.0.

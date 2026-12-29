@@ -12,35 +12,29 @@ A korábbi külön Agenda-bejegyzéseket a kártya archívuma mutatja. Egy már 
 
 ## Bekapcsolás
 
-Nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás → Agenda** menüt. Az **Általános beállítások, naptárak és Waze** képernyőn kapcsold be az Agendát, és jelöld be a kártyán alapértelmezésben megjelenő naptárakat. A programhoz a személy és a helyszín opcionális. A **Konfigurálás → Alapértelmezett írási naptár** a Recall naptárírásának külön beállítása.
+Az **5.2.3 fejlesztői verzióban** nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** űrlapot. Az alapértelmezett írási naptár, a kártyán megjelenített naptárak és az összes Agenda-beállítás ezen az egy görgethető felületen található.
 
 Ha egy kézzel felvett esemény a HA naptárnézetében látszik, az Agendában viszont nem jelenik meg, ellenőrizd az esemény naptárát és az Agenda naptárlistáját. A kártya saját naptárlistája felülírhatja az integráció alapértelmezett listáját. Az Assist eléréshez a nem alapértelmezett naptárt a Home Assistantban is tedd elérhetővé az Assist számára. A személyre szűrt Agenda-lekérdezés a már hozzárendelt eseményeket adja vissza.
 
 ## Személy, telefon és helyszín
 
-A **Személyek és telefonok** alatt választhatsz már létező Home Assistant-személyt, opcionálisan helyzetkövetőt és egy vagy több regisztrált Companion telefont. A külön kiválasztott helyzetkövető elsőbbséget élvez a személy pozíciójával szemben. A **Mentett helyszínek** alatt a célpontot HA-zónából választhatod vagy címmel adhatod meg, és később módosíthatod vagy eltávolíthatod. A kapcsolódó Agenda-programok megmaradnak.
+A **Személyek és telefonok** szakaszban a meglévő HA-személyeket használhatod. Az üres sorban választhatsz új személyt, a telefonos cél ugyanott adható meg. Egyértelmű egyezésnél az Agenda az aktív helyzetforráshoz tartozó Companion-telefont választja. Az esemény címének elején álló személynevet automatikusan felismeri. A kártyán kiválasztott személy elsőbbséget élvez. [Home Assistant személyek és helyzetkövetők](https://www.home-assistant.io/integrations/person/)
 
-Az 5.2.1-alpha.1-ben a kézzel felvett naptáreseményt az Agenda kártyán nyisd le, válaszd ki a személyt, majd mentsd a hozzárendelést. A katalógusban szereplő személy csak a hozzárendelés után lesz az esemény alapértelmezett kiindulási forrása. Ha külön telefonos helyzetkövetőt választottál, az Agenda annak friss koordinátáit használja. Egyébként a Home Assistant személy aktív helyzetforrását követi. [Home Assistant személyek és helyzetkövetők](https://www.home-assistant.io/integrations/person/)
+Az **Útvonaltervezés és mentett helyek** szakaszban névhez rendelhetsz címet, koordinátát vagy meglévő HA-zónát. A „haza” az otthon koordinátáira mutat. A „munkahely” és a „szokásos helyszín” egyértelmű egyezéshez mentett helyet vagy HA-zónát igényel. Hangkérésnél az Assist ellenőrzött tartós emlék alapján is tisztázhatja a helyet. A kézi naptárbejegyzések feldolgozása a naptár és a HA adatait, valamint a mentett helyeket használja.
 
-Az **5.2.2 tesztverzióban** a HA-személy adja a nevet és az aktív helyzetforrást. Az Agenda az aktív Companion helyzetkövető eszközéhez tartozó egyetlen elérhető mobilértesítési entitást automatikusan választja. Ha nincs egyértelmű egyezés, az értesítési cél a **Személyek és telefonok** menüben választható ki. A kártyán az **Automatikus felismerés** a cím elején keres egy egyértelmű személynevet, például „Apa fodrász”. A kézi személy-hozzárendelés elsőbbséget élvez. [Migráció és kiadási feltételek](AGENDA_522_MIGRATION_HU.md)
-
-A **Próbaértesítés küldése** menüpontban válaszd ki a telefont. A Home Assistant sikerjelzése a küldési művelet elfogadását jelenti. A tényleges beérkezést a készüléken ellenőrizd. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
+A **Próbaértesítés mentéskor** mezőben választhatsz telefont. A művelet elfogadása után a tényleges beérkezést a készüléken ellenőrizd. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
 
 ## Indulási emlékeztetők
 
-Az általános beállításokban válaszd a **Waze** menetidő-szolgáltatót és a megfelelő régiót. A mobilküldéshez külön engedélyezd az automatikus értesítéseket. Olyan időzített Agenda-programhoz kérj emlékeztetőt, amelyhez van friss helyadatot szolgáltató személy, Waze-cél és elérhető mobilcímzett. Az Assist-használat ugyanitt kapcsolható be, aktív adminisztrátori fiókhoz kötve. A Waze a személy aktuális koordinátáját és a célpontot kapja meg. [HA Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/)
+Válaszd a **Waze** menetidő-szolgáltatót és a megfelelő régiót. Az Agenda a következő két nap megfelelő eseményeihez automatikusan számol, a legutóbbi érvényes helyadatból. Hiányzó vagy érvénytelen helyzetnél a kártya megjelöli az okot. [HA Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/)
 
-Az Agenda a natív naptár eseményeihez rögzíti az emlékeztetőt. A küldési foglalás újraindítás vagy elveszett válasz esetén is megakadályozza a bizonytalan küldés automatikus megismétlését.
+Szöveges cél esetén az Agenda a beállított Photon-végpontnak küldi a célhelyszín megnevezését. A Waze az indulási és célkoordinátát kapja meg. A naptári helyszín olvasható marad. A nyilvános Photon végpont helyett saját HTTPS-végpontot is megadhatsz. Üres mezővel a külső címfeloldás kikapcsolható. A kártya külön jelzi a bizonytalan vagy feloldhatatlan helyet, a szolgáltatáshibát és a hiányzó útvonalat. [Photon](https://github.com/komoot/photon)
 
-Az 5.2.1-alpha.1-ben a kézzel felvett eseményhez a kártyán kapcsold be az **Indulási emlékeztető** beállítást. Az Agenda percenként ellenőrzi a következő két nap eseményeit és az esedékességkor friss menetidővel számol. A választható **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a kijelölt HA-személy `home` állapotát figyeli, ennek hiányában a hozzárendelt helyzetkövetőét. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
-
-Az **5.2.2 tesztverzióban** a következő két nap megfelelő naptáreseményeihez a becslés automatikusan készül. A globális kapcsoló a kézbesítést vezérli. A kártya a megoldható hiányt vagy szolgáltatáshibát jelzi, például az elavult helyadatot vagy a hiányzó úti célt.
-
-**Használati példa:** „Írd be holnap 14 órára a műszaki megbeszélést!” → „Rendeld hozzá ezt a programot Apához!” → szükség esetén külön kérésben add meg a célpontot és kérj indulási emlékeztetőt. A már létrejött eseményhez kerülnek a kiegészítések; nem kell újra beírni a programot. Az egyszerű próbaüzenet csak a kézbesítési cél ellenőrzésére szolgál; a Waze-alapú automatikus időzítést külön kell ellenőrizni.
+A globális kapcsoló szabályozza az automatikus értesítést. Az **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a küldési nyugtával védi az eseményt az ismétléstől. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
 
 ## Lovelace kártya
 
-A böngésző frissítése után az **Irányítópult szerkesztése → Kártya hozzáadása** menüben keresd a **Nabu Recall Agenda** kártyát. A grafikus szerkesztőben megadható a cím, a napok száma, a lista maximális magassága, valamint hogy a kártya az integráció vagy egy saját naptárlista beállításait kövesse. A 0 px magasságkorlát nélküli listát jelent. A JavaScript-et a Home Assistant frontendje tölti be az integrációból.
+A böngésző frissítése után az **Irányítópult szerkesztése → Kártya hozzáadása** menüben keresd a **Nabu Recall Agenda** kártyát. A grafikus szerkesztőben megadható a cím, a napok száma, a lista maximális magassága, valamint hogy a kártya az integráció vagy egy saját naptárlista beállításait kövesse. A 0 px magasságkorlát nélküli listát jelent. A Home Assistant frontendje az integrációhoz tartozó verziózott JavaScript-URL-t automatikusan tölti be. A már megnyitott irányítópult az oldal újratöltésekor vált az új kódra.
 
 ## Frissítés 5.1.0-ról
 

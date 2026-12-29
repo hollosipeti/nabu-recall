@@ -1,16 +1,21 @@
-"""Native Home Assistant forms for Agenda settings shared by the installation."""
+"""One native HA settings form with editable Agenda record lists."""
 from copy import deepcopy
 from uuid import uuid4
 
 import voluptuous as vol
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry, selector
 
 from .. import AGENDA_OPTIONS, AGENDA_OWNER
+from .geocoding import DEFAULT_ENDPOINT
 from .model import AgendaError, configuration
 from .providers import Mobile
 
 _REGIONS = {"eu": "Európa", "us": "Egyesült Államok", "na": "Észak-Amerika",
             "il": "Izrael", "au": "Ausztrália"}
+_PEOPLE_FIELDS = {"person_entity": "HA-személy", "notification_targets": "Telefonos cél felülírása"}
+_LOCATION_FIELDS = {"name": "Helyszín neve", "waze_destination": "Cím, koordináta vagy HA-zóna"}
+_COLOR_FIELDS = {"calendar": "Naptár", "rgb": "Tartalékszín"}
 
 
 def pick(options, *, multiple=False):
@@ -26,252 +31,174 @@ def entity(domain, *, multiple=False):
     ))
 
 
-class AgendaOptions:
-    """Mix in to the existing native options flow."""
+def inline_fields(labels, selectors, rows):
+    fields = {}
+    for index, row in enumerate([*rows, {}], 1):
+        for key, label in labels.items():
+            description = {"suggested_value": row[key]} if key in row else {}
+            fields[vol.Optional(f"{index}. {label}", description=description)] = selectors[key]
+        if row:
+            fields[vol.Optional(f"{index}. Sor törlése", default=False)] = selector.BooleanSelector()
+    return fields
 
+
+def inline_rows(layout, previous, submitted, required):
+    rows = []
+    for index, old in enumerate([*previous, {}], 1):
+        if submitted.get(f"{index}. Sor törlése"):
+            continue
+        row = {**old, **{key: submitted[f"{index}. {label}"]
+                        for key, label in layout.items() if f"{index}. {label}" in submitted}}
+        if row.get(required) or row.get("legacy_id"):
+            rows.append(row)
+        elif any(row.values()):
+            raise AgendaError("invalid_config_id")
+    return rows
+
+
+class AgendaOptions:
     def agenda_owner(self):
         return self.hass.data.get(AGENDA_OWNER) == self.config_entry.entry_id
 
     def _record(self):
         return deepcopy(self.config_entry.options.get(AGENDA_OPTIONS, {"enabled": False, "config": {}}))
 
-    def _form(self, step, fields, current=None, error=None):
-        schema = self.add_suggested_values_to_schema(vol.Schema(fields), current or {})
-        return self.async_show_form(step_id=step, data_schema=schema,
-                                    errors={"base": error} if error else {})
+    def _records(self, raw):
+        config = configuration(raw)
+        people = [
+            {**({"person_entity": person.person_entity} if person.person_entity else {"legacy_id": key}),
+             "notification_targets": list(person.notification_targets)}
+            for key, person in config.people.items()
+        ]
+        locations = [{"id": key, **(value if isinstance(value, dict) else {"name": value})}
+                     for key, value in raw.get("locations", {}).items()]
+        colors = [{"calendar": key, "rgb": value} for key, value in raw.get("colors", {}).items()]
+        return people, locations, colors
 
-    def _save(self, record):
-        configuration(record["config"])
-        return self.async_create_entry(title="", data={
-            **self.config_entry.options, AGENDA_OPTIONS: record,
-        })
-
-    async def async_step_agenda(self, user_input=None):
-        if not self.agenda_owner():
-            return self.async_abort(reason="agenda_other_entry")
-        return self.async_show_menu(step_id="agenda", menu_options=[
-            "agenda_general", "agenda_people", "agenda_locations", "agenda_test_phone",
-        ])
-
-    async def async_step_agenda_general(self, user_input=None):
+    def agenda_form(self):
         record = self._record()
+        if not hasattr(self, "_agenda_form_record"):
+            self._agenda_form_record = record
         raw = record["config"]
+        config = configuration(raw)
+        people, locations, colors = self._records(raw)
+        phones = self._phones(target for person in config.people.values() for target in person.notification_targets)
         waze = raw.get("waze", {})
-        current = {"enabled": record["enabled"], "allow_assist": raw.get("allow_assist", False),
-                   "calendars": raw.get("calendars", []),
-                   "travel": "waze" if waze else "simulation" if "simulation" in raw else "off",
-                   "region": waze.get("region", "eu"),
-                   "position_max_age_minutes": waze.get("position_max_age_minutes", 60),
-                   "notifications": raw.get("notifications", False)}
-        if raw.get("voice_satellite"):
-            current["voice_satellite"] = raw["voice_satellite"]
-        modes = ["off", "waze"]
+        modes = {"off": "Kikapcsolva", "waze": "Waze"}
         if "simulation" in raw:
-            modes.append("simulation")
+            modes["simulation"] = "Korábbi szimuláció"
         fields = {
-            vol.Required("enabled", default=current["enabled"]): selector.BooleanSelector(),
-            vol.Required("allow_assist", default=current["allow_assist"]): selector.BooleanSelector(),
-            vol.Optional("calendars", default=[]): entity("calendar", multiple=True),
-            vol.Required("travel", default=current["travel"]): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=modes, translation_key="agenda_travel",
-                                              mode=selector.SelectSelectorMode.DROPDOWN)),
-            vol.Required("region", default=current["region"]): pick(_REGIONS),
-            vol.Required("position_max_age_minutes", default=current["position_max_age_minutes"]):
-                selector.NumberSelector(selector.NumberSelectorConfig(
-                    min=1, max=1440, step=1, mode=selector.NumberSelectorMode.BOX)),
-            vol.Required("notifications", default=current["notifications"]): selector.BooleanSelector(),
-            vol.Optional("voice_satellite"): entity("assist_satellite"),
+            vol.Required("agenda"): section(vol.Schema({
+                vol.Required("enabled", default=record["enabled"]): selector.BooleanSelector(),
+                vol.Required("allow_assist", default=config.allow_assist): selector.BooleanSelector(),
+                vol.Optional("calendars", default=list(config.calendars)): entity("calendar", multiple=True),
+                **inline_fields(_COLOR_FIELDS, {"calendar": entity("calendar"), "rgb": selector.ColorRGBSelector()},
+                                colors),
+            }), {"collapsed": False}),
+            vol.Required("people_settings"): section(vol.Schema({
+                **inline_fields(_PEOPLE_FIELDS, {"person_entity": entity("person"),
+                                                "notification_targets": pick(phones, multiple=True)}, people),
+            }), {"collapsed": False}),
+            vol.Required("travel_settings"): section(vol.Schema({
+                vol.Required("travel", default="waze" if waze else "simulation" if "simulation" in raw else "off"): pick(modes),
+                vol.Required("region", default=waze.get("region", "eu")): pick(_REGIONS),
+                vol.Optional("geocoder_url", default=waze.get("geocoder_url", DEFAULT_ENDPOINT)): selector.TextSelector(),
+                **inline_fields(_LOCATION_FIELDS,
+                                {"name": selector.TextSelector(), "waze_destination": selector.TextSelector()},
+                                locations),
+            }), {"collapsed": False}),
+            vol.Required("delivery"): section(vol.Schema({
+                vol.Required("notifications", default=config.notifications): selector.BooleanSelector(),
+                vol.Optional("voice_satellite", description={"suggested_value": config.voice_satellite}):
+                    entity("assist_satellite"),
+                vol.Optional("test_phone"): pick(phones),
+            }), {"collapsed": False}),
         }
-        color_rows = [{"calendar": key, "rgb": value} for key, value in raw.get("colors", {}).items()]
-        current["colors"] = color_rows
-        fields[vol.Optional("colors")] = selector.ObjectSelector(selector.ObjectSelectorConfig(
-            fields={
-                "calendar": {"label": "Naptár", "required": True, "selector": entity("calendar")},
-                "rgb": {"label": "Szín, ha a HA nem ad meg színt", "required": True,
-                        "selector": selector.ColorRGBSelector()},
-            }, multiple=True, label_field="calendar",
-        ))
-        error = None
-        if user_input is not None:
-            current.update(user_input)
-            record["enabled"] = user_input["enabled"]
-            raw["allow_assist"] = user_input["allow_assist"]
-            raw["calendars"] = user_input.get("calendars", [])
-            raw["notifications"] = user_input["notifications"]
-            if satellite := user_input.get("voice_satellite"):
-                raw["voice_satellite"] = satellite
-            else:
-                raw.pop("voice_satellite", None)
-                current.pop("voice_satellite", None)
-            if user_input["travel"] == "waze":
-                raw["waze"] = {"region": user_input["region"],
-                               "position_max_age_minutes": int(user_input["position_max_age_minutes"])}
-                raw.pop("simulation", None)
-            else:
-                raw.pop("waze", None)
-                if user_input["travel"] != "simulation":
-                    raw.pop("simulation", None)
-            try:
-                if "colors" in user_input:
-                    raw["colors"] = {row["calendar"]: row["rgb"] for row in user_input["colors"]}
-                    if len(raw["colors"]) != len(user_input["colors"]):
-                        raise AgendaError("duplicate_calendar_color")
-                return self._save(record)
-            except AgendaError as exc:
-                error = "agenda_waze_required" if str(exc) == "notifications_require_waze" else "agenda_invalid"
-        return self._form("agenda_general", fields, current, error)
+        return fields
 
-    async def async_step_agenda_people(self, user_input=None):
-        return self._collection_menu("people", "agenda_people", "agenda_person_add", "agenda_person_select")
-
-    async def async_step_agenda_locations(self, user_input=None):
-        return self._collection_menu("locations", "agenda_locations", "agenda_location_add", "agenda_location_select")
-
-    def _collection_menu(self, key, step, create, select):
-        return self.async_show_menu(step_id=step, menu_options=[
-            create, *([select] if self._record()["config"].get(key) else []),
-        ])
-
-    async def _select(self, kind, step, next_step, user_input):
-        raw = self._record()["config"]
-        if kind == "people":
-            people = configuration(raw).people
-            labels = {}
-            for key, person in people.items():
-                state = self.hass.states.get(person.person_entity) if person.person_entity else None
-                labels[key] = state.name if state is not None else person.name
-        else:
-            labels = {key: value["name"] if isinstance(value, dict) else value
-                      for key, value in raw.get("locations", {}).items()}
-        if user_input is not None and user_input["item"] in labels:
-            self._selected = user_input["item"]
-            return await next_step()
-        if not labels:
-            return self.async_abort(reason="agenda_item_missing")
-        return self._form(step, {vol.Required("item"): pick(labels)})
-
-    async def async_step_agenda_person_select(self, user_input=None):
-        return await self._select("people", "agenda_person_select", self.async_step_agenda_person_actions, user_input)
-
-    async def async_step_agenda_location_select(self, user_input=None):
-        return await self._select("locations", "agenda_location_select", self.async_step_agenda_location_actions, user_input)
-
-    async def async_step_agenda_person_actions(self, user_input=None):
-        return self.async_show_menu(step_id="agenda_person_actions", menu_options=[
-            "agenda_person_edit", "agenda_person_delete",
-        ])
-
-    async def async_step_agenda_location_actions(self, user_input=None):
-        return self.async_show_menu(step_id="agenda_location_actions", menu_options=[
-            "agenda_location_edit", "agenda_location_delete",
-        ])
-
-    async def async_step_agenda_person_add(self, user_input=None):
-        return self._person(None, user_input, "agenda_person_add")
-
-    async def async_step_agenda_person_edit(self, user_input=None):
-        return self._person(self._selected, user_input, "agenda_person_edit")
-
-    def _person(self, selected, user_input, step):
+    def agenda_options(self, data):
         record = self._record()
-        people = record["config"].setdefault("people", {})
-        if selected and selected not in people:
-            return self.async_abort(reason="agenda_item_missing")
-        config = configuration(record["config"])
-        primary = config.people.get(selected)
-        known = primary.person_entity if primary else None
-        saved = primary.notification_targets if primary else ()
-        targets = self._phones(saved)
-        fields = {}
-        if known is None:
-            fields[vol.Required("person_entity")] = entity("person")
-        if targets:
-            fields[vol.Optional("notification_targets", default=[])] = pick(targets, multiple=True)
-        current = {"notification_targets": list(saved)}
-        error = None
-        if user_input is not None:
-            person_entity = known or user_input.get("person_entity")
-            current = user_input
-            if known is None and (not person_entity or any(
-                    row.get("person_entity") == person_entity for row in people.values())):
-                error = "agenda_duplicate_person" if person_entity else "agenda_invalid"
-            else:
-                key = selected or uuid4().hex
-                people[key] = {**people.get(key, {}), "person_entity": person_entity,
-                               "notification_targets": user_input.get("notification_targets", [])}
-                for alias, canonical in config.person_aliases.items():
-                    if canonical == key:
-                        people[alias].pop("notification_targets", None)
-                try:
-                    return self._save(record)
-                except AgendaError:
-                    error = "agenda_invalid"
-        return self._form(step, fields, current, error)
-
-    async def async_step_agenda_location_add(self, user_input=None):
-        return self._location(None, user_input, "agenda_location_add")
-
-    async def async_step_agenda_location_edit(self, user_input=None):
-        return self._location(self._selected, user_input, "agenda_location_edit")
-
-    def _location(self, selected, user_input, step):
-        record = self._record()
-        locations = record["config"].setdefault("locations", {})
-        if selected and selected not in locations:
-            return self.async_abort(reason="agenda_item_missing")
-        saved = locations.get(selected, {})
-        if isinstance(saved, str):
-            saved = {"name": saved}
-        destination = saved.get("waze_destination", "")
-        current = {"name": saved.get("name", "")}
-        current["zone" if destination.startswith("zone.") else "address"] = destination
-        fields = {
-            vol.Required("name"): selector.TextSelector(),
-            vol.Optional("zone"): entity("zone"),
-            vol.Optional("address"): selector.TextSelector(),
-        }
-        error = None
-        if user_input is not None:
-            current = user_input
-            value = user_input.get("zone") or user_input.get("address", "").strip()
-            data = {"name": user_input["name"]}
-            if value:
-                data["waze_destination"] = value
-            locations[selected or uuid4().hex] = data
-            try:
-                return self._save(record)
-            except AgendaError:
-                error = "agenda_invalid"
-        return self._form(step, fields, current, error)
-
-    async def async_step_agenda_person_delete(self, user_input=None):
-        return self._delete("people", "agenda_person_delete", user_input)
-
-    async def async_step_agenda_location_delete(self, user_input=None):
-        return self._delete("locations", "agenda_location_delete", user_input)
-
-    def _delete(self, kind, step, user_input):
-        record = self._record()
+        if record != self._agenda_form_record:
+            self._agenda_form_record = record
+            raise AgendaError("agenda_settings_changed")
         raw = record["config"]
-        current = raw.get(kind, {})
-        if self._selected not in current:
-            return self.async_abort(reason="agenda_item_missing")
-        if user_input is None:
-            return self._form(step, {vol.Required("confirm", default=False): selector.BooleanSelector()})
-        if not user_input["confirm"]:
-            return self.async_abort(reason="agenda_cancelled")
-        if kind == "people":
-            aliases = configuration(raw).person_aliases
-            for key, primary in aliases.items():
-                if primary == self._selected:
-                    del current[key]
-        del current[self._selected]
-        if kind == "locations" and (simulation := raw.get("simulation")):
+        old_people, old_locations, old_colors = self._records(raw)
+        agenda, people, travel, delivery = (data[key] for key in ("agenda", "people_settings", "travel_settings", "delivery"))
+        record["enabled"] = agenda["enabled"]
+        raw["allow_assist"] = agenda["allow_assist"]
+        raw["calendars"] = agenda.get("calendars", [])
+        colors = inline_rows(_COLOR_FIELDS, old_colors, agenda, "calendar")
+        if any(row.get("rgb") is None for row in colors):
+            raise AgendaError("invalid_config_id")
+        raw["colors"] = {row["calendar"]: row["rgb"] for row in colors}
+        if len(raw["colors"]) != len(colors):
+            raise AgendaError("duplicate_calendar_color")
+        raw["notifications"] = delivery["notifications"]
+        if satellite := delivery.get("voice_satellite"):
+            raw["voice_satellite"] = satellite
+        else:
+            raw.pop("voice_satellite", None)
+        if travel["travel"] == "waze":
+            raw["waze"] = {"region": travel["region"], "geocoder_url": travel.get("geocoder_url", DEFAULT_ENDPOINT).strip()}
+            raw.pop("simulation", None)
+        elif travel["travel"] != "simulation":
+            raw.pop("waze", None)
+            raw.pop("simulation", None)
+        self._save_people(raw, inline_rows(_PEOPLE_FIELDS, old_people, people, "person_entity"))
+        self._save_locations(raw, inline_rows(_LOCATION_FIELDS, old_locations, travel, "name"))
+        configuration(raw)
+        return record
+
+    @staticmethod
+    def _save_people(raw, rows):
+        config = configuration(raw)
+        previous = raw.get("people", {})
+        by_entity = {person.person_entity: key for key, person in config.people.items() if person.person_entity}
+        stored, seen_entities = {}, set()
+        for row in rows:
+            person = row.get("person_entity")
+            prior = row.get("legacy_id")
+            if prior and (prior not in config.people or config.people[prior].person_entity):
+                raise AgendaError("invalid_config_id")
+            if person in seen_entities and person:
+                raise AgendaError("duplicate_person")
+            if person:
+                seen_entities.add(person)
+            key = by_entity.get(person) or prior or uuid4().hex
+            if (not person and not prior) or key in stored:
+                raise AgendaError("invalid_config_id")
+            old = dict(previous.get(key, {}))
+            if person:
+                old["person_entity"] = person
+            targets = row.get("notification_targets") or []
+            aliases = [alias for alias, primary in config.person_aliases.items() if primary == key]
+            if key not in config.people or list(config.people[key].notification_targets) != targets:
+                old["notification_targets"] = targets
+                stored[key] = old
+                stored.update({alias: {field: value for field, value in previous[alias].items()
+                                       if field != "notification_targets"} for alias in aliases})
+            else:
+                stored[key] = old
+                stored.update({alias: previous[alias] for alias in aliases})
+        raw["people"] = stored
+
+    @staticmethod
+    def _save_locations(raw, rows):
+        previous = raw.get("locations", {})
+        stored = {}
+        for row in rows:
+            key = row.get("id") or uuid4().hex
+            if key in stored or row.get("id") and key not in previous:
+                raise AgendaError("invalid_config_id")
+            stored[key] = {"name": row["name"]}
+            if destination := (row.get("waze_destination") or "").strip():
+                stored[key]["waze_destination"] = destination
+        raw["locations"] = stored
+        if simulation := raw.get("simulation"):
             simulation["positions"] = {key: value for key, value in simulation.get("positions", {}).items()
-                                       if value != self._selected}
+                                       if value in stored}
             simulation["travel_times"] = [route for route in simulation.get("travel_times", [])
-                                          if self._selected not in (route["origin_id"], route["destination_id"])]
-        return self._save(record)
+                                          if route["origin_id"] in stored and route["destination_id"] in stored]
 
     def _phones(self, saved=()):
         phones = {value: value for value in saved}
@@ -285,21 +212,11 @@ class AgendaOptions:
                 phones.setdefault(target, service.removeprefix("mobile_app_").replace("_", " ").title())
         return phones
 
-    async def async_step_agenda_test_phone(self, user_input=None):
-        targets = self._phones()
-        if not targets:
-            return self.async_abort(reason="agenda_no_phones")
-        error = None
-        if user_input is not None:
-            target = user_input["phone"]
-            mobile = Mobile(self.hass)
-            if target not in targets or not mobile.available(target):
-                error = "agenda_phone_unavailable"
-            else:
-                try:
-                    await mobile.async_send(target, "Nabu Recall Agenda próbaértesítés")
-                except (OSError, RuntimeError, TimeoutError):
-                    error = "agenda_phone_failed"
-                else:
-                    return self.async_abort(reason="agenda_phone_sent")
-        return self._form("agenda_test_phone", {vol.Required("phone"): pick(targets)}, user_input, error)
+    async def test_phone(self, target):
+        mobile = Mobile(self.hass)
+        if target not in self._phones() or not mobile.available(target):
+            raise AgendaError("agenda_phone_unavailable")
+        try:
+            await mobile.async_send(target, "Nabu Recall Agenda próbaértesítés")
+        except (OSError, RuntimeError, TimeoutError):
+            raise AgendaError("agenda_phone_failed") from None

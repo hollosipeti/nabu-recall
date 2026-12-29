@@ -88,7 +88,8 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(self.hass.commands, [setup.async_agenda_command])
         url, source, cache = self.hass.http.async_register_static_paths.await_args.args[0][0]
-        self.assertEqual(url, "/nabu_recall/agenda-card.js")
+        self.assertEqual(url, setup.CARD_URL)
+        self.assertNotEqual(setup.CARD_PATH, setup.CARD_URL)
         self.assertTrue(Path(source).is_file())
         self.assertIs(cache, False)
 

@@ -27,7 +27,7 @@ class InstallerStagingTests(unittest.TestCase):
 
     def test_release_version(self):
         staging = json.loads((ROOT / "custom_components/nabu_recall/manifest.json").read_text())
-        self.assertEqual(staging["version"], "5.2.2")
+        self.assertEqual(staging["version"], "5.2.3-alpha.1")
         self.assertEqual(staging["domain"], "nabu_recall")
 
 if __name__ == "__main__":

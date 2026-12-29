@@ -1,12 +1,13 @@
 """Thin adapters for the built-in HA Waze and Companion actions."""
 import asyncio
-from datetime import datetime, timedelta
+from datetime import timedelta
 import logging
 import math
-from time import monotonic
 
 from homeassistant import exceptions
 from homeassistant.helpers import entity_registry
+from .geocoding import (COORDINATE_TEXT, coordinate_pair, for_hass, home_label, literal_coordinates,
+                        location_key, unresolved_location)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -15,61 +16,78 @@ def coordinates(state):
     if state is None or state.state in ("unknown", "unavailable"):
         return None
     lat, lon = (state.attributes.get(key) for key in ("latitude", "longitude"))
-    if (type(lat) not in (int, float) or type(lon) not in (int, float)
-            or not -90 <= lat <= 90 or not -180 <= lon <= 180):
-        return None
-    return f"{lat},{lon}"
+    return coordinate_pair(lat, lon)
 
 
 class Waze:
     def __init__(self, hass, config):
         self.hass = hass
         self.region = config.waze_region
-        self.max_age = timedelta(minutes=config.position_max_age)
+        self.config = config
 
-    def _origin(self, entity, now):
+    def _origin(self, entity):
         state = self.hass.states.get(entity)
         if state is not None and entity.startswith("person."):
             source = state.attributes.get("source")
             if isinstance(source, str) and source.startswith("device_tracker."):
                 entity = source
                 state = self.hass.states.get(entity)
-        origin = coordinates(state)
-        if origin is None:
-            return "needs_origin", None
-        timestamp = getattr(state, "last_reported", None) or state.last_updated
-        if not isinstance(timestamp, datetime) or timestamp.tzinfo is None or not (
-                timedelta(0) <= now - timestamp <= self.max_age):
-            return "stale_origin", None
-        return "ok", (entity, origin)
+        point = coordinates(state)
+        return (entity, point) if point is not None else None
+
+    async def _destination(self, destination):
+        status, destination = self.config.destination(destination)
+        if not destination:
+            return status, None
+        if home_label(destination):
+            destination = "zone.home"
+        elif unresolved_location(destination):
+            key = location_key(destination)
+            zones = {point for zone in self.hass.states.async_all("zone")
+                     if location_key(zone.name) == key and (point := coordinates(zone))}
+            if len(zones) > 1:
+                return "geocode_ambiguous", None
+            return ("ok", next(iter(zones))) if zones else ("needs_destination", None)
+        if COORDINATE_TEXT.fullmatch(destination):
+            point = literal_coordinates(destination)
+            return ("ok", point) if point else ("geocode_not_found", None)
+        if "." in destination and destination.split(".", 1)[0] in ("zone", "person", "device_tracker"):
+            point = coordinates(self.hass.states.get(destination))
+            if point is None and destination == "zone.home":
+                cfg = self.hass.config
+                point = coordinate_pair(getattr(cfg, "latitude", None), getattr(cfg, "longitude", None))
+            return ("ok", point) if point else ("geocode_not_found", None)
+        country = getattr(self.hass.config, "country", None)
+        return await for_hass(self.hass).resolve(destination, self.config.geocoder_url, country)
 
     async def estimate(self, entity, destination, starts, buffer_minutes, now):
-        started = monotonic()
-        status, position = self._origin(entity, now)
+        position = self._origin(entity)
         if position is None:
-            _LOGGER.debug("Agenda: nem érhető el friss helyadat")
-            return {"status": status}
+            _LOGGER.debug("Agenda: nem érhető el használható helyadat")
+            return {"status": "needs_origin"}
         _, origin = position
         services = self.hass.services
         if not services.has_service("waze_travel_time", "get_travel_times"):
             return {"status": "waze_unavailable"}
+        status, target = await self._destination(destination)
+        if target is None:
+            return {"status": status}
         try:
             async with asyncio.timeout(12):
                 data = await services.async_call("waze_travel_time", "get_travel_times", {
-                    "origin": origin, "destination": destination, "region": self.region, "realtime": True,
+                    "origin": origin, "destination": target, "region": self.region, "realtime": True,
                 }, blocking=True, return_response=True)
         except (exceptions.HomeAssistantError, OSError, RuntimeError, TimeoutError, ValueError):
             return {"status": "route_unavailable"}
-        status, fresh = self._origin(entity, now + timedelta(seconds=monotonic() - started))
-        if fresh != position:
-            return {"status": status if fresh is None else "needs_origin"}
+        if self._origin(entity) != position:
+            return {"status": "needs_origin"}
         routes = data.get("routes") if isinstance(data, dict) else None
         if not isinstance(routes, list):
             return {"status": "route_unavailable"}
         durations = [route.get("duration") for route in routes if isinstance(route, dict)]
         valid = [time for time in durations if type(time) in (float, int) and 0 <= time <= 1440]
         if not valid:
-            return {"status": "route_unavailable"}
+            return {"status": "no_route"}
         minutes = math.ceil(min(valid))
         departure = starts - timedelta(minutes=minutes + buffer_minutes)
         return {"status": "waze", "departure_at": departure.isoformat(),

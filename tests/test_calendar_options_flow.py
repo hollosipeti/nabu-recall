@@ -38,7 +38,7 @@ class FakeVol:
     def Schema(shape):
         return shape
     @staticmethod
-    def Optional(key, default=None):
+    def Optional(key, default=None, **_kwargs):
         return key
     @staticmethod
     def Required(key, default=None):
@@ -58,6 +58,7 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
             Optional=FakeVol.Optional, Required=FakeVol.Required,
             UNDEFINED=FakeVol.UNDEFINED)
         mod("homeassistant")
+        mod("homeassistant.data_entry_flow", section=lambda schema, options: schema)
         mod("homeassistant.config_entries",
             ConfigFlow=FakeFlowBase, OptionsFlow=FakeFlowBase)
         self.fake["homeassistant"].config_entries = self.fake["homeassistant.config_entries"]
@@ -117,117 +118,78 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(answer["type"], "create_entry")
         self.assertEqual(answer["data"]["calendar_entity"], "calendar.family")
 
-    async def test_choose_calendar_and_replace_it_without_reinstall(self):
-        entry = SimpleNamespace(data={"calendar_entity": "calendar.first"},
-                                options={})
+    def _flow(self, options=None, *, owner=True):
         flow = self.module.CalendarOptionsFlow()
-        flow._config_entry = entry
-        menu = await flow.async_step_init()
-        self.assertIn("agenda", menu["menu_options"])
-        form = await flow.async_step_calendar()
+        flow._config_entry = SimpleNamespace(entry_id="entry", data={}, options=options or {})
+        flow.hass = SimpleNamespace(
+            data={"agenda_owner": "entry" if owner else "other"},
+            services=SimpleNamespace(async_services=lambda: {"notify": {"mobile_app_test": {}}}),
+        )
+        return flow
+
+    async def test_one_form_and_calendar_update(self):
+        flow = self._flow({"other_setting": "keep"})
+        form = await flow.async_step_init()
         self.assertEqual(form["type"], "form")
-        self.assertIn("calendar_entity", form["data_schema"])
-        answer = await flow.async_step_calendar({"calendar_entity": "calendar.other"})
-        self.assertEqual(answer["data"], {"calendar_entity": "calendar.other", "google_calendar_edit": False})
-        self.assertEqual(answer["type"], "create_entry")
+        self.assertEqual(set(form["data_schema"]), {"connection", "calendar_settings", "agenda",
+            "people_settings", "travel_settings", "delivery"})
+        self.assertNotIn("position_max_age_minutes", form["data_schema"]["travel_settings"])
+        self.assertEqual(set(form["data_schema"]["people_settings"]), {"1. HA-személy", "1. Telefonos cél felülírása"})
+        self.assertIn("1. Helyszín neve", form["data_schema"]["travel_settings"])
+        nonowner = self._flow({"other_setting": "keep"}, owner=False)
+        answer = await nonowner.async_step_init({"calendar_settings": {
+            "calendar_entity": "calendar.other", "google_calendar_edit": True}})
+        self.assertEqual(answer["data"], {"other_setting": "keep", "calendar_entity": "calendar.other",
+                                          "google_calendar_edit": True})
+        rejected = await nonowner.async_step_init({"calendar_settings": {"calendar_entity": "light.kitchen"}})
+        self.assertEqual(rejected["errors"], {"base": "invalid_calendar"})
+        cleared = await nonowner.async_step_init({"calendar_settings": {}})
+        self.assertEqual(cleared["data"]["calendar_entity"], "")
 
-    async def test_calendar_is_optional_and_can_be_disabled(self):
-        entry = SimpleNamespace(data={}, options={})
-        flow = self.module.CalendarOptionsFlow()
-        flow._config_entry = entry
-        answer = await flow.async_step_calendar({})
-        self.assertEqual(answer["type"], "create_entry")
-        self.assertEqual(answer["data"], {"calendar_entity": "", "google_calendar_edit": False})
+    def _settings(self):
+        return {
+            "calendar_settings": {"calendar_entity": "calendar.family"},
+            "agenda": {"enabled": True, "allow_assist": True, "calendars": ["calendar.work"]},
+            "people_settings": {"1. HA-személy": "person.example",
+                                "1. Telefonos cél felülírása": ["notify.mobile_app_test"]},
+            "travel_settings": {"travel": "waze", "region": "eu",
+                                "1. Helyszín neve": "Otthon", "1. Cím, koordináta vagy HA-zóna": "zone.home"},
+            "delivery": {"notifications": True, "voice_satellite": "assist_satellite.test"},
+        }
 
-    async def test_google_opt_in_and_disable(self):
-        flow = self.module.CalendarOptionsFlow()
-        flow._config_entry = SimpleNamespace(data={}, options={"other_setting": "keep"})
-        form = await flow.async_step_calendar()
-        self.assertIn("google_calendar_edit", form["data_schema"])
-        enabled = await flow.async_step_calendar({"calendar_entity": "calendar.family", "google_calendar_edit": True})
-        self.assertIs(enabled["data"]["google_calendar_edit"], True)
-        self.assertEqual(enabled["data"]["other_setting"], "keep")
-        flow._config_entry.options = enabled["data"]
-        disabled = await flow.async_step_calendar({"calendar_entity": "calendar.family", "google_calendar_edit": False})
-        self.assertIs(disabled["data"]["google_calendar_edit"], False)
+    async def test_inline_save_retains_identity_and_migrates_waze_options(self):
+        flow = self._flow({"agenda": {"enabled": True, "config": {
+            "waze": {"region": "eu", "position_max_age_minutes": 60},
+            "people": {"existing": {"person_entity": "person.example", "name": "Régi név"},
+                       "alias": {"person_entity": "person.example", "name": "Másik név"}},
+            "locations": {"home": "Régi otthon"},
+        }}})
+        settings = self._settings()
+        result = await flow.async_step_init(settings)
+        raw = result["data"]["agenda"]["config"]
+        self.assertEqual(set(raw["people"]), {"existing", "alias"})
+        self.assertEqual(raw["people"]["existing"]["notification_targets"], ["notify.mobile_app_test"])
+        self.assertEqual(raw["locations"], {"home": {"name": "Otthon", "waze_destination": "zone.home"}})
+        self.assertNotIn("position_max_age_minutes", raw["waze"])
+        settings["people_settings"]["2. HA-személy"] = "person.example"
+        rejected = await flow.async_step_init(settings)
+        self.assertEqual(rejected["errors"], {"base": "agenda_duplicate_person"})
 
-    async def test_reject_non_calendar_domain(self):
-        entry = SimpleNamespace(data={}, options={})
-        flow = self.module.CalendarOptionsFlow()
-        flow._config_entry = entry
-        answer = await flow.async_step_calendar(
-            {"calendar_entity": "light.kitchen"})
-        self.assertEqual(answer["type"], "form")
-        self.assertEqual(answer["errors"]["calendar_entity"],
-                         "invalid_calendar")
-
-    async def test_agenda_options_support_calendars_people_and_location_lifecycle(self):
-        flow = self.module.CalendarOptionsFlow()
-        flow._config_entry = SimpleNamespace(entry_id="entry", options={"calendar_entity": "calendar.family"})
-        flow.hass = SimpleNamespace(data={"agenda_owner": "entry"},
-                                    services=SimpleNamespace(async_services=lambda: {"notify": {"mobile_app_test": {}}}))
-        menu = await flow.async_step_agenda()
-        self.assertIn("agenda_general", menu["menu_options"])
-        chosen = await flow.async_step_agenda_general({
-            "enabled": True, "allow_assist": True, "calendars": ["calendar.work"],
-            "travel": "waze", "region": "eu", "position_max_age_minutes": 60, "notifications": False,
-        })
-        flow._config_entry.options = chosen["data"]
-        self.assertEqual(chosen["data"]["calendar_entity"], "calendar.family")
-        self.assertEqual(chosen["data"]["agenda"]["config"]["calendars"], ["calendar.work"])
-        form = (await flow.async_step_agenda_person_add())["data_schema"]
-        self.assertIn("notification_targets", form)
-        self.assertNotIn("name", form)
-        self.assertNotIn("device_tracker", form)
-        chosen = await flow.async_step_agenda_person_add({"person_entity": "person.example",
-            "notification_targets": ["notify.mobile_app_test"]})
-        flow._config_entry.options = chosen["data"]
-        person, = chosen["data"]["agenda"]["config"]["people"].values()
-        self.assertEqual(person, {"person_entity": "person.example", "notification_targets": ["notify.mobile_app_test"]})
-        duplicate = await flow.async_step_agenda_person_add({"person_entity": "person.example"})
-        self.assertEqual(duplicate["errors"], {"base": "agenda_duplicate_person"})
-        general = await flow.async_step_agenda_general()
-        self.assertNotIn("people", general["data_schema"])
-        self.assertNotIn("locations", general["data_schema"])
-        self.assertIn("voice_satellite", general["data_schema"])
-        changed = await flow.async_step_agenda_general({
-            "enabled": True, "allow_assist": True, "calendars": ["calendar.work"],
-            "travel": "waze", "region": "eu", "position_max_age_minutes": 60, "notifications": True,
-            "voice_satellite": "assist_satellite.test",
-        })
-        self.assertEqual(changed["data"]["agenda"]["config"]["people"],
-                         chosen["data"]["agenda"]["config"]["people"])
-        self.assertEqual(changed["data"]["agenda"]["config"]["voice_satellite"], "assist_satellite.test")
-        flow._config_entry.options = changed["data"]
-        added = await flow.async_step_agenda_location_add({"name": "Munka", "zone": "zone.work"})
-        flow._config_entry.options = added["data"]
-        location, = added["data"]["agenda"]["config"]["locations"]
-        await flow.async_step_agenda_location_select({"item": location})
-        edited = await flow.async_step_agenda_location_edit({"name": "Iroda", "address": "Teszt utca 1."})
-        flow._config_entry.options = edited["data"]
-        self.assertEqual(edited["data"]["agenda"]["config"]["locations"][location],
-                         {"name": "Iroda", "waze_destination": "Teszt utca 1."})
-        removed = await flow.async_step_agenda_location_delete({"confirm": True})
-        self.assertEqual(removed["data"]["agenda"]["config"]["locations"], {})
-
-    async def test_test_notification_only_targets_the_selected_existing_phone(self):
-        flow = self.module.CalendarOptionsFlow()
-        flow._config_entry = SimpleNamespace(entry_id="entry", options={"agenda": {"enabled": False, "config": {}}})
-        flow.hass = SimpleNamespace(services=SimpleNamespace(async_services=lambda: {
-            "notify": {"mobile_app_first": {}, "mobile_app_second": {}},
-        }))
+    async def test_notification_only_targets_the_selected_existing_phone(self):
+        flow = self._flow({"agenda": {"enabled": False, "config": {"locations": {"home": "Otthon"}}}})
+        settings = self._settings()
         implementation = sys.modules["_calendar_config_test.agenda.options"]
         send = AsyncMock()
         with patch.object(implementation, "Mobile", return_value=SimpleNamespace(
-                available=lambda target: target == "notify.mobile_app_first", async_send=send)):
-            form = await flow.async_step_agenda_test_phone()
-            self.assertIn("phone", form["data_schema"])
-            rejected = await flow.async_step_agenda_test_phone({"phone": "notify.mobile_app_missing"})
-            self.assertEqual(rejected["errors"]["base"], "agenda_phone_unavailable")
+                available=lambda target: target == "notify.mobile_app_test", async_send=send)):
+            settings["delivery"]["test_phone"] = "notify.mobile_app_missing"
+            rejected = await flow.async_step_init(settings)
+            self.assertEqual(rejected["errors"], {"base": "agenda_phone_unavailable"})
             send.assert_not_awaited()
-            sent = await flow.async_step_agenda_test_phone({"phone": "notify.mobile_app_first"})
-            self.assertEqual(sent["reason"], "agenda_phone_sent")
-            send.assert_awaited_once_with("notify.mobile_app_first", "Nabu Recall Agenda próbaértesítés")
+            settings["delivery"]["test_phone"] = "notify.mobile_app_test"
+            sent = await flow.async_step_init(settings)
+            self.assertEqual(sent["type"], "create_entry")
+            send.assert_awaited_once_with("notify.mobile_app_test", "Nabu Recall Agenda próbaértesítés")
 
 
 if __name__ == "__main__":

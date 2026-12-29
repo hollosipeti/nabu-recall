@@ -9,12 +9,16 @@
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const departureMessages = {
     needs_time: "Az induláshoz kezdési időpont kell.",
-    needs_origin: "A kijelölt személy friss helyadata nem érhető el.",
-    stale_origin: "A kijelölt személy utolsó helyadata túl régi.",
+    needs_origin: "A kijelölt személy használható HA-helyadata nem érhető el.",
     needs_person: "Válassz személyt az indulás kiszámításához.",
     needs_destination: "Az induláshoz beállított úti cél kell.",
     waze_unavailable: "A Home Assistant Waze menetidőszolgáltatása nem érhető el.",
     route_unavailable: "A Waze nem adott használható menetidőt ehhez az útvonalhoz.",
+    no_route: "A Waze nem talált útvonalat a feloldott célhoz.",
+    geocode_not_found: "A célhelyszín címe nem azonosítható.",
+    geocode_ambiguous: "Több helyszín egyezik. Pontosítsd a címet.",
+    geocode_unavailable: "A címfeloldó szolgáltatás jelenleg nem érhető el.",
+    geocode_disabled: "A szöveges címek feloldása ki van kapcsolva.",
     travel_disabled: "A menetidőszámítás ki van kapcsolva.",
     pending_estimate: "Az Agenda a következő ellenőrzéskor számolja ki az indulást.",
     unverified_event: "Az eseménynek nincs ellenőrizhető naptárazonosítója.",

@@ -4,6 +4,41 @@
   "description": "Tulajdonos által jóváhagyott természetes kérések és változatlanul megőrzött hibaesetek; a mondat jóváhagyása nem jelent sikeres végrehajtást.",
   "cases": [
     {
+      "id": "F033",
+      "category": "agenda",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Tulajdonosi éles próba az 5.2.2 integrációval. A HA otthon helyszíne elérhető. A natív Waze művelet a személy és az otthon zóna használatával 24,8 percet adott.",
+      "turns": [
+        {
+          "request": "Írd be a naptárba, hogy Apa érjen haza ma 11 órára",
+          "expected": "Az ismert otthon olvasható helyszínként marad a naptárban, és az Agenda a HA otthon-koordinátáival készít indulási becslést."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.0",
+          "integration": "5.2.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A naptári eszköz omit_location=true értéket kapott a megadott haza cél ellenére. A natív Waze külön próbáján két nyilvános helyszínnév és egy anonimizált utcacím is hibát adott."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "local_reproduction",
+          "app": "5.2.0",
+          "integration": "5.2.3-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A ha-dev próbán a kérés holnapi 11 órás változata egy natív eseményt hozott létre olvasható otthon helyszínnel. Az Agenda automatikusan hozzárendelte a személyt, és valódi Waze-művelettel 34 percet számolt szintetikus helyzetből."
+        }
+      ]
+    },
+    {
       "id": "F032",
       "category": "agenda",
       "kind": "normal",

@@ -61,6 +61,14 @@ async def _async_setup_agenda(hass, entry):
                 hass.config_entries.async_update_entry(entry, options={
                     **entry.options, AGENDA_OPTIONS: {"enabled": True, "config": legacy},
                 })
+        record = entry.options.get(AGENDA_OPTIONS, {})
+        raw = record.get("config", {})
+        waze = raw.get("waze")
+        if isinstance(waze, dict) and "position_max_age_minutes" in waze:
+            current_waze = {key: value for key, value in waze.items() if key != "position_max_age_minutes"}
+            hass.config_entries.async_update_entry(entry, options={
+                **entry.options, AGENDA_OPTIONS: {**record, "config": {**raw, "waze": current_waze}},
+            })
         await _async_agenda_options(hass, entry)
         entry.async_on_unload(entry.add_update_listener(_async_agenda_options))
 

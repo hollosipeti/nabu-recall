@@ -48,6 +48,13 @@ def all_day_bounds(day, end_date, now, resolve_day):
 def normalize_title(value):
     return ' '.join(''.join(c for c in unicodedata.normalize('NFKD', value.casefold()) if not unicodedata.combining(c)).split())
 
+def home_arrival(utterance):
+    phrase = normalize_title(re.sub('[„"][^”"]+[”"]', "", utterance or ""))
+    if {"ne", "nem", "nelkul", "idezet"}.intersection(re.findall(r"\b\w+\b", phrase)):
+        return False
+    return bool(re.search(r"\b(?:(?:erjen|erkezzen|erjek|erkezzek) haza|"
+                          r"haza (?:erjen|erkezzen|erjek|erkezzek)|hazaerkezes\w*)\b", phrase))
+
 def title_matches(event, title):
     target = normalize_title(title)
     summary = normalize_title(str(event.get('summary', '')))

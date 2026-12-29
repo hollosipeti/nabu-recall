@@ -4,6 +4,7 @@ from datetime import date, datetime
 import re
 
 from .simulation import DepartureSimulator, SimulatedPositions, SimulatedTravelTimes
+from .geocoding import DEFAULT_ENDPOINT, location_key, valid_endpoint
 
 ID = re.compile(r"[a-z0-9_]{1,64}")
 ITEM_ID = re.compile(r"[a-f0-9]{32}")
@@ -102,7 +103,6 @@ class AgendaConfig:
     allow_assist: bool
     waze_region: str | None
     destinations: dict[str, str]
-    position_max_age: int
     notifications: bool
     calendars: tuple[str, ...]
     colors: dict[str, str]
@@ -110,9 +110,20 @@ class AgendaConfig:
     person_aliases: dict[str, str] = field(default_factory=dict)
     historical_names: dict[str, tuple[str, ...]] = field(default_factory=dict)
     simulation_enabled: bool = False
+    geocoder_url: str = DEFAULT_ENDPOINT
 
     def person_id(self, key):
         return self.person_aliases.get(key, key)
+
+    def destination(self, value):
+        if not value:
+            return "needs_destination", None
+        label = location_key(value)
+        matches = {self.destinations[key] for key, name in self.locations.items()
+                   if key in self.destinations and location_key(name) == label}
+        if len(matches) > 1:
+            return "geocode_ambiguous", None
+        return "ok", next(iter(matches), value)
 
 
 def boolean(value):
@@ -143,13 +154,15 @@ def configuration(raw):
     allow_assist = boolean(raw.get("allow_assist", False))
     notifications = boolean(raw.get("notifications", False))
     waze = raw.get("waze")
-    region, max_age = None, 60
+    region, geocoder_url = None, DEFAULT_ENDPOINT
     if waze is not None:
-        fields(waze, ("region", "position_max_age_minutes"), ("region",))
+        fields(waze, ("region", "position_max_age_minutes", "geocoder_url"), ("region",))
         region = waze["region"]
         if region not in ("us", "na", "eu", "il", "au"):
             raise AgendaError("invalid_waze_region")
-        max_age = number(waze.get("position_max_age_minutes", max_age), 1, 1440)
+        geocoder_url = waze.get("geocoder_url", DEFAULT_ENDPOINT)
+        if not valid_endpoint(geocoder_url):
+            raise AgendaError("invalid_geocoder_url")
     if waze is not None and "simulation" in raw:
         raise AgendaError("mixed_travel_providers")
     if notifications and waze is None:
@@ -203,5 +216,5 @@ def configuration(raw):
         routes[pair] = number(route["minutes"], 0, 1440)
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
-                        allow_assist, region, destinations, max_age, notifications, calendars, colors, satellite,
-                        aliases, {key: tuple(value) for key, value in names.items()}, "simulation" in raw)
+                        allow_assist, region, destinations, notifications, calendars, colors, satellite,
+                        aliases, {key: tuple(value) for key, value in names.items()}, "simulation" in raw, geocoder_url)

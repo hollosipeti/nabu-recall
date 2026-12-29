@@ -70,7 +70,7 @@ class Reminders:
                 return
             previous = self._previous.get(item.id)
             if (previous and previous[0] is item and now - previous[1] < LOOKUP_INTERVAL
-                    and previous[2]["status"] not in ("needs_origin", "stale_origin")):
+                    and previous[2]["status"] != "needs_origin"):
                 plan = previous[2]
             else:
                 plan = await self.travel.estimate(person.position_entity, destination,

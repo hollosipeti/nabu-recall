@@ -1,0 +1,62 @@
+"""Geocoding accepts only matching provider results and caches them per query."""
+import asyncio
+import unittest
+from unittest.mock import AsyncMock
+
+from test_agenda_phase1 import models
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+spec = spec_from_file_location("agenda_geocoding_test", Path(models.__file__).with_name("geocoding.py"))
+geo = module_from_spec(spec)
+spec.loader.exec_module(geo)
+calendar_spec = spec_from_file_location("agenda_calendar_ranges_test",
+                                       Path(models.__file__).parents[1] / "calendar_ranges.py")
+calendar_ranges = module_from_spec(calendar_spec)
+calendar_spec.loader.exec_module(calendar_ranges)
+
+
+def feature(name, city, lon, *, street="", number="", rail=False):
+    return {"properties": {"name": name, "street": street, "city": city, "housenumber": number,
+                           "osm_key": "railway" if rail else "place", "osm_value": "station" if rail else "yes"},
+            "geometry": {"type": "Point", "coordinates": [lon, 47.5]}}
+
+
+class GeocodingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_hungarian_place_and_numbered_address_use_provider_coordinates(self):
+        rows = [feature("Nyugati tér", "Budapest", 19.04),
+                feature("Nyugati pályaudvar", "Budapest", 19.05, rail=True)]
+        self.assertEqual(geo.choose_result({"features": rows}, "Budapesti Nyugati pályaudvar", railway=True),
+                         ("ok", "47.5,19.05"))
+        self.assertEqual(geo.choose_result({"features": rows}, "Budapest, Nyugati tér, Magyarország"),
+                         ("ok", "47.5,19.04"))
+        addresses = [feature("", "Budapest", 19.045, street="Szent György tér", number="2")]
+        self.assertEqual(geo.choose_result({"features": addresses}, "Budapest, Szent György tér 2"),
+                         ("ok", "47.5,19.045"))
+        self.assertEqual(geo.choose_result({"features": addresses}, "Budapest, Szent György tér 3"),
+                         ("geocode_not_found", None))
+
+    async def test_serialized_cache_and_ambiguity(self):
+        first = feature("Példa intézmény", "Budapest", 19.0)
+        second = feature("Példa intézmény", "Budapest", 19.2)
+        request = AsyncMock(return_value={"features": [first, second]})
+        adapter = geo.Geocoder(request)
+        params = ("Példa intézmény", geo.DEFAULT_ENDPOINT, "HU")
+        result = await asyncio.gather(adapter.resolve(*params), adapter.resolve(*params))
+        self.assertEqual(result, [("geocode_ambiguous", None)] * 2)
+        request.assert_awaited_once()
+        self.assertEqual(request.await_args.args[1]["countrycode"], "HU")
+
+    def test_explicit_home_request_and_legacy_waze_options(self):
+        self.assertTrue(calendar_ranges.home_arrival("Írd be a naptárba, hogy Apa érjen haza ma 11 órára"))
+        self.assertFalse(calendar_ranges.home_arrival("Írd be az „Apa érjen haza” című eseményt"))
+        self.assertFalse(calendar_ranges.home_arrival("Apa érjen haza, de helyszín nélkül írd be."))
+        config = models.configuration({"waze": {"region": "eu", "position_max_age_minutes": 60},
+            "locations": {"office": {"name": "Iroda", "waze_destination": "Teszt cím"}}})
+        self.assertEqual(config.geocoder_url, geo.DEFAULT_ENDPOINT)
+        self.assertEqual(config.destination("munkahelyre"), ("ok", "Teszt cím"))
+
+        self.assertEqual(geo.destination_in_title("Apa érjen a munkahelyre"), "Munkahely")
+        self.assertEqual(geo.destination_in_title("Apa érjen a szokásos helyszínre"), "Szokásos helyszín")
+        self.assertIsNone(geo.destination_in_title("Apa ne menjen a munkahelyre"))
+        self.assertIsNone(geo.literal_coordinates("91,19"))
