@@ -1,12 +1,11 @@
 # Nabu Recall – kiadási állapot
 
-A közzétett MAIN verziópár **APP 5.2.3 és HA-integráció 5.2.3**. Az 5.2.4 kiadásjelölt HA-integráció a változatlan 5.2.3-as APP mellé készül.
+Az 5.2.4 kiadási verziópár **APP 5.2.3 és HA-integráció 5.2.4**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni.
 
-
-- A közzétett stabil tag `v5.2.3`. A családi használatból jelentett hibák és a kiadási feltételek állapota az alábbi verziószakaszokban szerepel. [Kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.4) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.2.4 kiadásjelölt – az 5.2.3-as éles tapasztalatok
+## 5.2.4 – javítások és a DEV elfogadási próbái
 
 - Az 5.2.3 tulajdonosi próbáján az automatikus mobilértesítés **PASS**. A hallható automatikus Assist-bemondás továbbra sem igazolt.
 - Az F031 és az F034–F039 esetek a közös QA-nyilvántartásban szerepelnek. Az F039-nél a korábbi helyiségkontekstus hibája gyanú, a pontos előfeltétel és tényleges hatókör továbbra is nyitott. [Validált kérések](../qa/validated_requests.json)
