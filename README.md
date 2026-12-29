@@ -107,12 +107,18 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 **Ne töröld a meglévő APP-ot, ne telepítsd új példányként és ne válts repositoryt a frissítéshez.** A régi recovery csatorna (`recovery-3.3.0-baseline`, 3.3.1) külön telepítés; a két adatbázis nem egyesül automatikusan.
 
+| APP | HA-integráció | Mire számíthatsz |
+| --- | --- | --- |
+| 5.2.3 | 5.2.3 | Teljes Agenda-frissítés, tartós címtényből is feloldható kézi esemény. |
+| 5.2.3 | 5.2.2 | Átmeneti állapot az APP frissítése után. A meglévő Assist- és naptári műveletek a korábbi útvonalakon működnek. |
+| 5.2.0 | 5.2.3 | A HA és a mentett Agenda-helyek továbbra is használhatók. A tartós címtényhez frissítsd az APP-ot is. |
+
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
-2. Frissítsd a meglévő MAIN APP-ot az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
-3. Frissítsd külön a HA-integrációt a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
+2. Először frissítsd a meglévő MAIN **APP-ot 5.2.3-ra** az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
+3. Ezután frissítsd külön a **HA-integrációt 5.2.3-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
 4. Ellenőrizd az **5.2.3-as APP** és az **5.2.3-as HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
-A fejlesztés során 4.1.0 és alpha.13 mintadatbázisokon vizsgáltuk az adatmegőrzést. Ez nem igazolja előre minden éles 4.x adatbázis migrációját. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
+Az 5.2.3 adatmegőrzését a 4.1.0 és az 5.2.0 kiadott APP-kódjából létrehozott SQLCipher-mintákon ellenőriztük, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
 **Visszaállítás:** az egymáshoz tartozó APP-adatokat, kulcsokat és Core-integrációt az ellenőrzött korábbi mentésből állítsd vissza. A telepítő a korábbi integráció mappáját külön is megőrzi. Az időközben újonnan mentett emlékek elveszhetnek; a külső naptárban már végrehajtott írást a kód visszaállítása nem vonja vissza. A [4.1.0 → 4.2.0 adatmegőrzési kapu](docs/UPGRADE_410_HU.md) történeti referencia.
 
