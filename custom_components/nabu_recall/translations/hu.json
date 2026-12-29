@@ -77,7 +77,6 @@
       "agenda_general": {
         "title": "Általános beállítások, naptárak és Waze",
         "data": {
-          "people": "Személyek és értesítési célok",
           "locations": "Mentett helyszínek",
           "colors": "Naptárszínek",
           "enabled": "Agenda bekapcsolása",
@@ -86,9 +85,10 @@
           "travel": "Menetidő szolgáltatója",
           "region": "Waze régió",
           "position_max_age_minutes": "A helyadat maximális kora percben",
-          "notifications": "Automatikus indulási értesítések"
+          "notifications": "Automatikus indulási értesítések",
+          "voice_satellite": "Alapértelmezett hangasszisztens az indulási bemondáshoz"
         },
-        "description": "A programhoz opcionális a személy és a helyszín. A Waze a kiválasztott személy aktuális helyével számol."
+        "description": "A személyeket és telefonokat az Agenda Személyek és telefonok menüjében állíthatod be. A hangasszisztens otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést."
       },
       "agenda_test_phone": {
         "title": "Próbaértesítés küldése",

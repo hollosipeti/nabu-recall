@@ -7,7 +7,8 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
+from zoneinfo import ZoneInfo
 
 from test_agenda_phase1 import PACKAGE, fixture, models, module, parent, setup
 
@@ -35,6 +36,65 @@ def config():
     result["people"]["qa_a"]["notification_targets"] = [TARGET, TARGET]
     result["notifications"] = True
     return result
+
+
+class FixedDepartureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_notification_calls_at_0809(self):
+        zone = ZoneInfo("Europe/Budapest")
+        departure = datetime(2026, 12, 30, 8, 9, tzinfo=zone)
+        starts = departure + timedelta(minutes=6)
+        calendar = "calendar.qa"
+        satellite = "assist_satellite.qa"
+        event = setup.overlay.Event(calendar, "qa_calendar", "qa_event", None, "Teszt indulás",
+                                    starts, starts + timedelta(minutes=30), "48.5,19.5")
+        raw = {**config(), "voice_satellite": satellite}
+        settings = models.configuration(raw)
+        message = {"message": "Ideje elindulni: Teszt indulás"}
+        push = call("notify", "send_message", {**message, "title": "Nabu Recall Agenda"},
+                    blocking=True, target={"entity_id": TARGET})
+        voice = call("assist_satellite", "announce", message, blocking=True, target={"entity_id": satellite})
+
+        async def service(domain, operation, _data, **_kwargs):
+            if (domain, operation) == ("waze_travel_time", "get_travel_times"):
+                return {"routes": [{"duration": 6}]}
+            self.assertIn((domain, operation), {("notify", "send_message"), ("assist_satellite", "announce")})
+
+        for presence, expected in (("home", [push, voice]), ("not_home", [push])):
+            with self.subTest(presence=presence):
+                clock = SimpleNamespace(now=departure - timedelta(microseconds=1))
+                runtime = setup.Registry(settings, SimpleNamespace(async_save=AsyncMock()))
+                feed = SimpleNamespace(read=AsyncMock(return_value=[event]), entity_id=lambda _: calendar,
+                                       current_for_dispatch=AsyncMock(return_value=True))
+                overlay = setup.overlay.Overlay(runtime, feed)
+                await overlay.attach(calendar, event.id, starts, {"person_id": "qa_a", "remind": True})
+                action = AsyncMock(side_effect=service)
+                hass = SimpleNamespace(
+                    states={
+                        "person.agenda_qa": SimpleNamespace(
+                            state=presence, last_reported=clock.now,
+                            attributes={"latitude": 47.1, "longitude": 18.2}),
+                        TARGET: SimpleNamespace(state="unknown"),
+                        satellite: SimpleNamespace(state="idle"),
+                    },
+                    registry=SimpleNamespace(async_get=Mock(return_value=SimpleNamespace(platform="mobile_app"))),
+                    services=SimpleNamespace(has_service=Mock(return_value=True), async_call=action),
+                )
+                runner = reminders.Reminders(runtime, providers.Waze(hass, settings), providers.Mobile(hass),
+                                              lambda: clock.now, overlay=overlay)
+
+                def notification_calls():
+                    return [record for record in action.await_args_list
+                            if record.args[0] in ("notify", "assist_satellite")]
+
+                await runner.tick()
+                self.assertEqual(notification_calls(), [])
+                self.assertEqual(runtime.departures[event.id]["departure_at"], departure.isoformat())
+                clock.now = departure
+                await runner.tick()
+                self.assertEqual(notification_calls(), expected)
+                clock.now += timedelta(minutes=1)
+                await runner.tick()
+                self.assertEqual(notification_calls(), expected)
 
 
 class ReminderTests(unittest.IsolatedAsyncioTestCase):
@@ -88,6 +148,52 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         await reminders.Reminders(restarted, providers.Waze(self.hass, self.config),
                                   self.notifier, lambda: self.now).tick()
         self.assertEqual(len(self.pushes), 1)
+
+    async def test_fresh_tracker_used_even_when_person_state_is_old(self):
+        person = self.states["person.agenda_qa"]
+        self.states["device_tracker.qa_phone"] = SimpleNamespace(
+            state="not_home", last_updated=NOW, attributes=dict(person.attributes))
+        person.last_updated = NOW - timedelta(hours=2)
+        person.attributes = {"source": "device_tracker.qa_phone"}
+        item = await self.create()
+        await self.runner.tick()
+        self.assertEqual(self.runtime.departures[item["id"]]["status"], "waze")
+
+    async def test_due_reminder_pushes_and_announces_once_at_home(self):
+        raw = config()
+        raw["voice_satellite"] = "assist_satellite.qa"
+        self.runtime.config = models.configuration(raw)
+        self.states["person.agenda_qa"].state = "home"
+        self.states["assist_satellite.qa"] = SimpleNamespace(state="idle")
+        self.now += timedelta(minutes=5)
+        await self.create()
+        push_or_waze = self.service
+
+        async def service(domain, name, data, **kwargs):
+            if domain != "assist_satellite":
+                return await push_or_waze(domain, name, data, **kwargs)
+            self.assertEqual(name, "announce")
+            self.assertEqual(data, {"message": "Ideje elindulni: Teszt indulás"})
+            self.assertEqual(kwargs["target"], {"entity_id": "assist_satellite.qa"})
+
+        self.hass.services.async_call.side_effect = service
+        runner = reminders.Reminders(self.runtime, providers.Waze(self.hass, self.runtime.config),
+                                      self.notifier, lambda: self.now)
+        await runner.tick()
+        await runner.tick()
+        self.assertEqual(len(self.pushes), 1)
+        self.assertEqual(sum(call.args[0] == "assist_satellite"
+                             for call in self.hass.services.async_call.await_args_list), 1)
+        reloaded = setup.Registry(self.runtime.config, self.store)
+        await reloaded.load()
+        self.assertEqual(len(reloaded.receipts), 2)
+
+        self.states["person.agenda_qa"].state = "not_home"
+        await self.create(title="Teszt indulás távolról", starts_at=(NOW + timedelta(minutes=44)).isoformat())
+        await runner.tick()
+        self.assertEqual(len(self.pushes), 2)
+        self.assertEqual(sum(call.args[0] == "assist_satellite"
+                             for call in self.hass.services.async_call.await_args_list), 1)
 
     async def test_missing_person_location_untimed_and_disabled_reminders(self):
         no_person = await self.create(title="Nincs személy", person_id=None)

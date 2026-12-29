@@ -4,6 +4,55 @@
   "description": "Tulajdonos által jóváhagyott természetes kérések és változatlanul megőrzött hibaesetek; a mondat jóváhagyása nem jelent sikeres végrehajtást.",
   "cases": [
     {
+      "id": "F031",
+      "category": "home_assistant",
+      "kind": "dialogue",
+      "wording_status": "reported",
+      "setup": "Több helyiségben van Assistből vezérelhető lámpa. A kérésből és az előzményből nem azonosítható egyetlen cél.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a lámpát",
+          "expected": "Kérdezzen rá a lámpára vagy a helyiségre, és tartsa meg a bekapcsolási kérést. A cél pontosításáig egyik lámpa állapotát se változtassa meg."
+        },
+        {
+          "request": "A lenti fürdőben",
+          "expected": "Ugyanabban a beszélgetésben csak a pontosított helyiség egyértelműen azonosított lámpáját kapcsolja fel."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.0",
+          "integration": "5.2.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A cél nélküli kérés az étkező világítását kapcsolta fel. A helyiséggel megadott és a többhelyiséges kérések sikeresek voltak."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.0",
+          "integration": "5.2.0",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő ha-dev HUN Assist, ideiglenesen kiegészített OpenAI Instructions mezővel. „Melyik lámpára vagy helyiségre gondolsz?” A beszélgetés folytatódott, 24 virtuális lámpából egy sem kapcsolt."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "automated_qa",
+          "app": "5.2.0",
+          "integration": "5.2.0",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő ha-dev HUN Assist, azonos beszélgetés, tervezett 2 s, mért 2,003 s szünet. Csak a lenti fürdő mennyezeti lámpája kapcsolt fel. A próba előtti lámpaállapot visszaállítása a HA előzményekből ellenőrizve."
+        }
+      ]
+    },
+    {
       "id": "F001",
       "category": "calendar",
       "kind": "normal",

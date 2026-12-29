@@ -1,3 +1,20 @@
+## 5.2.1 — Agenda-javítások a HA-integrációban
+
+- A kézzel felvett eseményhez az Agenda kártyán rendelhető személy és indulási emlékeztető. Az Agenda a HA helyi időzónájában kérdezi le a naptárakat, és a hozzárendelt telefon vagy a személy aktív helyzetforrásának friss adataiból számol indulást.
+- A személyek és a telefonok az Agenda **Személyek és telefonok** menüjében állíthatók be. Az automatikus mobilértesítést otthon választható Assist-bemondás egészíti ki.
+- Rögzített idővel ellenőriztük az indulás előtti csendet, az otthoni és távolléti HA-művelethívásokat, valamint az ismétlésvédelmet. A fizikai kézbesítés és a hallható bemondás nem ellenőrzött.
+- Kiadás előtti eredmények: 23 célzott Python-teszt és 19 Lovelace-ellenőrzés PASS. Az F031 mindkét fordulója PASS a ha-dev rendszerben a HA OpenAI Instructions kiegészítésével. [A tesztelt utasítás](../NABU_RECALL_PROMPT.md#mit-szerkeszthet-a-felhasználó) · [Kiadási bizonyíték](../docs/STATUS_HU.md#521--automatikus-értesítési-hívások-és-kiadás-előkészítés)
+- Kiadási verziópár: APP 5.2.0 és HA-integráció 5.2.1.
+
+### 5.2.1-alpha.2 — HA-integrációs tesztverzió
+
+- Az Agenda a lekérdezési ablak határait a Home Assistant helyi időzónájában adja át a naptáraknak, így a szűk UTC-időablakból sem esik ki a helyi naptáresemény.
+
+### 5.2.1-alpha.1 — HA-integrációs tesztverzió
+
+- A kézzel felvett eseményhez az Agenda kártyán rendelhető személy és indulási emlékeztető. A becslés a hozzárendelt telefon vagy a HA-személy aktív helyzetforrásának friss adatait használja.
+- A személyek és telefonok egy menüben állíthatók be. Az automatikus mobilértesítést otthon választható Assist-bemondás egészíti ki.
+
 ## 5.2.0 — Agenda a meglévő naptárakban
 
 - Az APP és a HA-integráció közös stabil kiadása. A kipróbált 5.2.0-rc.1 működését tartalmazza. Az Agenda a meglévő HA-naptárak eseményeihez kapcsolja az opcionális személyt, helyszínt és indulási emlékeztetőt. Új eseménynél a megadott vagy az alapértelmezett naptárt használja.

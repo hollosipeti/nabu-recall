@@ -13,7 +13,7 @@ python qa/context_runner.py
 Ez a dry-run 90 esetet és alapértelmezésben 270 tervezett modellhívást jelez. API-hívást csak explicit --execute kapcsolóval indít. A kulcsot környezeti változóban kell biztosítani (OPENAI_API_KEY), nem repóban vagy argumentumban. Példa fizetős próba:
 
 ```sh
-python qa/context_runner.py --model gpt-4.1-mini --execute --limit 3 --repeats 1 --output qa-smoke.json
+python qa/context_runner.py --model gpt6luna --execute --limit 3 --repeats 1 --output qa-smoke.json
 ```
 
 A JSON jelentés commitot, modellt, ismétlést, esetazonosítót, elvárt és kapott választ, státuszt, hívási időt és szolgáltatói tokenadatot tartalmaz. Minden eltérés vagy hiba nem nulla kilépési kódot eredményez.

@@ -18,6 +18,10 @@ A Nabu Recall **saját** AI-utasításait kizárólag a repó szállítja. A Hom
 
 Az eredeti **Home Assistant → OpenAI Conversation → Instructions** mező **megmarad és szabadon szerkeszthető**. Ide tartozhatnak a felhasználó saját stílus-, személyiség-, beszéd-, otthon- és eszközvezérlési szokásai.
 
+Ha a cél nélküli lámpakapcsolásnál pontosítást szeretnél, add ezt az upstream ügynök **Instructions** mezőjéhez:
+
+> Lámpakapcsolás előtt azonosítsd a kért lámpát vagy helyiséget az aktuális kérés és a közvetlen beszélgetési előzmény alapján. Ha a cél nem egyértelmű, a válaszod a pontosító kérdéssel érjen véget, például „Melyik lámpára vagy helyiségre gondolsz?” A pontosításig ne futtass kapcsolóeszközt. Ha a következő válasz megadja a célpontot, az előző kérés műveletét csak a pontosított célon hajtsd végre. Ha a felhasználó egyértelműen több helyiséget ad meg, kezeld mindegyiket.
+
 A Nabu Recall saját memória- és naptárutasításait **ne duplikáld ebben a mezőben**. Ezeket automatikusan betölti az integráció: a `repo_instructions.py` a válaszadó beszélgetéshez, az `llm.py` a HA Assist naptáreszközeihez, az `ai.py` a külön memóriafeldolgozó OpenAI API-hívásaihoz tartozik.
 
 **Határ:** a Home Assistant eredeti OpenAI Conversation rendszere a saját általános promptját továbbra is hozzáadja. A Nabu Recall ezt nem írja át vagy törli: csak a saját szabályai vannak a GitHubban. A modellhez az utasítások együttesen jutnak el, ezért a két forrás között lehet logikai ellentmondás, ha a felhasználó maga olyan szabályt ad meg.

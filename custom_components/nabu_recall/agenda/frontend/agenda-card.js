@@ -9,7 +9,7 @@
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const departureMessages = {
     needs_time: "Az induláshoz kezdési időpont kell.",
-    needs_origin: "A kiindulási hely nem érhető el.",
+    needs_origin: "A kijelölt személy friss helyadata nem érhető el.",
     needs_destination: "Az induláshoz beállított úti cél kell.",
     route_unavailable: "A menetidő jelenleg nem érhető el.",
     not_scheduled: "Nincs indulási becslés.",
@@ -131,6 +131,7 @@
       else delete this.config.calendars;
       this.generation = (this.generation || 0) + 1;
       this.items = [];
+      this.people = {};
       this.legacy = [];
       this.events = [];
       this.errors = [];
@@ -181,7 +182,10 @@
         const name = id => home.states[id]?.attributes?.friendly_name || id;
         this.errors = agenda.failed.map(id => "Naptár nem elérhető: " + name(id));
         this.legacy = agenda.legacy;
-        this.items = agenda.events.map(event => ({...event, calendar: true, source: name(event.calendar)}));
+        this.people = agenda.people || {};
+        this.items = agenda.events.map(event => ({
+          ...event, calendar: true, calendarId: event.calendar, source: name(event.calendar),
+        }));
         this.events = [];
       } catch {
         if (generation === this.generation) {
@@ -197,6 +201,52 @@
           this.render();
         }
       }
+    }
+
+    eventOptions(row) {
+      const form = el("form", "meta detail");
+      const personLabel = el("label", "", "Személy ");
+      const person = el("select");
+      person.append(new Option("Nincs kijelölve", ""));
+      for (const [id, entry] of Object.entries(this.people)) {
+        person.append(new Option(entry.name, id));
+      }
+      if (row.person_id && !this.people[row.person_id]) {
+        person.append(new Option("A korábbi személy nem érhető el", row.person_id));
+      }
+      person.value = row.person_id || "";
+      personLabel.append(person);
+      form.append(personLabel);
+      const reminder = el("input");
+      reminder.type = "checkbox";
+      reminder.checked = Boolean(row.remind);
+      const reminderLabel = el("label", "", "Indulási emlékeztető ");
+      reminderLabel.append(reminder);
+      const save = el("button", "", "Mentés");
+      const status = el("div", "error");
+      status.setAttribute("role", "status");
+      form.append(reminderLabel, save, status);
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (reminder.checked && (!person.value || !this.people[person.value])) {
+          status.textContent = "Az emlékeztetőhöz válassz személyt.";
+          return;
+        }
+        save.disabled = true;
+        status.textContent = "";
+        try {
+          await this.home.callWS({type: "nabu_recall/agenda", set_event: {
+            calendar: row.calendarId, agenda_event_id: row.id, observed_start: row.observed_start,
+            person_id: person.value || null, remind: reminder.checked,
+          }});
+          await this.refresh();
+        } catch {
+          status.textContent = "A hozzárendelés mentése sikertelen.";
+        } finally {
+          save.disabled = false;
+        }
+      });
+      return form;
     }
 
     render() {
@@ -241,7 +291,7 @@
               link.disabled = true;
               try {
                 await this.home.callWS({type: "nabu_recall/agenda", link_legacy: {
-                  legacy_id: record.id, calendar: event.calendar, agenda_event_id: event.id,
+                  legacy_id: record.id, calendar: event.calendarId, agenda_event_id: event.id,
                   observed_start: event.observed_start,
                 }});
                 await this.refresh();
@@ -292,7 +342,7 @@
                 time(plan.departure_at, zone));
               info = "Menetidő: " + plan.travel_minutes + " perc";
               if (plan.buffer_minutes) info += " · tartalék " + plan.buffer_minutes + " perc";
-            } else if (row.calendar) {
+            } else if (row.calendar && (!info || (!row.person_id && !row.remind))) {
               info = row.allDay ? "Egész napos naptáresemény" : "Vége: " + time(row.end, zone);
             }
             if (meta.length) body.append(el("div", "meta", meta.join(" · ")));
@@ -301,6 +351,9 @@
             chevron.setAttribute("aria-hidden", "true");
             summary.append(icon, body, el("span", "time", row.allDay ? "Egész nap" : time(row.start, zone)), chevron);
             details.append(summary, el("div", "meta detail", info));
+            if (row.id && row.observed_start && row.calendarId && !row.allDay) {
+              details.append(this.eventOptions(row));
+            }
             section.append(details);
           }
           grid.append(section);

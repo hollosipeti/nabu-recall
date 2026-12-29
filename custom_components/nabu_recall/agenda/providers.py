@@ -1,10 +1,14 @@
 """Thin adapters for the built-in HA Waze and Companion actions."""
 import asyncio
 from datetime import datetime, timedelta
+import logging
 import math
+from time import monotonic
 
 from homeassistant import exceptions
 from homeassistant.helpers import entity_registry
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def coordinates(state):
@@ -23,15 +27,29 @@ class Waze:
         self.region = config.waze_region
         self.max_age = timedelta(minutes=config.position_max_age)
 
-    async def estimate(self, entity, destination, starts, buffer_minutes, now):
+    def _origin(self, entity, now):
         state = self.hass.states.get(entity)
+        if state is not None and entity.startswith("person."):
+            source = state.attributes.get("source")
+            if isinstance(source, str) and source.startswith("device_tracker."):
+                entity = source
+                state = self.hass.states.get(entity)
         origin = coordinates(state)
         if origin is None:
-            return {"status": "needs_origin"}
+            return None
         timestamp = getattr(state, "last_reported", None) or state.last_updated
         if not isinstance(timestamp, datetime) or timestamp.tzinfo is None or not (
                 timedelta(0) <= now - timestamp <= self.max_age):
+            return None
+        return entity, origin
+
+    async def estimate(self, entity, destination, starts, buffer_minutes, now):
+        started = monotonic()
+        position = self._origin(entity, now)
+        if position is None:
+            _LOGGER.debug("Agenda: nem érhető el friss helyadat")
             return {"status": "needs_origin"}
+        _, origin = position
         services = self.hass.services
         if not services.has_service("waze_travel_time", "get_travel_times"):
             return {"status": "route_unavailable"}
@@ -42,7 +60,7 @@ class Waze:
                 }, blocking=True, return_response=True)
         except (exceptions.HomeAssistantError, OSError, RuntimeError, TimeoutError, ValueError):
             return {"status": "route_unavailable"}
-        if coordinates(self.hass.states.get(entity)) != origin:
+        if self._origin(entity, now + timedelta(seconds=monotonic() - started)) != position:
             return {"status": "needs_origin"}
         routes = data.get("routes") if isinstance(data, dict) else None
         if not isinstance(routes, list):
@@ -81,6 +99,22 @@ class Mobile:
 
     async def send(self, target, item, _plan):
         await self.async_send(target, f"Ideje elindulni: {item.title}")
+
+    def can_announce(self, target, person):
+        presence = self.hass.states.get(person.person_entity or person.device_tracker or "")
+        satellite = self.hass.states.get(target)
+        return (presence is not None and presence.state == "home"
+                and satellite is not None and satellite.state not in ("unknown", "unavailable")
+                and self.hass.services.has_service("assist_satellite", "announce"))
+
+    async def announce(self, target, item):
+        try:
+            async with asyncio.timeout(8):
+                await self.hass.services.async_call(
+                    "assist_satellite", "announce", {"message": f"Ideje elindulni: {item.title}"},
+                    blocking=True, target={"entity_id": target})
+        except exceptions.HomeAssistantError:
+            raise RuntimeError("agenda_announcement_failed") from None
 
     async def async_send(self, target, message):
         service = self._service(target)

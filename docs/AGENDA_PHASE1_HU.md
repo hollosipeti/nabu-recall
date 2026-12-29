@@ -14,9 +14,13 @@ A korábbi külön Agenda-bejegyzéseket a kártya archívuma mutatja. Egy már 
 
 Nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás → Agenda** menüt. Az **Általános beállítások, naptárak és Waze** képernyőn kapcsold be az Agendát, és jelöld be a kártyán alapértelmezésben megjelenő naptárakat. A programhoz a személy és a helyszín opcionális. A **Konfigurálás → Alapértelmezett írási naptár** a Recall naptárírásának külön beállítása.
 
+Ha egy kézzel felvett esemény a HA naptárnézetében látszik, az Agendában viszont nem jelenik meg, ellenőrizd az esemény naptárát és az Agenda naptárlistáját. A kártya saját naptárlistája felülírhatja az integráció alapértelmezett listáját. Az Assist eléréshez a nem alapértelmezett naptárt a Home Assistantban is tedd elérhetővé az Assist számára. A személyre szűrt Agenda-lekérdezés a már hozzárendelt eseményeket adja vissza.
+
 ## Személy, telefon és helyszín
 
 A **Személyek és telefonok** alatt választhatsz már létező Home Assistant-személyt, opcionálisan helyzetkövetőt és egy vagy több regisztrált Companion telefont. A külön kiválasztott helyzetkövető elsőbbséget élvez a személy pozíciójával szemben. A **Mentett helyszínek** alatt a célpontot HA-zónából választhatod vagy címmel adhatod meg, és később módosíthatod vagy eltávolíthatod. A kapcsolódó Agenda-programok megmaradnak.
+
+Az 5.2.1-alpha.1-ben a kézzel felvett naptáreseményt az Agenda kártyán nyisd le, válaszd ki a személyt, majd mentsd a hozzárendelést. A katalógusban szereplő személy csak a hozzárendelés után lesz az esemény alapértelmezett kiindulási forrása. Ha külön telefonos helyzetkövetőt választottál, az Agenda annak friss koordinátáit használja. Egyébként a Home Assistant személy aktív helyzetforrását követi. [Home Assistant személyek és helyzetkövetők](https://www.home-assistant.io/integrations/person/)
 
 A **Próbaértesítés küldése** menüpontban válaszd ki a telefont. A Home Assistant sikerjelzése a küldési művelet elfogadását jelenti. A tényleges beérkezést a készüléken ellenőrizd. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
 
@@ -25,6 +29,8 @@ A **Próbaértesítés küldése** menüpontban válaszd ki a telefont. A Home A
 Az általános beállításokban válaszd a **Waze** menetidő-szolgáltatót és a megfelelő régiót. A mobilküldéshez külön engedélyezd az automatikus értesítéseket. Olyan időzített Agenda-programhoz kérj emlékeztetőt, amelyhez van friss helyadatot szolgáltató személy, Waze-cél és elérhető mobilcímzett. Az Assist-használat ugyanitt kapcsolható be, aktív adminisztrátori fiókhoz kötve. A Waze a személy aktuális koordinátáját és a célpontot kapja meg. [HA Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/)
 
 Az Agenda a natív naptár eseményeihez rögzíti az emlékeztetőt. A küldési foglalás újraindítás vagy elveszett válasz esetén is megakadályozza a bizonytalan küldés automatikus megismétlését.
+
+Az 5.2.1-alpha.1-ben a kézzel felvett eseményhez a kártyán kapcsold be az **Indulási emlékeztető** beállítást. Az Agenda percenként ellenőrzi a következő két nap eseményeit és az esedékességkor friss menetidővel számol. A választható **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a kijelölt HA-személy `home` állapotát figyeli, ennek hiányában a hozzárendelt helyzetkövetőét. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
 
 **Használati példa:** „Írd be holnap 14 órára a műszaki megbeszélést!” → „Rendeld hozzá ezt a programot Apához!” → szükség esetén külön kérésben add meg a célpontot és kérj indulási emlékeztetőt. A már létrejött eseményhez kerülnek a kiegészítések; nem kell újra beírni a programot. Az egyszerű próbaüzenet csak a kézbesítési cél ellenőrzésére szolgál; a Waze-alapú automatikus időzítést külön kell ellenőrizni.
 

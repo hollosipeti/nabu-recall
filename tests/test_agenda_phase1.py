@@ -208,7 +208,10 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         connection.user.is_admin = True
         await setup.async_agenda_command(self.hass, connection, {"id": 2,
             "start": "2027-01-02T00:00:00+00:00", "end": "2027-01-03T00:00:00+00:00"})
-        connection.send_result.assert_called_once_with(2, {"events": [], "failed": [], "legacy": []})
+        connection.send_result.assert_called_once_with(2, {
+            "events": [], "failed": [], "legacy": [],
+            "people": {"qa_a": {"name": "Teszt A"}, "qa_b": {"name": "Teszt B"}},
+        })
 
         entry = SimpleNamespace(entry_id="fixture", data={"upstream": "conversation.synthetic"})
         self.hass.data[parent.AGENDA_OWNER] = entry.entry_id

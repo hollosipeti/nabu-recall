@@ -16,7 +16,7 @@ Az Agenda asszisztenses használatát és az automatikus mobilértesítést kül
 
 ## Beállítás
 
-Az APP Supervisor konfigurációjában: `openai_model` (alapérték `gpt-4.1-mini`), legalább 32 karakteres `bridge_token`, `dashboard_password`. Az OpenAI API-kulcsot a jelszóval védett APP Web UI **API-kulcs** fülén add meg vagy cseréld; a felület csak a beállítottságot mutatja, az értéket soha. Régi telepítésnél az APP induláskor titkosított helyi tárba migrálja a kulcsot, majd a Supervisor saját API-ján törli a régi options mezőt. Ha ezt nem tudja igazolni, az indulás leáll. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra.
+Az APP Supervisor konfigurációjában: `openai_model` (példa: `gpt6luna`), legalább 32 karakteres `bridge_token`, `dashboard_password`. Az OpenAI API-kulcsot a jelszóval védett APP Web UI **API-kulcs** fülén add meg vagy cseréld; a felület csak a beállítottságot mutatja, az értéket soha. Régi telepítésnél az APP induláskor titkosított helyi tárba migrálja a kulcsot, majd a Supervisor saját API-ján törli a régi options mezőt. Ha ezt nem tudja igazolni, az indulás leáll. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra.
 
 A `developer_mode` alapértelmezésben kikapcsolt. Bekapcsolva a jelszóval védett dashboard egyetlen megerősítő gombbal végleg törölheti a fejlesztői tesztmemóriát: tartós tények, aktív és archivált napló, függő tanulás, műveleti nyugták és visszavonási előzmények. A művelet nem indít AI-hívást; a konfigurációt és kulcsokat megőrzi. Csak elkülönített fejlesztői rendszerben használd, ellenőrzött mentés után.
 

@@ -10,7 +10,7 @@ from .model import (
 )
 
 MAX_ITEMS = 500
-MAX_RECEIPTS = MAX_ITEMS * 12 * 2
+MAX_RECEIPTS = MAX_ITEMS * 13 * 2
 ITEM_FIELDS = ("title", "starts_at", "person_id", "location", "origin_id", "destination_id",
                "buffer_minutes", "remind")
 
@@ -98,7 +98,9 @@ class Registry:
             if (not isinstance(stamp, datetime) or not isinstance(digest, str)
                     or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)):
                 raise AgendaError("invalid_receipt")
-            receipt = Receipt(identifier(row["item_id"], ITEM_ID), entity_id(row["target"], "notify"),
+            target = row["target"]
+            domain = "assist_satellite" if isinstance(target, str) and target.startswith("assist_satellite.") else "notify"
+            receipt = Receipt(identifier(row["item_id"], ITEM_ID), entity_id(target, domain),
                               digest, stamp.isoformat())
             key = (receipt.item_id, receipt.target)
             if key in receipts:

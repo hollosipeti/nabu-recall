@@ -9,9 +9,43 @@ Az 5.2.0 az elfogadott Agenda-kiadásjelölt működését tartalmazza. A követ
 - A ha-dev naptári életcikluspróbáján egyetlen esemény jött létre, átütemezésekor a kapcsolat megmaradt, törléskor eltűnt. Közvetlen Google-módosítás és -törlés HA-naptárfrissítés után igazolt.
 - A szimulált automatikus értesítés a módosított esemény idején a kijelölt tesztcímzettnek egyszer ment ki. Párhuzamos futás, újraindítás és törlés után nem ismétlődött. Ez nem fizikai kézbesítési bizonyíték.
 - Az alpha.5 célzott próbái igazolták a kéretlen útvonalírás és a fölösleges szóbeli visszaigazolás javítását. A kifejezett útvonalkérés és a célpont követő módosítása működött. [Részletes audit](AGENDA_ROUTE_AUDIT_HU.md).
-- A főkiadást a tulajdonos telepítette az éles rendszeren; visszajelzése szerint a próbaüzenet működik. Az automatikus indulási értesítés és a változatos családi párbeszéd még terepellenőrzés alatt áll.
+- A tulajdonos élő tesztjén a kézi próbaértesítés minden telefonra megérkezett, és a kézzel felvett 08:15-ös esemény helyszínnel együtt megjelent. Az indulási becslés `needs_origin` állapotot adott. Az automatikus időzítés és a hangos bemondás fizikai próbája függő.
 - Nyitott vizsgálat: a korábban jelentett beltéri lámpák csoportos kikapcsolása és a történeti memória relatív időviszonyainak értelmezése; ezek javítása nem része az Agenda-kiadásnak.
 - A kiadási commit meglévő GitHub Actions futása sikeres: [CI](https://github.com/hollosipeti/nabu-recall/actions/runs/52339058851). Ez nem jelent 100%-os élő AI-pontosságot.
+
+## 2026. december 29. – célzott ha-dev elfogadási próbák
+
+- **F031 PASS, APP és integráció 5.2.0.** Az OpenAI Instructions mező ideiglenes kiegészítésével az első forduló visszakérdezett kapcsolás nélkül. A pontosítás után, ugyanabban a beszélgetésben csak a lenti fürdő mennyezeti lámpája kapcsolt fel. A próba előtti állapot visszaállítása ellenőrizve. [F031](../qa/validated_requests.json)
+- **Agenda-becslés FAIL, APP 5.2.0 és integráció 5.2.1-alpha.1.** A szintetikus telefonhelyzetet és az Agenda-személyt sikerült beállítani. A natív helyi naptárból pontosan egy, helyszínnel létrehozott próbaesemény volt visszaolvasható. Ugyanez az esemény 12 másodpercnyi ismételt Agenda-lekérdezésben sem jelent meg, ezért a hozzárendelésig és a menetidőig a próba nem jutott el.
+- **Fizikai mobilküldés és bemondás BLOCKED.** A ha-dev rendszerben nincs regisztrált mobilcímzett vagy Assist hangasszisztens. A stabil tesztintegrációt és az Agenda-tárolót visszaállítottuk. A stabil kiadás elfogadási kapuja függő.
+
+### Agenda naptárlista és időablak – célzott ha-dev visszamérés
+
+A 2026. december 30-i 08:15–08:45-ös eseményt a natív szerkesztési útvonalon a `calendar.nabu_recall_dev_calendar_secondary` helyi naptárba vettük fel. Az alapértelmezett Agenda `list` csak a `calendar.nabu_recall_dev_calendar` naptárt kérdezte le, így az esemény már a naptárkiválasztásnál kiesett. A másodlagos naptár megadásával az egész napos lekérdezési ablakban egy találat volt. A kijelölt tesztszemélyre szűrve az esemény a hozzárendelés előtt kiesett, a hozzárendelés után megjelent.
+
+| Azonos naptár és esemény | Natív `calendar.get_events` | Agenda a javítás előtt | Agenda 5.2.1-alpha.2 |
+| --- | ---: | ---: | ---: |
+| 08:13–08:55, Europe/Budapest | 1 | 1 | 1 |
+| 07:13–07:55, UTC, ugyanazok az időpontok | 1 | 0 | 1 |
+
+A javítás a naptárszolgáltatónak a HA helyi időzónájában adja át a lekérdezési határokat. Az alpha.2 próbáján ugyanazt a szolgáltatói és Agenda-azonosítót ellenőriztük a kijelzett eseménynél és a mentett személy-hozzárendelésnél. Az élő Waze az elkülönített teszttelefon szimulált, friss helyadatából **6 perc** menetidőt és **08:09** indulást számolt. Az értesítés ezen a próbán kívül esett. [A natív HA naptárlekérdezés időzóna-kezelése](https://github.com/home-assistant/core/blob/dev/homeassistant/components/calendar/__init__.py)
+
+### 5.2.1 – automatikus értesítési hívások és kiadás-előkészítés
+
+Az 5.2.1-alpha.2 ütemezőjének rögzített idejű tesztje az éles integrációban használt esemény- és értesítési útvonalakon rögzítette a HA-művelethívásokat. A teszt Waze-válasza 6 perc menetidőt adott a 08:15-ös eseményhez.
+
+| Tesztidő és jelenlét | Új mobilhívás | Új Assist-bemondási hívás |
+| --- | ---: | ---: |
+| 08:09 előtt, otthon vagy távol | 0 | 0 |
+| 08:09-kor, otthon | 1 | 1 |
+| 08:09-kor, távol | 1 | 0 |
+| 08:10-kor, azonos esemény, mindkét esetben | 0 | 0 |
+
+A hívásszintű kapu PASS. A fizikai mobilkézbesítés és a hallható bemondás **nem ellenőrzött**. A helyi fejlesztőágon az 5.2.1-es HA-integráció kiadási verziója előkészítve, a verziópár APP 5.2.0 és HA-integráció 5.2.1. A közzététel a kiadási CI-re és a tulajdonosi jóváhagyásra vár.
+
+A kiadás-előkészítés célzott eredménye 23 Python-teszt és 19 Lovelace-ellenőrzés PASS. Az F031 mindkét fordulója PASS a ha-dev HUN Assistban, a tesztelt HA OpenAI Instructions kiegészítéssel. [F031 bizonyíték](../qa/validated_requests.json)
+
+A meglévő CI ellenőrzőlépéseinek helyi futása PASS. A Python 3.12 csomag- és szintaxisellenőrzése, valamint mind a 702 unit teszt sikerült. A valódi HAOS APP Docker-buildje és a csomagolt szerver importja sikerült. Az archivált 4.1.0-ból előállított tiszta és WAL SQLCipher-fixture egyenként 252/252 tartós sort őrzött meg, az írási és újraindítási ellenőrzéssel együtt. A Python 3.13 naptár-workflow 106 tesztje is sikerült.
 
 ## Történeti referencia: APP és HA-integráció 5.0.0
 

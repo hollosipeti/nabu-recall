@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock
+from zoneinfo import ZoneInfo
 
 from test_agenda_phase1 import fixture, models, setup
 
@@ -27,6 +28,49 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
 
     async def attach(self, ref=None):
         return await self.overlay.attach(CALENDAR, (ref or event()).id, START, {"person_id": "qa_a"})
+
+    async def test_feed_passes_the_same_window_in_the_ha_timezone(self):
+        zone = ZoneInfo("Europe/Budapest")
+        hass = SimpleNamespace(config=SimpleNamespace(time_zone=zone.key))
+        target = event()
+        start = target.start - timedelta(minutes=2)
+        end = target.end + timedelta(minutes=2)
+
+        async def read(_hass, lower, upper):
+            # Local Calendar bases its timeline on the supplied start timezone.
+            if (lower.isoformat(), upper.isoformat()) == (
+                    start.astimezone(zone).isoformat(), end.astimezone(zone).isoformat()):
+                return [SimpleNamespace(uid=target.uid, rrule=None, recurrence_id=None,
+                                        summary=target.title, start=target.start, end=target.end, location=None)]
+            return []
+
+        provider = SimpleNamespace(async_get_events=read)
+        feed = overlay.CalendarFeed(hass)
+        from unittest.mock import patch
+        with patch.object(feed, "_entity", return_value=(provider, SimpleNamespace(id=target.calendar_key))):
+            utc_rows = await feed.read(CALENDAR, start, end)
+            local_rows = await feed.read(CALENDAR, start.astimezone(zone), end.astimezone(zone))
+        self.assertEqual(utc_rows, [target])
+        self.assertEqual(local_rows, [target])
+
+    async def test_manual_event_assignment_enables_estimate_without_enabling_push(self):
+        from unittest.mock import Mock
+
+        self.registry.overlay = self.overlay
+        hass = SimpleNamespace(data={setup.DATA_KEY: self.registry},
+                               config=SimpleNamespace(time_zone="Europe/Budapest"))
+        connection = SimpleNamespace(user=SimpleNamespace(is_admin=True),
+                                     send_result=Mock(), send_error=Mock())
+        selection = {"calendar": CALENDAR, "agenda_event_id": event().id,
+                     "observed_start": START.isoformat(), "person_id": "qa_a", "remind": False}
+        await setup.async_agenda_command(hass, connection, {"id": 1, "set_event": selection})
+        connection.send_error.assert_not_called()
+        self.assertEqual(self.registry.items[event().id].person_id, "qa_a")
+        self.assertFalse(self.registry.items[event().id].remind)
+        await self.overlay.refresh_reminders(NOW, NOW + timedelta(days=2))
+        self.assertIn(event().id, self.overlay.live)
+        await setup.async_agenda_command(hass, connection, {"id": 2, "set_event": {**selection, "person_id": None}})
+        self.assertNotIn(event().id, self.overlay.live)
 
     async def test_existing_event_is_decorated_once_by_identity_and_keeps_link_after_move(self):
         await self.attach()

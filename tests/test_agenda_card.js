@@ -6,6 +6,13 @@ const elements = new Map();
 const customElements = {get: tag => elements.get(tag), define: (tag, element) => elements.set(tag, element)};
 const window = {};
 const HTMLElement = class {};
+const Option = class { constructor(text, value) { Object.assign(this, {text, value}); } };
+const document = {createElement: tag => ({
+  tag, children: [],
+  append(...children) { this.children.push(...children); },
+  setAttribute() {},
+  addEventListener(_type, listener) { this.submit = listener; },
+})};
 eval(new TextDecoder().decode(source));
 const {eventsForWindow, validHeight, editorData, applyEditorData} = module.exports;
 
@@ -49,4 +56,26 @@ assert(!Object.hasOwn(defaults,"calendars"), "Default uses integration calendars
 const explicit = applyEditorData(defaults, {...prefs, default_calendars:false,
   calendars:["calendar.qa","calendar.qa","light.desk"]});
 assert(explicit.calendars.length === 1 && explicit.calendars[0] === "calendar.qa", "Calendar selector stores valid unique entities");
-print("Agenda Lovelace PASS: 16 assertions");
+
+async function checkEventAssignment() {
+  const calls = [];
+  const card = {people: {person_a: {name: "Teszt A"}},
+    home: {callWS: async payload => calls.push(payload)}, refresh: async () => {}};
+  const form = cardPrototype.eventOptions.call(card, {
+    calendar: true, calendarId: "calendar.qa", id: "event_id", observed_start: "2027-01-03T08:15:00+01:00",
+  });
+  const [person, reminder] = form.children.map(field => field.children[0]);
+  reminder.checked = true;
+  await form.submit({preventDefault() {}});
+  assert(calls.length === 0, "A new reminder needs a selected person");
+  person.value = "person_a";
+  await form.submit({preventDefault() {}});
+  assert(calls[0].set_event.calendar === "calendar.qa", "Save uses the calendar entity ID");
+  assert(calls[0].set_event.person_id === "person_a" && calls[0].set_event.remind,
+    "Save keeps the selected person and explicit reminder opt-in");
+}
+
+checkEventAssignment().then(() => print("Agenda Lovelace PASS: 19 assertions")).catch(error => {
+  logError(error);
+  imports.system.exit(1);
+});

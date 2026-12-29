@@ -15,6 +15,18 @@ class AgendaError(ValueError):
     """Fixed diagnostic codes safe to return to the client."""
 
 
+def agenda_error_message(error):
+    return {
+        "event_not_verified": "Az esemény nem azonosítható. Frissítsd az Agendát.",
+        "unknown_id": "A kiválasztott személy vagy helyszín már nem érhető el.",
+        "calendar_unavailable": "A naptár nem érhető el.",
+        "legacy_link_conflict": "Az eseményhez már tartozik hozzárendelés.",
+        "agenda_full": "Az Agenda megtelt.",
+        "invalid_calendar_window": "Érvénytelen időszak.",
+        "route_request_unverified": "Az útvonal módosítására vonatkozó kérés nem igazolható.",
+    }.get(str(error), "Az Agenda művelete nem hajtható végre.")
+
+
 def fields(value, allowed, required=()):
     if not isinstance(value, dict) or set(value) - set(allowed) or set(required) - set(value):
         raise AgendaError("invalid_fields")
@@ -94,6 +106,7 @@ class AgendaConfig:
     notifications: bool
     calendars: tuple[str, ...]
     colors: dict[str, str]
+    voice_satellite: str | None = None
 
 
 def boolean(value):
@@ -109,7 +122,11 @@ def collection(value, limit, kind):
 
 
 def configuration(raw):
-    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications", "calendars", "colors"))
+    fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications", "calendars",
+                 "colors", "voice_satellite"))
+    satellite = raw.get("voice_satellite")
+    if satellite is not None:
+        satellite = entity_id(satellite, "assist_satellite")
     calendars = tuple(dict.fromkeys(entity_id(item, "calendar") for item in
                                     collection(raw.get("calendars", []), 12, list)))
     colors = {}
@@ -163,4 +180,4 @@ def configuration(raw):
         routes[pair] = number(route["minutes"], 0, 1440)
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
-                        allow_assist, region, destinations, max_age, notifications, calendars, colors)
+                        allow_assist, region, destinations, max_age, notifications, calendars, colors, satellite)

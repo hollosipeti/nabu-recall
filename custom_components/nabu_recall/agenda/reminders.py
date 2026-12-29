@@ -33,7 +33,8 @@ class Reminders:
             current = self._items()
             self._previous = {key: value for key, value in self._previous.items()
                               if current.get(key) is value[0]}
-            items = tuple(item for item in current.values() if item.remind)
+            items = tuple(item for item in current.values()
+                          if item.remind or (self.overlay and item.person_id))
             await asyncio.gather(*(self._evaluate(item, now) for item in items))
         finally:
             self._running = False
@@ -46,6 +47,7 @@ class Reminders:
             return
         person = self.config.people.get(item.person_id)
         if not person or not person.position_entity:
+            _LOGGER.debug("Agenda: nincs az eseményhez rendelt helyzetforrás")
             registry.departures[item.id] = {"status": "needs_origin"}
             return
         destination = self.config.destinations.get(item.destination_id)
@@ -54,9 +56,13 @@ class Reminders:
         if not destination:
             registry.departures[item.id] = {"status": "needs_destination"}
             return
-        targets = registry.unclaimed(item, person.notification_targets, now) if self.notify else []
-        if self.notify and person.notification_targets and not targets:
+        targets = (registry.unclaimed(item, person.notification_targets, now)
+                   if self.notify and item.remind else [])
+        if self.notify and item.remind and person.notification_targets and not targets:
             return
+        voice = self.config.voice_satellite
+        if targets and voice:
+            targets += registry.unclaimed(item, (voice,), now)
 
         async with self._routes:
             if not self._current(item, starts):
@@ -104,16 +110,22 @@ class Reminders:
                 if not self._current(item, starts):
                     return
                 try:
-                    if not self.notify.available(target):
+                    available = (self.notify.can_announce(target, person) if target == voice
+                                 else self.notify.available(target))
+                    if not available:
                         continue
                     if self.overlay and not await self.overlay.verify(item):
                         registry.departures.pop(item.id, None)
                         return
                     if self._current(item, starts) and await registry.claim(item, target, self.clock()):
-                        await self.notify.send(target, item, plan)
+                        if target == voice:
+                            if self.notify.can_announce(target, person):
+                                await self.notify.announce(target, item)
+                        else:
+                            await self.notify.send(target, item, plan)
                 except (AgendaError, OSError, RuntimeError, TimeoutError):
                     # An ambiguous push result must not produce an automatic retry.
-                    _LOGGER.warning("Agenda reminder could not be completed")
+                    _LOGGER.warning("Az Agenda indulási értesítése nem igazolható")
 
     def _items(self):
         return self.overlay.live if self.overlay else self.registry.reminder_items()

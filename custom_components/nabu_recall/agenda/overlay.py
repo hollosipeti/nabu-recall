@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 from hashlib import sha256
 import json
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 from .model import AgendaError, collection, entity_id, fields, identifier, ITEM_ID, when
 from .registry import ITEM_FIELDS, MAX_ITEMS, MAX_RECEIPTS, occurrence, parse_item
@@ -76,8 +77,10 @@ class CalendarFeed:
 
     async def read(self, calendar, start, end):
         entity, record = self._entity(calendar)
+        # Match the native HA calendar view's timezone when querying providers.
+        zone = ZoneInfo(self.hass.config.time_zone)
         async with asyncio.timeout(12):
-            values = await entity.async_get_events(self.hass, start, end)
+            values = await entity.async_get_events(self.hass, start.astimezone(zone), end.astimezone(zone))
         return [
             Event(calendar, record.id if record else None,
                   None if row.rrule and not row.recurrence_id else row.uid,
@@ -197,6 +200,8 @@ class Overlay:
                     staged.pop(reference)
                     await self.registry._commit(staged, self.registry.receipts)
                     self.registry.departures.pop(reference, None)
+                    self.live.pop(reference, None)
+                    self.live_events.pop(reference, None)
                 return {"metadata_removed": reference}
             if current is None and len(staged) >= MAX_ITEMS:
                 raise AgendaError("agenda_full")
@@ -215,6 +220,8 @@ class Overlay:
                 staged[reference] = item
                 await self.registry._commit(staged, receipts)
                 self.registry.departures.pop(reference, None)
+                self.live.pop(reference, None)
+                self.live_events.pop(reference, None)
             return self.registry.view(item)
 
     def row(self, event, color):
@@ -242,7 +249,7 @@ class Overlay:
     async def refresh_reminders(self, now, end):
         saved = self.registry.items
         linked = {item.calendar_key: self.feed.entity_id(item.calendar_key)
-                  for item in saved.values() if item.calendar_key and item.remind}
+                  for item in saved.values() if item.calendar_key and (item.remind or item.person_id)}
         calendars = tuple(dict.fromkeys(value for value in linked.values() if value))
         groups = await asyncio.gather(*(self._read(calendar, now, end) for calendar in calendars))
         events = {}
@@ -255,7 +262,7 @@ class Overlay:
             if saved is self.registry.items:
                 for reference, matches in events.items():
                     item = saved[reference]
-                    if item.remind and len(matches) == 1:
+                    if (item.remind or item.person_id) and len(matches) == 1:
                         event = matches[0]
                         fresh = replace(item, title=event.title, starts_at=event.start.isoformat(),
                                         location=item.location or event.location)

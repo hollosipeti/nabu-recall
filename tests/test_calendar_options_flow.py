@@ -181,6 +181,18 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         flow._config_entry.options = chosen["data"]
         person, = chosen["data"]["agenda"]["config"]["people"].values()
         self.assertEqual(person["device_tracker"], "device_tracker.example")
+        general = await flow.async_step_agenda_general()
+        self.assertNotIn("people", general["data_schema"])
+        self.assertIn("voice_satellite", general["data_schema"])
+        changed = await flow.async_step_agenda_general({
+            "enabled": True, "allow_assist": True, "calendars": ["calendar.work"],
+            "travel": "waze", "region": "eu", "position_max_age_minutes": 60, "notifications": True,
+            "voice_satellite": "assist_satellite.test",
+        })
+        self.assertEqual(changed["data"]["agenda"]["config"]["people"],
+                         chosen["data"]["agenda"]["config"]["people"])
+        self.assertEqual(changed["data"]["agenda"]["config"]["voice_satellite"], "assist_satellite.test")
+        flow._config_entry.options = changed["data"]
         added = await flow.async_step_agenda_location_add({"name": "Munka", "zone": "zone.work"})
         flow._config_entry.options = added["data"]
         location, = added["data"]["agenda"]["config"]["locations"]

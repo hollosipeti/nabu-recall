@@ -39,142 +39,145 @@
       "agenda": {
         "title": "Agenda",
         "menu_options": {
-          "agenda_general": "General, calendars and travel",
-          "agenda_people": "People and phones",
-          "agenda_locations": "Saved destinations",
-          "agenda_test_phone": "Send test notification"
+          "agenda_general": "Általános beállítások, naptárak és Waze",
+          "agenda_people": "Személyek és telefonok",
+          "agenda_locations": "Mentett helyszínek",
+          "agenda_test_phone": "Próbaértesítés küldése"
         }
       },
       "agenda_people": {
-        "title": "People and phones",
+        "title": "Személyek és telefonok",
         "menu_options": {
-          "agenda_person_add": "Add person",
-          "agenda_person_select": "Choose person"
+          "agenda_person_add": "Személy hozzáadása",
+          "agenda_person_select": "Személy kiválasztása"
         }
       },
       "agenda_locations": {
-        "title": "Saved destinations",
+        "title": "Mentett helyszínek",
         "menu_options": {
-          "agenda_location_add": "Add destination",
-          "agenda_location_select": "Choose destination"
+          "agenda_location_add": "Helyszín hozzáadása",
+          "agenda_location_select": "Helyszín kiválasztása"
         }
       },
       "agenda_person_actions": {
-        "title": "Choose person",
+        "title": "Személy kiválasztása",
         "menu_options": {
-          "agenda_person_edit": "Edit person",
-          "agenda_person_delete": "Remove person"
+          "agenda_person_edit": "Személy szerkesztése",
+          "agenda_person_delete": "Személy eltávolítása"
         }
       },
       "agenda_location_actions": {
-        "title": "Choose destination",
+        "title": "Helyszín kiválasztása",
         "menu_options": {
-          "agenda_location_edit": "Edit destination",
-          "agenda_location_delete": "Remove destination"
+          "agenda_location_edit": "Helyszín szerkesztése",
+          "agenda_location_delete": "Helyszín eltávolítása"
         }
       },
       "agenda_general": {
-        "title": "General, calendars and travel",
+        "title": "Általános beállítások, naptárak és Waze",
         "data": {
-          "enabled": "Enable Agenda",
-          "allow_assist": "Make Agenda available to Assist admins",
-          "calendars": "Calendars shown on the Agenda card by default",
-          "travel": "Travel time provider",
-          "region": "Waze region",
-          "position_max_age_minutes": "Maximum position age in minutes",
-          "notifications": "Send automatic departure notifications"
+          "locations": "Mentett helyszínek",
+          "colors": "Naptárszínek",
+          "enabled": "Agenda bekapcsolása",
+          "allow_assist": "Agenda elérése adminisztrátori Assistból",
+          "calendars": "Az Agenda kártya alapértelmezett naptárai",
+          "travel": "Menetidő szolgáltatója",
+          "region": "Waze régió",
+          "position_max_age_minutes": "A helyadat maximális kora percben",
+          "notifications": "Automatikus indulási értesítések",
+          "voice_satellite": "Alapértelmezett hangasszisztens az indulási bemondáshoz"
         },
-        "description": "An Agenda event can be saved without a person or location. Waze uses the selected person's current position."
+        "description": "A személyeket és telefonokat az Agenda Személyek és telefonok menüjében állíthatod be. A hangasszisztens otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést."
       },
       "agenda_test_phone": {
-        "title": "Send test notification",
+        "title": "Próbaértesítés küldése",
         "data": {
-          "phone": "Test phone"
+          "phone": "Teszttelefon"
         },
-        "description": "Sends one test message to the selected phone, even when automatic notifications are off."
+        "description": "Egy próbaüzenetet küld a kiválasztott telefonra akkor is, ha az automatikus értesítések ki vannak kapcsolva."
       },
       "agenda_person_add": {
-        "title": "Add person",
+        "title": "Személy hozzáadása",
         "data": {
-          "name": "Display name",
-          "person_entity": "Home Assistant person",
-          "device_tracker": "Phone or other location tracker (optional override)",
-          "notification_targets": "Phones to notify"
+          "name": "Megjelenített név",
+          "person_entity": "Home Assistant személy",
+          "device_tracker": "Telefon vagy más helyzetkövető (opcionális felülírás)",
+          "notification_targets": "Értesítendő telefonok"
         }
       },
       "agenda_person_edit": {
-        "title": "Edit person",
+        "title": "Személy szerkesztése",
         "data": {
-          "name": "Display name",
-          "person_entity": "Home Assistant person",
-          "device_tracker": "Phone or other location tracker (optional override)",
-          "notification_targets": "Phones to notify"
+          "name": "Megjelenített név",
+          "person_entity": "Home Assistant személy",
+          "device_tracker": "Telefon vagy más helyzetkövető (opcionális felülírás)",
+          "notification_targets": "Értesítendő telefonok"
         }
       },
       "agenda_person_select": {
-        "title": "Choose person",
+        "title": "Személy kiválasztása",
         "data": {
-          "item": "Choose an item"
+          "item": "Választás"
         }
       },
       "agenda_person_delete": {
-        "title": "Remove person",
+        "title": "Személy eltávolítása",
         "data": {
-          "confirm": "Confirm removal"
+          "confirm": "Eltávolítás jóváhagyása"
         },
-        "description": "Events are kept and this person will no longer be used for reminders."
+        "description": "A programok megmaradnak. Ez a személy többé nem kap ezekből emlékeztetőt."
       },
       "agenda_location_add": {
-        "title": "Add destination",
+        "title": "Helyszín hozzáadása",
         "data": {
-          "name": "Display name",
-          "zone": "Home Assistant zone",
-          "address": "Street address (if no zone is selected)"
+          "name": "Megjelenített név",
+          "zone": "Home Assistant zóna",
+          "address": "Cím, ha nincs kiválasztva zóna"
         }
       },
       "agenda_location_edit": {
-        "title": "Edit destination",
+        "title": "Helyszín szerkesztése",
         "data": {
-          "name": "Display name",
-          "zone": "Home Assistant zone",
-          "address": "Street address (if no zone is selected)"
+          "name": "Megjelenített név",
+          "zone": "Home Assistant zóna",
+          "address": "Cím, ha nincs kiválasztva zóna"
         }
       },
       "agenda_location_select": {
-        "title": "Choose destination",
+        "title": "Helyszín kiválasztása",
         "data": {
-          "item": "Choose an item"
+          "item": "Választás"
         }
       },
       "agenda_location_delete": {
-        "title": "Remove destination",
+        "title": "Helyszín eltávolítása",
         "data": {
-          "confirm": "Confirm removal"
+          "confirm": "Eltávolítás jóváhagyása"
         },
-        "description": "Events are kept and this location will no longer be used for routes."
+        "description": "A programok megmaradnak. Ehhez a helyszínhez többé nem készül útvonal."
       }
     },
     "error": {
       "invalid_calendar": "Choose a calendar entity",
-      "agenda_invalid": "Check the Agenda settings.",
-      "agenda_waze_required": "Select Waze before enabling notifications.",
-      "agenda_phone_unavailable": "This phone is unavailable.",
-      "agenda_phone_failed": "Home Assistant could not send the notification."
+      "agenda_invalid": "Ellenőrizd az Agenda beállításait.",
+      "agenda_waze_required": "Az értesítések bekapcsolásához válaszd a Waze-t.",
+      "agenda_phone_unavailable": "A telefon jelenleg nem elérhető.",
+      "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést."
     },
     "abort": {
-      "agenda_other_entry": "Choose the Nabu Recall entry that owns the Agenda settings.",
-      "agenda_item_missing": "The selected item is no longer available.",
-      "agenda_cancelled": "Cancelled.",
-      "agenda_no_phones": "No enabled Companion phone is registered in Home Assistant.",
-      "agenda_phone_sent": "Home Assistant accepted the test notification. Check the phone for delivery."
+      "agenda_other_entry": "Válaszd az Agenda beállításait kezelő Nabu Recall-integrációt.",
+      "agenda_item_missing": "A kiválasztott bejegyzés már nem érhető el.",
+      "agenda_cancelled": "Megszakítva.",
+      "agenda_no_phones": "A Home Assistantban nincs engedélyezett Companion telefon.",
+      "agenda_phone_sent": "A Home Assistant elfogadta a próbaértesítést. A telefonon ellenőrizd a beérkezést."
     }
   },
   "selector": {
     "agenda_travel": {
       "options": {
-        "off": "Off",
+        "off": "Kikapcsolva",
         "waze": "Waze",
-        "simulation": "Keep existing simulation"
+        "simulation": "Meglévő szimuláció megtartása"
       }
     }
   }

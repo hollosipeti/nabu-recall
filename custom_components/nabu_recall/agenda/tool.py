@@ -7,7 +7,7 @@ from homeassistant.helpers.llm import Tool, ToolAnnotations, ToolResult
 
 from ..memory_tool import active_read
 from . import DATA_KEY
-from .model import AgendaError, when
+from .model import AgendaError, agenda_error_message, when
 from .overlay import METADATA, RouteEvidenceFromTitle
 from .. import AGENDA_OWNER
 
@@ -59,7 +59,10 @@ class AgendaTool(Tool):
         "calendar event just created in this conversation. Ask if the target is ambiguous. "
         "Use list with an ISO date and optionally an inclusive end_date and person_id for "
         "assigned appointments. For an explicit departure calculation use list with estimate_departure=true "
-        "and the relevant person and date range. Person and location are optional. "
+        "and agenda_event_id from the verified listing if more than one event matches. "
+        "If the user explicitly names the person for a one-time estimate, look up their ID and pass "
+        "estimate_person_id. This uses their position without changing the saved assignment. "
+        "If nobody is assigned or specified, ask whose position to use. "
         "Use attach with only the fields to change; clear_person and clear_location remove "
         "those fields. Set remind true only if a departure reminder is requested. "
         "Use detach only to remove all Agenda metadata, never to delete a calendar event. "
@@ -75,6 +78,7 @@ class AgendaTool(Tool):
         probatio.Optional("end_date"): str,
         probatio.Optional("estimate_departure"): bool,
         probatio.Optional("person_id"): str,
+        probatio.Optional("estimate_person_id"): str,
         probatio.Optional("location"): str,
         probatio.Optional("route_request"): str,
         probatio.Optional("origin_id"): str,
@@ -96,19 +100,19 @@ class AgendaTool(Tool):
                 or hass.data.get(AGENDA_OWNER) != self.entry.entry_id
                 or self.entry.data.get("upstream") != llm_context.agent_id
                 or context is None or not context.user_id):
-            return ToolResult(data={"error": "Agenda unavailable for this request"}, error=True)
+            return ToolResult(data={"error": "Az Agenda ennél a kérésnél nem érhető el."}, error=True)
         user = await hass.auth.async_get_user(context.user_id)
         if user is None or not user.is_active or not user.is_admin or active_read(self.entry) is not read:
-            return ToolResult(data={"error": "Agenda requires an authenticated administrator"}, error=True)
+            return ToolResult(data={"error": "Az Agendához adminisztrátori bejelentkezés szükséges."}, error=True)
         try:
             zone_name = hass.config.time_zone
             values = self.parameters(tool_input.tool_args)
             result = await self._execute(hass, runtime, llm_context, dict(values), ZoneInfo(zone_name), read.query)
             return ToolResult(data=present_local_time(result, zone_name))
         except AgendaError as exc:
-            return ToolResult(data={"error": str(exc)}, error=True)
+            return ToolResult(data={"error": agenda_error_message(exc), "code": str(exc)}, error=True)
         except (TypeError, KeyError, ValueError, OSError, RuntimeError):
-            return ToolResult(data={"error": "Agenda storage unavailable"}, error=True)
+            return ToolResult(data={"error": "Az Agenda adatai nem érhetők el."}, error=True)
 
 
     async def _execute(self, hass, runtime, llm_context, values, zone, user_text):
@@ -122,8 +126,10 @@ class AgendaTool(Tool):
             return {**runtime.catalog(), "calendars": overlay.calendars()}
         allowed = available_calendars(hass, llm_context, overlay.default)
         if action == "list":
-            fields(values, ("date", "end_date", "person_id", "calendar", "estimate_departure"), ("date",))
+            fields(values, ("date", "end_date", "person_id", "calendar", "estimate_departure",
+                            "estimate_person_id", "agenda_event_id"), ("date",))
             person = resolve(runtime.config.people, values.get("person_id"))
+            estimate_person = resolve(runtime.config.people, values.get("estimate_person_id"))
             start = when(values["date"])
             end = when(values.get("end_date", values["date"]))
             if (isinstance(start, datetime) or isinstance(end, datetime)
@@ -140,17 +146,18 @@ class AgendaTool(Tool):
                 raise AgendaError("calendar_unavailable")
             result = await overlay.rows(selection, datetime.combine(start, time.min, zone),
                                         datetime.combine(end + timedelta(days=1), time.min, zone))
-            items = [row for row in result["events"] if not person or row.get("person_id") == person]
+            reference = values.get("agenda_event_id")
+            items = [row for row in result["events"]
+                     if (not person or row.get("person_id") == person) and (not reference or row["id"] == reference)]
             if values.get("estimate_departure") and runtime.config.waze_region:
                 from .providers import Waze
 
                 now = datetime.now(zone)
                 candidates = [row for row in items if isinstance(when(row["starts_at"]), datetime)
                               and when(row["starts_at"]) > now]
-                candidates.sort(key=lambda row: when(row["starts_at"]))
-                if candidates:
+                if len(candidates) == 1:
                     row = candidates[0]
-                    person_config = runtime.config.people.get(row.get("person_id"))
+                    person_config = runtime.config.people.get(estimate_person or row.get("person_id"))
                     destination = (runtime.config.destinations.get(row.get("destination_id"))
                                    or row.get("location"))
                     if not person_config or not person_config.position_entity:

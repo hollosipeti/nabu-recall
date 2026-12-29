@@ -9,7 +9,8 @@ from .. import AGENDA_OPTIONS, AGENDA_OWNER
 from .model import AgendaError, configuration
 from .providers import Mobile
 
-_REGIONS = {"eu": "Europe", "us": "United States", "na": "North America", "il": "Israel", "au": "Australia"}
+_REGIONS = {"eu": "Európa", "us": "Egyesült Államok", "na": "Észak-Amerika",
+            "il": "Izrael", "au": "Ausztrália"}
 
 
 def pick(options, *, multiple=False):
@@ -52,8 +53,8 @@ class AgendaOptions:
             "agenda_general", "agenda_people", "agenda_locations", "agenda_test_phone",
         ])
 
-    def _records_selector(self, kind, records):
-        label = "Személy" if kind == "people" else "Helyszín"
+    def _location_selector(self, records):
+        label = "Helyszín"
         existing = {"": "Új " + label.lower(), **{
             key: row["name"] if isinstance(row, dict) else row for key, row in records.items()
         }}
@@ -61,16 +62,7 @@ class AgendaOptions:
             "id": {"label": "Meglévő " + label.lower(), "selector": pick(existing)},
             "name": {"label": "Név", "required": True, "selector": selector.TextSelector()},
         }
-        if kind == "people":
-            common.update({
-                "person_entity": {"label": "Személy entitás", "selector": entity("person")},
-                "device_tracker": {"label": "Telefon helyzete", "selector": entity("device_tracker")},
-                "notification_targets": {"label": "Értesítési célok", "selector": pick(
-                    self._phones(value for row in records.values()
-                                 for value in row.get("notification_targets", [])), multiple=True)},
-            })
-        else:
-            common["waze_destination"] = {"label": "Waze-cím", "selector": selector.TextSelector()}
+        common["waze_destination"] = {"label": "Waze-cím", "selector": selector.TextSelector()}
         return selector.ObjectSelector(selector.ObjectSelectorConfig(
             fields=common, multiple=True, label_field="name",
         ))
@@ -101,27 +93,29 @@ class AgendaOptions:
                    "region": waze.get("region", "eu"),
                    "position_max_age_minutes": waze.get("position_max_age_minutes", 60),
                    "notifications": raw.get("notifications", False)}
-        modes = {"off": "Off", "waze": "Waze"}
+        if raw.get("voice_satellite"):
+            current["voice_satellite"] = raw["voice_satellite"]
+        modes = ["off", "waze"]
         if "simulation" in raw:
-            modes["simulation"] = "Existing simulation"
+            modes.append("simulation")
         fields = {
             vol.Required("enabled", default=current["enabled"]): selector.BooleanSelector(),
             vol.Required("allow_assist", default=current["allow_assist"]): selector.BooleanSelector(),
             vol.Optional("calendars", default=[]): entity("calendar", multiple=True),
             vol.Required("travel", default=current["travel"]): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=list(modes), translation_key="agenda_travel",
+                selector.SelectSelectorConfig(options=modes, translation_key="agenda_travel",
                                               mode=selector.SelectSelectorMode.DROPDOWN)),
             vol.Required("region", default=current["region"]): pick(_REGIONS),
             vol.Required("position_max_age_minutes", default=current["position_max_age_minutes"]):
                 selector.NumberSelector(selector.NumberSelectorConfig(
                     min=1, max=1440, step=1, mode=selector.NumberSelectorMode.BOX)),
             vol.Required("notifications", default=current["notifications"]): selector.BooleanSelector(),
+            vol.Optional("voice_satellite"): entity("assist_satellite"),
         }
-        for key in ("people", "locations"):
-            records = raw.get(key, {})
-            current[key] = [{"id": uid, **(row if isinstance(row, dict) else {"name": row})}
-                            for uid, row in records.items()]
-            fields[vol.Optional(key)] = self._records_selector(key, records)
+        records = raw.get("locations", {})
+        current["locations"] = [{"id": uid, **(row if isinstance(row, dict) else {"name": row})}
+                                for uid, row in records.items()]
+        fields[vol.Optional("locations")] = self._location_selector(records)
         color_rows = [{"calendar": key, "rgb": value} for key, value in raw.get("colors", {}).items()]
         current["colors"] = color_rows
         fields[vol.Optional("colors")] = selector.ObjectSelector(selector.ObjectSelectorConfig(
@@ -138,6 +132,11 @@ class AgendaOptions:
             raw["allow_assist"] = user_input["allow_assist"]
             raw["calendars"] = user_input.get("calendars", [])
             raw["notifications"] = user_input["notifications"]
+            if satellite := user_input.get("voice_satellite"):
+                raw["voice_satellite"] = satellite
+            else:
+                raw.pop("voice_satellite", None)
+                current.pop("voice_satellite", None)
             if user_input["travel"] == "waze":
                 raw["waze"] = {"region": user_input["region"],
                                "position_max_age_minutes": int(user_input["position_max_age_minutes"])}
@@ -147,9 +146,8 @@ class AgendaOptions:
                 if user_input["travel"] != "simulation":
                     raw.pop("simulation", None)
             try:
-                for key in ("people", "locations"):
-                    if key in user_input:
-                        self._update_records(raw, key, user_input[key])
+                if "locations" in user_input:
+                    self._update_records(raw, "locations", user_input["locations"])
                 if "colors" in user_input:
                     raw["colors"] = {row["calendar"]: row["rgb"] for row in user_input["colors"]}
                     if len(raw["colors"]) != len(user_input["colors"]):

@@ -8,7 +8,7 @@ import probatio
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 
-from .model import AgendaError, configuration, entity_id, fields, when
+from .model import AgendaError, agenda_error_message, configuration, entity_id, fields, when
 from .registry import Registry
 from .storage import AgendaStorage
 from . import overlay
@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = CARD_PATH + "?v=5.2.0"
+CARD_URL = CARD_PATH + "?v=5.2.1"
 
 
 @websocket_api.websocket_command({
@@ -27,13 +27,14 @@ CARD_URL = CARD_PATH + "?v=5.2.0"
     probatio.Optional("end"): str,
     probatio.Optional("calendars"): list,
     probatio.Optional("link_legacy"): dict,
+    probatio.Optional("set_event"): dict,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
 async def async_agenda_command(hass, connection, msg):
     runtime = hass.data.get(DATA_KEY)
     if runtime is None:
-        connection.send_error(msg["id"], "agenda_unavailable", "Agenda unavailable")
+        connection.send_error(msg["id"], "agenda_unavailable", "Az Agenda nem érhető el.")
         return
     try:
         if "link_legacy" in msg:
@@ -44,6 +45,15 @@ async def async_agenda_command(hass, connection, msg):
                 zone=ZoneInfo(hass.config.time_zone), legacy_id=args["legacy_id"])
             connection.send_result(msg["id"], result)
             return
+        if "set_event" in msg:
+            keys = ("calendar", "agenda_event_id", "observed_start", "person_id", "remind")
+            args = fields(msg["set_event"], keys, keys)
+            result = await runtime.overlay.attach(entity_id(args["calendar"], "calendar"),
+                args["agenda_event_id"], when(args["observed_start"]),
+                {key: args[key] for key in ("person_id", "remind")},
+                zone=ZoneInfo(hass.config.time_zone))
+            connection.send_result(msg["id"], result)
+            return
 
         start = datetime.fromisoformat(msg["start"])
         end = datetime.fromisoformat(msg["end"])
@@ -51,10 +61,11 @@ async def async_agenda_command(hass, connection, msg):
             raise AgendaError("invalid_calendar_window")
         calendars = tuple(dict.fromkeys(overlay.calendar_ids(msg.get("calendars", runtime.overlay.calendars()))))
         result = await runtime.overlay.rows(calendars, start, end)
+        result["people"] = runtime.catalog()["people"]
     except AgendaError as exc:
-        connection.send_error(msg["id"], str(exc), "Invalid Agenda operation")
+        connection.send_error(msg["id"], str(exc), agenda_error_message(exc))
     except (KeyError, ValueError, OSError, RuntimeError):
-        connection.send_error(msg["id"], "agenda_unavailable", "Agenda storage unavailable")
+        connection.send_error(msg["id"], "agenda_unavailable", "Az Agenda adatai nem érhetők el.")
     else:
         connection.send_result(msg["id"], result)
 
