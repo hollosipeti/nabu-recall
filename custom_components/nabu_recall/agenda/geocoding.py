@@ -19,6 +19,8 @@ _STREET_NAMES = {"u": "utca", "krt": "körút", "sgt": "sugárút"}
 _HOUSE = re.compile(r"\b(utca|út|tér|körút|sugárút|köz|sétány|rakpart|sor|dűlő|fasor|park)\s+"
                     r"(\d+)(?:\s*[/\-]?\s*([a-z])(?!\w))?(?=$|[\s,.;])", re.IGNORECASE)
 _HOUSE_VALUE = re.compile(r"\s*(\d+)(?:\s*[/\-]?\s*([a-z]))?\s*\.?\s*", re.IGNORECASE)
+_POSTCODE = re.compile(r"^\s*([1-9][0-9]{3})(?=\s+[^\W\d_])|"
+                       r"(?<=,)\s*([1-9][0-9]{3})(?=\s*(?:(?:magyarország|hungary)\s*)?(?:,|$))", re.IGNORECASE)
 
 
 def normalize_address(value):
@@ -101,7 +103,7 @@ def literal_coordinates(value):
     return value if coordinate_pair(latitude, longitude) else None
 
 
-def _feature(feature, terms, railway, house):
+def _feature(feature, terms, railway, house, postcode):
     if not isinstance(feature, dict):
         return None
     props, geometry = feature.get("properties"), feature.get("geometry")
@@ -116,6 +118,8 @@ def _feature(feature, terms, railway, house):
         return None
     names = [words(str(props.get(field) or "")) for field in
              ("name", "street", "city", "district", "state", "housenumber", "postcode")]
+    if postcode and postcode not in names[6]:
+        return None
     available = {term for name in names for term in name}
     numbers = [term for term in terms if term.isdecimal()]
     if house:
@@ -133,6 +137,11 @@ def _feature(feature, terms, railway, house):
 
 def choose_result(data, query, *, railway=False):
     query = normalize_address(query)
+    postal = _POSTCODE.search(query)
+    postcode = None
+    if postal:
+        postcode = postal[1] or postal[2]
+        query = query[:postal.start()] + query[postal.end():]
     match = _HOUSE.search(query.casefold())
     house = match.groups()[1:] if match else None
     if match:
@@ -143,7 +152,7 @@ def choose_result(data, query, *, railway=False):
     rows = data.get("features") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         return "geocode_unavailable", None
-    ranked = [point for row in rows if (point := _feature(row, terms, railway, house)) is not None]
+    ranked = [point for row in rows if (point := _feature(row, terms, railway, house, postcode)) is not None]
     if not ranked:
         return "geocode_not_found", None
     best = max(item[0] for item in ranked)

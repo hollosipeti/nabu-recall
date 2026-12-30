@@ -85,6 +85,31 @@ class GeocodingTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(geo.choose_result({"features": [wrong, wrong_letter, right]}, label),
                              ("ok", "47.5,19.042"))
 
+    def test_postcode_is_checked_separately_from_house_number(self):
+        label = "Szentendre, Vasúti Villasor, 2000 Magyarország"
+        street = feature("Vasúti Villasor", "Szentendre", 19.045)
+        street["properties"]["postcode"] = "2000"
+        wrong_postcode = feature("Vasúti Villasor", "Szentendre", 19.046, number="2000")
+        wrong_postcode["properties"]["postcode"] = "2001"
+        for address in (label, "2000 Szentendre, Vasúti Villasor"):
+            self.assertEqual(geo.choose_result({"features": [wrong_postcode]}, address),
+                             ("geocode_not_found", None))
+            self.assertEqual(geo.choose_result({"features": [wrong_postcode, street]}, address),
+                             ("ok", "47.5,19.045"))
+        numbered_street = feature("Példa utca", "Szentendre", 19.047)
+        numbered_street["properties"]["postcode"] = "2000"
+        self.assertEqual(geo.choose_result({"features": [numbered_street]}, "Szentendre, Példa utca 2000"),
+                         ("geocode_not_found", None))
+        numbered_street["properties"]["housenumber"] = "2000"
+        self.assertEqual(geo.choose_result({"features": [numbered_street]}, "Szentendre, Példa utca 2000"),
+                         ("ok", "47.5,19.047"))
+        house = feature("", "Szentendre", 19.047, street="Példa utca", number="8/A")
+        house["properties"]["postcode"] = "2000"
+        self.assertEqual(geo.choose_result({"features": [house]},
+                         "Szentendre, Példa utca 8/B, 2000 Magyarország"), ("geocode_not_found", None))
+        self.assertEqual(geo.choose_result({"features": [house]},
+                         "Szentendre, Példa utca 8/A, 2000 Magyarország"), ("ok", "47.5,19.047"))
+
     async def test_hungarian_place_and_numbered_address_use_provider_coordinates(self):
         rows = [feature("Nyugati tér", "Budapest", 19.04),
                 feature("Nyugati pályaudvar", "Budapest", 19.05, rail=True)]

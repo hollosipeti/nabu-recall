@@ -75,8 +75,6 @@ class Reminders:
         dispatch = self.notify and (self.overlay is not None or item.remind)
         configured_targets = (person.notification_targets or self.notify.automatic_targets(person)) if dispatch else ()
         targets = registry.unclaimed(item, configured_targets, now) if configured_targets else []
-        if configured_targets and not targets:
-            return
         voice = self.config.voice_satellite
         if targets and voice:
             targets += registry.unclaimed(item, (voice,), now)

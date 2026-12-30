@@ -1,3 +1,9 @@
+## 5.2.9 — az Agenda menetidő-frissítése és az irányítószám felismerése
+
+- HA-integráció 5.2.9, APP 5.2.3.
+- Az Agenda az előértesítés után is frissíti a becsült menetidőt és az indulási időt. A küldési nyugta megakadályozza az ismétlést.
+- A címfeloldó a külön megadott magyar irányítószámot az irányítószámmezővel ellenőrzi. A házszám pontos ellenőrzése megmarad.
+
 ## 5.2.8 — indulás előtti értesítés
 
 - HA-integráció 5.2.8, APP 5.2.3 változatlan.

@@ -171,8 +171,19 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         await self.runner.tick()
         self.assertEqual(self.pushes[0][1]["message"],
                          "Teszt A, 10 perc múlva indulnod kell. Program: Teszt indulás")
+        original_service = self.hass.services.async_call
+
+        async def changed_route(domain, name, data, **kwargs):
+            if domain == "waze_travel_time":
+                return {"routes": [{"duration": 41}]}
+            return await original_service(domain, name, data, **kwargs)
+
         self.now = NOW + timedelta(minutes=25)
-        await self.runner.tick()
+        with patch.object(self.hass.services, "async_call", side_effect=changed_route):
+            await self.runner.tick()
+        self.assertEqual(self.runtime.departures[item["id"]]["travel_minutes"], 41)
+        self.assertEqual(self.runtime.departures[item["id"]]["departure_at"],
+                         (NOW + timedelta(minutes=19)).isoformat())
         self.assertEqual(len(self.pushes), 1)
 
     async def test_real_adapters_with_simulated_position_and_waze_response(self):
