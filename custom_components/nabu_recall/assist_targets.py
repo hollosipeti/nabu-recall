@@ -12,14 +12,39 @@ _REFER_BACK = re.compile(r"\b(?:mindet|osszeset|oket|azokat|them)\b")
 _TARGET_KEYS = {"area_id": "area", "floor_id": "floor"}
 _GENERIC_NAMES = {"light", "lights", "lampa", "lampak", "vilagitas", "switch", "kapcsolo"}
 _LAMP = re.compile(r"\b(?:lampa\w*|vilagitas\w*|lights?|lamps?)\b")
+_TARGET_SUFFIX = r"(?:ban|ben|ba|be|on|en|t|ot|et|at|nak|nek|rol|tol|bol|ra|re|hoz|hez|val|vel)?"
 
 
 def named_target(label, utterance):
     if not isinstance(label, str):
         return False
     name = re.escape(normalize_title(label))
-    suffix = r"(?:ban|ben|ba|be|on|en|t|ot|et|at|nak|nek|rol|tol|bol|ra|re|hoz|hez|val|vel)?"
-    return bool(name and re.search(rf"(?<!\w){name}{suffix}(?!\w)", utterance))
+    return bool(name and re.search(rf"(?<!\w){name}{_TARGET_SUFFIX}(?!\w)", utterance))
+
+
+def area_mentions(area_labels, utterance):
+    """Resolve an inflected or shortened registered name across all areas."""
+    exact, shortened = {}, {}
+    for area, labels in area_labels.items():
+        for label in labels:
+            name = normalize_title(label)
+            if not name:
+                continue
+            for match in re.finditer(rf"(?<!\w){re.escape(name)}{_TARGET_SUFFIX}(?!\w)", utterance):
+                exact.setdefault(match.span(), set()).add(area)
+            qualifier, space, head = name.rpartition(" ")
+            if not space or len(head) < 8:
+                continue
+            # Keep the entire qualifier and at least five letters of the head.
+            stems = "|".join(re.escape(head[:size]) for size in range(len(head) - 3, 4, -1))
+            for match in re.finditer(rf"(?<!\w){re.escape(qualifier)} (?:{stems}){_TARGET_SUFFIX}(?!\w)", utterance):
+                shortened.setdefault(match.span(), set()).add(area)
+    matches = {**shortened, **exact}
+    longest = [areas for (start, end), areas in matches.items()
+               if not any(left <= start and end <= right and (start, end) != (left, right)
+                          for left, right in matches)]
+    return ({area for areas in longest if len(areas) == 1 for area in areas},
+            any(len(areas) > 1 for areas in longest))
 
 
 def _intent(tool):
@@ -159,11 +184,11 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
                     names.update(area_names(device_registry.async_get_effective_area_id(hass, record)))
             alias_index[(key, value)] = names
     if not light:
-        return origin, alias_index, None
+        return origin, alias_index, None, False
 
     language = normalize_title(text)
-    named_rooms = {area.id for area in areas.async_list_areas()
-                   if any(named_target(label, language) for label in area_names(area.id))}
+    named_rooms, ambiguous = area_mentions({area.id: area_names(area.id)
+                                            for area in areas.async_list_areas()}, language)
     rooms = named_rooms or set(pending_rooms) or selected_rooms(origin)
     from homeassistant.components.homeassistant import async_should_expose
     from homeassistant.auth.permissions.const import POLICY_CONTROL
@@ -179,7 +204,7 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
             names = tuple(name for name in (state.name, *intent.async_get_entity_aliases(hass, record, state=state))
                           if isinstance(name, str) and name)
             candidates[state.entity_id] = (area, names)
-    return origin, alias_index, (rooms, scoped_areas, candidates)
+    return origin, alias_index, (rooms, scoped_areas, candidates), ambiguous
 
 
 def _light_question(args, text, scope, previous):
@@ -262,9 +287,12 @@ class VerifiedTarget:
             or any((key == "entity_id" and value.startswith("light."))
                    or (key == "name" and _LAMP.search(value)) for key, value in target_values(scoped))
             or _REFER_BACK.search(language) and any(value.startswith("light.") for _, value in self.previous))
-        origin, aliases, scope = await _context(hass, context, scoped, self.text, light=light,
-                                               pending_rooms=self.pending_light[1] if self.pending_light else ())
+        origin, aliases, scope, ambiguous = await _context(
+            hass, context, scoped, self.text, light=light,
+            pending_rooms=self.pending_light[1] if self.pending_light and kind == self.pending_light[0] else ())
         question, selected = _light_question(scoped, self.text, scope, self.previous) if scope else (None, set())
+        if ambiguous:
+            question = "Melyik helyiségre gondolsz?"
         if selected and _intent(self.tool) == "call_action" and (
                 not args.get("action", "").startswith("light.")
                 or set(scoped) not in ({"area"}, {"entity_id"})):
@@ -276,7 +304,7 @@ class VerifiedTarget:
             if self.turn is not None:
                 self.turn["target_clarification"] = question
                 if scope:
-                    self.turn["pending_light_target"] = kind, frozenset(scope[0])
+                    self.turn["pending_light_target"] = kind, frozenset() if ambiguous else frozenset(scope[0])
             return ToolResult(data={"status": "clarification_required", "message": question}, error=True)
         if selected and _intent(self.tool) in {"HassTurnOn", "HassTurnOff", "HassToggle"}:
             tool_input = replace(tool_input, tool_args={**args, "domain": "light"})

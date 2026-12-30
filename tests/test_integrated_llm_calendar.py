@@ -151,6 +151,8 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Use the Agenda tool directly for departure", tools.prompt)
         self.assertIn("Use Agenda directly for", NABU_RULES)
         self.assertNotIn("For every calendar read", tools.prompt)
+        self.assertIn("move pending event_identity", tools.prompt)
+        self.assertIn("Other pending or held drafts wait for the user.", tools.prompt)
 
     async def test_move_completes_verified_identity_and_only_spends_budget_on_provider_write(self):
         from unittest.mock import AsyncMock
@@ -231,6 +233,63 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         finally:
             calendar_turn.reset(token)
 
+    async def test_move_resolves_uid_missing_from_calendar_service_and_checks_same_occurrence(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package import calendar_engine
+        from _nabu_test_package.calendar_mutation import calendar_turn, reserve_calendar_write
+
+        source, target = "calendar.test", "calendar.second"
+        start = datetime(2026, 11, 24, 15, tzinfo=TZ)
+        end = datetime(2026, 11, 24, 15, 30, tzinfo=TZ)
+        item = {"start": start.isoformat(), "end": end.isoformat(), "summary": "QA próba"}
+        calendars = {eid: {"name": name, "aliases": [], "available": True}
+                     for eid, name in ((source, "Események"), (target, "Egyéb"))}
+        data = {"action": "move", "calendar": source, "destination_calendar": target,
+                "title": item["summary"], "date": "2026-11-24", "observed_start": item["start"]}
+        auth = object()
+
+        async def move(*_):
+            reserve_calendar_write()
+            return {"status": "moved", "verified_write": True}
+
+        for scenario in ("valid", "late_query", "stale", "ambiguous", "invented_uid", "forged_retry"):
+            turn = calendar_turn.set({"conversation_id": scenario})
+            events = [SimpleNamespace(uid="real@google", summary=item["summary"], start=start,
+                                      end=start if scenario == "stale" else end, rrule=None, recurrence_id=None)]
+            if scenario == "ambiguous":
+                events.append(SimpleNamespace(**{**vars(events[0]), "uid": "another@google"}))
+            entity = SimpleNamespace(async_get_events=AsyncMock(return_value=events))
+            engine = calendar_engine.CalendarEngine(self.hass, self.ctx, source, True,
+                                                    lambda _, eid, __: (entity, auth, eid))
+            service = AsyncMock(return_value={source: {"events": [item]}})
+            mover = AsyncMock(side_effect=move)
+            try:
+                with patch.object(engine, "calendars", return_value=calendars), \
+                        patch.object(calendar_engine, "read_calendars", service), \
+                        patch.object(calendar_engine, "move_google_event", mover):
+                    if scenario in ("late_query", "forged_retry"):
+                        pending = await engine.edit(data)
+                        self.assertEqual(pending["missing"], ["event_identity"])
+                    result = await engine.query({"period": "day", "date": data["date"], "calendar": source})
+                    self.assertNotIn("event_uid", result["events"][0])
+                    if scenario in ("valid", "late_query"):
+                        result = await engine.edit(data if scenario == "valid" else
+                                                   {"mode": "commit", "draft_id": pending["draft_id"]})
+                        self.assertTrue(result["verified_write"])
+                        self.assertEqual(mover.await_args.args[5].uid, "real@google")
+                        with self.assertRaisesRegex(ValueError, "további naptárírás"):
+                            await engine.edit(data)
+                        mover.assert_awaited_once()
+                    else:
+                        call = {**data, "event_uid": item["summary"]} if scenario == "invented_uid" else data
+                        if scenario == "forged_retry":
+                            call = {"mode": "commit", "draft_id": pending["draft_id"], "event_uid": item["summary"]}
+                        with self.assertRaises(ValueError):
+                            await engine.edit(call)
+                        mover.assert_not_awaited()
+            finally:
+                calendar_turn.reset(turn)
+
     async def test_google_move_repairs_and_reads_back_provider_specific_fields(self):
         from unittest.mock import AsyncMock
         from _nabu_test_package import google_calendar
@@ -282,6 +341,24 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                          (None, {"light.bath"}))
         self.assertIsNotNone(_light_question({"area": "Konyha"}, "Kapcsold le mindet!",
                                              (set(), {"k"}, room), {("entity_id", "light.counter")})[0])
+
+    def test_registered_hungarian_room_matches_inflection_and_unique_short_form(self):
+        from _nabu_test_package.assist_targets import area_mentions, _light_question
+        from _nabu_test_package.calendar_ranges import normalize_title
+        areas = {"bath": ("Downstairs Bathroom", "Földszinti fürdőszoba", "Lenti fürdőszoba"),
+                 "garage": ("Garage", "Garázs")}
+        available = {"light.main": ("bath", ("Main Light",)), "light.garage": ("garage", ("Garage Light",))}
+        for text in ("A lenti fürdőre.", "A lenti fürdőben.", "A lenti fürdőszobában.", "A földszinti fürdőben.",
+                     "Kapcsold fel a lenti fürdőben a lámpát!"):
+            with self.subTest(text=text):
+                rooms, ambiguous = area_mentions(areas, normalize_title(text))
+                self.assertEqual((rooms, ambiguous), ({"bath"}, False))
+                self.assertEqual(_light_question({"area":"Downstairs Bathroom", "name":"Main Light"},
+                                                 text, (rooms, {"bath"}, available), ()), (None, {"light.main"}))
+        self.assertEqual(area_mentions(areas, "a garazsban."), ({"garage"}, False))
+        self.assertEqual(area_mentions(areas, "kapcsold fel a lampat!"), (set(), False))
+        self.assertEqual(area_mentions({**areas, "annex": ("Lenti fürdőhelyiség",)}, "a lenti furdoben."),
+                         (set(), True))
 
     def test_native_target_evidence_uses_only_current_request_and_real_area(self):
         from _nabu_test_package.assist_targets import target_question

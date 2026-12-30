@@ -10,10 +10,10 @@ from homeassistant.util import dt as dt_util
 from .calendar_logic import event_bounds, event_overlaps, present_event, query_window
 from .calendar_ranges import all_day_bounds, title_matches, iso_day, normalize_title, home_arrival
 from .calendar_mutation import (SeriesConfirmationRequired, edit_event, ensure_calendar_write_allowed, reserve_calendar_write,
-    calendar_write_lock, validate_recurrence, calendar_user_text,
+    calendar_write_lock, validate_recurrence, calendar_user_text, parse_bound,
     find_event_candidates, select_event_candidate, event_identity, block_calendar_write, calendar_turn)
 from .google_calendar import create_google_event, google_target, delete_confirmed_series, move_google_event
-from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key, record_query_targets
+from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key, query_target, record_query_targets
 
 def available_calendars(hass, llm_context, default_id):
     """Explicitly configured default plus calendars exposed to this assistant."""
@@ -200,6 +200,9 @@ class CalendarEngine:
         if source == target or (utterance and not named_calendar(calendars[target], target, utterance)):
             raise ValueError("Nevezd meg egyértelműen a másik naptárat.")
         hass = self.hass
+        evidence = query_target(hass, values) if not values.get("event_uid") else None
+        if not values.get("event_uid") and not (evidence and evidence.get("observed_end")):
+            raise ValueError("Az áthelyezéshez friss, egyértelmű naptártalálat szükséges.")
         async with AsyncExitStack() as locks:
             for eid in sorted((source, target)):
                 await locks.enter_async_context(calendar_write_lock(hass, eid))
@@ -210,6 +213,8 @@ class CalendarEngine:
             start = datetime.combine(iso_day(values["date"]), time.min, now.tzinfo)
             events = await origin[0].async_get_events(hass, start, start + timedelta(days=1))
             event = select_event_candidate(find_event_candidates(events, values, now), values, now)
+            if evidence and event.end != parse_bound(evidence["observed_end"], start.date(), now.tzinfo):
+                raise ValueError("Az esemény vége időközben megváltozott. Kérdezd le újra.")
             if not event.uid or event.rrule or event.recurrence_id:
                 raise ValueError("Ismétlődő vagy azonosító nélküli esemény nem helyezhető át.")
             runtime = hass.data.get("nabu_recall_agenda")
@@ -335,6 +340,7 @@ class CalendarEngine:
             starts = event_sort_key(event, start.tzinfo)
             identity = {key: item[key] for key in ("calendar", "observed_start", "event_uid") if key in item}
             targets.append({**identity, "title": event.get("summary", ""),
+                            "observed_end": event.get("end"),
                             "date": starts.astimezone(now.tzinfo).date().isoformat()})
         record_query_targets(hass, targets, complete=not failed and period != "next")
         return {
@@ -374,16 +380,11 @@ class CalendarEngine:
                                or values != {"mode": "commit", "draft_id": correction[1]}):
                 block_calendar_write()
                 raise ValueError("Csak az azonos tervezet műveleti módja javítható")
-            identity_fields = {"event_uid", "observed_start", "original_start"}
-            if identity_retry and (
-                    planner is not edit_plan or values.get("mode") != "commit"
-                    or values.get("draft_id") != identity_retry[0]
-                    or set(values) - {"mode", "draft_id"} - identity_fields
-                    or any(key in values and values[key] != value for key, value in identity_retry[1].items())):
+            if identity_retry and (planner is not edit_plan
+                                   or values != {"mode": "commit", "draft_id": identity_retry}):
                 block_calendar_write()
-                raise ValueError("Csak az áthelyezés hiányzó eseményazonosítása egészíthető ki.")
+                raise ValueError("A friss lekérdezés után csak ugyanennek a tervezetnek az azonosítóját add meg.")
             move_identity = planner is edit_plan and values.get("action") == "move"
-            supplied_identity = {key: values[key] for key in identity_fields if key in values} if move_identity else {}
             values, staged = planner(self.hass, values)
             if staged is not None:
                 if turn is not None:
@@ -395,9 +396,9 @@ class CalendarEngine:
                         staged["next_step"] = ("No write occurred. Only if the user already authorized it, "
                                                "call the same tool once with mode=commit and this draft_id alone.")
                     elif move_identity and not identity_retry and not staged["held"] and staged["missing"] == ["event_identity"]:
-                        turn["calendar_move_identity_retry"] = staged["draft_id"], supplied_identity
-                        staged["next_step"] = ("No write occurred. Read the source calendar and retry this draft "
-                                               "once using only its ID and the verified event identity.")
+                        turn["calendar_move_identity_retry"] = staged["draft_id"]
+                        staged["next_step"] = ("No write occurred. Query the source calendar, then retry once with "
+                                               "mode=commit and this draft_id alone. Never invent an event UID.")
                     else:
                         block_calendar_write()
                     turn["calendar_write_result"] = staged

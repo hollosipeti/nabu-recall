@@ -165,6 +165,26 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Az eredeti Egyéb naptáras kérés és a rövid visszahelyezési kérés is sikeres a DEV HUN Assistban, két ideiglenes írható Google-naptárral. Irányonként egy lekérdezés és egy szerkesztési hívás. A mezők és a szintetikus Agenda-hozzárendelés és nyugta megmaradtak. A forrás üres, a célban egy esemény maradt. Takarítás ellenőrizve."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.5",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "„Tedd át a holnapi 15 órás Apa fodrásza eseményt az Egyéb naptárba, minden más adat maradjon változatlan!” Egyetlen 15:00–15:30-as forrástalálat, a lekérdezés és ismétlése egyaránt UID nélkül. Az áthelyezés eseményazonosításra várt, a modell hibásan a címet adta meg UID-ként, amit a védelem elutasított."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.6-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV HUN Assist, gpt-6-luna, két ideiglenes írható Google-naptár. A lekérdezési tesztadapter az éles hibának megfelelően nem adott UID-t a modellnek. Irányonként egy naptárlekérdezés és egy szerkesztési hívás, a modell nem adott át UID-t. Egy-egy valódi Google events.move, mindkét irányban igazolt mezők, hozzárendelés, nyugta és duplikációmentesség."
         }
       ]
     },
@@ -275,6 +295,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "DEV HUN Assist, gpt-6-luna: helyre kérdezett vissza, majd a nappali 22,6 °C-os tesztértékét adta az azonos beszélgetésben."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.6-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A DEV Assist helyre kérdezett vissza, majd a nappali 22,6 °C-os tesztértékét mondta az azonos beszélgetésben."
         }
       ]
     },
@@ -549,6 +579,36 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "DEV HUN Assist: csak az egyetlen elérhető lenti fürdőszobai lámpa kapcsolt. Több lámpás konyhában és nappaliban a pontosítás eszközre kérdezett vissza kapcsolás nélkül. A garázs és a fürdő csoportvezérlése után a „Kapcsold le mindet!” csak a három előzőleg igazolt lámpát érintette."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.5",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "„Kapcsold fel a lámpát!” után „A lenti fürdőre” és „A lenti fürdőben” ismét helyiségpontosítást adott, pedig a natív eszköz a helyes Main Light nevet és Downstairs Bathroom területet kapta. „A garázsban” átment, és külön beszélgetésben „A lenti fürdőszobában” is. Területálnevek: Földszinti fürdőszoba és Lenti fürdőszoba."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.6-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV HUN Assist, gpt-6-luna. A helyiség nélküli kérések visszakérdezést adtak kapcsolás nélkül."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.6-alpha.1",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az éles Main Light és Downstairs Bathroom nevek, valamint az eredeti magyar álnevek mellett „A lenti fürdőre.”, „A lenti fürdőben.” és „A lenti fürdőszobában.” egyenként csak a kijelölt lámpát kapcsolta. A közvetlen fürdőszobai kérés és a garázs is átment. Több lámpás konyhában eszközre kérdezett vissza kapcsolás nélkül."
         }
       ]
     },

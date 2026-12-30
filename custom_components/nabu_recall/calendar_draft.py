@@ -80,15 +80,14 @@ def record_query_targets(hass, events, *, complete):
                           "expires": monotonic() + _TTL})
 
 
-def resolve_query_target(hass, values):
-    """Complete an identity only from a scoped, recent provider result."""
-    move = values.get("action") == "move"
-    if (values.get("calendar") and not move) or not values.get("title") or not values.get("date"):
-        return values
+def query_target(hass, values):
+    """Return one matching event from the current conversation's complete read."""
+    if not values.get("title") or not values.get("date"):
+        return None
     turn = calendar_turn.get() or {}
     evidence = query_evidence(hass).get(draft_key()) or turn.get("unbound_calendar_evidence")
     if evidence is None or evidence["expires"] <= monotonic() or not evidence["complete"]:
-        return values
+        return None
     title = normalize_title(values["title"])
     match = [event for event in evidence["events"]
              if event["date"] == values["date"] and normalize_title(event["title"]) == title
@@ -98,10 +97,16 @@ def resolve_query_target(hass, values):
              and ("original_start" not in values
                   or event["observed_start"] == values["original_start"]
                   or event["observed_start"][11:16] == values["original_start"])]
-    if len(match) != 1:
+    return match[0] if len(match) == 1 else None
+
+
+def resolve_query_target(hass, values):
+    """Complete an identity only from a scoped, recent provider result."""
+    if values.get("calendar") and values.get("action") != "move":
         return values
-    return {**values, **{key: match[0][key] for key in ("calendar", "observed_start", "event_uid")
-                        if key in match[0]}}
+    target = query_target(hass, values)
+    return {**values, **{key: target[key] for key in ("calendar", "observed_start", "event_uid")
+                        if key in target}} if target else values
 
 
 def clear_draft(hass):
@@ -223,8 +228,9 @@ def edit_plan(hass, values):
     if merged.get("action") == "move":
         if not merged.get("destination_calendar"):
             missing.append("destination_calendar")
-        if "event_identity" not in missing and (
-                not merged.get("calendar") or not (merged.get("event_uid") and merged.get("observed_start"))):
+        evidence = query_target(hass, merged) if not merged.get("event_uid") else None
+        if "event_identity" not in missing and (not merged.get("calendar") or not merged.get("observed_start")
+                or not (merged.get("event_uid") or evidence and evidence.get("observed_end"))):
             missing.append("event_identity")
     if merged.get("action") == "update" and merged.get("event_type") != "all_day" and not any(
         key in merged for key in ("new_title", "new_location", "new_start", "new_end", "new_rrule")
