@@ -112,6 +112,7 @@ class AgendaConfig:
     historical_names: dict[str, tuple[str, ...]] = field(default_factory=dict)
     simulation_enabled: bool = False
     geocoder_url: str = DEFAULT_ENDPOINT
+    arcgis_fallback: bool = False
 
     def person_id(self, key):
         return self.person_aliases.get(key, key)
@@ -155,15 +156,16 @@ def configuration(raw):
     allow_assist = boolean(raw.get("allow_assist", False))
     notifications = boolean(raw.get("notifications", False))
     waze = raw.get("waze")
-    region, geocoder_url = None, DEFAULT_ENDPOINT
+    region, geocoder_url, arcgis_fallback = None, DEFAULT_ENDPOINT, False
     if waze is not None:
-        fields(waze, ("region", "position_max_age_minutes", "geocoder_url"), ("region",))
+        fields(waze, ("region", "position_max_age_minutes", "geocoder_url", "arcgis_fallback"), ("region",))
         region = waze["region"]
         if region not in ("us", "na", "eu", "il", "au"):
             raise AgendaError("invalid_waze_region")
         geocoder_url = waze.get("geocoder_url", DEFAULT_ENDPOINT)
         if not valid_endpoint(geocoder_url):
             raise AgendaError("invalid_geocoder_url")
+        arcgis_fallback = boolean(waze.get("arcgis_fallback", False))
     if waze is not None and "simulation" in raw:
         raise AgendaError("mixed_travel_providers")
     if notifications and waze is None:
@@ -218,4 +220,5 @@ def configuration(raw):
     return AgendaConfig(people, locations,
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
                         allow_assist, region, destinations, notifications, calendars, colors, satellite,
-                        aliases, {key: tuple(value) for key, value in names.items()}, "simulation" in raw, geocoder_url)
+                        aliases, {key: tuple(value) for key, value in names.items()}, "simulation" in raw,
+                        geocoder_url, arcgis_fallback)

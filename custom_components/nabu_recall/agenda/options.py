@@ -103,6 +103,7 @@ class AgendaOptions:
                 vol.Required("travel", default="waze" if waze else "simulation" if "simulation" in raw else "off"): pick(modes),
                 vol.Required("region", default=waze.get("region", "eu")): pick(_REGIONS),
                 vol.Optional("geocoder_url", default=waze.get("geocoder_url", DEFAULT_ENDPOINT)): selector.TextSelector(),
+                vol.Optional("arcgis_fallback", default=config.arcgis_fallback): selector.BooleanSelector(),
                 **inline_fields(_LOCATION_FIELDS,
                                 {"name": selector.TextSelector(), "waze_destination": selector.TextSelector()},
                                 locations),
@@ -140,6 +141,8 @@ class AgendaOptions:
             raw.pop("voice_satellite", None)
         if travel["travel"] == "waze":
             raw["waze"] = {"region": travel["region"], "geocoder_url": travel.get("geocoder_url", DEFAULT_ENDPOINT).strip()}
+            if travel.get("arcgis_fallback"):
+                raw["waze"]["arcgis_fallback"] = True
             raw.pop("simulation", None)
         elif travel["travel"] != "simulation":
             raw.pop("waze", None)

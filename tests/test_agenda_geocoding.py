@@ -23,6 +23,34 @@ def feature(name, city, lon, *, street="", number="", rail=False):
 
 
 class GeocodingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_arcgis_fallback_requires_opt_in_and_exact_address_point(self):
+        wrong_photon = feature("", "Mintaváros", 19.04, street="Másik utca", number="8/A")
+        point = {"attributes": {"Addr_type": "PointAddress", "AddNum": "8a", "StName": "Példa",
+                                "StType": "utca", "City": "Mintaváros"},
+                 "location": {"x": 19.042, "y": 47.5}}
+        async def request(url, params):
+            return {"candidates": [point]} if url == geo.ARCGIS_ENDPOINT else {"features": [wrong_photon]}
+        service = AsyncMock(side_effect=request)
+        adapter = geo.Geocoder(service)
+        adapter._next_request = -100
+        variants = ("Példa u. 8/A, Mintaváros", "Mintaváros, Példa utca 8/A",
+                    "Mintaváros, Példa utca 8A", "Mintaváros, Példa utca 8 A")
+        for label in variants:
+            self.assertEqual(await adapter.resolve(label, geo.DEFAULT_ENDPOINT, "HU"),
+                             ("geocode_not_found", None))
+        self.assertNotIn(geo.ARCGIS_ENDPOINT, [call.args[0] for call in service.await_args_list])
+        self.assertEqual(await adapter.resolve(variants[0], geo.DEFAULT_ENDPOINT, "HU", arcgis_fallback=True),
+                         ("ok", "47.5,19.042"))
+        for label in variants:
+            self.assertEqual(geo.choose_arcgis({"candidates":[point]}, label), ("ok", "47.5,19.042"))
+        self.assertEqual(sum(call.args[0] == geo.ARCGIS_ENDPOINT for call in service.await_args_list), 1)
+        self.assertTrue(all(result == ("geocode_not_found", None) for _, result in adapter._cache.values()))
+        for wrong in ("8", "8/B"):
+            self.assertEqual(geo.choose_arcgis({"candidates": [point]}, f"Mintaváros, Példa utca {wrong}"),
+                             ("geocode_not_found", None))
+        point["attributes"]["Addr_type"] = "StreetAddress"
+        self.assertEqual(geo.choose_arcgis({"candidates": [point]}, variants[0]), ("geocode_not_found", None))
+
     async def test_hungarian_lettered_house_number_requires_exact_suffix(self):
         wrong = feature("", "Mintaváros", 19.04, street="Példa utca", number="8")
         wrong_letter = feature("", "Mintaváros", 19.041, street="Példa utca", number="8/B")

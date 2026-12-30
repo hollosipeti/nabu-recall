@@ -8,6 +8,7 @@ import unicodedata
 from urllib.parse import urlsplit
 
 DEFAULT_ENDPOINT = "https://photon.komoot.io/api/"
+ARCGIS_ENDPOINT = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates"
 _HOME = {"haza", "otthon", "otthonra"}
 _WORK = {"munka", "munkahely", "munkahelyre", "iroda", "irodaba"}
 _RAIL = {"hev", "allomas", "palyaudvar", "vasutallomas", "megallo"}
@@ -154,6 +155,49 @@ def choose_result(data, query, *, railway=False):
     return "ok", first
 
 
+def exact_address(query):
+    parts = [part.strip() for part in normalize_address(query).split(",")
+             if travel_label(part) not in {"magyarorszag", "hungary"}]
+    if len(parts) != 2:
+        return None
+    address, city = parts if _HOUSE.search(parts[0]) else parts[::-1]
+    house = _HOUSE.search(address.casefold())
+    if house and house.end() == len(address.rstrip(".")) and city:
+        return travel_label(address[:house.start(2)]), travel_label(city), house.groups()[1:]
+    return None
+
+
+def choose_arcgis(data, query):
+    expected = exact_address(query)
+    if expected is None:
+        return "geocode_not_found", None
+    street, city, house = expected
+    candidates = data.get("candidates") if isinstance(data, dict) else None
+    if not isinstance(candidates, list):
+        return "geocode_unavailable", None
+    matches = []
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        attributes, point = candidate.get("attributes"), candidate.get("location")
+        if not isinstance(attributes, dict) or not isinstance(point, dict) or attributes.get("Addr_type") != "PointAddress":
+            continue
+        number = _HOUSE_VALUE.fullmatch(str(attributes.get("AddNum") or "").casefold())
+        name = " ".join(str(attributes.get(field) or "") for field in ("StName", "StType"))
+        if not number or number.groups() != house or travel_label(name) != street or (
+                travel_label(str(attributes.get("City") or "")) != city):
+            continue
+        if coords := coordinate_pair(point.get("y"), point.get("x")):
+            matches.append((coords, point["y"], point["x"]))
+    if not matches:
+        return "geocode_not_found", None
+    result, latitude, longitude = matches[0]
+    if any(hypot(other_lat - latitude, other_lon - longitude) > .0003
+           for _, other_lat, other_lon in matches[1:]):
+        return "geocode_ambiguous", None
+    return "ok", result
+
+
 class Geocoder:
     def __init__(self, request, clock=monotonic):
         self._request = request
@@ -162,22 +206,36 @@ class Geocoder:
         self._cache = OrderedDict()
         self._next_request = 0
 
-    async def resolve(self, destination, endpoint, country):
+    async def resolve(self, destination, endpoint, country, *, arcgis_fallback=False):
         if not endpoint:
             return "geocode_disabled", None
         destination = normalize_address(destination)
-        key = (endpoint, country, " ".join(destination.casefold().split()))
+        address = exact_address(destination)
+        key = (endpoint, country, address or " ".join(destination.casefold().split()))
         async with self._lock:
             cached = self._cache.get(key)
             if cached and cached[0] > self._clock():
                 self._cache.move_to_end(key)
-                return cached[1]
-            result = await self._resolve(destination, endpoint, country)
-            ttl = {"ok": 604800, "geocode_unavailable": 60}.get(result[0], 900)
-            self._cache[key] = (self._clock() + ttl, result)
-            self._cache.move_to_end(key)
-            if len(self._cache) > 512:
-                self._cache.popitem(last=False)
+                result = cached[1]
+            else:
+                result = await self._resolve(destination, endpoint, country)
+                ttl = {"ok": 604800, "geocode_unavailable": 60}.get(result[0], 900)
+                self._cache[key] = (self._clock() + ttl, result)
+                self._cache.move_to_end(key)
+                if len(self._cache) > 512:
+                    self._cache.popitem(last=False)
+            if result[0] == "geocode_not_found" and arcgis_fallback and country == "HU" and address:
+                # The public service returns coordinates for immediate use only.
+                await asyncio.sleep(max(0, self._next_request - self._clock()))
+                self._next_request = self._clock() + 1
+                try:
+                    async with asyncio.timeout(8):
+                        data = await self._request(ARCGIS_ENDPOINT, {"f": "json", "SingleLine": destination,
+                            "sourceCountry": "HUN", "outFields": "Addr_type,AddNum,StName,StType,City",
+                            "maxLocations": 5, "outSR": 4326, "forStorage": "false"})
+                    return choose_arcgis(data, destination)
+                except (OSError, RuntimeError, TimeoutError, ValueError):
+                    return "geocode_unavailable", None
             return result
 
     async def _resolve(self, destination, endpoint, country):

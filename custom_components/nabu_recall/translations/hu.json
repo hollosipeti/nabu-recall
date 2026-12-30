@@ -60,7 +60,8 @@
             "data": {
               "travel": "Menetidő szolgáltatója",
               "region": "Waze régió",
-              "geocoder_url": "Photon címfeloldó HTTPS-végpontja"
+              "geocoder_url": "Photon címfeloldó HTTPS-végpontja",
+              "arcgis_fallback": "Esri ArcGIS tartalék címfeloldás magyar utcacímhez"
             }
           },
           "delivery": {

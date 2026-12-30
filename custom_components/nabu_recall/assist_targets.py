@@ -1,5 +1,6 @@
 """Verify the targets of native Assist actions after the upstream model selects them."""
 import re
+from dataclasses import replace
 
 from .calendar_ranges import normalize_title
 
@@ -10,6 +11,7 @@ _ALL = re.compile(r"\b(?:minden|osszes|all)\b")
 _REFER_BACK = re.compile(r"\b(?:mindet|osszeset|oket|azokat|them)\b")
 _TARGET_KEYS = {"area_id": "area", "floor_id": "floor"}
 _GENERIC_NAMES = {"light", "lights", "lampa", "lampak", "vilagitas", "switch", "kapcsolo"}
+_LAMP = re.compile(r"\b(?:lampa\w*|vilagitas\w*|lights?|lamps?)\b")
 
 
 def named_target(label, utterance):
@@ -82,8 +84,8 @@ def target_values(args):
             if isinstance(value, str) and value}
 
 
-def _context(hass, context, args):
-    from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry
+async def _context(hass, context, args, text="", *, light=False, pending_rooms=()):
+    from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry, intent
 
     areas = area_registry.async_get(hass)
     devices = device_registry.async_get(hass)
@@ -91,7 +93,8 @@ def _context(hass, context, args):
     floors = floor_registry.async_get(hass)
 
     def labels(entry, entry_id):
-        return tuple(filter(None, (entry_id, entry.name, *getattr(entry, "aliases", ())))) if entry else ()
+        return tuple(name for name in (entry_id, entry.name, *getattr(entry, "aliases", ()))
+                     if isinstance(name, str) and name) if entry else ()
 
     def area_names(key):
         area = areas.async_get_area(key) if key else None
@@ -102,13 +105,18 @@ def _context(hass, context, args):
         return (record.area_id if record else None) or (
             device_registry.async_get_effective_area_id(hass, device) if device else None)
 
+    def selected_rooms(labels):
+        labels = {normalize_title(name) for name in labels}
+        return {area.id for area in areas.async_list_areas()
+                if labels.intersection(map(normalize_title, area_names(area.id)))}
+
+    def strings(value):
+        return (value,) if isinstance(value, str) else (
+            tuple(item for item in value if isinstance(item, str)) if isinstance(value, (tuple, list)) else ())
+
     device = devices.async_get(context.device_id) if context.device_id else None
     origin = area_names(device_registry.async_get_effective_area_id(hass, device)) if device else ()
-    selected_areas = args.get("area", ())
-    selected_areas = (selected_areas,) if isinstance(selected_areas, str) else selected_areas
-    selected_areas = {normalize_title(name) for name in selected_areas or () if isinstance(name, str)}
-    scoped_areas = {entry.id for entry in areas.async_list_areas()
-                    if selected_areas.intersection(map(normalize_title, area_names(entry.id)))}
+    scoped_areas = selected_rooms(strings(args.get("area")))
     alias_index = {}
     for key, values in args.items():
         if key not in _TARGETS:
@@ -130,9 +138,8 @@ def _context(hass, context, args):
             elif key == "entity_id":
                 record = entities.async_get(value)
                 if record:
-                    if (state := hass.states.get(value)) and state.name:
-                        names.add(state.name)
-                    names.update(record.aliases)
+                    if state := hass.states.get(value):
+                        names.update(intent.async_get_entity_aliases(hass, record, state=state))
                     names.update(area_names(effective_area(record)))
             elif key == "name":
                 matching = []
@@ -144,7 +151,6 @@ def _context(hass, context, args):
                         matching.append(record)
                 if len(matching) == 1:
                     record = matching[0]
-                    names.update(record.aliases)
                     names.update(area_names(effective_area(record)))
             elif key == "device_id":
                 record = devices.async_get(value)
@@ -152,19 +158,85 @@ def _context(hass, context, args):
                     names.update(filter(None, (record.name_by_user, record.name)))
                     names.update(area_names(device_registry.async_get_effective_area_id(hass, record)))
             alias_index[(key, value)] = names
-    return origin, alias_index
+    if not light:
+        return origin, alias_index, None
+
+    language = normalize_title(text)
+    named_rooms = {area.id for area in areas.async_list_areas()
+                   if any(named_target(label, language) for label in area_names(area.id))}
+    rooms = named_rooms or set(pending_rooms) or selected_rooms(origin)
+    from homeassistant.components.homeassistant import async_should_expose
+    from homeassistant.auth.permissions.const import POLICY_CONTROL
+
+    user_id = getattr(context.context, "user_id", None)
+    user = await hass.auth.async_get_user(user_id) if user_id else None
+    candidates = {}
+    for state in hass.states.async_all("light"):
+        record = entities.async_get(state.entity_id)
+        area = effective_area(record)
+        if (area and async_should_expose(hass, context.assistant, state.entity_id)
+                and (not user_id or user and user.permissions.check_entity(state.entity_id, POLICY_CONTROL))):
+            names = tuple(name for name in (state.name, *intent.async_get_entity_aliases(hass, record, state=state))
+                          if isinstance(name, str) and name)
+            candidates[state.entity_id] = (area, names)
+    return origin, alias_index, (rooms, scoped_areas, candidates)
+
+
+def _light_question(args, text, scope, previous):
+    """A room confirms a scope. A singular request still needs one light."""
+    rooms, scoped, available = scope
+    language = normalize_title(text)
+    named_lights = {}
+    for eid, (area, names) in available.items():
+        if not rooms or area in rooms:
+            for name in (eid, *names):
+                if named_target(name, language):
+                    named_lights.setdefault(normalize_title(name), set()).add(eid)
+    explicit = {next(iter(ids)) for ids in named_lights.values() if len(ids) == 1}
+    intended = explicit or {eid for eid, (area, _) in available.items() if area in rooms}
+    targets = target_values(args)
+    named = {value for key, value in targets if key == "name"}
+    entities = {value for key, value in targets if key == "entity_id"}
+    selection = {eid for eid, (area, names) in available.items()
+                 if (not scoped or area in scoped)
+                 and (not named or named.intersection(map(normalize_title, names)))
+                 and (not entities or normalize_title(eid) in entities)}
+    selected_names = {normalize_title(name) for eid in selection for name in available[eid][1]}
+    selected_areas = {available[eid][0] for eid in selection}
+    if (not targets or (named - selected_names) or (entities - set(map(normalize_title, selection)))
+            or ("area" in args and (not scoped or scoped - selected_areas))
+            or set(args) & {"floor", "device_id", "label_id"}):
+        selection.clear()
+    if _REFER_BACK.search(language):
+        prior = {value for key, value in previous if key == "entity_id"}
+        if selection and {normalize_title(eid) for eid in selection}.issubset(prior):
+            return None, selection
+        if previous:
+            return "Melyik korábban vezérelt lámpákra gondolsz?", set()
+    if not rooms and not explicit:
+        return None, set()
+    individually_scoped = len({available[eid][0] for eid in intended}) == len(intended)
+    multiple = bool(explicit or individually_scoped or _ALL.search(language))
+    if len(intended) > 1 and not multiple:
+        return "Melyik lámpára gondolsz?" if len(rooms) != 1 else "Melyik lámpára gondolsz ebben a helyiségben?", set()
+    if selection and selection.issubset(intended):
+        return None, selection
+    return "Melyik lámpára gondolsz ebben a helyiségben?" if rooms else "Melyik lámpára gondolsz?", set()
 
 
 class VerifiedTarget:
-    def __init__(self, tool, text, turn, previous=()):
+    def __init__(self, tool, text, turn, previous=(), pending_light=None):
         self.tool = tool
         self.text = text
         self.turn = turn
         self.previous = frozenset(previous)
+        self.pending_light = pending_light
         self.description = (
             f"{tool.description} Act or read a scoped device only with an explicit target or its real "
             "device-area context. If missing, ask one short question, retain the original task and "
-            "wait for the reply. A device search or a previous unrelated area does not select a target."
+            "wait for the reply. A device search or a previous unrelated area does not select a target. "
+            "A room reply supplies the room for the pending action. If multiple lights match a singular "
+            "request, ask which light in that room. For 'all of them' use only the last verified targets."
         )
 
     def __getattr__(self, name):
@@ -182,19 +254,40 @@ class VerifiedTarget:
             temperature = bool(re.search(r"\b(?:fok|homerseklet\w*|temperature)\b", normalize_title(self.text)))
         if kind in _READ and not temperature:
             return await self.tool.async_call(hass, tool_input, context)
-        origin, aliases = _context(hass, context, scoped)
-        question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
-                                   temperature=temperature, previous=self.previous)
+        language = normalize_title(self.text)
+        domains = args.get("domain") or ()
+        light = kind in _SWITCH and (
+            _LAMP.search(language) or self.pending_light and kind == self.pending_light[0]
+            or kind == "HassLightSet" or "light" in domains
+            or any((key == "entity_id" and value.startswith("light."))
+                   or (key == "name" and _LAMP.search(value)) for key, value in target_values(scoped))
+            or _REFER_BACK.search(language) and any(value.startswith("light.") for _, value in self.previous))
+        origin, aliases, scope = await _context(hass, context, scoped, self.text, light=light,
+                                               pending_rooms=self.pending_light[1] if self.pending_light else ())
+        question, selected = _light_question(scoped, self.text, scope, self.previous) if scope else (None, set())
+        if selected and _intent(self.tool) == "call_action" and (
+                not args.get("action", "").startswith("light.")
+                or set(scoped) not in ({"area"}, {"entity_id"})):
+            question = "Melyik lámpára gondolsz?"
+        if not question and not selected:
+            question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
+                                       temperature=temperature, previous=self.previous)
         if question:
             if self.turn is not None:
                 self.turn["target_clarification"] = question
+                if scope:
+                    self.turn["pending_light_target"] = kind, frozenset(scope[0])
             return ToolResult(data={"status": "clarification_required", "message": question}, error=True)
+        if selected and _intent(self.tool) in {"HassTurnOn", "HassTurnOff", "HassToggle"}:
+            tool_input = replace(tool_input, tool_args={**args, "domain": "light"})
         result = await self.tool.async_call(hass, tool_input, context)
         data = getattr(result, "data", None)
         if (kind in _SWITCH and self.turn is not None and not getattr(result, "error", True)
                 and isinstance(data, dict) and (data.get("success") is True
                                                 or data.get("response_type") == "action_done")):
             verified = self.turn.setdefault("verified_device_targets", set())
+            self.turn.pop("target_clarification", None)
+            self.turn.pop("pending_light_target", None)
             verified.update(value for value in target_values(scoped) if value[0] == "entity_id")
             for entry in (data.get("data") or {}).get("success", ()):
                 if isinstance(entry, dict) and entry.get("type") == "entity" and isinstance(entry.get("id"), str):

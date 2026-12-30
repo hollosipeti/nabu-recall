@@ -219,7 +219,8 @@
       const form = el("form", "meta detail");
       const personLabel = el("label", "", "Személy ");
       const person = el("select");
-      person.append(new Option("Automatikus felismerés", ""));
+      const autoPerson = !row.assigned_person_id && row.person_name;
+      person.append(new Option(autoPerson ? `Automatikus felismerés – ${autoPerson}` : "Automatikus felismerés", ""));
       for (const [id, entry] of Object.entries(this.people)) {
         person.append(new Option(entry.name, id));
       }

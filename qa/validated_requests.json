@@ -70,6 +70,36 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Nyilvános, betűjeles házszámú próbacím és szintetikus indulási hely. Egy Photon-lekérdezés és egy valódi DEV Waze-művelet 7 percet adott. Az éles magáncím nem szerepelt a próbában."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.4",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az éles 15:00-s fodrászesemény ellenőrzött, betűjeles házszámú magyar címére címfeloldási hibát adott. A pontos cím csak a tulajdonos tesztjegyzőkönyvében szerepel."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.5-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az eredeti címre a Photon nem adott pontos találatot. Az egyszeri élő ArcGIS-válasz pontos címpontja mind a négy írásváltozatra egyezik. A 8 és a 8/B nem egyezik. A valódi DEV Waze-művelet szintetikus indulóponttól 13 percet számolt. A pontos cím a privát jegyzőkönyvben marad."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.5-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az eredeti mondat a DEV HUN Assistban szintetikus tartósmemória-adattal egy ideiglenes Google-eseményt hozott létre (3,1845 s). Az Agenda automatikusan felismerte a személyt, egy belső címtény-lekérdezés és a jóváhagyott szolgáltatóválasz alapján a valódi Waze 13 percet adott."
         }
       ]
     },
@@ -115,6 +145,26 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Valódi Google Events.move két erre létrehozott DEV-tesztnaptárral, szintetikus eseménnyel. A forrásból eltűnt az esemény. Az eredeti mezők, a szintetikus Agenda-hozzárendelés és a küldési nyugta megmaradtak. A két tesztnaptár törölve."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.4",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "„Tedd át a holnapi 15 órás Apa fodrász eseményt az Egyéb naptárba, minden más adat maradjon változatlan!” A lekérdezés megtalálta az eseményt. Az íróeszköz azonosító hiányában pending állapotot adott, majd a következő próbát a védelem elutasította."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.5-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Az eredeti Egyéb naptáras kérés és a rövid visszahelyezési kérés is sikeres a DEV HUN Assistban, két ideiglenes írható Google-naptárral. Irányonként egy lekérdezés és egy szerkesztési hívás. A mezők és a szintetikus Agenda-hozzárendelés és nyugta megmaradtak. A forrás üres, a célban egy esemény maradt. Takarítás ellenőrizve."
         }
       ]
     },
@@ -215,6 +265,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Élő DEV HUN Assist, gpt-6-luna. A hiányos kérés visszakérdezést adott 1,1325 s alatt. Azonos beszélgetésben az „A nappaliban.” pontosításra a szintetikus 22,6 °C érkezett 0,9831 s alatt."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.5-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, gpt-6-luna: helyre kérdezett vissza, majd a nappali 22,6 °C-os tesztértékét adta az azonos beszélgetésben."
         }
       ]
     },
@@ -459,6 +519,36 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Azonos DEV-beszélgetésben csak a lenti fürdő virtuális mennyezeti lámpája kapcsolt fel. Válaszidő 2,4894 s. Az előző lámpaállapot visszaállítva."
+        },
+        {
+          "date": "2026-12-29",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.4",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az eredeti kérésre visszakérdezett. Azonos beszélgetésben „A nappaliban.”, majd „A konyhában.” következett. Mindkét válasz ismét helyiséget kért. Nem volt eszköz- vagy műholdazonosító. A lekérdezés több lámpát talált, a tetszőlegesen kiválasztott étkezői lámpát a védelem letiltotta."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.5-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, gpt-6-luna. Három elkülönített kérésben visszakérdezés, lámpaállapot-változás nélkül."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.5-alpha.1",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist: csak az egyetlen elérhető lenti fürdőszobai lámpa kapcsolt. Több lámpás konyhában és nappaliban a pontosítás eszközre kérdezett vissza kapcsolás nélkül. A garázs és a fürdő csoportvezérlése után a „Kapcsold le mindet!” csak a három előzőleg igazolt lámpát érintette."
         }
       ]
     },

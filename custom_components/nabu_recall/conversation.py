@@ -282,7 +282,11 @@ class RecallAgent(ConversationEntity):
         previous_time, previous_targets = getattr(chat, "_nabu_verified_device_targets", (0, ()))
         if monotonic() - previous_time > 300:
             previous_targets = ()
-        with read.scope(), calendar_tool_scope(chat, user_input.text, calendar_turn.get(), previous_targets) as write_error:
+        light_time, pending_light = getattr(chat, "_nabu_pending_light_target", (0, None))
+        if monotonic() - light_time > 300:
+            pending_light = None
+        with read.scope(), calendar_tool_scope(chat, user_input.text, calendar_turn.get(),
+                                              previous_targets, pending_light) as write_error:
             with suppress_nested_text() if chat is not None else _passthrough():
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
@@ -294,6 +298,7 @@ class RecallAgent(ConversationEntity):
         receipt_reply = None
         if chat is not None:
             chat._nabu_verified_device_targets = (monotonic(), calendar_turn.get().get("verified_device_targets", ()))
+            chat._nabu_pending_light_target = (monotonic(), calendar_turn.get().get("pending_light_target"))
             from .calendar_guard import agenda_departure_reply, calendar_receipt_reply
             contents = chat.content[start:]
             receipt_reply = (agenda_departure_reply(contents, user_input.language)

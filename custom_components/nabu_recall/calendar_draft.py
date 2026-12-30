@@ -81,8 +81,9 @@ def record_query_targets(hass, events, *, complete):
 
 
 def resolve_query_target(hass, values):
-    """Derive a missing calendar only from a scoped, recent provider result."""
-    if values.get("calendar") or not values.get("title") or not values.get("date"):
+    """Complete an identity only from a scoped, recent provider result."""
+    move = values.get("action") == "move"
+    if (values.get("calendar") and not move) or not values.get("title") or not values.get("date"):
         return values
     turn = calendar_turn.get() or {}
     evidence = query_evidence(hass).get(draft_key()) or turn.get("unbound_calendar_evidence")
@@ -91,6 +92,7 @@ def resolve_query_target(hass, values):
     title = normalize_title(values["title"])
     match = [event for event in evidence["events"]
              if event["date"] == values["date"] and normalize_title(event["title"]) == title
+             and ("calendar" not in values or event["calendar"] == values["calendar"])
              and ("event_uid" not in values or event.get("event_uid") == values["event_uid"])
              and ("observed_start" not in values or event["observed_start"] == values["observed_start"])
              and ("original_start" not in values

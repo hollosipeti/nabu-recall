@@ -369,10 +369,21 @@ class CalendarEngine:
             ensure_calendar_write_allowed()
             turn = calendar_turn.get()
             correction = turn.pop("calendar_mode_correction", None) if turn is not None else None
+            identity_retry = turn.pop("calendar_move_identity_retry", None) if turn is not None else None
             if correction and (planner is not correction[0]
                                or values != {"mode": "commit", "draft_id": correction[1]}):
                 block_calendar_write()
                 raise ValueError("Csak az azonos tervezet műveleti módja javítható")
+            identity_fields = {"event_uid", "observed_start", "original_start"}
+            if identity_retry and (
+                    planner is not edit_plan or values.get("mode") != "commit"
+                    or values.get("draft_id") != identity_retry[0]
+                    or set(values) - {"mode", "draft_id"} - identity_fields
+                    or any(key in values and values[key] != value for key, value in identity_retry[1].items())):
+                block_calendar_write()
+                raise ValueError("Csak az áthelyezés hiányzó eseményazonosítása egészíthető ki.")
+            move_identity = planner is edit_plan and values.get("action") == "move"
+            supplied_identity = {key: values[key] for key in identity_fields if key in values} if move_identity else {}
             values, staged = planner(self.hass, values)
             if staged is not None:
                 if turn is not None:
@@ -383,6 +394,10 @@ class CalendarEngine:
                         staged["status"] = "ready_for_commit"
                         staged["next_step"] = ("No write occurred. Only if the user already authorized it, "
                                                "call the same tool once with mode=commit and this draft_id alone.")
+                    elif move_identity and not identity_retry and not staged["held"] and staged["missing"] == ["event_identity"]:
+                        turn["calendar_move_identity_retry"] = staged["draft_id"], supplied_identity
+                        staged["next_step"] = ("No write occurred. Read the source calendar and retry this draft "
+                                               "once using only its ID and the verified event identity.")
                     else:
                         block_calendar_write()
                     turn["calendar_write_result"] = staged
@@ -395,7 +410,7 @@ class CalendarEngine:
                 result = {"status": "confirmation_required", "scope": confirmation.scope,
                           "message": str(confirmation)}
             except Exception:
-                if correction:
+                if correction or identity_retry:
                     block_calendar_write()
                 raise
             finally:

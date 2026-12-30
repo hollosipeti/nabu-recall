@@ -155,13 +155,14 @@ def calendar_write_error(contents):
     data = getattr(failed[0], "data", {})
     message = data.get("error") if isinstance(data, dict) else None
     message = message if isinstance(message, str) and message else "A naptári művelet nem igazolt."
-    if any(not getattr(r, "error", True) for r in results):
+    if any(not getattr(r, "error", True) and isinstance(getattr(r, "data", None), dict)
+           and r.data.get("verified_write") is True for r in results):
         return "Egy naptári művelet sikerült, a további nem. " + message
     return message
 
 
 @contextmanager
-def calendar_tool_scope(chat_log, text=None, turn=None, previous_targets=()):
+def calendar_tool_scope(chat_log, text=None, turn=None, previous_targets=(), pending_light=None):
     """Filter only the current chat's API object, after HA prepares its tools.
 
     HA 2026.11 ChatLog is per conversation. Restore the instance method and
@@ -182,7 +183,7 @@ def calendar_tool_scope(chat_log, text=None, turn=None, previous_targets=()):
                 item.name == _QUERY for item in before)]
             if text is not None:
                 from .assist_targets import guarded_tool, VerifiedTarget
-                after = [VerifiedTarget(tool, text, turn, previous_targets) if guarded_tool(tool) and
+                after = [VerifiedTarget(tool, text, turn, previous_targets, pending_light) if guarded_tool(tool) and
                          not isinstance(tool, VerifiedTarget) else tool for tool in after]
             if after != before:
                 changed.append((api, before))

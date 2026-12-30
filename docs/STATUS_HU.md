@@ -5,6 +5,22 @@ Az 5.2.4 kiadási verziópár **APP 5.2.3 és HA-integráció 5.2.4**. A meglév
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.4) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.2.5-alpha.1 – az 5.2.4 éles regressziói
+
+| Eset | DEV eredmény | Bizonyíték |
+| --- | --- | --- |
+| F031, lámpapontosítás | PASS | A szöveges HUN Assist három külön beszélgetésben kapcsolás nélkül kérdezett vissza. Egyetlen kijelölt fürdőszobai lámpával csak az kapcsolt. A több lámpás konyhában és nappaliban a helyiség után az eszközre kérdezett rá. A garázs és a fürdő három lámpája kapcsolt fel, majd a „Kapcsold le mindet!” csak ezt a három lámpát kapcsolta le. |
+| F035, betűjeles cím | PASS, szolgáltatói próba | A Photon a pontos utcát és más utcák házszámait adta, pontos cím nélkül. Az Esri ArcGIS az eredeti címhez pontos címpontra adott találatot. Ugyanaz a válasz mind a négy írásváltozatra egyezik, a 8 és a 8/B nem egyezik. Szintetikus indulópontból valódi DEV Waze-művelet számolt 13 percet. Az ArcGIS külön kapcsolható be. |
+| F036, naptárak közötti áthelyezés | PASS | Az eredeti két kérés a DEV HUN Assistban futott. Két ideiglenes, írható Google-naptárral irányonként egy lekérdezés és egy szerkesztési hívás történt. Google-visszaolvasás és az elkülönített Agenda-tároló újraolvasása igazolta a megőrzött adatokat, személyt és nyugtát, valamint hogy a másik naptár üres. A tesztnaptárakat töröltük. |
+| F038, kétfordulós hőmérséklet | PASS | A DEV rövid visszakérdezést adott, majd a nappali 22,6 °C-os tesztértékét mondta. |
+| Agenda személyfelirata | PASS, kártyateszt | Az automatikusan felismert név megjelenik az automatikus opcióban, amely kiválasztva marad. A kézi felülírás mentése változatlanul elérhető. |
+
+A korábbi DEV lámpateszt csak az egyértelmű helyiséget ellenőrizte. Az éles kérésnél nem volt eszközhelyiség, a találatok több lámpát adtak, és a modell más helyiségbeli lámpát választott. A javítás ellenőrzi a kért helyiség tényleges lámpacéljait. A naptári hiba akkor fordult elő, amikor a modell a lekérdezés után megadta a forrásnaptárt, de az eseményazonosítót kihagyta. A javítás ilyenkor egyetlen friss, egyező találatból pótolja az azonosítót, és csak a tényleges írás foglalja le az írási keretet.
+
+Az eredeti szokásos helyszínes mondat a DEV HUN Assistban szintetikus tartósmemória-adattal egyszer mentett az üres, ideiglenes Google-alapnaptárba (3,18 s). Az Agenda a személyt automatikusan hozzárendelte, egyszer kérte le a tartós címtényt, és az ellenőrzött címponthoz valódi Waze-hívással 13 percet számolt. Az első próba az előkészített tartósmemória-adat nélkül nem mentett eseményt.
+
+Helyi kiadási ellenőrzés **721 Python-teszt, 106 naptárteszt, 20 Lovelace-ellenőrzés**. Összeállított DEV-utasítások **PASS**. Egy rendszerszakasz, elérhető Agenda, alapértelmezett írási naptár, ellenőrzött eseményazonosítás és natív lámpacél-védelem. A saját naptárolvasó mellett a natív duplikált olvasóeszköz nincs kitéve. A stabil kiadáshoz távoli CI és tulajdonosi jóváhagyás szükséges.
+
 ## 5.2.4 – javítások és a DEV elfogadási próbái
 
 - Az 5.2.3 tulajdonosi próbáján az automatikus mobilértesítés **PASS**. A hallható automatikus Assist-bemondás továbbra sem igazolt.

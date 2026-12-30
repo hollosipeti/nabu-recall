@@ -63,9 +63,12 @@ async function checkEventAssignment() {
     home: {callWS: async payload => calls.push(payload)}, refresh: async () => {}};
   const form = cardPrototype.eventOptions.call(card, {
     calendar: true, calendarId: "calendar.qa", id: "event_id", observed_start: "2027-01-03T08:15:00+01:00",
+    person_name: "Teszt B",
   });
   const person = form.children[0].children[0];
   assert(form.children.length === 3, "Only the person selector, save button, and status are shown");
+  assert(person.children[0].text === "Automatikus felismerés – Teszt B" && person.value === "",
+    "The inferred person is visible while automatic assignment remains selected");
   person.value = "person_a";
   await form.submit({preventDefault() {}});
   assert(calls[0].set_event.calendar === "calendar.qa", "Save uses the calendar entity ID");
@@ -73,7 +76,7 @@ async function checkEventAssignment() {
     "Save keeps the selected person and leaves automation to the global setting");
 }
 
-checkEventAssignment().then(() => print("Agenda Lovelace PASS: 19 assertions")).catch(error => {
+checkEventAssignment().then(() => print("Agenda Lovelace PASS: 20 assertions")).catch(error => {
   logError(error);
   imports.system.exit(1);
 });

@@ -70,7 +70,8 @@ class Waze:
                 point = coordinate_pair(getattr(cfg, "latitude", None), getattr(cfg, "longitude", None))
             return ("ok", point) if point else ("geocode_not_found", None)
         country = getattr(self.hass.config, "country", None)
-        return await for_hass(self.hass).resolve(destination, self.config.geocoder_url, country)
+        return await for_hass(self.hass).resolve(destination, self.config.geocoder_url, country,
+                                                 arcgis_fallback=self.config.arcgis_fallback)
 
     @staticmethod
     async def _memory_destination(memory, label, people):

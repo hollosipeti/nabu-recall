@@ -152,6 +152,58 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Use Agenda directly for", NABU_RULES)
         self.assertNotIn("For every calendar read", tools.prompt)
 
+    async def test_move_completes_verified_identity_and_only_spends_budget_on_provider_write(self):
+        from unittest.mock import AsyncMock
+        from _nabu_test_package.calendar_draft import record_query_targets
+        from _nabu_test_package.calendar_engine import CalendarEngine
+        from _nabu_test_package.calendar_mutation import calendar_turn, reserve_calendar_write
+
+        args = {"mode": "commit", "action": "move", "calendar": "calendar.test",
+                "destination_calendar": "calendar.second", "title": "QA próba",
+                "date": "2026-11-24", "observed_start": "2026-11-24T15:00:00+01:00"}
+        evidence = {key: args[key] for key in ("calendar", "title", "date", "observed_start")}
+        evidence["event_uid"] = "fixture@google"
+
+        async def provider(*_):
+            reserve_calendar_write()
+            return {"status": "moved", "verified_write": True}
+
+        for scenario in ("prior_query", "late_query", "no_identity", "failed_provider"):
+            turn = calendar_turn.set({"conversation_id": scenario})
+            engine = CalendarEngine(self.hass, self.ctx, "calendar.test", True, None)
+            mover = AsyncMock(side_effect=provider)
+            try:
+                with patch.object(engine, "_move", mover):
+                    if scenario in ("prior_query", "failed_provider"):
+                        record_query_targets(self.hass, [evidence], complete=True)
+                    if scenario == "failed_provider":
+                        async def failed(*args):
+                            await provider(*args)
+                            raise ValueError("provider failed")
+                        mover.side_effect = failed
+                        with self.assertRaisesRegex(ValueError, "provider failed"):
+                            await engine.edit(args)
+                    else:
+                        result = await engine.edit(args)
+                        if scenario in ("late_query", "no_identity"):
+                            self.assertEqual(result["missing"], ["event_identity"])
+                            self.assertFalse(calendar_turn.get().get("write_attempted", False))
+                            mover.assert_not_awaited()
+                            if scenario == "late_query":
+                                record_query_targets(self.hass, [evidence], complete=True)
+                            result = await engine.edit({"mode": "commit", "draft_id": result["draft_id"]})
+                        if scenario == "no_identity":
+                            self.assertEqual(result["status"], "pending")
+                            mover.assert_not_awaited()
+                            continue
+                        self.assertTrue(result["verified_write"])
+                    self.assertEqual(mover.await_args.args[1]["event_uid"], evidence["event_uid"])
+                    with self.assertRaisesRegex(ValueError, "további naptárírás"):
+                        await engine.edit(args)
+                    mover.assert_awaited_once()
+            finally:
+                calendar_turn.reset(turn)
+
     async def test_google_move_one_provider_write_and_both_readbacks(self):
         from unittest.mock import AsyncMock
         from _nabu_test_package import google_calendar
@@ -205,6 +257,31 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         save.assert_awaited_once()
         backup.async_remove.assert_awaited_once()
         self.assertTrue(result["verified_write"])
+
+    def test_light_room_scope_distinguishes_single_multiple_and_verified_followup(self):
+        from _nabu_test_package.assist_targets import _light_question
+        room = {"light.counter": ("k", ("Pultvilágítás",)), "light.sink": ("k", ("Mosogató",)),
+                "light.hall": ("h", ("Előszobai lámpa",)), "light.bath": ("b", ("Fürdő lámpa",))}
+        self.assertIsNotNone(_light_question({"name": "Előszobai lámpa"}, "A konyhában.",
+                                             ({"k"}, set(), room), ())[0])
+        self.assertEqual(_light_question({"name": "Pultvilágítás"}, "A konyhában.",
+                                        ({"k"}, set(), room), ())[0],
+                         "Melyik lámpára gondolsz ebben a helyiségben?")
+        self.assertEqual(_light_question({"name": "Pultvilágítás"}, "A pultvilágítás.",
+                                        ({"k"}, set(), room), ()), (None, {"light.counter"}))
+        self.assertEqual(_light_question({"area": "Fürdő"}, "A fürdőben.",
+                                        ({"b"}, {"b"}, room), ()), (None, {"light.bath"}))
+        self.assertEqual(_light_question({"area": ["Fürdő", "Konyha"]}, "Az összes lámpát.",
+                                        ({"b", "k"}, {"b", "k"}, room), ()),
+                         (None, {"light.bath", "light.counter", "light.sink"}))
+        self.assertEqual(_light_question({"name": ["Pultvilágítás", "Mosogató"]},
+                                        "Kapcsold fel a pultvilágítást és a mosogatót!",
+                                        ({"k"}, set(), room), ()), (None, {"light.counter", "light.sink"}))
+        self.assertEqual(_light_question({"area": "Fürdő"}, "Kapcsold le mindet!",
+                                        (set(), {"b"}, room), {("entity_id", "light.bath")}),
+                         (None, {"light.bath"}))
+        self.assertIsNotNone(_light_question({"area": "Konyha"}, "Kapcsold le mindet!",
+                                             (set(), {"k"}, room), {("entity_id", "light.counter")})[0])
 
     def test_native_target_evidence_uses_only_current_request_and_real_area(self):
         from _nabu_test_package.assist_targets import target_question
