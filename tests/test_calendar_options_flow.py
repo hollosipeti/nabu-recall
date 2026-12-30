@@ -138,6 +138,7 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(form["data_schema"]["people_settings"]["people"]["multiple"])
         self.assertIn("locations", form["data_schema"]["travel_settings"])
         self.assertNotIn("test_phone", form["data_schema"]["delivery"])
+        self.assertIn("notification_lead_minutes", form["data_schema"]["delivery"])
         nonowner = self._flow({"other_setting": "keep"}, owner=False)
         answer = await nonowner.async_step_init({"calendar_settings": {
             "calendar_entity": "calendar.other", "google_calendar_edit": True}})
@@ -197,6 +198,17 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         raw = result["data"]["agenda"]["config"]
         self.assertEqual(set(raw["people"]), {"a"})
         self.assertEqual(raw["locations"], {"home": {"name": "Otthon", "waze_destination": "zone.home"}})
+
+    async def test_notification_lead_minutes_setting_and_validation(self):
+        settings = self._settings()
+        settings["delivery"]["notification_lead_minutes"] = 15.0
+        flow = self._flow()
+        result = await flow.async_step_init(settings)
+        self.assertEqual(result["data"]["agenda"]["config"]["notification_lead_minutes"], 15)
+        settings["delivery"]["notification_lead_minutes"] = -1
+        flow = self._flow()
+        result = await flow.async_step_init(settings)
+        self.assertIn("base", result["errors"])
 
     async def test_arcgis_can_be_enabled_inline_without_changing_other_settings(self):
         settings = self._settings()

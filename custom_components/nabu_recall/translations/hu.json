@@ -67,9 +67,10 @@
             "name": "Értesítések és bemondás",
             "data": {
               "notifications": "Automatikus indulási értesítések",
-              "voice_satellite": "Alapértelmezett hangasszisztens"
+              "voice_satellite": "Alapértelmezett hangasszisztens",
+              "notification_lead_minutes": "Indulás előtti értesítés (perc)"
             },
-            "description": "Próbaértesítést a Nabu Recall Agenda próbaértesítés művelettel küldhetsz, a beállítások módosítása nélkül."
+            "description": "A próbaértesítés nem menti a beállításokat. [Próbaértesítés küldése – Műveletek](/config/developer-tools/action) → Agenda próbaértesítés → válaszd ki a személyt."
           },
           "advanced": {
             "name": "Adatvédelem és haladó beállítások",
@@ -113,7 +114,11 @@
       "fields": {
         "target": {
           "name": "Értesítendő telefon",
-          "description": "A telefon notify entitásának vagy mobilalkalmazás-értesítési szolgáltatásának neve."
+          "description": "Opcionális kézi notify cél; személy kiválasztása esetén hagyd üresen."
+        },
+        "person": {
+          "name": "Személy",
+          "description": "Az Agendában beállított személy telefonos céljait használja."
         }
       }
     }

@@ -1,5 +1,7 @@
 # Nabu Recall – kiadási állapot
 
+**5.2.8 jelölt:** az 5.2.7 éles tulajdonosi tesztjén a beállítások, Agenda, naptárközi áthelyezés, lámpa- és hőmérséklet-pontosítás, indulási idő és automatikus értesítések PASS. Új igény: 10 perces állítható előértesítés és könnyen elérhető próbaértesítés. A jelölt CI- és élő DEV-ellenőrzése függőben. Az 5.2.7 marad a stabil alap.
+
 Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.7**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.7) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)

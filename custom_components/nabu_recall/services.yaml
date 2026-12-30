@@ -1,6 +1,12 @@
 agenda_test_notification:
   fields:
+    person:
+      required: false
+      selector:
+        entity:
+          filter:
+            - domain: person
     target:
-      required: true
+      required: false
       selector:
         text:

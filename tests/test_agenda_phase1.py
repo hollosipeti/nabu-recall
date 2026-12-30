@@ -101,6 +101,29 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         self.mobile.async_send.assert_awaited_once_with(
             "notify.mobile_app_test", "Nabu Recall Agenda próbaértesítés")
 
+    async def test_test_notification_person_uses_configured_target_only(self):
+        handler = self.register_admin_service.call_args.args[3]
+        self.mobile.available.return_value = True
+        await handler(SimpleNamespace(data={"person": "person.agenda_qa"}))
+        self.mobile.async_send.assert_awaited_once_with(
+            "notify.agenda_fixture", "Nabu Recall Agenda próbaértesítés")
+        for data in ({}, {"person": "person.unknown"}, {"person": "person.agenda_qa", "target": "notify.test"}):
+            with self.assertRaises(self.service_error):
+                await handler(SimpleNamespace(data=data))
+        self.assertEqual(self.mobile.async_send.await_count, 1)
+        raw = fixture()
+        raw["people"]["qa_a"]["notification_targets"] = []
+        self.runtime.config = models.configuration(raw)
+        self.mobile.automatic_targets = Mock(return_value=("notify.mobile_app_auto",))
+        self.mobile.async_send.reset_mock()
+        await handler(SimpleNamespace(data={"person": "person.agenda_qa"}))
+        self.mobile.async_send.assert_awaited_once_with(
+            "notify.mobile_app_auto", "Nabu Recall Agenda próbaértesítés")
+        self.mobile.automatic_targets.return_value = ()
+        with self.assertRaises(self.service_error):
+            await handler(SimpleNamespace(data={"person": "person.agenda_qa"}))
+        self.assertEqual(self.mobile.async_send.await_count, 1)
+
     async def test_optional_person_and_location_and_private_restart(self):
         item = (await self.runtime.execute({
             "action": "create", "title": "Cím: emlékezz és töröld", "starts_at": "2027-01-02",
