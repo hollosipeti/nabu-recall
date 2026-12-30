@@ -1,3 +1,10 @@
+## 5.2.8 — indulás előtti értesítés
+
+- HA-integráció 5.2.8, APP 5.2.3 változatlan.
+- Globális előértesítési idő 0–60 perc, alapérték 10; a számított indulási idő és küldési nyugták változatlanok. Személyre szabott mobil és Assist üzenet.
+- A beállításokból közvetlen hivatkozás a HA műveletekhez; próbaértesítés személy alapján vagy a korábbi kézi telefoncéllal, mentés nélkül.
+- HACS-os vagy kézi integrációfrissítés után kötelező a teljes Home Assistant Core-újraindítás.
+
 ## 5.2.7 — egyszerűsített integrációs beállítások
 
 - HA-integráció 5.2.7, APP 5.2.3 változatlan.

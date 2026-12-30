@@ -128,6 +128,9 @@ class AgendaOptions:
             }), {"collapsed": False}),
             vol.Required("delivery"): section(vol.Schema({
                 vol.Required("notifications", default=config.notifications): selector.BooleanSelector(),
+                vol.Optional("notification_lead_minutes", default=config.notification_lead_minutes):
+                    selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=60, step=1,
+                        mode=selector.NumberSelectorMode.BOX, unit_of_measurement="min")),
                 vol.Optional("voice_satellite", description={"suggested_value": config.voice_satellite}):
                     entity("assist_satellite"),
             }), {"collapsed": False}),
@@ -160,6 +163,10 @@ class AgendaOptions:
         if len(raw["colors"]) != len(colors):
             raise AgendaError("duplicate_calendar_color")
         raw["notifications"] = delivery["notifications"]
+        lead = delivery.get("notification_lead_minutes", raw.get("notification_lead_minutes", 10))
+        if type(lead) is float and lead.is_integer():
+            lead = int(lead)
+        raw["notification_lead_minutes"] = lead
         if satellite := delivery.get("voice_satellite"):
             raw["voice_satellite"] = satellite
         else:

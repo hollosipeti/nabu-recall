@@ -2,6 +2,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import logging
+import math
 import re
 
 from .model import AgendaError, when
@@ -97,7 +98,7 @@ class Reminders:
                 return
             registry.departures[item.id] = plan
             if (not targets or plan["status"] != "waze"
-                    or now < when(plan["departure_at"])):
+                    or now < when(plan["departure_at"]) - timedelta(minutes=self.config.notification_lead_minutes)):
                 return
             # At the due boundary, refresh even a recent forecast unless this
             # evaluation just obtained it. Failed refreshes never send an alert.
@@ -118,7 +119,7 @@ class Reminders:
             if not self._current(item, starts):
                 return
             registry.departures[item.id] = plan
-            if plan["status"] != "waze" or now < when(plan["departure_at"]):
+            if plan["status"] != "waze" or now < when(plan["departure_at"]) - timedelta(minutes=self.config.notification_lead_minutes):
                 return
         for target in targets:
             async with registry.lock:
@@ -133,11 +134,19 @@ class Reminders:
                         registry.departures.pop(item.id, None)
                         return
                     if self._current(item, starts) and await registry.claim(item, target, self.clock()):
+                        remaining = max(0, math.ceil((when(plan["departure_at"]) - self.clock()).total_seconds() / 60))
+                        name = registry.person_name(person)
+                        title = item.title.strip()
+                        if name:
+                            title = re.sub(r"^" + re.escape(name) + r"[\s:–—-]+", "", title, count=1, flags=re.IGNORECASE) or title
+                        prefix = f"{name}, " if name else ""
+                        message = (f"{prefix}{remaining} perc múlva indulnod kell. Program: {title}" if remaining
+                                   else f"{prefix}ideje elindulnod. Program: {title}")
                         if target == voice:
                             if self.notify.can_announce(target, person):
-                                await self.notify.announce(target, item)
+                                await self.notify.announce(target, item, message=message)
                         else:
-                            await self.notify.send(target, item, plan)
+                            await self.notify.send(target, item, {**plan, "notification_message": message})
                 except (AgendaError, OSError, RuntimeError, TimeoutError):
                     # An ambiguous push result must not produce an automatic retry.
                     _LOGGER.warning("Az Agenda indulási értesítése nem igazolható")

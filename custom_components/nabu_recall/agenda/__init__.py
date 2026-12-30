@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = "/nabu_recall/agenda-card-5.2.7.js"
+CARD_URL = "/nabu_recall/agenda-card-5.2.8.js"
 
 
 @websocket_api.websocket_command({
@@ -85,18 +85,31 @@ async def async_register(hass):
     from .providers import Mobile
 
     async def test_notification(call):
-        target = call.data["target"]
+        target = call.data.get("target")
+        person_entity = call.data.get("person")
         mobile = Mobile(hass)
-        if not target.startswith("notify.") or not mobile.available(target):
+        if bool(target) == bool(person_entity):
+            raise HomeAssistantError("Egy személyt vagy egy telefoncélt válassz.")
+        if person_entity:
+            runtime = hass.data.get(DATA_KEY)
+            person = next((p for p in runtime.config.people.values() if p.person_entity == person_entity), None) if runtime else None
+            if person is None:
+                raise HomeAssistantError("A személy nincs beállítva az Agendában.")
+            targets = person.notification_targets or mobile.automatic_targets(person)
+        else:
+            targets = (target,)
+        targets = tuple(dict.fromkeys(targets))
+        if not targets or any(not t.startswith("notify.") or not mobile.available(t) for t in targets):
             raise HomeAssistantError("A Companion-telefon jelenleg nem érhető el.")
         try:
-            await mobile.async_send(target, "Nabu Recall Agenda próbaértesítés")
+            for t in targets:
+                await mobile.async_send(t, "Nabu Recall Agenda próbaértesítés")
         except (OSError, RuntimeError, TimeoutError):
             raise HomeAssistantError("A próbaértesítést nem sikerült elküldeni.") from None
 
     async_register_admin_service(
         hass, "nabu_recall", "agenda_test_notification", test_notification,
-        schema=probatio.Schema({probatio.Required("target"): str}),
+        schema=probatio.Schema({probatio.Optional("target"): str, probatio.Optional("person"): str}),
     )
     hass.data[_LOADED] = True
 

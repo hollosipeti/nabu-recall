@@ -113,6 +113,7 @@ class AgendaConfig:
     simulation_enabled: bool = False
     geocoder_url: str = DEFAULT_ENDPOINT
     arcgis_fallback: bool = False
+    notification_lead_minutes: int = 10
 
     def person_id(self, key):
         return self.person_aliases.get(key, key)
@@ -142,7 +143,8 @@ def collection(value, limit, kind):
 
 def configuration(raw):
     fields(raw, ("people", "locations", "simulation", "allow_assist", "waze", "notifications", "calendars",
-                 "colors", "voice_satellite"))
+                 "colors", "voice_satellite", "notification_lead_minutes"))
+    notification_lead = number(raw.get("notification_lead_minutes", 10), 0, 60)
     satellite = raw.get("voice_satellite")
     if satellite is not None:
         satellite = entity_id(satellite, "assist_satellite")
@@ -221,4 +223,4 @@ def configuration(raw):
                         DepartureSimulator(SimulatedPositions(positions), SimulatedTravelTimes(routes)),
                         allow_assist, region, destinations, notifications, calendars, colors, satellite,
                         aliases, {key: tuple(value) for key, value in names.items()}, "simulation" in raw,
-                        geocoder_url, arcgis_fallback)
+                        geocoder_url, arcgis_fallback, notification_lead)

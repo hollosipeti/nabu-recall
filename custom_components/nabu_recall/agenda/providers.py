@@ -160,7 +160,7 @@ class Mobile:
         return matches if len(matches) == 1 else ()
 
     async def send(self, target, item, _plan):
-        await self.async_send(target, f"Ideje elindulni: {item.title}")
+        await self.async_send(target, _plan.get("notification_message", f"Ideje elindulni: {item.title}"))
 
     def can_announce(self, target, person):
         presence = self.hass.states.get(person.person_entity or person.device_tracker or "")
@@ -169,11 +169,11 @@ class Mobile:
                 and satellite is not None and satellite.state not in ("unknown", "unavailable")
                 and self.hass.services.has_service("assist_satellite", "announce"))
 
-    async def announce(self, target, item):
+    async def announce(self, target, item, *, message=None):
         try:
             async with asyncio.timeout(8):
                 await self.hass.services.async_call(
-                    "assist_satellite", "announce", {"message": f"Ideje elindulni: {item.title}"},
+                    "assist_satellite", "announce", {"message": message or f"Ideje elindulni: {item.title}"},
                     blocking=True, target={"entity_id": target})
         except exceptions.HomeAssistantError:
             raise RuntimeError("agenda_announcement_failed") from None

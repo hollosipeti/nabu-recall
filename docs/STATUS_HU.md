@@ -1,11 +1,18 @@
 # Nabu Recall – kiadási állapot
 
-Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.7**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.8**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.7) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.8) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.2.8 – állítható indulás előtti értesítés
+
+- Az előértesítés globálisan 0–60 perc, alapértéke 10. A telefonos és Assist-üzenet megnevezi a címzettet és a programot. Az indulási becslés és a küldési nyugták megmaradnak.
+- A beállítási űrlap hivatkozásáról elérhető adminisztrátori művelet a kiválasztott személy telefonjára vagy kézzel megadott Companion-célra küld próbaértesítést. A mezőértékek mentése nem indít próbaértesítést. [Kiadási ellenőrzések](https://github.com/hollosipeti/nabu-recall/pull/28/checks)
+
 ## 5.2.7 – egyszerűsített integrációs beállítások
+
+Az 5.2.7 éles tulajdonosi tesztjén a beállítások, az Agenda, a naptárközi áthelyezés, a lámpa- és hőmérséklet-pontosítás, az indulási idő és az automatikus értesítések PASS eredményt kaptak.
 
 - Az egyetlen görgethető magyar beállítási felületen natív listában szerkeszthetők a személyek, a mentett helyszínek és a naptárszínek. A próbaértesítés külön adminisztrátori művelet. A kártya naptárlistája üres választásnál örökli az integráció beállításait. A korábbi explicit üres felülírás megmarad.
 - Az elfogadott ha-dev böngészős próbán a verziózott kártya automatikusan betöltődött. A szintetikus helyszín hozzáadása, szerkesztése, törlése és az űrlap mentése sikeres volt. A meglévő személyek, mentett helyszínek, naptárbeállítások és Agenda-tárolók megmaradtak. A külön próbaértesítési művelet hibás célpontot elutasító ágát ellenőriztük. A fizikai kézbesítés és a hallható bemondás nem ellenőrzött.
