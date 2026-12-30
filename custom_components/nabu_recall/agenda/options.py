@@ -9,7 +9,6 @@ from homeassistant.helpers import entity_registry, selector
 from .. import AGENDA_OPTIONS, AGENDA_OWNER
 from .geocoding import DEFAULT_ENDPOINT
 from .model import AgendaError, configuration
-from .providers import Mobile
 
 _REGIONS = {"eu": "Európa", "us": "Egyesült Államok", "na": "Észak-Amerika",
             "il": "Izrael", "au": "Ausztrália"}
@@ -246,12 +245,3 @@ class AgendaOptions:
                 target = f"notify.{service}"
                 phones.setdefault(target, service.removeprefix("mobile_app_").replace("_", " ").title())
         return phones
-
-    async def test_phone(self, target):
-        mobile = Mobile(self.hass)
-        if target not in self._phones() or not mobile.available(target):
-            raise AgendaError("agenda_phone_unavailable")
-        try:
-            await mobile.async_send(target, "Nabu Recall Agenda próbaértesítés")
-        except (OSError, RuntimeError, TimeoutError):
-            raise AgendaError("agenda_phone_failed") from None

@@ -20,7 +20,7 @@ Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és a
 | Adatvédelem | Titkosított helyi API-kulcstár, auditált memóriaműveletek, tranzakciók és ismétlésvédelem. |
 | Agenda | Opcionális, állítható magasságú Lovelace-kártya, személyhez rendelhető programok és időzített indulási emlékeztető Waze-menetidővel. |
 
-Az Agenda a meglévő HA-naptáreseményekhez ad opcionális indulási emlékeztetőt. A naptári esemény csak egyszer, a megadott vagy az alapértelmezett naptárban jön létre; az Agenda nem vezet második eseménypéldányt. A személy és a helyszín nem kötelező. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás → Agenda** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. Innen küldhető próbaértesítés. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
+Az Agenda a meglévő HA-naptáreseményekhez ad opcionális indulási emlékeztetőt. A naptári esemény csak egyszer, a megadott vagy az alapértelmezett naptárban jön létre; az Agenda nem vezet második eseménypéldányt. A személy és a helyszín nem kötelező. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. Próbaértesítést adminisztrátorként a Fejlesztői eszközök Műveletek lapján küldhetsz. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
 
 ## 1. Hogyan működik?
 

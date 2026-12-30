@@ -74,8 +74,32 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
             http=SimpleNamespace(async_register_static_paths=AsyncMock()), commands=[],
             async_add_executor_job=asyncio.to_thread,
         )
-        await setup.async_enable(self.hass, fixture())
+        self.register_admin_service = Mock()
+        self.mobile = SimpleNamespace(available=Mock(), async_send=AsyncMock())
+        self.service_error = type("HomeAssistantError", (Exception,), {})
+        with patch.dict(sys.modules, {
+            "homeassistant.exceptions": module("homeassistant.exceptions", HomeAssistantError=self.service_error),
+            "homeassistant.helpers.service": module("homeassistant.helpers.service",
+                async_register_admin_service=self.register_admin_service),
+            PACKAGE + ".agenda.providers": SimpleNamespace(Mobile=lambda _hass: self.mobile),
+        }):
+            await setup.async_enable(self.hass, fixture())
         self.runtime = self.hass.data[setup.DATA_KEY]
+
+    async def test_test_notification_registers_as_admin_service_and_validates_target(self):
+        self.register_admin_service.assert_called_once()
+        hass, domain, name, handler = self.register_admin_service.call_args.args
+        self.assertEqual((hass, domain, name), (self.hass, "nabu_recall", "agenda_test_notification"))
+        with self.assertRaises(self.service_error):
+            await handler(SimpleNamespace(data={"target": "light.desk"}))
+        self.mobile.available.return_value = False
+        with self.assertRaises(self.service_error):
+            await handler(SimpleNamespace(data={"target": "notify.mobile_app_missing"}))
+        self.mobile.async_send.assert_not_awaited()
+        self.mobile.available.return_value = True
+        await handler(SimpleNamespace(data={"target": "notify.mobile_app_test"}))
+        self.mobile.async_send.assert_awaited_once_with(
+            "notify.mobile_app_test", "Nabu Recall Agenda próbaértesítés")
 
     async def test_optional_person_and_location_and_private_restart(self):
         item = (await self.runtime.execute({

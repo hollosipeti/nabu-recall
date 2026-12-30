@@ -90,8 +90,6 @@
       "invalid_calendar": "Válassz érvényes naptárentitást.",
       "agenda_invalid": "Ellenőrizd az Agenda beállításait.",
       "agenda_waze_required": "Az értesítések bekapcsolásához válaszd a Waze-t.",
-      "agenda_phone_unavailable": "A telefon jelenleg nem elérhető.",
-      "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést.",
       "agenda_duplicate_person": "Ez a Home Assistant-személy már szerepel az Agendában.",
       "invalid_connection": "Ellenőrizd az APP címét, a kapcsolati kulcsot és az ügynököt.",
       "duplicate_connection": "Ez az APP és beszélgetőügynök már szerepel.",
