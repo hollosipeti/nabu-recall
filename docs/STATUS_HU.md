@@ -1,13 +1,15 @@
 # Nabu Recall – kiadási állapot
 
-**Fejlesztői jelölt:** `ui/settings-simplification-527`, HA 5.2.7-alpha.2, APP 5.2.3. Natív szerkeszthető listák, egyszerűsített beállítások, külön adminisztrátori próbaértesítés. A meglévő engedélyek, beállítások és azonosítók megőrzése kötelező. DEV böngészős próba és teljes kiadási CI függőben; stabil közzététel nem történt.
+**Fejlesztői jelölt:** `qa/settings-simplification-527`, HA 5.2.7-alpha.2, APP 5.2.3. Natív szerkeszthető listák, egyszerűsített beállítások, külön adminisztrátori próbaértesítés. A meglévő engedélyek, beállítások és azonosítók megőrzése kötelező. DEV böngészős próba és teljes kiadási CI függőben; stabil közzététel nem történt.
 
-Az 5.2.6 stabil kiadás verziópárja **APP 5.2.3 és HA-integráció 5.2.6**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni.
+Az 5.2.6 a stabil fejlesztési alap. A verziópár **APP 5.2.3 és HA-integráció 5.2.6**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.6) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
 ## 5.2.6 – az 5.2.5 éles regressziói
+
+**Éles elfogadás:** a tulajdonos az 5.2.6-os integráción, teljes Home Assistant Core-újraindítás után az F031 lámpapontosításra és az F036 naptárközi áthelyezésre is PASS eredményt jelentett. Mindkét hiba lezárva. Az 5.2.7-alpha.1 párhuzamos F031-javítása lekerült a kiadási tervről. [QA-nyilvántartás](../qa/validated_requests.json)
 
 - **F031, helyiségpontosítás.** A DEV a Downstairs Bathroom nevet, a Földszinti fürdőszoba és Lenti fürdőszoba álneveket, valamint a Main Light elnevezést használta. Az eredeti kérés kapcsolás nélkül pontosítást kért. Az „A lenti fürdőre”, „A lenti fürdőben” és „A lenti fürdőszobában” külön-külön csak a cél lámpáját kapcsolta. A közvetlen fürdőszobai kérés és a garázs pontosítása is sikeres. A több lámpás konyhában eszközre kérdezett vissza kapcsolás nélkül.
 - **F036, naptárközi áthelyezés.** Ha a natív lekérdezés UID nélküli eseményt ad, a backend a friss, egyértelmű találatból rögzíti a forrásnaptárt, a címet és az időhatárokat. A forrás friss visszaolvasásából használja a valódi Google UID-t. A natív Google-áthelyezés és az adatmegőrzési ellenőrzés megmaradt. A DEV HUN Assist két ideiglenes Google-tesztnaptárral mindkét irányban sikeresen futott. A szimulált naptárszolgáltatás-válasz kihagyta az UID-t, a modell nem küldött azonosítót, és irányonként egy valódi Google-áthelyezés történt. A Google-visszaolvasás és az elkülönített Agenda-tároló igazolta a mezőket, a személyt, a nyugtát és a duplikációmentességet.

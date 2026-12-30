@@ -14,7 +14,7 @@ A kiadásjelölt az APP és a HA-integráció közös verziója. A GitHub Releas
 
 - **HA-integráció:** a HACS verzióválasztójában az előzetes kiadások megjelenítése után válaszd a v5.2.0-rc.1 taget. A két komponens összehangolt frissítésével számolj.
 - **APP:** a 5.2.0-rc.1 csomag külön GitHub kiadási ágon érhető el. A Supervisor az ágjelöléssel felvett tárolónak külön azonosítót ad, így ez a csatorna új, elkülönített HA-telepítéshez használható. A meglévő rendszer szokásos APP-frissítése a stabil tárolót követi. A meglévő APP azonosítóját megőrző, pontos Git-commitra rögzített eljárást a ha-dev rendszerben ellenőrizzük. A stabil csatornára előléptetés külön kiadási döntés. [HA APP-tárolók és azonosítók](https://contributors.home-assistant.io/apps/guides/repository/)
-- A kiadás után ellenőrizd mindkét verziót, az Assist-kapcsolatot, a meglevő adatokat, az Agenda-kártyát és a naptárakat. A mobilkézbesítést a családi próba során egy kijelölt készüléken ellenőrizd.
+- Az integráció telepítése vagy frissítése után [kötelező a teljes Home Assistant Core-újraindítás](../README.md#kötelező-teljes-home-assistant-core-újraindítás). Ezután ellenőrizd mindkét verziót, az Assist-kapcsolatot, a meglevő adatokat, az Agenda-kártyát és a naptárakat. A mobilkézbesítést a családi próba során egy kijelölt készüléken ellenőrizd.
 
 ## Visszaállítás
 

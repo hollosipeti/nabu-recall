@@ -185,6 +185,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Élő DEV HUN Assist, gpt-6-luna, két ideiglenes írható Google-naptár. A lekérdezési tesztadapter az éles hibának megfelelően nem adott UID-t a modellnek. Irányonként egy naptárlekérdezés és egy szerkesztési hívás, a modell nem adott át UID-t. Egy-egy valódi Google events.move, mindkét irányban igazolt mezők, hozzárendelés, nyugta és duplikációmentesség."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.6",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tulajdonos éles próbáján a teljes Home Assistant Core-újraindítás után sikerült a naptárközi áthelyezés. Eset lezárva."
         }
       ]
     },
@@ -609,6 +619,26 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "Az éles Main Light és Downstairs Bathroom nevek, valamint az eredeti magyar álnevek mellett „A lenti fürdőre.”, „A lenti fürdőben.” és „A lenti fürdőszobában.” egyenként csak a kijelölt lámpát kapcsolta. A közvetlen fürdőszobai kérés és a garázs is átment. Több lámpás konyhában eszközre kérdezett vissza kapcsolás nélkül."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.6",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A teljes Core-újraindítás előtti éles próbán az „A lenti fürdőben.” pontosítás után a helyes területet és lámpát választotta a modell, de a VerifiedTarget ismét helyiségre kérdezett vissza."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "owner_live_report",
+          "app": "5.2.3",
+          "integration": "5.2.6",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A tulajdonos éles próbáján a teljes Home Assistant Core-újraindítás után sikerült a kétfordulós lámpapontosítás. Eset lezárva."
         }
       ]
     },

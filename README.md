@@ -75,11 +75,17 @@ A második komponens külön települ a Home Assistant fájlrendszerébe. Az Age
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A telepítő a Nabu Recall integrációt cseréli, a korábbi integrációt `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.2.2 verziót, majd futtasd a következő parancsot.
+A kézi telepítő a korábbi integrációt a `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.2.6 verziót.
+
+#### Kötelező teljes Home Assistant Core-újraindítás
+
+A Nabu Recall HA-integráció minden telepítése, frissítése és visszaállítása után kötelező a **teljes Home Assistant Core-újraindítás**. Ez a HACS-os és a kézi eljárásra is vonatkozik. A Home Assistant Terminal felületén futtasd:
 
 ```sh
 ha core restart
 ```
+
+Az integráció újratöltése, az APP újraindítása és a böngésző frissítése önmagában nem tölti be az új integrációs kódot a Core-ba. Várd meg, amíg a Home Assistant ismét elérhető, majd ellenőrizd az integráció verzióját és folytasd az Assist beállításával vagy próbájával.
 
 ### 3.3 Az integráció beállítása és az Assist kiválasztása
 
@@ -116,12 +122,12 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Ha a meglévő MAIN APP régebbi, először frissítsd **5.2.3-ra** az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
-3. Ezután frissítsd külön a **HA-integrációt 5.2.6-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője), és indítsd újra a Core-t.
+3. Ezután frissítsd külön a **HA-integrációt 5.2.6-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
 4. Ellenőrizd az **5.2.3-as APP** és az **5.2.6-os HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 Az 5.2.3 adatmegőrzését a 4.1.0 és az 5.2.0 kiadott APP-kódjából létrehozott SQLCipher-mintákon ellenőriztük, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
-**Visszaállítás:** az egymáshoz tartozó APP-adatokat, kulcsokat és Core-integrációt az ellenőrzött korábbi mentésből állítsd vissza. A telepítő a korábbi integráció mappáját külön is megőrzi. Az időközben újonnan mentett emlékek elveszhetnek; a külső naptárban már végrehajtott írást a kód visszaállítása nem vonja vissza. A [4.1.0 → 4.2.0 adatmegőrzési kapu](docs/UPGRADE_410_HU.md) történeti referencia.
+**Visszaállítás:** az egymáshoz tartozó APP-adatokat, kulcsokat és Core-integrációt az ellenőrzött korábbi mentésből állítsd vissza. A telepítő a korábbi integráció mappáját külön is megőrzi. A visszaállított integráció ellenőrzése előtt várd meg a [teljes Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás). Az időközben újonnan mentett emlékek elveszhetnek; a külső naptárban már végrehajtott írást a kód visszaállítása nem vonja vissza. A [4.1.0 → 4.2.0 adatmegőrzési kapu](docs/UPGRADE_410_HU.md) történeti referencia.
 
 ## 5. Memória és Web UI
 
@@ -195,7 +201,7 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 | Nem működik a naptárírás | Alapértelmezett írható naptár, Assist API, provider képességei, Google-bővítés a sorozatokhoz. |
 | Nem működik a Waze-emlékeztető vagy az Agenda | Ellenőrizd az Agenda engedélyezését, az időzített programhoz rendelt személy friss pozícióját, a konfigurált úti célt és a Companion mobilcímet. [Agenda ellenőrzése](docs/AGENDA_PHASE1_HU.md). |
 | Nem található vagy nem igazolt eseménymódosítás | A tényleges naptárállapotot ellenőrizd; ne adj ki azonnal ismételt írást. |
-| A régi verzió látszik HA-ban | APP és integráció külön verzió; a Core restart és a megfelelő APP-repository szükséges. |
+| A régi integrációverzió látszik, vagy frissítés után korábbi Assist-hiba jelentkezik | Ellenőrizd, hogy befejeződött-e a [teljes Core-újraindítás](#kötelező-teljes-home-assistant-core-újraindítás), majd ellenőrizd az integráció és az APP verzióját külön. |
 | Hangon más eszközt ért meg | Ellenőrizd a Trace-ben a felismert szöveget, a HA terület/alias neveket és a HA Instructions eszközazonosítási szabályait. |
 
 ## 9. Ellenőrzések és fejlesztés
