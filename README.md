@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Kiadási verziópár: APP 5.2.3 + HA-integráció 5.2.8.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Kiadási verziópár: APP 5.2.3 + HA-integráció 5.2.9.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.2 migráció és visszaállítás](docs/AGENDA_522_MIGRATION_HU.md)
 
@@ -20,7 +20,9 @@ Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és a
 | Adatvédelem | Titkosított helyi API-kulcstár, auditált memóriaműveletek, tranzakciók és ismétlésvédelem. |
 | Agenda | Opcionális, állítható magasságú Lovelace-kártya, személyhez rendelhető programok és időzített indulási emlékeztető Waze-menetidővel. |
 
-Az Agenda a meglévő HA-naptáreseményekhez ad opcionális indulási emlékeztetőt. A naptári esemény csak egyszer, a megadott vagy az alapértelmezett naptárban jön létre; az Agenda nem vezet második eseménypéldányt. A személy és a helyszín nem kötelező. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. Próbaértesítést adminisztrátorként a Fejlesztői eszközök Műveletek lapján küldhetsz. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
+Az Agenda a meglévő HA-naptáreseményekhez ad opcionális indulási emlékeztetőt. A naptári esemény csak egyszer, a megadott vagy az alapértelmezett naptárban jön létre; az Agenda nem vezet második eseménypéldányt. A személy és a helyszín nem kötelező. Az **Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** menüben választhatók a naptárak, személyek, telefonok, mentett helyszínek és Waze-beállítások. A kártyát az irányítópult grafikus kártyaválasztójában keresd **Nabu Recall Agenda** néven. [Agenda beállítása](docs/AGENDA_PHASE1_HU.md).
+
+Telefonos próbaüzenethez adminisztrátorként indítsd az **Agenda próbaértesítés** műveletet, és válassz egy Agendában beállított személyt vagy add meg a telefon értesítési célját. [A telefonos próbaértesítés lépései](docs/AGENDA_PHASE1_HU.md#telefonos-próbaértesítés)
 
 ## 1. Hogyan működik?
 
@@ -69,13 +71,13 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ### 3.2 HA-integráció
 
-A második komponens külön települ a Home Assistant fájlrendszerébe. Az Agenda tartós helyfeloldásához az 5.2.3-as APP szükséges. HACS-telepítés esetén ott válaszd az 5.2.8-as integrációt. Az APP-ot a Home Assistant alkalmazáskezelőjében frissítsd. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
+A második komponens külön települ a Home Assistant fájlrendszerébe. Az Agenda tartós helyfeloldásához az 5.2.3-as APP szükséges. HACS-telepítés esetén ott válaszd az 5.2.9-es integrációt. Az APP-ot a Home Assistant alkalmazáskezelőjében frissítsd. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh && sh /tmp/install_nabu.sh main
 ```
 
-A kézi telepítő a korábbi integrációt a `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.2.8 verziót.
+A kézi telepítő a korábbi integrációt a `/config/nabu_recall_backups` alatt megőrzi. Ellenőrizd a kiírt manifestben az 5.2.9 verziót.
 
 #### Kötelező teljes Home Assistant Core-újraindítás
 
@@ -115,15 +117,15 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 | APP | HA-integráció | Mire számíthatsz |
 | --- | --- | --- |
-| 5.2.3 | 5.2.8 | Aktuális verziópár, állítható Agenda-előértesítéssel, külön APP-frissítés nélkül. |
+| 5.2.3 | 5.2.9 | Aktuális verziópár, javított Agenda-menetidő-frissítéssel és irányítószám-felismeréssel. A már telepített 5.2.3-as APP marad. |
 | 5.2.3 | 5.2.3 | Teljes Agenda-frissítés, tartós címtényből is feloldható kézi esemény. |
 | 5.2.3 | 5.2.2 | Átmeneti állapot az APP frissítése után. A meglévő Assist- és naptári műveletek a korábbi útvonalakon működnek. |
 | 5.2.0 | 5.2.3 | A HA és a mentett Agenda-helyek továbbra is használhatók. A tartós címtényhez frissítsd az APP-ot is. |
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Ha a meglévő MAIN APP régebbi, először frissítsd **5.2.3-ra** az alkalmazásboltban. Ha az Update nem jelenik meg, frissítsd az áruház adatait (`ha store reload`). Ellenőrizd a dashboard tényleges verzióját is.
-3. Ezután frissítsd külön a **HA-integrációt 5.2.8-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
-4. Ellenőrizd az **5.2.3-as APP** és az **5.2.8-as HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+3. Ezután frissítsd külön a **HA-integrációt 5.2.9-re** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont kézi telepítője). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
+4. Ellenőrizd az **5.2.3-as APP** és az **5.2.9-es HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 Az 5.2.3 adatmegőrzését a 4.1.0 és az 5.2.0 kiadott APP-kódjából létrehozott SQLCipher-mintákon ellenőriztük, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
@@ -199,14 +201,14 @@ A saját általános stílus-, magyar nyelvi és HA-eszközvezérlési utasítá
 | Az asszisztens nem emlékszik | Ellenőrizd a Recall ügynököt és az APP Web UI-ján az emléket. Ha az emlék megtalálható, nézd meg az Assist nyomkövetésében, meghívta-e a modell a memóriakeresőt. |
 | A Web UI nem enged be | Az APP konfigurációs `dashboard_password` mezőjét használod-e? A munkamenet nem járt-e le? |
 | Nem működik a naptárírás | Alapértelmezett írható naptár, Assist API, provider képességei, Google-bővítés a sorozatokhoz. |
-| Nem működik a Waze-emlékeztető vagy az Agenda | Ellenőrizd az Agenda engedélyezését, az időzített programhoz rendelt személy friss pozícióját, a konfigurált úti célt és a Companion mobilcímet. [Agenda ellenőrzése](docs/AGENDA_PHASE1_HU.md). |
+| Nem működik a Waze-emlékeztető vagy az Agenda | Ellenőrizd az Agenda engedélyezését, az időzített programhoz rendelt személy utolsó érvényes HA-helyadatát, a konfigurált úti célt és a Companion mobilcímet. [Agenda ellenőrzése](docs/AGENDA_PHASE1_HU.md). |
 | Nem található vagy nem igazolt eseménymódosítás | A tényleges naptárállapotot ellenőrizd; ne adj ki azonnal ismételt írást. |
 | A régi integrációverzió látszik, vagy frissítés után korábbi Assist-hiba jelentkezik | Ellenőrizd, hogy befejeződött-e a [teljes Core-újraindítás](#kötelező-teljes-home-assistant-core-újraindítás), majd ellenőrizd az integráció és az APP verzióját külön. |
 | Hangon más eszközt ért meg | Ellenőrizd a Trace-ben a felismert szöveget, a HA terület/alias neveket és a HA Instructions eszközazonosítási szabályait. |
 
 ## 9. Ellenőrzések és fejlesztés
 
-Az 5.2.0 MAIN az elfogadott Agenda-kiadásjelölt működését tartalmazza. A ha-dev célzott próbái igazolták az egyszeri naptári mentést, a stabil eseményhez rendelést, az átütemezést, a törlést, a kért útvonal módosítását és a szimulált értesítés ismétlésvédelmét. A teljes családi használat és az automatikus fizikai kézbesítés további ellenőrzést igényel. [5.2.0 állapot](docs/STATUS_HU.md) · [Agenda audit](docs/AGENDA_ROUTE_AUDIT_HU.md)
+Az 5.2.9-hez tartozó fejlesztési alapot, a sikeres DEV- és kiadási ellenőrzéseket a kiadási állapot rögzíti. [Kiadási állapot](docs/STATUS_HU.md) · [Korábbi Agenda audit](docs/AGENDA_ROUTE_AUDIT_HU.md)
 
 Történeti referencia: az 5.1.0 élő elfogadása Agenda-, naptár-, memória-, web- és világítási eseteket vizsgált. A két valódi Waze-próba szimulált kiindulási helyekkel sikerült. A fizikai mobilkézbesítést az éles üzemeltető ellenőrzi. A memóriakeresés ismert eszközválasztási kockázatát és a hat azonos kontrollkérés eredményét az [élő tesztjelentés](qa/AGENDA_510_LIVE_HU.md) rögzíti.
 

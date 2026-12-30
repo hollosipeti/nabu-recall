@@ -12,7 +12,7 @@ A korábbi külön Agenda-bejegyzéseket a kártya archívuma mutatja. Egy már 
 
 ## Bekapcsolás
 
-Az **5.2.3-as verzióban** nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** űrlapot. Az alapértelmezett írási naptár, a kártyán megjelenített naptárak és az összes Agenda-beállítás ezen az egy görgethető felületen található.
+A Nabu Recall HA-integrációban nyisd meg a **Beállítások → Eszközök és szolgáltatások → Nabu Recall → Konfigurálás** űrlapot. Az alapértelmezett írási naptár, a kártyán megjelenített naptárak és az összes Agenda-beállítás ezen az egy görgethető felületen található.
 
 Ha egy kézzel felvett esemény a HA naptárnézetében látszik, az Agendában viszont nem jelenik meg, ellenőrizd az esemény naptárát és az Agenda naptárlistáját. A kártya saját naptárlistája felülírhatja az integráció alapértelmezett listáját. Az Assist eléréshez a nem alapértelmezett naptárt a Home Assistantban is tedd elérhetővé az Assist számára. A személyre szűrt Agenda-lekérdezés a már hozzárendelt eseményeket adja vissza.
 
@@ -22,7 +22,22 @@ A **Személyek és telefonok** szakaszban a meglévő HA-személyeket használha
 
 A **Mentett helyszínek** szakaszban névhez rendelhetsz címet, koordinátát vagy meglévő HA-zónát. A „haza” az otthon koordinátáira mutat. A „munkahely” és a „szokásos helyszín” egyértelmű egyezéshez mentett helyet vagy HA-zónát igényel. Hangkérésnél az Assist ellenőrzött tartós emlék alapján is tisztázhatja a helyet. Helyszín nélküli kézi bejegyzésnél az Agenda a címben szereplő személynév után álló helynevet pontos egyezéssel keresi az APP aktuális, tartós címadataiban. Például az „Apa Fogorvos” eseményhez a „Fogorvos címe: 1000 Mintaváros, Kert utca 15.” alakú tartós emlék használható. A személyhez tartozó „Munkahely” és „Szokásos helyszín” egyezéshez a címnek az adott személyhez kell tartoznia. Több egyezésnél a kártya pontosítást kér. A kifejezetten megadott naptári helyszín elsőbbséget élvez.
 
-Adminisztrátorként a **Fejlesztői eszközök → Műveletek → Agenda próbaértesítés** alatt válassz egy Agendában beállított személyt a `nabu_recall.agenda_test_notification` művelethez. Az Agenda az automatikus vagy a beállított telefoncélt használja. Személy helyett kézzel is megadhatod a Companion-telefon `notify.*` azonosítóját. A Műveletek oldalára az integráció beállítási űrlapjának tetején lévő link is elvezet. A beállítások mentésekor próbaértesítés nem indul. A művelet elfogadása után a tényleges beérkezést a készüléken ellenőrizd. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
+## Telefonos próbaértesítés
+
+1. Adminisztrátorként nyisd meg a **Fejlesztői eszközök → Műveletek** oldalt. A Nabu Recall integráció beállítási űrlapjának tetején a **Próbaértesítés küldése – Műveletek** hivatkozás is ide vezet.
+2. Válaszd az **Agenda próbaértesítés** (`nabu_recall.agenda_test_notification`) műveletet.
+3. A **Személy** mezőben válassz egy Agendában beállított HA-személyt. Az Agenda a hozzá beállított vagy az automatikusan felismert Companion-célt használja. Ha közvetlenül egy telefont akarsz tesztelni, a **Személy** mezőt hagyd üresen, és az **Értesítendő telefon** mezőbe írd a telefon `notify.*` azonosítóját. Egyszerre egyféle célt adj meg.
+4. Futtasd a műveletet, majd a telefonon ellenőrizd a „Nabu Recall Agenda próbaértesítés” üzenet beérkezését.
+
+A kézi telefoncél példája a Műveletek YAML-nézetében. A példaazonosítót cseréld a saját Companion-célodra.
+
+```yaml
+action: nabu_recall.agenda_test_notification
+data:
+  target: notify.mobile_app_pelda_telefon
+```
+
+A próbaértesítés a mobilos csatornát ellenőrzi. Az automatikus időzítést és az Assist-bemondást külön kell próbálni. A beállítások mentésekor próbaértesítés nem indul. [Home Assistant Companion értesítések](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
 
 ## Indulási emlékeztetők
 
@@ -33,7 +48,7 @@ Szöveges cél esetén az Agenda a beállított Photon-végpontnak küldi a cél
 Az **Adatvédelem és haladó beállítások** szakaszban kapcsolható be az **Esri ArcGIS tartalék címfeloldás magyar utcacímhez**. Az ArcGIS akkor fut, ha a Photon nem ad elfogadható, egyértelmű találatot vagy a Photon-lekérdezés sikertelen. Ekkor ugyanaz a célcím az Esri szolgáltatásához is eljut. Az Agenda csak pontos címponthoz tartozó település-, utca- és házszámegyezést fogad el, a betűjelet is beleértve. Az ArcGIS koordinátáját az Agenda az aktuális útvonalhoz használja. A kapcsoló alapból ki van kapcsolva, és üres Photon-végponttal külső címfeloldás továbbra sem történik. [ArcGIS címtalálatok](https://developers.arcgis.com/rest/geocode/response-types/)
 
 
-A globális kapcsoló szabályozza az automatikus értesítést. Az **Indulás előtti értesítés (perc)** 0 és 60 perc közötti érték. Az alapérték 10 perc, a 0 perces beállítás az indulás időpontjában küld értesítést. Az előértesítés az indulási becslést nem módosítja. Az **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a küldési nyugtával védi az eseményt az ismétléstől. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
+A globális kapcsoló szabályozza az automatikus értesítést. Az **Indulás előtti értesítés (perc)** 0 és 60 perc közötti érték. Az alapérték 10 perc, a 0 perces beállítás az indulás időpontjában küld értesítést. Az előértesítés elküldése után is frissül a menetidő és az indulási becslés. Az **Alapértelmezett hangasszisztens** az otthon lévő címzettnél a mobilértesítés mellett mondja be a figyelmeztetést. Az Agenda a küldési nyugtával védi az eseményt az ismétléstől. [Assist hangos bemondás](https://www.home-assistant.io/actions/assist_satellite.announce/)
 
 ## Lovelace kártya
 
