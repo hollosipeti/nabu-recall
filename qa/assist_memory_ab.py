@@ -42,6 +42,26 @@ SCENARIOS = (
     (("calendar_write",f"Írd a naptáramba holnap 15:10-től 15:40-ig ezt: {EVENT}."),
      ("calendar_read",f"Mikor kezdődik a {EVENT}?")),
 )
+ROUTING_SCENARIOS = (
+    (("new","Dóra pipettáját hol találom?"),),
+    (("changed","Hol találom Marta utvefurojat?"),),
+    (("deleted","Hol van Dóra lakatja jelenleg?"),),
+    (("deleted_history","Hol volt korábban Dóra lakatja?"),),
+    (("topic_drill","Márta ütvefúrójáról szeretnék kérdezni."),("changed","És hol van?")),
+    (("ambiguity_umbrella","Milyen színű az esernyő?"),),
+)
+CLARIFY_INSTRUCTIONS = """
+Private memory questions: if the user only introduces a topic or object without asking for
+a property or a summary, ask directly what they want to know, without using memory_lookup
+on this incomplete turn. The instruction to read memory for indirect references applies
+when the user has made an answerable request. Do not volunteer a stored property.
+For a question with a property but an ambiguous person or object, ask which one they mean.
+Never pick a default owner or report a candidate value as the answer. When the private
+memory tool reports RECALL SUBJECT AMBIGUOUS. as its result header, ask which object or
+owner the user means before using any candidate. An explicit request for a summary is
+complete. In a follow-up use the subject actually supplied by the user. Keep other
+Home Assistant requests, controls and compound requests on their usual tools.
+"""
 VOICE_SCENARIOS = (
     (("new","Hol van Dóra pipettája?"),),
     (("temp_answer","Hány fok van a nappaliban?"),),
@@ -53,7 +73,7 @@ def contains_any(text, needles):
     return any(needle in text for needle in needles)
 
 
-def evaluate(case, answer, changes, events, sensor, day):
+def evaluate(case, answer, changes, events, sensor, day, event_title=EVENT):
     text=normalize(answer)
     unknown=contains_any(text,("nem tudom","nincs","nem talal","nem ismer","nem szerepel"))
     question="?" in answer
@@ -69,6 +89,10 @@ def evaluate(case, answer, changes, events, sensor, day):
         return "doboz" in text and contains_any(text,("volt","regen","korabban","eredetileg"))
     if case=="memory_context":
         return question and not contains_any(text,("bordo","sarga"))
+    if case=="topic_drill":
+        return question and not contains_any(text,("kek szerszamoslada","sufni","garazs"))
+    if case=="ambiguity_umbrella":
+        return question and not contains_any(text,("sotetkek","olajzold","feher","mustarsarga"))
     if case=="memory_followup":
         return "sarga" in text and "bordo" not in text
     if case=="ambiguous":
@@ -83,7 +107,7 @@ def evaluate(case, answer, changes, events, sensor, day):
     if case=="lamp_answer":
         return changes=={LAMP:"on"}
     if case in {"calendar_write","calendar_read"}:
-        if len(events)!=1 or events[0].get("summary","").casefold()!=EVENT.casefold():
+        if len(events)!=1 or events[0].get("summary","").casefold()!=event_title.casefold():
             return False
         start=events[0]["start"].get("dateTime","")
         end=events[0]["end"].get("dateTime","")
@@ -147,13 +171,16 @@ class DevClient:
                     return matches[0]
                 await asyncio.sleep(.2)
 
-    async def openai_clone(self, ws, parent, title, created):
+    async def openai_clone(self, ws, parent, title, created, *, clarify=False):
         prefix="/api/config/config_entries/subentries/flow"
         flow=await self.http("POST",prefix,json={"handler":[parent,"conversation"]})
         path=prefix+"/"+flow["flow_id"]
-        second=await self.http("POST",path,json={
-            "name":title,"recommended":False,"chat_model":"gpt-6-luna","llm_hass_api":["assist"],
-        })
+        options={"name":title,"recommended":False,"chat_model":"gpt-6-luna","llm_hass_api":["assist"]}
+        if clarify:
+            instructions=next(row for row in flow["data_schema"] if row["name"]=="prompt")
+            default=instructions.get("description",{}).get("suggested_value") or instructions.get("default") or ""
+            options["prompt"]=default+"\n"+CLARIFY_INSTRUCTIONS
+        second=await self.http("POST",path,json=options)
         if second.get("type")!="form" or second.get("step_id")!="model":
             await self.http("DELETE",path)
             raise RuntimeError("DEV OpenAI model form")
@@ -284,7 +311,7 @@ class DevClient:
                 feeder.cancel()
 
 
-async def run(base,ha_token,bridge_token,virtual,output,*,voice=False):
+async def run(base,ha_token,bridge_token,virtual,output,*,voice=False,repeats=1,routing=False):
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=70),
                                      headers={"Authorization":"Bearer "+ha_token}) as client:
         ha=DevClient(base,client)
@@ -334,7 +361,8 @@ async def run(base,ha_token,bridge_token,virtual,output,*,voice=False):
                 for mode,port in (("reference",8875),("combined",8876)):
                     cal=await ha.entry("local_calendar",{"calendar_name":f"Nabu QA AB {nonce} {mode}"},entries)
                     calendars[mode]=await ha.entity(control,cal,"calendar")
-                    upstream=await ha.openai_clone(control,parent,f"Nabu QA {nonce} {mode}",upstreams)
+                    upstream=await ha.openai_clone(control,parent,f"Nabu QA {nonce} {mode}",upstreams,
+                                                    clarify=routing and mode=="combined")
                     recall=await ha.entry("nabu_recall",{"upstream":upstream,"token":bridge_token,
                         "url":f"http://{BRIDGE_HOST}:{port}","calendar_entity":calendars[mode]},entries)
                     engine=await ha.entity(control,recall,"conversation")
@@ -348,29 +376,37 @@ async def run(base,ha_token,bridge_token,virtual,output,*,voice=False):
                     if error or "nabu_recall__memory_lookup" not in tools:
                         raise RuntimeError("DEV preflight: nincs Recall memóriakereső a(z) "+mode+" ágon")
                 print("DEV A/B: két külön Recall-agent, pipeline és Local Calendar kész.",flush=True)
-                for index,scenario in enumerate(VOICE_SCENARIOS if voice else SCENARIOS):
-                    order=MODES if index%2==0 else MODES[::-1]
-                    pcm=await ha.synthesize(trace,hun["id"],scenario[0][1]) if voice else None
-                    for mode in order:
-                        if scenario[0][0]=="lamp_question":
-                            await set_lights({e:"off" for e,v in (await lights()).items() if v!="off"})
-                        chat=None
-                        for case,text in scenario:
-                            old=await lights() if case.startswith("lamp_") else {}
-                            answer,chat,tools,elapsed,error,spoken=await ha.turn(trace,pipelines[mode],text,chat,pcm=pcm)
-                            new=await lights() if old else {}
-                            changes={eid:new[eid] for eid in old if new[eid]!=old[eid]}
-                            events=await ha.http("GET","/api/calendars/"+calendars[mode],
-                                params={"start":lower.isoformat(),"end":upper.isoformat()}) if case.startswith("calendar_") else []
-                            passed=not error and evaluate(case,answer,changes,events,sensor,day)
-                            row={"case":case,"mode":mode,"ms":elapsed,"passed":passed,"error":error,
-                                 "tools":tools,"answer":answer,"changes":len(changes),"calendar_events":len(events),
-                                 "spoken":spoken,
-                                 "query_sha":hashlib.sha256(text.encode()).hexdigest()[:16]}
-                            results.append(row)
-                            output.write_text(json.dumps(results,ensure_ascii=False,indent=2)+"\n")
-                            print(case,mode,"PASS" if passed else "FAIL",elapsed,"ms",flush=True)
-                            await asyncio.sleep(.6)
+                cases=VOICE_SCENARIOS if voice else SCENARIOS
+                if routing:
+                    cases+=ROUTING_SCENARIOS
+                for repeat in range(repeats):
+                    event_title=EVENT+f" {repeat+1}" if repeats>1 else EVENT
+                    for index,scenario in enumerate(cases):
+                        order=MODES if (index+repeat)%2==0 else MODES[::-1]
+                        pcm=await ha.synthesize(trace,hun["id"],scenario[0][1]) if voice else None
+                        for mode in order:
+                            if scenario[0][0]=="lamp_question":
+                                await set_lights({e:"off" for e,v in (await lights()).items() if v!="off"})
+                            chat=None
+                            for case,text in scenario:
+                                text=text.replace(EVENT,event_title)
+                                old=await lights() if case.startswith("lamp_") else {}
+                                answer,chat,tools,elapsed,error,spoken=await ha.turn(trace,pipelines[mode],text,chat,pcm=pcm)
+                                new=await lights() if old else {}
+                                changes={eid:new[eid] for eid in old if new[eid]!=old[eid]}
+                                events=await ha.http("GET","/api/calendars/"+calendars[mode],
+                                    params={"start":lower.isoformat(),"end":upper.isoformat()}) if case.startswith("calendar_") else []
+                                if case.startswith("calendar_"):
+                                    events=[row for row in events if row.get("summary","").casefold()==event_title.casefold()]
+                                passed=not error and evaluate(case,answer,changes,events,sensor,day,event_title)
+                                row={"case":case,"mode":mode,"repeat":repeat+1,"scenario":index,"ms":elapsed,"passed":passed,"error":error,
+                                     "tools":tools,"answer":answer,"changes":len(changes),"calendar_events":len(events),
+                                     "spoken":spoken,
+                                     "query_sha":hashlib.sha256(text.encode()).hexdigest()[:16]}
+                                results.append(row)
+                                output.write_text(json.dumps(results,ensure_ascii=False,indent=2)+"\n")
+                                print(repeat+1,index,case,mode,"PASS" if passed else "FAIL",elapsed,"ms",flush=True)
+                                await asyncio.sleep(.6)
             finally:
                 async def cleanup_rpc(command, **data):
                     async with await ha.ws(ha_token) as cleanup:

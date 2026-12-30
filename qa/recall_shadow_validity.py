@@ -215,14 +215,14 @@ async def reference(server, ai, query, history):
     return facts, journal, set(reply.get("obsolete_history_ids",[])), bool(reply.get("warning"))
 
 
-async def validated(server, ai, index, query, history):
+async def validated(server, ai, index, query, history, *, local_terms=None, fallback=None):
     selected_scope=scope(query,history)
     floor=retired_mask(server.store,history) if selected_scope=="current" else set()
     filtered=[e for e in history if e["id"] not in floor]
-    terms=bench.planned_terms(server.store,query,filtered)
+    terms=bench.planned_terms(server.store,query,filtered) if local_terms is None else local_terms
     revision=index.revision()
     head, extra=server.store.recall_search_terms(query,terms)
-    facts={r["id"]:r["fact"] for r in server.store.memory_search(head,limit=24,supplemental=extra)}
+    facts={r["id"]:r["fact"] for r in server.store.memory_search(head,limit=160 if fallback else 24,supplemental=extra)[:24]}
     historical_rows=server.store.candidates(terms) if selected_scope=="history" else []
     turns={row["id"]:row["user_text"] for row in historical_rows}
     live_journal_ids={row["id"] for row in server.store.current_turns(historical_rows)}
@@ -260,7 +260,8 @@ async def validated(server, ai, index, query, history):
     if selected_scope=="current":
         floor=retired_mask(server.store,history)
         filtered=[entry for entry in history if entry["id"] not in floor]
-    cf,cj,mask,error=await reference(server,ai,query,filtered)
+    cf,cj,mask,error=await (fallback(query,filtered,terms,selected_scope) if fallback is not None
+                            else reference(server,ai,query,filtered))
     if index.revision()!=fallback_revision:
         return [],[],floor,True,"fallback_changed"
     if selected_scope=="current":
