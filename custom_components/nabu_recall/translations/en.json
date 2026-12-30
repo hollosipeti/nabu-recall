@@ -45,31 +45,42 @@
           "agenda": {
             "name": "Agenda és naptárak",
             "data": {
-              "enabled": "Agenda bekapcsolása",
-              "allow_assist": "Agenda elérése adminisztrátori Assistból",
-              "calendars": "Megjelenített naptárak"
+              "calendars": "Megjelenített naptárak",
+              "colors": "Naptárszínek"
             }
           },
           "people_settings": {
             "name": "Személyek és telefonok",
-            "description": "Az elérhető mobilcélt az Agenda az aktív helyzetforrás alapján választja ki, ha egyértelmű. Új személyhez töltsd ki az üres sort. Eltávolításhoz jelöld be a sor törlését."
+            "description": "A telefon automatikusan felismerhető az aktív helyzetforrás alapján. Kézi felülíráshoz szerkeszd a személyt.",
+            "data": {
+              "people": "Személyek"
+            }
           },
           "travel_settings": {
-            "name": "Útvonaltervezés és mentett helyek",
-            "description": "Photon receives the destination text. If enabled, Esri ArcGIS also receives the Hungarian street address when Photon fails or cannot verify an exact result. The geocoders receive the destination address without separate person or calendar data or origin coordinates. Waze receives both coordinates for routing. An empty Photon endpoint disables external geocoding.",
+            "name": "Mentett helyszínek",
+            "description": "A mentett helyszíneket itt adhatod hozzá, szerkesztheted és törölheted.",
             "data": {
-              "travel": "Menetidő szolgáltatója",
-              "region": "Waze régió",
-              "geocoder_url": "Photon címfeloldó HTTPS-végpontja",
-              "arcgis_fallback": "Esri ArcGIS fallback for Hungarian street addresses"
+              "locations": "Helyszínek"
             }
           },
           "delivery": {
             "name": "Értesítések és bemondás",
             "data": {
               "notifications": "Automatikus indulási értesítések",
-              "voice_satellite": "Alapértelmezett hangasszisztens",
-              "test_phone": "Próbaértesítés mentéskor"
+              "voice_satellite": "Alapértelmezett hangasszisztens"
+            },
+            "description": "Próbaértesítést a Nabu Recall Agenda próbaértesítés művelettel küldhetsz, a beállítások módosítása nélkül."
+          },
+          "advanced": {
+            "name": "Adatvédelem és haladó beállítások",
+            "description": "A Photon a szöveges célcímet kapja. Bekapcsolt tartalék címfeloldásnál sikertelen, pontatlan vagy többértelmű Photon-találat esetén a magyar utcacím az Esri ArcGIS-hez is eljut. A címfeloldók a célcímet kapják, külön személy- vagy naptáradatot és kiindulási koordinátát nem. A Waze az útvonalhoz a két koordinátát kapja meg. Üres Photon-végponttal a külső címfeloldás ki van kapcsolva.",
+            "data": {
+              "paused": "Agenda szüneteltetése",
+              "allow_assist": "Agenda elérése adminisztrátori Assistból",
+              "travel": "Külső útvonaltervezés",
+              "region": "Waze régió",
+              "geocoder_url": "Photon címfeloldó HTTPS-végpontja",
+              "arcgis_fallback": "Esri ArcGIS tartalék címfeloldás magyar utcacímhez"
             }
           }
         }
@@ -79,8 +90,6 @@
       "invalid_calendar": "Válassz érvényes naptárentitást.",
       "agenda_invalid": "Ellenőrizd az Agenda beállításait.",
       "agenda_waze_required": "Az értesítések bekapcsolásához válaszd a Waze-t.",
-      "agenda_phone_unavailable": "A telefon jelenleg nem elérhető.",
-      "agenda_phone_failed": "A Home Assistant nem tudta elküldeni az értesítést.",
       "agenda_duplicate_person": "Ez a Home Assistant-személy már szerepel az Agendában.",
       "invalid_connection": "Ellenőrizd az APP címét, a kapcsolati kulcsot és az ügynököt.",
       "duplicate_connection": "Ez az APP és beszélgetőügynök már szerepel.",
@@ -96,5 +105,17 @@
       "agenda_phone_sent": "A Home Assistant elfogadta a próbaértesítést. A telefonon ellenőrizd a beérkezést."
     }
   },
-  "selector": {}
+  "selector": {},
+  "services": {
+    "agenda_test_notification": {
+      "name": "Agenda próbaértesítés",
+      "description": "Egy próbaértesítés küldése a kiválasztott Companion-telefonra, mentés nélkül.",
+      "fields": {
+        "target": {
+          "name": "Értesítendő telefon",
+          "description": "A telefon notify entitásának vagy mobilalkalmazás-értesítési szolgáltatásának neve."
+        }
+      }
+    }
+  }
 }

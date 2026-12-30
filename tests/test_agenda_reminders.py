@@ -360,6 +360,8 @@ class ReminderTests(unittest.IsolatedAsyncioTestCase):
         self.hass.async_add_executor_job = asyncio.to_thread
         with patch.dict(sys.modules, {
             "homeassistant.const": module("homeassistant.const", EVENT_HOMEASSISTANT_STOP="stop"),
+            "homeassistant.exceptions": module("homeassistant.exceptions", HomeAssistantError=RuntimeError),
+            "homeassistant.helpers.service": module("homeassistant.helpers.service", async_register_admin_service=Mock()),
             "homeassistant.helpers.event": module("homeassistant.helpers.event", async_track_time_interval=track),
             PACKAGE + ".agenda.providers": providers,
             PACKAGE + ".agenda.reminders": reminders,

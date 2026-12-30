@@ -111,15 +111,11 @@ class CalendarOptionsFlow(AgendaOptions, config_entries.OptionsFlow):
             if owner and not errors:
                 try:
                     options[AGENDA_OPTIONS] = self.agenda_options(user_input)
-                    if target := user_input["delivery"].get("test_phone"):
-                        await self.test_phone(target)
                 except AgendaError as exc:
                     errors["base"] = {
                         "duplicate_person": "agenda_duplicate_person",
                         "notifications_require_waze": "agenda_waze_required",
                         "invalid_geocoder_url": "invalid_geocoder_url",
-                        "agenda_phone_failed": "agenda_phone_failed",
-                        "agenda_phone_unavailable": "agenda_phone_unavailable",
                         "agenda_settings_changed": "agenda_settings_changed",
                     }.get(str(exc), "agenda_invalid")
             if not errors:

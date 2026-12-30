@@ -375,7 +375,6 @@
     title: "Kártya címe",
     days: "Megjelenített időszak",
     max_height: "Lista maximális magassága (px)",
-    default_calendars: "Az integrációban választott naptárak",
     calendars: "Naptárak ezen a kártyán",
   };
 
@@ -384,7 +383,6 @@
       title: config.title ?? "Nabu Recall Agenda",
       days: String(config.days ?? 7),
       max_height: validHeight(config.max_height) ? config.max_height : DEFAULT_HEIGHT,
-      default_calendars: !Array.isArray(config.calendars),
       calendars: calendarIds(config.calendars),
     };
   }
@@ -395,8 +393,10 @@
     const days = Number(data.days);
     result.days = [1, 7, 14, 30].includes(days) ? days : 7;
     result.max_height = validHeight(data.max_height) ? data.max_height : DEFAULT_HEIGHT;
-    if (data.default_calendars) delete result.calendars;
-    else result.calendars = calendarIds(data.calendars);
+    const calendars = calendarIds(data.calendars);
+    if (calendars.length) result.calendars = calendars;
+    else if (!Array.isArray(config.calendars) || config.calendars.length) delete result.calendars;
+    // Preserve an intentionally empty legacy override on unrelated edits.
     return result;
   }
 
@@ -406,13 +406,13 @@
       this.attachShadow({mode: "open"});
       this.form = document.createElement("ha-form");
       this.form.computeLabel = field => editorLabels[field.name];
-      this.form.computeHelper = field => field.name === "max_height" ? "0 = magasságkorlát nélkül." : undefined;
+      this.form.computeHelper = field => field.name === "max_height" ? "0 = magasságkorlát nélkül." :
+        field.name === "calendars" ? "Üres lista: az integrációban kiválasztott naptárak öröklése." : undefined;
       this.form.addEventListener("value-changed", event => {
         event.stopPropagation();
         const previous = editorData(this.config);
         const data = {...previous, ...event.detail.value};
         this.config = applyEditorData(this.config, data);
-        if (previous.default_calendars !== data.default_calendars) this.updateForm();
         this.dispatchEvent(new CustomEvent("config-changed", {
           detail: {config: this.config}, bubbles: true, composed: true,
         }));
@@ -435,8 +435,7 @@
         {name: "days", selector: {select: {mode: "dropdown", options: [1, 7, 14, 30].map(days =>
           ({value: String(days), label: days + " nap"}))}}},
         {name: "max_height", selector: {number: {mode: "box", min: 0, max: MAX_HEIGHT, step: 1}}},
-        {name: "default_calendars", selector: {boolean: {}}},
-        ...(!data.default_calendars ? [{name: "calendars", selector: {entity: {filter: [{domain: "calendar"}], multiple: true}}}] : []),
+        {name: "calendars", selector: {entity: {filter: [{domain: "calendar"}], multiple: true}}},
       ];
     }
   }

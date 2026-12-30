@@ -1,0 +1,6 @@
+agenda_test_notification:
+  fields:
+    target:
+      required: true
+      selector:
+        text:

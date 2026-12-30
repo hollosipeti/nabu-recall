@@ -9,13 +9,9 @@ from homeassistant.helpers import entity_registry, selector
 from .. import AGENDA_OPTIONS, AGENDA_OWNER
 from .geocoding import DEFAULT_ENDPOINT
 from .model import AgendaError, configuration
-from .providers import Mobile
 
 _REGIONS = {"eu": "Európa", "us": "Egyesült Államok", "na": "Észak-Amerika",
             "il": "Izrael", "au": "Ausztrália"}
-_PEOPLE_FIELDS = {"person_entity": "HA-személy", "notification_targets": "Telefonos cél felülírása"}
-_LOCATION_FIELDS = {"name": "Helyszín neve", "waze_destination": "Cím, koordináta vagy HA-zóna"}
-_COLOR_FIELDS = {"calendar": "Naptár", "rgb": "Tartalékszín"}
 
 
 def pick(options, *, multiple=False):
@@ -31,29 +27,41 @@ def entity(domain, *, multiple=False):
     ))
 
 
-def inline_fields(labels, selectors, rows):
-    fields = {}
-    for index, row in enumerate([*rows, {}], 1):
-        for key, label in labels.items():
-            description = {"suggested_value": row[key]} if key in row else {}
-            fields[vol.Optional(f"{index}. {label}", description=description)] = selectors[key]
-        if row:
-            fields[vol.Optional(f"{index}. Sor törlése", default=False)] = selector.BooleanSelector()
-    return fields
+def record_selector(fields, label_field, description_field=None):
+    """Use HA's native add/edit/delete list editor, not numbered switch rows."""
+    config = {"fields": fields, "multiple": True}
+    if label_field:
+        config["label_field"] = label_field
+    if description_field:
+        config["description_field"] = description_field
+    return selector.ObjectSelector(config)
 
 
-def inline_rows(layout, previous, submitted, required):
-    rows = []
-    for index, old in enumerate([*previous, {}], 1):
-        if submitted.get(f"{index}. Sor törlése"):
-            continue
-        row = {**old, **{key: submitted[f"{index}. {label}"]
-                        for key, label in layout.items() if f"{index}. {label}" in submitted}}
-        if row.get(required) or row.get("legacy_id"):
-            rows.append(row)
-        elif any(row.values()):
-            raise AgendaError("invalid_config_id")
-    return rows
+def field(label, control, *, required=False):
+    return {"label": label, "selector": control, "required": required}
+
+
+def submitted_rows(data, key, previous):
+    """A missing field preserves saved records; an explicit empty list removes them."""
+    rows = data.get(key, previous)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise AgendaError("invalid_config_id")
+    return deepcopy(rows)
+
+
+def default_region(country):
+    """Preselect a supported Waze region from HA's country, not its language."""
+    country = str(country or "").upper()
+    if country == "US":
+        return "us"
+    if country in {"CA", "MX"}:
+        return "na"
+    if country == "IL":
+        return "il"
+    if country in {"AU", "NZ"}:
+        return "au"
+    # Preserve the historical EU default for unknown countries; user may override.
+    return "eu"
 
 
 class AgendaOptions:
@@ -61,7 +69,7 @@ class AgendaOptions:
         return self.hass.data.get(AGENDA_OWNER) == self.config_entry.entry_id
 
     def _record(self):
-        return deepcopy(self.config_entry.options.get(AGENDA_OPTIONS, {"enabled": False, "config": {}}))
+        return deepcopy(self.config_entry.options.get(AGENDA_OPTIONS, {"enabled": True, "config": {}}))
 
     def _records(self, raw):
         config = configuration(raw)
@@ -87,32 +95,49 @@ class AgendaOptions:
         modes = {"off": "Kikapcsolva", "waze": "Waze"}
         if "simulation" in raw:
             modes["simulation"] = "Korábbi szimuláció"
+        people_fields = {
+            "person_entity": field("HA-személy", entity("person")),
+            "notification_targets": field("Telefonos cél felülírása", pick(phones, multiple=True)),
+        }
+        legacy_people = {key: person.name for key, person in config.people.items() if not person.person_entity}
+        if legacy_people:
+            people_fields["legacy_id"] = field("Korábbi személy", pick(legacy_people))
+        location_fields = {
+            "name": field("Helyszín neve", selector.TextSelector(), required=True),
+            "waze_destination": field("Cím, koordináta vagy HA-zóna", selector.TextSelector()),
+        }
+        if locations:
+            location_fields["id"] = field(
+                "Mentett helyszín (átnevezéskor hagyd változatlanul)",
+                pick({row["id"]: row["name"] for row in locations}))
         fields = {
             vol.Required("agenda"): section(vol.Schema({
-                vol.Required("enabled", default=record["enabled"]): selector.BooleanSelector(),
-                vol.Required("allow_assist", default=config.allow_assist): selector.BooleanSelector(),
                 vol.Optional("calendars", default=list(config.calendars)): entity("calendar", multiple=True),
-                **inline_fields(_COLOR_FIELDS, {"calendar": entity("calendar"), "rgb": selector.ColorRGBSelector()},
-                                colors),
+                vol.Optional("colors", default=colors): record_selector({
+                    "calendar": field("Naptár", entity("calendar"), required=True),
+                    "rgb": field("Tartalékszín", selector.ColorRGBSelector(), required=True),
+                }, "calendar", "rgb"),
             }), {"collapsed": False}),
             vol.Required("people_settings"): section(vol.Schema({
-                **inline_fields(_PEOPLE_FIELDS, {"person_entity": entity("person"),
-                                                "notification_targets": pick(phones, multiple=True)}, people),
+                vol.Optional("people", default=people): record_selector(
+                    people_fields, None if legacy_people else "person_entity", "notification_targets"),
             }), {"collapsed": False}),
             vol.Required("travel_settings"): section(vol.Schema({
-                vol.Required("travel", default="waze" if waze else "simulation" if "simulation" in raw else "off"): pick(modes),
-                vol.Required("region", default=waze.get("region", "eu")): pick(_REGIONS),
-                vol.Optional("geocoder_url", default=waze.get("geocoder_url", DEFAULT_ENDPOINT)): selector.TextSelector(),
-                vol.Optional("arcgis_fallback", default=config.arcgis_fallback): selector.BooleanSelector(),
-                **inline_fields(_LOCATION_FIELDS,
-                                {"name": selector.TextSelector(), "waze_destination": selector.TextSelector()},
-                                locations),
+                vol.Optional("locations", default=locations): record_selector(
+                    location_fields, "name", "waze_destination"),
             }), {"collapsed": False}),
             vol.Required("delivery"): section(vol.Schema({
                 vol.Required("notifications", default=config.notifications): selector.BooleanSelector(),
                 vol.Optional("voice_satellite", description={"suggested_value": config.voice_satellite}):
                     entity("assist_satellite"),
-                vol.Optional("test_phone"): pick(phones),
+            }), {"collapsed": False}),
+            vol.Required("advanced"): section(vol.Schema({
+                vol.Required("paused", default=not record["enabled"]): selector.BooleanSelector(),
+                vol.Required("allow_assist", default=config.allow_assist): selector.BooleanSelector(),
+                vol.Required("travel", default="waze" if waze else "simulation" if "simulation" in raw else "off"): pick(modes),
+                vol.Required("region", default=waze.get("region", default_region(getattr(getattr(self.hass, "config", None), "country", None)))): pick(_REGIONS),
+                vol.Optional("geocoder_url", default=waze.get("geocoder_url", DEFAULT_ENDPOINT)): selector.TextSelector(),
+                vol.Optional("arcgis_fallback", default=config.arcgis_fallback): selector.BooleanSelector(),
             }), {"collapsed": False}),
         }
         return fields
@@ -124,12 +149,12 @@ class AgendaOptions:
             raise AgendaError("agenda_settings_changed")
         raw = record["config"]
         old_people, old_locations, old_colors = self._records(raw)
-        agenda, people, travel, delivery = (data[key] for key in ("agenda", "people_settings", "travel_settings", "delivery"))
-        record["enabled"] = agenda["enabled"]
-        raw["allow_assist"] = agenda["allow_assist"]
+        agenda, people, places, delivery, travel = (data[key] for key in ("agenda", "people_settings", "travel_settings", "delivery", "advanced"))
+        record["enabled"] = not travel["paused"]
+        raw["allow_assist"] = travel["allow_assist"]
         raw["calendars"] = agenda.get("calendars", [])
-        colors = inline_rows(_COLOR_FIELDS, old_colors, agenda, "calendar")
-        if any(row.get("rgb") is None for row in colors):
+        colors = submitted_rows(agenda, "colors", old_colors)
+        if any(not row.get("calendar") or row.get("rgb") is None for row in colors):
             raise AgendaError("invalid_config_id")
         raw["colors"] = {row["calendar"]: row["rgb"] for row in colors}
         if len(raw["colors"]) != len(colors):
@@ -147,8 +172,8 @@ class AgendaOptions:
         elif travel["travel"] != "simulation":
             raw.pop("waze", None)
             raw.pop("simulation", None)
-        self._save_people(raw, inline_rows(_PEOPLE_FIELDS, old_people, people, "person_entity"))
-        self._save_locations(raw, inline_rows(_LOCATION_FIELDS, old_locations, travel, "name"))
+        self._save_people(raw, submitted_rows(people, "people", old_people))
+        self._save_locations(raw, submitted_rows(places, "locations", old_locations))
         configuration(raw)
         return record
 
@@ -190,12 +215,18 @@ class AgendaOptions:
         previous = raw.get("locations", {})
         stored = {}
         for row in rows:
-            key = row.get("id") or uuid4().hex
+            if not isinstance(row.get("name"), str) or not row["name"].strip():
+                raise AgendaError("invalid_config_id")
+            same_name = [key for key, value in previous.items() if (value.get("name") if isinstance(value, dict) else value) == row["name"]]
+            key = row.get("id") or (same_name[0] if len(same_name) == 1 else uuid4().hex)
             if key in stored or row.get("id") and key not in previous:
                 raise AgendaError("invalid_config_id")
-            stored[key] = {"name": row["name"]}
+            old = previous.get(key, {})
+            stored[key] = {**(old if isinstance(old, dict) else {}), "name": row["name"]}
             if destination := (row.get("waze_destination") or "").strip():
                 stored[key]["waze_destination"] = destination
+            else:
+                stored[key].pop("waze_destination", None)
         raw["locations"] = stored
         if simulation := raw.get("simulation"):
             simulation["positions"] = {key: value for key, value in simulation.get("positions", {}).items()
@@ -214,12 +245,3 @@ class AgendaOptions:
                 target = f"notify.{service}"
                 phones.setdefault(target, service.removeprefix("mobile_app_").replace("_", " ").title())
         return phones
-
-    async def test_phone(self, target):
-        mobile = Mobile(self.hass)
-        if target not in self._phones() or not mobile.available(target):
-            raise AgendaError("agenda_phone_unavailable")
-        try:
-            await mobile.async_send(target, "Nabu Recall Agenda próbaértesítés")
-        except (OSError, RuntimeError, TimeoutError):
-            raise AgendaError("agenda_phone_failed") from None
