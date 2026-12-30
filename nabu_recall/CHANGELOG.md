@@ -1,3 +1,11 @@
+## 5.2.7-alpha.2 — egyszerűsített integrációs beállítások (DEV)
+
+- HA-integráció fejlesztői jelölt, APP 5.2.3 változatlan.
+- Natív hozzáadás, szerkesztés és törlés a személyek, helyszínek és naptárszínek listájában; egyetlen scrollozható űrlap.
+- A próbaértesítés külön adminisztrátori művelet; mentéskor nem küld üzenetet. A külső szolgáltatások engedélyei megmaradnak.
+- Kártyánkénti naptárválasztás: új üres lista örökli az integráció beállításait. Korábbi explicit üres felülírás megmarad.
+- Teljes DEV- és kiadási ellenőrzés még szükséges.
+
 ## 5.2.6 — magyar helyiségpontosítás és Google-eseményazonosítás
 
 - HA-integráció 5.2.6, APP 5.2.3.

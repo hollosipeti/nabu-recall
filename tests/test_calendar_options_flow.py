@@ -132,10 +132,12 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         form = await flow.async_step_init()
         self.assertEqual(form["type"], "form")
         self.assertEqual(set(form["data_schema"]), {"connection", "calendar_settings", "agenda",
-            "people_settings", "travel_settings", "delivery"})
+            "people_settings", "travel_settings", "delivery", "advanced"})
         self.assertNotIn("position_max_age_minutes", form["data_schema"]["travel_settings"])
-        self.assertEqual(set(form["data_schema"]["people_settings"]), {"1. HA-személy", "1. Telefonos cél felülírása"})
-        self.assertIn("1. Helyszín neve", form["data_schema"]["travel_settings"])
+        self.assertEqual(set(form["data_schema"]["people_settings"]), {"people"})
+        self.assertTrue(form["data_schema"]["people_settings"]["people"]["multiple"])
+        self.assertIn("locations", form["data_schema"]["travel_settings"])
+        self.assertNotIn("test_phone", form["data_schema"]["delivery"])
         nonowner = self._flow({"other_setting": "keep"}, owner=False)
         answer = await nonowner.async_step_init({"calendar_settings": {
             "calendar_entity": "calendar.other", "google_calendar_edit": True}})
@@ -149,11 +151,11 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
     def _settings(self):
         return {
             "calendar_settings": {"calendar_entity": "calendar.family"},
-            "agenda": {"enabled": True, "allow_assist": True, "calendars": ["calendar.work"]},
-            "people_settings": {"1. HA-személy": "person.example",
-                                "1. Telefonos cél felülírása": ["notify.mobile_app_test"]},
-            "travel_settings": {"travel": "waze", "region": "eu",
-                                "1. Helyszín neve": "Otthon", "1. Cím, koordináta vagy HA-zóna": "zone.home"},
+            "agenda": {"calendars": ["calendar.work"]},
+            "people_settings": {"people": [{"person_entity": "person.example",
+                                "notification_targets": ["notify.mobile_app_test"]}]},
+            "travel_settings": {"locations": [{"name": "Otthon", "waze_destination": "zone.home"}]},
+            "advanced": {"paused": False, "allow_assist": True, "travel": "waze", "region": "eu"},
             "delivery": {"notifications": True, "voice_satellite": "assist_satellite.test"},
         }
 
@@ -165,31 +167,39 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
             "locations": {"home": "Régi otthon"},
         }}})
         settings = self._settings()
+        settings["travel_settings"]["locations"][0]["id"] = "home"
         result = await flow.async_step_init(settings)
         raw = result["data"]["agenda"]["config"]
         self.assertEqual(set(raw["people"]), {"existing", "alias"})
         self.assertEqual(raw["people"]["existing"]["notification_targets"], ["notify.mobile_app_test"])
         self.assertEqual(raw["locations"], {"home": {"name": "Otthon", "waze_destination": "zone.home"}})
         self.assertNotIn("position_max_age_minutes", raw["waze"])
-        settings["people_settings"]["2. HA-személy"] = "person.example"
+        settings["people_settings"]["people"].append({"person_entity": "person.example"})
         rejected = await flow.async_step_init(settings)
         self.assertEqual(rejected["errors"], {"base": "agenda_duplicate_person"})
 
-    async def test_notification_only_targets_the_selected_existing_phone(self):
+    async def test_saving_settings_never_sends_test_notification(self):
         flow = self._flow({"agenda": {"enabled": False, "config": {"locations": {"home": "Otthon"}}}})
         settings = self._settings()
         implementation = sys.modules["_calendar_config_test.agenda.options"]
         send = AsyncMock()
         with patch.object(implementation, "Mobile", return_value=SimpleNamespace(
                 available=lambda target: target == "notify.mobile_app_test", async_send=send)):
-            settings["delivery"]["test_phone"] = "notify.mobile_app_missing"
-            rejected = await flow.async_step_init(settings)
-            self.assertEqual(rejected["errors"], {"base": "agenda_phone_unavailable"})
+            result = await flow.async_step_init(settings)
+            self.assertEqual(result["type"], "create_entry")
             send.assert_not_awaited()
-            settings["delivery"]["test_phone"] = "notify.mobile_app_test"
-            sent = await flow.async_step_init(settings)
-            self.assertEqual(sent["type"], "create_entry")
-            send.assert_awaited_once_with("notify.mobile_app_test", "Nabu Recall Agenda próbaértesítés")
+
+    async def test_list_removal_and_rename_preserve_unremoved_ids(self):
+        flow = self._flow({"agenda": {"enabled": True, "config": {
+            "people": {"a": {"person_entity": "person.example"}, "b": {"person_entity": "person.other"}},
+            "locations": {"home": {"name": "Régi otthon", "waze_destination": "zone.home"},
+                          "work": {"name": "Munka"}}}}})
+        settings = self._settings()
+        settings["travel_settings"]["locations"][0]["id"] = "home"
+        result = await flow.async_step_init(settings)
+        raw = result["data"]["agenda"]["config"]
+        self.assertEqual(set(raw["people"]), {"a"})
+        self.assertEqual(raw["locations"], {"home": {"name": "Otthon", "waze_destination": "zone.home"}})
 
     async def test_arcgis_can_be_enabled_inline_without_changing_other_settings(self):
         settings = self._settings()
@@ -198,9 +208,10 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
         original = first["data"]
         flow = self._flow(original)
         form = await flow.async_step_init()
-        self.assertIn("arcgis_fallback", form["data_schema"]["travel_settings"])
+        self.assertIn("arcgis_fallback", form["data_schema"]["advanced"])
         self.assertNotIn("arcgis_fallback", original["agenda"]["config"]["waze"])
-        settings["travel_settings"]["arcgis_fallback"] = True
+        settings["advanced"]["arcgis_fallback"] = True
+        settings["travel_settings"]["locations"][0]["id"] = next(iter(original["agenda"]["config"]["locations"]))
         enabled = (await flow.async_step_init(settings))["data"]
         self.assertIs(enabled["agenda"]["config"]["waze"].pop("arcgis_fallback"), True)
         self.assertEqual(enabled, original)

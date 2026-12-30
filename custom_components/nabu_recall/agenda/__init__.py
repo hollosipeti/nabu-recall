@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = "/nabu_recall/agenda-card-5.2.6.js"
+CARD_URL = "/nabu_recall/agenda-card-5.2.7-alpha.2.js"
 
 
 @websocket_api.websocket_command({
@@ -79,6 +79,25 @@ async def async_register(hass):
         StaticPathConfig(CARD_PATH, card_file, False),
     ])
     websocket_api.async_register_command(hass, async_agenda_command)
+    # A test is a separate, admin-only operation, never an options-save side effect.
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers.service import async_register_admin_service
+    from .providers import Mobile
+
+    async def test_notification(call):
+        target = call.data["target"]
+        mobile = Mobile(hass)
+        if not target.startswith("notify.") or not mobile.available(target):
+            raise HomeAssistantError("A Companion-telefon jelenleg nem érhető el.")
+        try:
+            await mobile.async_send(target, "Nabu Recall Agenda próbaértesítés")
+        except (OSError, RuntimeError, TimeoutError):
+            raise HomeAssistantError("A próbaértesítést nem sikerült elküldeni.") from None
+
+    async_register_admin_service(
+        hass, "nabu_recall", "agenda_test_notification", test_notification,
+        schema=probatio.Schema({probatio.Required("target"): str}),
+    )
     hass.data[_LOADED] = True
 
 

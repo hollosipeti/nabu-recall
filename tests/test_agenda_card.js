@@ -50,10 +50,10 @@ const duplicateCalendar = eventsForWindow([], [
 assert(duplicateCalendar.rows.length === 2, "Deduplicate calendar copies without collapsing unrelated events");
 const prefs = editorData({title:"Teszt", days:14, max_height:480, calendars:["calendar.qa"]});
 assert(prefs.title === "Teszt" && prefs.days === "14" && prefs.max_height === 480, "All display settings are editable");
-assert(!prefs.default_calendars && prefs.calendars[0] === "calendar.qa", "Existing explicit calendars are preserved");
-const defaults = applyEditorData({calendars:["calendar.old"]}, {...prefs, default_calendars:true});
+assert(prefs.calendars[0] === "calendar.qa", "Existing explicit calendars are preserved");
+const defaults = applyEditorData({calendars:["calendar.old"]}, {...prefs, calendars:[]});
 assert(!Object.hasOwn(defaults,"calendars"), "Default uses integration calendars");
-const explicit = applyEditorData(defaults, {...prefs, default_calendars:false,
+const explicit = applyEditorData(defaults, {...prefs,
   calendars:["calendar.qa","calendar.qa","light.desk"]});
 assert(explicit.calendars.length === 1 && explicit.calendars[0] === "calendar.qa", "Calendar selector stores valid unique entities");
 

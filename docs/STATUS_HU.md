@@ -1,5 +1,7 @@
 # Nabu Recall – kiadási állapot
 
+**Fejlesztői jelölt:** `ui/settings-simplification-527`, HA 5.2.7-alpha.2, APP 5.2.3. Natív szerkeszthető listák, egyszerűsített beállítások, külön adminisztrátori próbaértesítés. A meglévő engedélyek, beállítások és azonosítók megőrzése kötelező. DEV böngészős próba és teljes kiadási CI függőben; stabil közzététel nem történt.
+
 Az 5.2.6 stabil kiadás verziópárja **APP 5.2.3 és HA-integráció 5.2.6**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni.
 
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.6) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
