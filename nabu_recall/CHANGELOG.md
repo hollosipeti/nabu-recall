@@ -1,8 +1,9 @@
-### 5.2.6-alpha.1 — magyar helyiségpontosítás és Google-eseményazonosítás
+## 5.2.6 — magyar helyiségpontosítás és Google-eseményazonosítás
 
-- HA-integráció 5.2.6-alpha.1, APP 5.2.3.
+- HA-integráció 5.2.6, APP 5.2.3.
 - Az egyértelmű rövidített és ragozott magyar helyiségnevek is igazolják a lámpakapcsolás célját.
 - UID nélküli naptártalálatból az áthelyezés a beszélgetés friss lekérdezése és az eredeti Google-esemény alapján állapítja meg az azonosítót.
+- A DEV Assist próbái a magyar helyiségpontosítást és az UID nélküli, kétirányú Google-áthelyezést igazolták. A fizikai automatikus értesítést és a hallható automatikus bemondást ezen a verzión nem mértük újra.
 
 ## 5.2.5 — az 5.2.4 éles regresszióinak javítása
 
