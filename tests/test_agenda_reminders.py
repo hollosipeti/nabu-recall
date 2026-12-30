@@ -105,11 +105,11 @@ class FixedDepartureTests(unittest.IsolatedAsyncioTestCase):
                     )
                     runner = reminders.Reminders(runtime, providers.Waze(hass, settings), providers.Mobile(hass),
                                                   lambda: clock.now, overlay=overlay)
-    
+
                     def notification_calls():
                         return [record for record in action.await_args_list
                                 if record.args[0] in ("notify", "assist_satellite")]
-    
+
                     await runner.tick()
                     self.assertEqual(notification_calls(), [])
                     self.assertEqual(runtime.departures[event.id]["departure_at"], departure.isoformat())

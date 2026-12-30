@@ -24,7 +24,7 @@
     "step": {
       "init": {
         "title": "Nabu Recall beállításai",
-        "description": "Itt szerkesztheted a kapcsolódást, a naptárakat és az Agenda működését.",
+        "description": "Itt szerkesztheted a kapcsolódást, a naptárakat és az Agenda működését.\n\n[Próbaértesítés küldése – Műveletek](/developer-tools/action)",
         "sections": {
           "connection": {
             "name": "Kapcsolódás",
@@ -70,7 +70,7 @@
               "voice_satellite": "Alapértelmezett hangasszisztens",
               "notification_lead_minutes": "Indulás előtti értesítés (perc)"
             },
-            "description": "A próbaértesítés nem menti a beállításokat. [Próbaértesítés küldése – Műveletek](/config/developer-tools/action) → Agenda próbaértesítés → válaszd ki a személyt."
+            "description": "A próbaértesítéshez használd az űrlap tetején lévő Műveletek hivatkozást, majd az Agenda próbaértesítés műveletben válaszd ki a személyt. A próbaértesítés nem menti a beállításokat."
           },
           "advanced": {
             "name": "Adatvédelem és haladó beállítások",
