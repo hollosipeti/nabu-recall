@@ -56,7 +56,7 @@
           },
           "travel_settings": {
             "name": "Útvonaltervezés és mentett helyek",
-            "description": "A címfeloldó a cél szövegét kapja meg. Üres mező esetén külső címfeloldás nincs.",
+            "description": "A Photon a szöveges célcímet kapja. Bekapcsolt tartalék címfeloldásnál sikertelen, pontatlan vagy többértelmű Photon-találat esetén a magyar utcacím az Esri ArcGIS-hez is eljut. A címfeloldók a célcímet kapják, külön személy- vagy naptáradatot és kiindulási koordinátát nem. A Waze az útvonalhoz a két koordinátát kapja meg. Üres Photon-végponttal a külső címfeloldás ki van kapcsolva.",
             "data": {
               "travel": "Menetidő szolgáltatója",
               "region": "Waze régió",

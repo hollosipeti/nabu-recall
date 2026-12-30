@@ -56,7 +56,7 @@
           },
           "travel_settings": {
             "name": "Útvonaltervezés és mentett helyek",
-            "description": "A címfeloldó a cél szövegét kapja meg. Üres mező esetén külső címfeloldás nincs.",
+            "description": "Photon receives the destination text. If enabled, Esri ArcGIS also receives the Hungarian street address when Photon fails or cannot verify an exact result. The geocoders receive the destination address without separate person or calendar data or origin coordinates. Waze receives both coordinates for routing. An empty Photon endpoint disables external geocoding.",
             "data": {
               "travel": "Menetidő szolgáltatója",
               "region": "Waze régió",

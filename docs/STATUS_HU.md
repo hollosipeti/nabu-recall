@@ -5,7 +5,7 @@ Az 5.2.4 kiadási verziópár **APP 5.2.3 és HA-integráció 5.2.4**. A meglév
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.4) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.2.5-alpha.1 – az 5.2.4 éles regressziói
+## 5.2.5 kiadásjelölt – az 5.2.4 éles regressziói
 
 | Eset | DEV eredmény | Bizonyíték |
 | --- | --- | --- |

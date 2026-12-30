@@ -1,9 +1,9 @@
-### 5.2.5-alpha.1 — az 5.2.4 éles regresszióinak javítása
+## 5.2.5 — az 5.2.4 éles regresszióinak javítása
 
-- HA-integráció 5.2.5-alpha.1, APP 5.2.3.
+- HA-integráció 5.2.5, APP 5.2.3.
 - A lámpavezérlés megkülönbözteti a helyiség és az eszköz pontosítását.
 - A naptárközi áthelyezés a friss naptártalálatból pótolhatja a hiányzó eseményazonosítót.
-- Külön bekapcsolható az ArcGIS pontos magyar utcacímekhez. Az Agenda kijelzi az automatikusan felismert személyt.
+- Az alapból kikapcsolt ArcGIS a magyar Agenda-beállításokból engedélyezhető. Magyar utcacímet csak sikertelen, pontatlan vagy többértelmű Photon-találatnál kap. Az Agenda kijelzi az automatikusan felismert személyt.
 
 ## 5.2.4 — az 5.2.3 éles regresszióinak javítása
 

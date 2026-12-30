@@ -23,6 +23,29 @@ def feature(name, city, lon, *, street="", number="", rail=False):
 
 
 class GeocodingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_arcgis_is_only_used_when_photon_cannot_verify_the_address(self):
+        label = "Mintaváros, Példa utca 8/A"
+        point = {"attributes": {"Addr_type": "PointAddress", "AddNum": "8a", "StName": "Példa",
+                                "StType": "utca", "City": "Mintaváros"},
+                 "location": {"x": 19.042, "y": 47.5}}
+        exact = feature("", "Mintaváros", 19.045, street="Példa utca", number="8/A")
+        ambiguous = feature("", "Mintaváros", 19.15, street="Példa utca", number="8/A")
+        for photon, expected, fallback in (
+                ({"features": [exact]}, "47.5,19.045", False),
+                ({"features": [exact, ambiguous]}, "47.5,19.042", True),
+                (TimeoutError(), "47.5,19.042", True)):
+            with self.subTest(fallback=fallback, photon=photon):
+                request = AsyncMock(side_effect=[photon, {"candidates": [point]}])
+                adapter = geo.Geocoder(request)
+                self.assertEqual(await adapter.resolve(label, geo.DEFAULT_ENDPOINT, "HU", arcgis_fallback=True),
+                                 ("ok", expected))
+                self.assertEqual([call.args[0] for call in request.await_args_list],
+                                 [geo.DEFAULT_ENDPOINT, geo.ARCGIS_ENDPOINT] if fallback else [geo.DEFAULT_ENDPOINT])
+        request = AsyncMock()
+        self.assertEqual(await geo.Geocoder(request).resolve(label, "", "HU", arcgis_fallback=True),
+                         ("geocode_disabled", None))
+        request.assert_not_awaited()
+
     async def test_arcgis_fallback_requires_opt_in_and_exact_address_point(self):
         wrong_photon = feature("", "Mintaváros", 19.04, street="Másik utca", number="8/A")
         point = {"attributes": {"Addr_type": "PointAddress", "AddNum": "8a", "StName": "Példa",

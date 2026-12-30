@@ -191,6 +191,20 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sent["type"], "create_entry")
             send.assert_awaited_once_with("notify.mobile_app_test", "Nabu Recall Agenda próbaértesítés")
 
+    async def test_arcgis_can_be_enabled_inline_without_changing_other_settings(self):
+        settings = self._settings()
+        flow = self._flow({"other_setting": "keep"})
+        first = await flow.async_step_init(settings)
+        original = first["data"]
+        flow = self._flow(original)
+        form = await flow.async_step_init()
+        self.assertIn("arcgis_fallback", form["data_schema"]["travel_settings"])
+        self.assertNotIn("arcgis_fallback", original["agenda"]["config"]["waze"])
+        settings["travel_settings"]["arcgis_fallback"] = True
+        enabled = (await flow.async_step_init(settings))["data"]
+        self.assertIs(enabled["agenda"]["config"]["waze"].pop("arcgis_fallback"), True)
+        self.assertEqual(enabled, original)
+
 
 if __name__ == "__main__":
     unittest.main()

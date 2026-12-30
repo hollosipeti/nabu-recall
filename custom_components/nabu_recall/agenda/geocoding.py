@@ -224,7 +224,7 @@ class Geocoder:
                 self._cache.move_to_end(key)
                 if len(self._cache) > 512:
                     self._cache.popitem(last=False)
-            if result[0] == "geocode_not_found" and arcgis_fallback and country == "HU" and address:
+            if arcgis_fallback and country == "HU" and address and result[0] != "ok":
                 # The public service returns coordinates for immediate use only.
                 await asyncio.sleep(max(0, self._next_request - self._clock()))
                 self._next_request = self._clock() + 1
@@ -233,7 +233,9 @@ class Geocoder:
                         data = await self._request(ARCGIS_ENDPOINT, {"f": "json", "SingleLine": destination,
                             "sourceCountry": "HUN", "outFields": "Addr_type,AddNum,StName,StType,City",
                             "maxLocations": 5, "outSR": 4326, "forStorage": "false"})
-                    return choose_arcgis(data, destination)
+                    fallback = choose_arcgis(data, destination)
+                    if fallback[0] != "geocode_not_found":
+                        return fallback
                 except (OSError, RuntimeError, TimeoutError, ValueError):
                     return "geocode_unavailable", None
             return result
