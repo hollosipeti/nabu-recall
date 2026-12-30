@@ -360,6 +360,54 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(area_mentions({**areas, "annex": ("Lenti fürdőhelyiség",)}, "a lenti furdoben."),
                          (set(), True))
 
+    async def test_native_light_room_handoff_validates_dialogue_and_registry_without_an_alias(self):
+        from unittest.mock import AsyncMock, Mock
+        from _nabu_test_package import assist_targets
+
+        @dataclass
+        class Input:
+            tool_args: dict
+
+        native = SimpleNamespace(name="intent__HassTurnOn", description="Switch on the requested target.",
+                                 parameters=Mock(), async_call=AsyncMock(return_value=ToolResult({"success": True})))
+        room, name = "Downstairs Bathroom", "Main Light"
+        request = "A lenti fürdőben."
+        lamp = {"light.main": ("bath", (name,))}
+        args = {"area": room, "name": name, "domain": ["light"]}
+        first = {}
+        wrapper = assist_targets.VerifiedTarget(native, "Kapcsold fel a lámpát!", first)
+        params = native.parameters.extend.call_args.args[0]
+        self.assertIn("recall_ask_room", params)
+        self.assertIn("recall_room_reply", params)
+        result = await wrapper.async_call(self.hass, Input({"recall_ask_room": True}), self.ctx)
+        self.assertTrue(result.error)
+        self.assertEqual(first["pending_light_target"], ("HassTurnOn", frozenset()))
+        native.async_call.assert_not_awaited()
+
+        for label, pending, phrase, spoken, candidates, error in (
+                ("no prior question", None, request, request, lamp, True),
+                ("different quote", first["pending_light_target"], "A konyhában.", request, lamp, True),
+                ("repeated generic request", first["pending_light_target"], "Kapcsold fel a lámpát!",
+                 "Kapcsold fel a lámpát!", lamp, True),
+                ("multiple lights", first["pending_light_target"], request, request,
+                 {**lamp, "light.mirror": ("bath", ("Mirror Light",))}, True),
+                ("no authorized light", first["pending_light_target"], request, request, {}, True),
+                ("one authorized light", first["pending_light_target"], request, request, lamp, False)):
+            with self.subTest(label=label), patch.object(assist_targets, "_context",
+                    AsyncMock(return_value=((), {}, (set(), {"bath"}, candidates), False))):
+                turn = {}
+                wrapper = assist_targets.VerifiedTarget(native, spoken, turn, pending_light=pending)
+                target = {"area": room, "domain": ["light"]} if label == "one authorized light" else args
+                result = await wrapper.async_call(
+                    self.hass, Input({**target, "recall_room_reply": phrase}), self.ctx)
+                self.assertEqual(result.error, error)
+                if label == "multiple lights":
+                    self.assertIn("Melyik lámpára", result.data["message"])
+                if error:
+                    native.async_call.assert_not_awaited()
+        native.async_call.assert_awaited_once()
+        self.assertEqual(native.async_call.await_args.args[1].tool_args, {**args, "domain": "light"})
+
     def test_native_target_evidence_uses_only_current_request_and_real_area(self):
         from _nabu_test_package.assist_targets import target_question
         switch = SimpleNamespace(name="HassTurnOn")

@@ -4,7 +4,8 @@ from dataclasses import replace
 
 from .calendar_ranges import normalize_title
 
-_SWITCH = {"HassTurnOn", "HassTurnOff", "HassToggle", "HassLightSet"}
+_ROOM_HANDOFF = {"HassTurnOn", "HassTurnOff", "HassToggle"}
+_SWITCH = _ROOM_HANDOFF | {"HassLightSet"}
 _READ = {"HassGetState", "GetEntityState", "GetLiveContext", "render_template"}
 _TARGETS = ("area", "floor", "name", "entity_id", "device_id", "label_id")
 _ALL = re.compile(r"\b(?:minden|osszes|all)\b")
@@ -263,14 +264,32 @@ class VerifiedTarget:
             "A room reply supplies the room for the pending action. If multiple lights match a singular "
             "request, ask which light in that room. For 'all of them' use only the last verified targets."
         )
+        if _intent(tool) in _ROOM_HANDOFF:
+            import probatio
+
+            self.parameters = tool.parameters.extend({
+                probatio.Optional("recall_ask_room"): bool,
+                probatio.Optional("recall_room_reply"): str,
+            })
+            self.description += (
+                " For a singular light request with no identified target or device area, call this intent "
+                "with recall_ask_room=true and no target fields instead of guessing or asking in plain text. "
+                "When the user answers that question with a room, resolve its meaning yourself even if "
+                "the reply is not a registered alias. Pass the selected area and copy the entire current "
+                "room reply verbatim into recall_room_reply. Do not send this field for a guess, an "
+                "earlier message, or a request that does not name a room."
+            )
 
     def __getattr__(self, name):
         return getattr(self.tool, name)
 
     async def async_call(self, hass, tool_input, context):
-        from homeassistant.helpers.llm import ToolResult
-
         args = tool_input.tool_args
+        ask_room = args.get("recall_ask_room") is True
+        room_reply = args.get("recall_room_reply")
+        if "recall_ask_room" in args or "recall_room_reply" in args:
+            args = {key: value for key, value in args.items() if key not in {"recall_ask_room", "recall_room_reply"}}
+            tool_input = replace(tool_input, tool_args=args)
         kind, scoped = action_scope(self.tool, args)
         if kind not in _SWITCH | _READ:
             return await self.tool.async_call(hass, tool_input, context)
@@ -281,16 +300,40 @@ class VerifiedTarget:
             return await self.tool.async_call(hass, tool_input, context)
         language = normalize_title(self.text)
         domains = args.get("domain") or ()
+        pending = self.pending_light if self.pending_light and kind == self.pending_light[0] else None
+        if ask_room and kind in _ROOM_HANDOFF:
+            return self._clarify(kind, "Hol kapcsoljam fel?" if kind == "HassTurnOn"
+                                 else "Melyik helyiségre gondolsz?", ())
         light = kind in _SWITCH and (
-            _LAMP.search(language) or self.pending_light and kind == self.pending_light[0]
+            _LAMP.search(language) or pending
             or kind == "HassLightSet" or "light" in domains
             or any((key == "entity_id" and value.startswith("light."))
                    or (key == "name" and _LAMP.search(value)) for key, value in target_values(scoped))
             or _REFER_BACK.search(language) and any(value.startswith("light.") for _, value in self.previous))
         origin, aliases, scope, ambiguous = await _context(
             hass, context, scoped, self.text, light=light,
-            pending_rooms=self.pending_light[1] if self.pending_light and kind == self.pending_light[0] else ())
-        question, selected = _light_question(scoped, self.text, scope, self.previous) if scope else (None, set())
+            pending_rooms=pending[1] if pending else ())
+        confirmed_room = (
+                scope and pending and kind in _ROOM_HANDOFF and isinstance(room_reply, str)
+                and room_reply.strip() and room_reply.strip() == self.text.strip()
+                and not _LAMP.search(language) and len(scope[1]) == 1
+                and (not scope[0] or scope[0] == scope[1]))
+        if confirmed_room:
+            _, proposed_rooms, candidates = scope
+            # The AI interprets the reply. HA registry matches and permissions
+            # still determine the eligible lights in the selected room.
+            scope = proposed_rooms, proposed_rooms, candidates
+            question, selected = _light_question(scoped, "", scope, ())
+            if selected:
+                # Bind the native action to this light even when the model
+                # only supplied the area. Do not send an area-wide switch.
+                names = candidates[next(iter(selected))][1]
+                if names:
+                    args = {**args, "name": names[0]}
+                else:
+                    question = "Melyik lámpára gondolsz ebben a helyiségben?"
+        else:
+            question, selected = _light_question(scoped, self.text, scope, self.previous) if scope else (None, set())
         if ambiguous:
             question = "Melyik helyiségre gondolsz?"
         if selected and _intent(self.tool) == "call_action" and (
@@ -301,12 +344,8 @@ class VerifiedTarget:
             question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
                                        temperature=temperature, previous=self.previous)
         if question:
-            if self.turn is not None:
-                self.turn["target_clarification"] = question
-                if scope:
-                    self.turn["pending_light_target"] = kind, frozenset() if ambiguous else frozenset(scope[0])
-            return ToolResult(data={"status": "clarification_required", "message": question}, error=True)
-        if selected and _intent(self.tool) in {"HassTurnOn", "HassTurnOff", "HassToggle"}:
+            return self._clarify(kind, question, () if ambiguous else scope[0] if scope else None)
+        if selected and _intent(self.tool) in _ROOM_HANDOFF:
             tool_input = replace(tool_input, tool_args={**args, "domain": "light"})
         result = await self.tool.async_call(hass, tool_input, context)
         data = getattr(result, "data", None)
@@ -321,3 +360,12 @@ class VerifiedTarget:
                 if isinstance(entry, dict) and entry.get("type") == "entity" and isinstance(entry.get("id"), str):
                     verified.add(("entity_id", normalize_title(entry["id"])))
         return result
+
+    def _clarify(self, kind, question, rooms):
+        from homeassistant.helpers.llm import ToolResult
+
+        if self.turn is not None:
+            self.turn["target_clarification"] = question
+            if rooms is not None:
+                self.turn["pending_light_target"] = kind, frozenset(rooms)
+        return ToolResult(data={"status": "clarification_required", "message": question}, error=True)

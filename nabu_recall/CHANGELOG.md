@@ -1,3 +1,8 @@
+### 5.2.7-alpha.1 — lámpavezérlés helyiségpontosítás után
+
+- HA-integráció 5.2.7-alpha.1, APP 5.2.3.
+- A védett lámpaeszköz megtartja a helyiségre visszakérdező műveletet. A következő válasz helyiségét az AI értelmezi, a backend az engedélyezett lámpák egyértelműségét és a tényleges célt ellenőrzi.
+
 ## 5.2.6 — magyar helyiségpontosítás és Google-eseményazonosítás
 
 - HA-integráció 5.2.6, APP 5.2.3.
