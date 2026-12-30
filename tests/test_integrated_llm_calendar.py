@@ -342,6 +342,20 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(_light_question({"area": "Konyha"}, "Kapcsold le mindet!",
                                              (set(), {"k"}, room), {("entity_id", "light.counter")})[0])
 
+    def test_duplicate_lamp_names_require_a_grounded_room_or_unique_name(self):
+        from _nabu_test_package.assist_targets import _light_question
+        lights = {"light.one": ("bath", ("Main Light",)), "light.two": ("garage", ("Main Light",))}
+        args = {"area": "Garage", "name": "Main Light"}
+        self.assertEqual(_light_question(args, "Kapcsold fel a Main Light lámpát!",
+                                         (set(), {"garage"}, lights), ()),
+                         ("Melyik lámpára gondolsz?", set()))
+        self.assertEqual(_light_question(args, "A garázsban.",
+                                         ({"garage"}, {"garage"}, lights), ()), (None, {"light.two"}))
+        question, selected = _light_question(args, "A fürdőszobában.",
+                                             ({"bath"}, {"garage"}, lights), ())
+        self.assertTrue(question)
+        self.assertFalse(selected)
+
     def test_registered_hungarian_room_matches_inflection_and_unique_short_form(self):
         from _nabu_test_package.assist_targets import area_mentions, _light_question
         from _nabu_test_package.calendar_ranges import normalize_title
@@ -391,6 +405,8 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                  "Kapcsold fel a lámpát!", lamp, True),
                 ("multiple lights", first["pending_light_target"], request, request,
                  {**lamp, "light.mirror": ("bath", ("Mirror Light",))}, True),
+                ("multiple lights without quote", first["pending_light_target"], "", request,
+                 {**lamp, "light.mirror": ("bath", ("Mirror Light",))}, True),
                 ("no authorized light", first["pending_light_target"], request, request, {}, True),
                 ("one authorized light", first["pending_light_target"], request, request, lamp, False)):
             with self.subTest(label=label), patch.object(assist_targets, "_context",
@@ -401,7 +417,7 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
                 result = await wrapper.async_call(
                     self.hass, Input({**target, "recall_room_reply": phrase}), self.ctx)
                 self.assertEqual(result.error, error)
-                if label == "multiple lights":
+                if label.startswith("multiple lights"):
                     self.assertIn("Melyik lámpára", result.data["message"])
                 if error:
                     native.async_call.assert_not_awaited()

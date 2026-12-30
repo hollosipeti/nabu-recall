@@ -639,6 +639,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "„A lenti fürdőben.” megfelelő magyar területálnév nélkül is átment. Az AI az aktuális válasz szó szerinti szövegét adta át, a backend egyetlen engedélyezett lámpát igazolt és név szerint célzott. Több lámpás helyiségben eszközpontosítás érkezett. A végleges fürdőszobai próba csak a kijelölt Main Light állapotát változtatta meg."
+        },
+        {
+          "date": "2026-12-30",
+          "source": "automated_qa",
+          "app": "5.2.3",
+          "integration": "5.2.7-alpha.1",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, gpt-6-luna. Átnevezett Ground Floor Washroom terület magyar álnév nélkül. Az azonos nevű Main Light két külön helyiségben szerepelt, és csak a kért terület lámpája kapcsolt. Két azonos nevű lámpával ugyanabban a helyiségben kapcsolás nélkül eszközpontosítás érkezett. Kilenc DEV-nyilvántartási műveletpróba, a nyolc tiltott célválasztás egyetlen natív kapcsolást sem indított."
         }
       ]
     },

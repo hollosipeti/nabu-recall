@@ -240,6 +240,8 @@ def _light_question(args, text, scope, previous):
         if previous:
             return "Melyik korábban vezérelt lámpákra gondolsz?", set()
     if not rooms and not explicit:
+        if named_lights:
+            return "Melyik lámpára gondolsz?", set()
         return None, set()
     individually_scoped = len({available[eid][0] for eid in intended}) == len(intended)
     multiple = bool(explicit or individually_scoped or _ALL.search(language))
@@ -267,9 +269,11 @@ class VerifiedTarget:
         if _intent(tool) in _ROOM_HANDOFF:
             import probatio
 
+            awaiting_room = pending_light and pending_light[0] == _intent(tool) and not pending_light[1]
+            reply_key = probatio.Required if awaiting_room else probatio.Optional
             self.parameters = tool.parameters.extend({
                 probatio.Optional("recall_ask_room"): bool,
-                probatio.Optional("recall_room_reply"): str,
+                reply_key("recall_room_reply"): str,
             })
             self.description += (
                 " For a singular light request with no identified target or device area, call this intent "
@@ -279,6 +283,13 @@ class VerifiedTarget:
                 "room reply verbatim into recall_room_reply. Do not send this field for a guess, an "
                 "earlier message, or a request that does not name a room."
             )
+            if awaiting_room:
+                self.description += (
+                    " This turn follows a room clarification. If the reply names a room, fill "
+                    "recall_room_reply verbatim even if that room has several lights, and pass the "
+                    "area alone when the user has not picked a device. Use an empty string only if "
+                    "the user did not answer with a room."
+                )
 
     def __getattr__(self, name):
         return getattr(self.tool, name)
@@ -341,8 +352,12 @@ class VerifiedTarget:
                 or set(scoped) not in ({"area"}, {"entity_id"})):
             question = "Melyik lámpára gondolsz?"
         if not question and not selected:
-            question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
-                                       temperature=temperature, previous=self.previous)
+            if scope and pending and len(scope[1]) == 1 and sum(
+                    area in scope[1] for area, _ in scope[2].values()) > 1:
+                question = "Melyik lámpára gondolsz ebben a helyiségben?"
+            else:
+                question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
+                                           temperature=temperature, previous=self.previous)
         if question:
             return self._clarify(kind, question, () if ambiguous else scope[0] if scope else None)
         if selected and _intent(self.tool) in _ROOM_HANDOFF:

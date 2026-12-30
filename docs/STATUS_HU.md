@@ -5,13 +5,15 @@ Az 5.2.6 stabil kiadás verziópárja **APP 5.2.3 és HA-integráció 5.2.6**. A
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.6) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.2.7-alpha.1 – az F031 helyiségpontosítása
+## 5.2.7 kiadásjelölt – az F031 helyiségpontosítása
 
 Az 5.2.6 éles trace-ben az „A lenti fürdőben.” szöveghez az AI a helyes Main Light célt és Downstairs Bathroom területet adta át. A backend szöveges területbizonyíték híján a végrehajtás előtt visszakérdezett. Az éles Core aktuális kódját és álneveit nem tudtuk kiolvasni. A hiba a DEV-ben illeszkedő magyar álnév nélkül reprodukálható.
 
 A védett eszköz a helyiségre visszakérdezést művelethez és beszélgetéshez köti. A következő válasz helyiségét az AI értelmezi. A backend azt ellenőrzi, hogy a válasz az aktuális fordulóból származik, a terület egyértelmű, és pontosan egy vezérelhető, Assisttal elérhető lámpa marad. A natív kapcsolás ezt a lámpát kapja meg. Több lámpa esetén eszközpontosítás szükséges.
 
-Helyi ellenőrzés **70 integrált teszt és 106 naptárregresszió**. A DEV HUN Assist ideiglenes, helyi szándékokat előnyben részesítő folyamatán a helyiség nélküli kérés nulla lámpát kapcsolt. A magyar álnév nélküli fürdőszoba pontosítása átment. Több lámpánál célzott eszközpontosítás érkezett. A kétfordulós hőmérséklet-próba és a `gpt-6-luna` utasításauditja sikeres.
+Helyi ellenőrzés **71 integrált teszt és 106 naptárregresszió**. A DEV HUN Assist ideiglenes, helyi szándékokat előnyben részesítő folyamatán a helyiség nélküli kérés nulla lámpát kapcsolt. A magyar álnév nélküli fürdőszoba pontosítása átment. Több lámpánál célzott eszközpontosítás érkezett. A kétfordulós hőmérséklet-próba és a `gpt-6-luna` utasításauditja sikeres.
+
+A kiadás előtti DEV-próbán az átnevezett `Ground Floor Washroom` területnek nem volt magyar álneve. A másik helyiségben lévő azonos nevű lámpa változatlan maradt. Azonos helyiségben két azonos nevű lámpánál a második forduló eszközpontosítást adott, kapcsolás nélkül. Kilenc DEV-nyilvántartási próba sikeres. A rossz terület, idegen entitás, kitalált név, eltérő idézet, hiányzó előzmény, jogosulatlan felhasználó és a két többértelmű névhelyzet nulla natív kapcsolást eredményezett. A pozitív ellenőrzés pontosan egy normál natív célpontot adott tovább.
 
 ## 5.2.6 – az 5.2.5 éles regressziói
 
