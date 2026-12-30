@@ -181,13 +181,10 @@ class CalendarOptionsTests(unittest.IsolatedAsyncioTestCase):
     async def test_saving_settings_never_sends_test_notification(self):
         flow = self._flow({"agenda": {"enabled": False, "config": {"locations": {"home": "Otthon"}}}})
         settings = self._settings()
-        implementation = sys.modules["_calendar_config_test.agenda.options"]
-        send = AsyncMock()
-        with patch.object(implementation, "Mobile", return_value=SimpleNamespace(
-                available=lambda target: target == "notify.mobile_app_test", async_send=send)):
-            result = await flow.async_step_init(settings)
-            self.assertEqual(result["type"], "create_entry")
-            send.assert_not_awaited()
+        flow.hass.services.async_call = AsyncMock()
+        result = await flow.async_step_init(settings)
+        self.assertEqual(result["type"], "create_entry")
+        flow.hass.services.async_call.assert_not_awaited()
 
     async def test_list_removal_and_rename_preserve_unremoved_ids(self):
         flow = self._flow({"agenda": {"enabled": True, "config": {
