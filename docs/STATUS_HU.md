@@ -1,11 +1,15 @@
 # Nabu Recall – kiadási állapot
 
-**Fejlesztői jelölt:** `qa/settings-simplification-527`, HA 5.2.7-alpha.2, APP 5.2.3. Natív szerkeszthető listák, egyszerűsített beállítások, külön adminisztrátori próbaértesítés. A meglévő engedélyek, beállítások és azonosítók megőrzése kötelező. DEV böngészős próba és teljes kiadási CI függőben; stabil közzététel nem történt.
+Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.7**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-Az 5.2.6 a stabil fejlesztési alap. A verziópár **APP 5.2.3 és HA-integráció 5.2.6**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
-
-- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.6) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.7) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
+
+## 5.2.7 – egyszerűsített integrációs beállítások
+
+- Az egyetlen görgethető magyar beállítási felületen natív listában szerkeszthetők a személyek, a mentett helyszínek és a naptárszínek. A próbaértesítés külön adminisztrátori művelet. A kártya naptárlistája üres választásnál örökli az integráció beállításait. A korábbi explicit üres felülírás megmarad.
+- Az elfogadott ha-dev böngészős próbán a verziózott kártya automatikusan betöltődött. A szintetikus helyszín hozzáadása, szerkesztése, törlése és az űrlap mentése sikeres volt. A meglévő személyek, mentett helyszínek, naptárbeállítások és Agenda-tárolók megmaradtak. A külön próbaértesítési művelet hibás célpontot elutasító ágát ellenőriztük. A fizikai kézbesítés és a hallható bemondás nem ellenőrzött.
+- A tulajdonos jóváhagyta az 5.2.7 stabil kiadást az 5.2.3-as APP mellé. [DEV-eredmények és kiadási CI](https://github.com/hollosipeti/nabu-recall/pull/27/checks)
 
 ## 5.2.6 – az 5.2.5 éles regressziói
 

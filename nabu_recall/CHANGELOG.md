@@ -1,10 +1,11 @@
-## 5.2.7-alpha.2 — egyszerűsített integrációs beállítások (DEV)
+## 5.2.7 — egyszerűsített integrációs beállítások
 
-- HA-integráció fejlesztői jelölt, APP 5.2.3 változatlan.
-- Natív hozzáadás, szerkesztés és törlés a személyek, helyszínek és naptárszínek listájában; egyetlen scrollozható űrlap.
+- HA-integráció 5.2.7, APP 5.2.3 változatlan.
+- Natív hozzáadás, szerkesztés és törlés a személyek, helyszínek és naptárszínek listájában; egyetlen görgethető űrlap.
 - A próbaértesítés külön adminisztrátori művelet; mentéskor nem küld üzenetet. A külső szolgáltatások engedélyei megmaradnak.
 - Kártyánkénti naptárválasztás: új üres lista örökli az integráció beállításait. Korábbi explicit üres felülírás megmarad.
-- Teljes DEV- és kiadási ellenőrzés még szükséges.
+- A ha-dev böngészős teszt igazolta a beállítások mentését, az Agenda-kártya betöltését és a meglévő beállítások és adatok megőrzését. A fizikai telefonos kézbesítés és a hallható bemondás nem ellenőrzött.
+- HACS-os vagy kézi integrációfrissítés után kötelező a teljes Home Assistant Core-újraindítás (`ha core restart`).
 
 ## 5.2.6 — magyar helyiségpontosítás és Google-eseményazonosítás
 
