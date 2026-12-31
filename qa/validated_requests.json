@@ -4867,6 +4867,46 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az azonos szintetikus készlettel a közös hely szó mindkét kérésre 147 jelöltet adott a 120-as kapu előtt. A kért tény mindkét esetben első helyen állt. Diagnosztikai próbában a generikus szó nélkül 26, illetve 1 jelölt maradt. Ez a F050 teljes releváns entitásainak betöltése előtti, külön elutasítási pont."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.2",
+          "integration": "5.3.2-alpha.1",
+          "step": 2,
+          "outcome": "PASS",
+          "attempts": 2,
+          "observed": "Élő magyar DEV Assist mindkét keresési módban. A 221 tényes készleten a módosítás megerősítve, az érintett adatbázissor új értéke a felső fiókban."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.2",
+          "integration": "5.3.2-alpha.1",
+          "step": 3,
+          "outcome": "PASS",
+          "attempts": 2,
+          "observed": "Mindkét keresési mód a módosítás után a felső fiókot válaszolta, a korábbi lila dobozt nem adta aktuális találatként."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.2",
+          "integration": "5.3.2-alpha.1",
+          "step": 4,
+          "outcome": "PASS",
+          "attempts": 2,
+          "observed": "A pontos kérés mindkét keresési módban megerősített törlést adott, az érintett sor eltűnt az adatbázisból. A rákövetkező kérésre nem jelent meg aktuális hely. A kétértelmű termosztörlés mindkét módban pontosítást kért és az adatbázist érintetlenül hagyta."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.2",
+          "integration": "5.3.2-alpha.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az első referencia-mentést két modellhívás után az audit_rejected okkód zárta le. Az adatbázis változatlan maradt. Ez külön pont a korábbi, nulla modellhívásos F055 jelöltkorláttól. A referencia módosítási és törlési ismétlése előre ellenőrzött kiinduló emlékkel futott."
         }
       ]
     }
