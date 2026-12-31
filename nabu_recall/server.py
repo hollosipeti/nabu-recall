@@ -7,6 +7,8 @@ import uuid
 import logging
 import os
 import time
+from functools import partial
+from aiohttp import ClientSession
 from aiohttp import web
 from agenda_places import lookup_address
 from store import Store
@@ -22,7 +24,7 @@ from management import (operation_kind, validate_batch, previous_context, contex
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
-from recall_search import ProjectionIndex, combined_recall
+from recall_search import ProjectionIndex, combined_recall, retired_mask
 
 logging.basicConfig(level=logging.INFO)
 LOG = logging.getLogger("nabu_recall")
@@ -34,7 +36,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.0"
+VERSION = "5.3.1-alpha.1"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -92,10 +94,10 @@ def record_diagnostic(event):
     del state["diagnostics"][:-30]
 
 
-def replace_ai_key(value):
+def replace_ai_key(value, *, session=None):
     global ai
     vault.set(value)
-    ai = AI(value, os.getenv("OPENAI_MODEL", DEFAULT_MODEL))
+    ai = AI(value, os.getenv("OPENAI_MODEL", DEFAULT_MODEL), session=session)
     state['token_usage'] = ai.usage
 
 @web.middleware
@@ -227,6 +229,7 @@ async def _manage(request, check_open):
                 and intent.get("scope") in (None, "single") and "target" not in intent) else None
             dashboard_row = store.memory_by_id(direct_id) if direct_id is not None else None
             truncated = False
+            relevant_ids = None
             if direct_id is not None:
                 if dashboard_row is None:
                     return web.json_response({"status": "not_found",
@@ -240,6 +243,8 @@ async def _manage(request, check_open):
                     primary, extra = store.recall_search_terms(utterance, [])
                     relevant = store.memory_search(primary, limit=121, supplemental=extra)
                     truncated = len(relevant) > 120
+                    if relevant:
+                        relevant_ids = [row["id"] for row in relevant[:120]]
                     memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
             context = None
             dialogue = []
@@ -247,12 +252,12 @@ async def _manage(request, check_open):
                 now = int(time.time())
                 dialogue = [
                     {"user": row["user_text"][:2000], "assistant": row["assistant_text"][:2000]}
-                    for row in store.recent_turns(30)
+                    for row in store.current_journal(store.recent_turns(30))
                     if row["conversation_id"] == conversation_id
                     and type(row["created"]) is int and 0 <= now - row["created"] <= 300
                 ][:4][::-1]
             if kind in ("add", "update"):
-                context = previous_context(store.current_turns(store.recent_turns(30)),
+                context = previous_context(store.current_journal(store.recent_turns(30)),
                                            conversation_id, int(time.time()))
             if fact_bridge is not None:
                 if truncated:
@@ -262,7 +267,8 @@ async def _manage(request, check_open):
                 ai_started = time.monotonic()
                 try:
                     result, snapshot, links, legacy_ids = await fact_bridge.prepare(
-                        ai, utterance, intent, memories, dialogue, dashboard_row=dashboard_row)
+                        ai, utterance, intent, memories, dialogue, dashboard_row=dashboard_row,
+                        relevant_ids=relevant_ids)
                 except asyncio.CancelledError:
                     event.update(validation="not_completed", reason="TimeoutOrCancellation",
                                  execution="stopped")
@@ -428,28 +434,6 @@ class StaleLearningSnapshot(Exception):
     """The model no longer has current evidence for its proposal."""
 
 
-async def review_old_learning(operations, turns, snapshot):
-    if not isinstance(operations, list) or not operations:
-        return {}, []
-    evidence, affected, overflow = store.retirement_context(turns)
-    guarded = {i: op for i, op in enumerate(operations[:24], 1)
-               if isinstance(op, dict) and type(op.get("source_turn")) is int
-               and op["source_turn"] in affected}
-    if not guarded:
-        return {}, evidence
-    approval = None
-    if not overflow:
-        try:
-            approval = await ai.review_learning(
-                [{"plan_id": i, "plan": op} for i, op in guarded.items()],
-                [turn for turn in turns if turn["id"] in affected], snapshot, evidence)
-        except OpenAIRequestError:
-            LOG.warning("Learning retirement review unavailable")
-    approved = approval.get("approved_plan_ids") if isinstance(approval, dict) else None
-    ids = {i for i in approved if type(i) is int} if isinstance(approved, list) else set()
-    return {i: i in ids for i in guarded}, evidence
-
-
 async def process_pending():
     if not ai:
         return
@@ -468,7 +452,6 @@ async def process_pending():
             try:
                 review_count = 0
                 omitted_relevant = 0
-                reviewed_plans = {}
                 retirement_evidence = []
                 # Exclude retired history by stored provenance. The model
                 # determines whether an eligible user turn contains a fact.
@@ -502,7 +485,7 @@ async def process_pending():
                             "snapshot": selected, "speaker_id": SPEAKER,
                             "legacy_fact_ids": [f["id"] for f in selected["facts"] if links[f["id"]]["opaque"]],
                         })
-                        reviewed_plans, retirement_evidence = await review_old_learning(operations, learnable, selected)
+                        retirement_evidence = list(store.retirements_for(learnable))
                     else:
                         operations = await ai.learn(learnable, candidates)
                         safe = [op for op in operations if isinstance(op, dict)
@@ -533,7 +516,7 @@ async def process_pending():
                     if fact_bridge is not None and learnable:
                         changed, review_count = fact_bridge.commit_learning(
                             operations, snapshot, selected, links, source_ids, pending_ids,
-                            incomplete_candidates=bool(omitted_relevant), reviewed_plans=reviewed_plans,
+                            incomplete_candidates=bool(omitted_relevant),
                             retirement_evidence=retirement_evidence)
                     else:
                         store.apply_learning_batch(safe, pending_ids)
@@ -614,10 +597,15 @@ async def reference_recall(data, query, active_history, *, terms=None, memories=
         local_current = authoritative_preferences(query, store.memory_search(local_terms, limit=160))
         if local_current and len(local_current) == 1:
             state["last_recall"] = "Egyértelmű helyi tartós emlék; AI-keresés kihagyva."
-            return {"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"]}
+            return {"context": "CURRENT CONFIRMED DURABLE FACTS ONLY.\nFact: " + local_current[0]["fact"],
+                    "obsolete_history_ids": sorted(retired_mask(store, active_history))}
+    time_range = journal_window(query)
+    historical_wording = bool(HISTORY.search(query))
+    local_mask = set() if time_range is not None or historical_wording else retired_mask(store, active_history)
+    eligible_history = [item for item in active_history if item["id"] not in local_mask]
     if terms is None:
-        terms = (await ai.search_terms(query, active_history=active_history)
-                 if active_history and data.get("on_demand") is True
+        terms = (await ai.search_terms(query, active_history=eligible_history)
+                 if eligible_history and data.get("on_demand") is True
                  else await ai.search_terms(query))
     historical_lookup = data.get("on_demand") is True and getattr(terms, "historical", False)
     # Search ALL durable facts before passing a bounded relevance shortlist.
@@ -625,12 +613,11 @@ async def reference_recall(data, query, active_history, *, terms=None, memories=
     if memories is None:
         primary, supplemental = store.recall_search_terms(query, terms)
         memories = store.memory_search(primary, limit=160, supplemental=supplemental)
-    time_range = journal_window(query)
     ownership = not historical_lookup and time_range is None and current_ownership_question(query)
     if turns is None:
         turns = [] if ownership else store.candidates(terms)
-    if time_range is None and not getattr(terms, "historical", False):
-        turns = store.current_turns(turns)
+    if time_range is None and not getattr(terms, "historical", False) and not historical_wording:
+        turns = store.current_journal(turns)
     if time_range is not None:
         turns = [turn for turn in turns if in_window(turn, time_range)]
         # A timeless durable fact does not establish what was discussed
@@ -638,14 +625,6 @@ async def reference_recall(data, query, active_history, *, terms=None, memories=
         memories = []
     if historical_lookup:
         memories = []
-    retirement_args = {}
-    protected_turns = set()
-    if not historical_lookup and time_range is None and not HISTORY.search(query):
-        evidence, protected_turns, overflow = store.retirement_context(turns)
-        if overflow:
-            turns = [turn for turn in turns if turn["id"] not in protected_turns]
-        elif evidence:
-            retirement_args["retirements"] = evidence
     # Current named-person preference questions are answered only from
     # confirmed durable memories. Historical turns remain stored and
     # retrievable when explicitly asking what was said earlier.
@@ -661,30 +640,28 @@ async def reference_recall(data, query, active_history, *, terms=None, memories=
                          "PREFERENCE. Do not infer it from previous conversation. " + SCOPED_RECALL_MISS)
         LOG.info("Current preference lookup: matched=%d; journal excluded from "
                  "retrieval context", len(current))
-        return {"context": "\n".join(lines)}
+        return {"context": "\n".join(lines), "obsolete_history_ids": sorted(local_mask)}
     # Diagnostic IDs only: never log memory facts or personal identifiers.
     LOG.info("Recall candidates: durable_ids=%s, journal_ids=%s",
              [m["id"] for m in memories], [t["id"] for t in turns])
     if not turns and not memories and time_range is None and not ownership and not historical_lookup:
         state["last_recall"] = "Nincs helyi találat; AI-szűrés kihagyva."
-        return {"context": ""}
+        return {"context": "", "obsolete_history_ids": sorted(local_mask)}
     if historical_lookup and turns:
         selection = await ai.recall(query, turns, [], active_history=active_history, historical=True)
-    elif active_history and (turns or memories) and time_range is None and not HISTORY.search(query):
-        selection = await ai.recall(query, turns, memories, active_history=active_history, **retirement_args)
+    elif eligible_history and (turns or memories) and time_range is None and not historical_wording:
+        selection = await ai.recall(query, turns, memories, active_history=eligible_history)
     else:
-        selection = await ai.recall(query, turns, memories, **retirement_args) if (turns or memories) else {}
+        selection = await ai.recall(query, turns, memories) if (turns or memories) else {}
     mask = selection.get("obsolete_history_ids", [])
     allowed = {item["id"] for item in active_history if item["role"] == "assistant"}
     mask = sorted({i for i in mask if type(i) is int and i in allowed}) if isinstance(mask, list) else []
     # Explicit historical queries never suppress active conversation history.
-    if historical_lookup or time_range is not None or HISTORY.search(query) or not (turns or memories):
+    if historical_lookup or time_range is not None or historical_wording:
         mask = []
+    else:
+        mask = sorted(set(mask) | local_mask)
     tids = set(x for x in selection.get("turn_ids", []) if type(x) is int)
-    if protected_turns:
-        approved = selection.get("safe_retirement_turn_ids")
-        safe_ids = {i for i in approved if type(i) is int} if isinstance(approved, list) else set()
-        tids.difference_update(protected_turns - safe_ids)
     mids = set(x for x in selection.get("memory_ids", []) if type(x) is int)
     LOG.info("Recall selection: durable_ids=%s, journal_ids=%s",
              sorted(mids), sorted(tids))
@@ -747,25 +724,37 @@ async def startup(app):
     state['key_configured'] = bool(sealed)
     if sealed:
         global ai
-        ai = AI(sealed, os.getenv("OPENAI_MODEL", DEFAULT_MODEL))
+        ai = AI(sealed, os.getenv("OPENAI_MODEL", DEFAULT_MODEL), session=app["openai_session"])
         state['token_usage'] = ai.usage
     app["dash_runner"] = web.AppRunner(create_dashboard(
         store, state, os.getenv('DASHBOARD_PASSWORD', ''), ai, lock,
-        vault=vault, replace_key=replace_ai_key, ai_getter=lambda: ai,
+        vault=vault, replace_key=partial(replace_ai_key, session=app["openai_session"]), ai_getter=lambda: ai,
         developer_mode=os.getenv("DEVELOPER_MODE") == "true",
-        clear_test_memory=clear_test_memory))
+        clear_test_memory=clear_test_memory, retry_learning=schedule_learning))
     await app["dash_runner"].setup()
     app["dash_site"] = web.TCPSite(app["dash_runner"], host="0.0.0.0", port=8766)
     await app["dash_site"].start()
     app["worker"] = asyncio.create_task(cleanup_task(app))
 
 async def cleanup(app):
-    app["worker"].cancel()
-    try:
-        await app["worker"]
-    except asyncio.CancelledError:
-        pass
-    await app["dash_runner"].cleanup()
+    for task in (app.get("worker"), _learning_task):
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+    if "dash_runner" in app:
+        await app["dash_runner"].cleanup()
+
+async def openai_transport(app):
+    async with ClientSession() as session:
+        app["openai_session"] = session
+        try:
+            yield
+        finally:
+            await cleanup(app)
+
 
 app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)
@@ -773,8 +762,8 @@ app.router.add_post("/bridge/agenda_place", agenda_place)
 app.router.add_post("/bridge/turn", log_turn)
 app.router.add_post("/bridge/recall", recall)
 app.router.add_post("/bridge/manage", manage)
+app.cleanup_ctx.append(openai_transport)
 app.on_startup.append(startup)
-app.on_cleanup.append(cleanup)
 
 if __name__ == "__main__":
     web.run_app(app, host="0.0.0.0", port=8765)

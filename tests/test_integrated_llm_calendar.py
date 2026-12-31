@@ -430,6 +430,25 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(area_mentions({**areas, "annex": ("Lenti fürdőhelyiség",)}, "a lenti furdoben."),
                          (set(), True))
 
+    def test_location_suffix_both_lighting_and_explanatory_negation(self):
+        from _nabu_test_package.assist_targets import _light_question, _registered_light_rooms
+        rooms = {(False, "hall"): ("Folyosó",), (False, "living"): ("Nappali",)}
+        available = {"light.one": ("living", ("Mennyezeti",)), "light.two": ("living", ("Olvasó",)),
+                     "light.hall": ("hall", ("Mennyezeti",))}
+        self.assertEqual(_registered_light_rooms(rooms, {}, "A folyosón."), ({"hall"}, False))
+        self.assertEqual(_registered_light_rooms(rooms, {}, "Kapcsold le a lámpát a nappaliban, mert nem kell"),
+                         ({"living"}, False))
+        self.assertEqual(_registered_light_rooms(rooms, {}, "A folyosón, ne a nappaliban."), (set(), True))
+        scope = {"living"}, {"living"}, available
+        for request in ("Kapcsold fel mindkét lámpát a nappaliban", "Kapcsold fel a világítást a nappaliban"):
+            self.assertEqual(_light_question({"area": "Nappali"}, request, scope, ()),
+                             (None, {"light.one", "light.two"}))
+            self.assertIsNotNone(_light_question({"area": "Folyosó"}, request,
+                                                 ({"living"}, {"hall"}, available), ())[0])
+        self.assertIsNotNone(_light_question({"area": "Nappali"}, "A lámpát a nappaliban.", scope, ())[0])
+        available["light.three"] = ("living", ("Állólámpa",))
+        self.assertIsNotNone(_light_question({"area": "Nappali"}, "Mindkét lámpát a nappaliban.", scope, ())[0])
+
     def test_native_target_evidence_uses_only_current_request_and_real_area(self):
         from _nabu_test_package.assist_targets import target_question
         switch = SimpleNamespace(name="HassTurnOn")

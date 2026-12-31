@@ -1,3 +1,9 @@
+## 5.3.1-alpha.1
+
+- A visszavont tények helyi szűrése megőrzi a független naplótalálatokat. A visszavonási tábla szövege nem kerül az OpenAI-kérésekbe. A kifejezett történeti keresés és a 45 napos napló megmaradt.
+- A naplóban újrapróbálható vagy elvethető az átnézendő tanulás. A nagy memóriánál a teljes releváns entitások előnyt élveznek a kiegészítő friss jelöltekkel szemben.
+- Az üres kombinált jelöltlista nem indít választóhívást. Az APP újrahasználja az OpenAI HTTP-munkamenetét.
+
 ## 5.3.0
 
 - Stabil HA-integráció és APP. A Tartós emlékek nézetből megadott pontos `#azonosító` a kijelzett sort törli, a meglévő törlési nyugtával. Szomszédos emlékek megmaradnak.

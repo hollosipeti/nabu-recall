@@ -5,10 +5,10 @@ from collections import defaultdict
 
 from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected, canonical
 import legacy_conversion
+from store import LEARNING_REVIEW
 
 SPEAKER = "shared-assist-speaker"
 MAX_CANDIDATES = 160
-LEARNING_REVIEW = 2
 BRIDGE_RULES = """
 The HA conversation agent already selected a memory action. Respect that
 requested_action. The speaker identifier denotes the shared Assist speaker,
@@ -110,7 +110,7 @@ class FactBridge:
         omitted_relevant = len(relevant.keys() - selected)
         return snapshot, self.select_entities(snapshot, selected), links, omitted_relevant
 
-    async def prepare(self, ai, utterance, intent, memories, dialogue, *, dashboard_row=None):
+    async def prepare(self, ai, utterance, intent, memories, dialogue, *, dashboard_row=None, relevant_ids=None):
         kind = intent["action"]
         if kind == "delete" and dashboard_row is not None:
             snapshot, links = self.projected_snapshot()
@@ -126,7 +126,13 @@ class FactBridge:
             # Keep the existing semantic review for verbatim legacy rows.
             return {"mode": "legacy", "additional_request": False}, snapshot, links, [dashboard_row["id"]]
 
-        full, snapshot, links = self.candidates([m["id"] for m in memories])
+        memory_ids = [row["id"] for row in memories]
+        if relevant_ids is None:
+            full, snapshot, links = self.candidates(memory_ids)
+        else:
+            full, snapshot, links, omitted = self.learning_candidates(relevant_ids, memory_ids)
+            if omitted:
+                raise Rejected("candidate_truncated")
         opaque = {r["id"] for r in snapshot["facts"] if links[r["id"]]["opaque"]}
         legacy = None
         additional = False
@@ -246,7 +252,7 @@ class FactBridge:
         return False
 
     def commit_learning(self, proposals, snapshot, candidate_snapshot, links, source_ids, pending_ids,
-                        *, incomplete_candidates=False, reviewed_plans=None, retirement_evidence=()):
+                        *, incomplete_candidates=False, retirement_evidence=()):
         """Validate user-backed additions/corrections and acknowledge the journal atomically."""
         opaque_entities = {fact["entity_id"] for fact in candidate_snapshot["facts"]
                            if links[fact["id"]]["opaque"]}
@@ -258,8 +264,6 @@ class FactBridge:
             if type(source) is not int or source not in source_ids:
                 unattributed = True
             elif index >= 24 or set(proposal) != {"source_turn", "operations"}:
-                review_ids.add(source)
-            elif reviewed_plans is not None and index + 1 in reviewed_plans and not reviewed_plans[index + 1]:
                 review_ids.add(source)
             else:
                 supported.append(proposal)

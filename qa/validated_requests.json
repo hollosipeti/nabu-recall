@@ -4492,6 +4492,181 @@
           "observed": "A szintetikus hiányzó és hibás írási képesség mellett a lista megmaradt. DEV-en a Google- és helyi naptár közös listázása sikerült, a helyi naptár írási próbái átmentek. Az eredeti éles hibakód továbbra is ismeretlen."
         }
       ]
+    },
+    {
+      "id": "F047",
+      "category": "memory_recall",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Legalább 65 elavult tény szerepel az APP-ban, azonos időablakban.",
+      "turns": [
+        {
+          "request": "Milyen a kapumotor?",
+          "expected": "A független naplótalálat aktuális és történeti visszakeresésben is elérhető."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "65 megfelelő nyomnál a referenciaút a független találatot is eldobta."
+        }
+      ]
+    },
+    {
+      "id": "F048",
+      "category": "memory_recall",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Törölt vagy felülírt mintatényt tartalmazó 45 napos napló.",
+      "turns": [
+        {
+          "request": "A törölt tényhez kapcsolódó aktuális keresés",
+          "expected": "A korábbi érték helyi védelmi adata kimarad az automatikus OpenAI-kérésből."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az APP normál keresési kérésében 64 nyers korábbi tény szerepelt."
+        }
+      ]
+    },
+    {
+      "id": "F049",
+      "category": "memory_learning",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Egy naplósor állapota tanulás: átnézendő.",
+      "turns": [
+        {
+          "request": "Az átnézendő naplósor újrapróbálása vagy elvetése",
+          "expected": "Hitelesített kezelő kiválaszthatja a következő lépést, a naplósor és az emlékek megmaradnak."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az állapot címkéje látható, az állapot célzott kezelésére nincs művelet."
+        }
+      ]
+    },
+    {
+      "id": "F050",
+      "category": "memory_management",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "161 vetített tény szerepel a jelöltpillanatképben.",
+      "turns": [
+        {
+          "request": "Egy egyértelműen azonosított tartós emlék módosítása nagy adatbázisban",
+          "expected": "A teljes releváns entitás vizsgálható a független friss rekordok elhagyásával."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A 161 kiválasztott tény candidate_truncated hibát adott."
+        }
+      ]
+    },
+    {
+      "id": "F051",
+      "category": "ha_control",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Folyosó és Nappali területek, a nappaliban két kitett lámpa.",
+      "turns": [
+        {
+          "request": "Kapcsold le a lámpát a nappaliban, mert nem kell",
+          "expected": "A Python célvédelme nem értelmezi a magyarázatot tiltásként, több lehetséges lámpánál pontosít."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A helyiségfeloldás eldobta a nappalit. A folyosón, a mindkét lámpát és a világítást alak lokálisan is hibázott."
+        }
+      ]
+    },
+    {
+      "id": "F052",
+      "category": "memory_recall",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Kombinált keresés és üres szemantikus jelöltlista.",
+      "turns": [
+        {
+          "request": "Hol van a próbatárgy?",
+          "expected": "Az üres listához nincs választóhívás, a referencia kereshet további jelöltet."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A választó üres memóriát és naplót kapott, majd lefutott a referenciaút."
+        }
+      ]
+    },
+    {
+      "id": "F053",
+      "category": "app_transport",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Két egymást követő APP-modellkérés.",
+      "turns": [
+        {
+          "request": "Két egymást követő API-kérés",
+          "expected": "Az APP HTTP-kapcsolatot újrahasználhat, és leálláskor bezárja a munkamenetet."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0",
+          "integration": "5.3.0",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Két modellkérés két külön aiohttp.ClientSession példányt nyitott."
+        }
+      ]
     }
   ]
 }

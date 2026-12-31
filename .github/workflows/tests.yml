@@ -16,6 +16,11 @@ jobs:
         run: python -m compileall -q nabu_recall custom_components
       - name: Unit tests
         run: PYTHONPATH=nabu_recall python -m unittest discover -s tests -v
+      - name: Agenda Lovelace tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gjs
+          gjs tests/test_agenda_card.js
       - name: Build actual HAOS add-on image
         run: docker build -t nabu-recall-qa:local nabu_recall
       - name: Import running server inside packaged add-on image
@@ -49,9 +54,17 @@ jobs:
           persist-credentials: false
       - name: Seed databases with the previous stable APP
         run: python qa/verify_upgrade_410.py seed "$RUNNER_TEMP/nabu-upgrade-523" .legacy-523/nabu_recall nabu_recall --legacy-version 5.2.3
+      - name: Checkout the previous 5.3.0 APP
+        uses: actions/checkout@v4
+        with:
+          ref: a1aaf2d9a3d10cc38d0b9519da70608f1e150197
+          path: .legacy-530
+          persist-credentials: false
+      - name: Seed databases with the 5.3.0 APP
+        run: python qa/verify_upgrade_410.py seed "$RUNNER_TEMP/nabu-upgrade-530" .legacy-530/nabu_recall nabu_recall --legacy-version 5.3.0
       - name: Verify in-place upgrade with actual new APP image (clean and WAL)
         run: |
-          for version in 410 520 523; do
+          for version in 410 520 523 530; do
             for fixture in clean wal; do
               docker run --rm --network none --entrypoint /venv/bin/python \
                 -v "$RUNNER_TEMP/nabu-upgrade-$version/$fixture:/fixture" \

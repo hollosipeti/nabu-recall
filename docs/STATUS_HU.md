@@ -5,6 +5,14 @@ A stabil 5.3.0 kiadás verziópárja **APP 5.3.0 és HA-integráció 5.3.0**. El
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.1-alpha.1 – fejlesztői ellenőrzés
+
+Fejlesztési ág: `fix/530-validated-review`. Az APP és a HA-integráció egyaránt 5.3.1-alpha.1. A telepítés a repó commitjára rögzített ha-dev csomagból történik.
+
+- F047–F048. A visszavont tények szűrése lokális, a kapcsolódó régi naplójelöltek kizárásával. A visszavont értékeket tartalmazó helyi segédtábla a visszavonástól számítva legfeljebb 45 napig szükséges a szűréshez. A segédtábla értékei kimaradnak az OpenAI-kérésekből. A kifejezett történeti kérdéshez kiválasztott 45 napos napló továbbra is az OpenAI-feldolgozás része lehet.
+- F049–F050. Az átnézendő naplósor tanulása újrapróbálható vagy elvethető. Mindkét művelet megőrzi a naplót. Az újrapróbálás az APP OpenAI-feldolgozását indítja. Nagy memóriánál a teljes releváns entitások férnek be először. Ha a teljes releváns kör továbbra sem fér bele, a módosítás pontosítást igényel.
+- F051–F053. Pontosabb lámpahatókör-ellenőrzés, üres kombinált jelöltlistánál kihagyott választóhívás és újrahasznált APP HTTP-munkamenet. A jelenlegi stabil csatorna 5.3.0.
+
 ## 5.3.0 – stabil kiadás
 
 A Tartós emlékek nézet pontos `#azonosító` szerinti törlése a kijelzett sorra vonatkozik. A DEV élő próbájában a #81 törlésekor a #82 és minden további tesztsor megmaradt. Az Agenda olvasása folytatódik, ha egy naptár írási képessége nem kérdezhető le. A kártya lekérdezési hibánál megjeleníti az elérhető hibakódot. A DEV-reprodukció bizonyította ezt a hibaokot. Az eredetileg jelzett éles hibához nem állt rendelkezésre a WebSocket-hibakód. [F045 és F046](../qa/validated_requests.json)

@@ -6,7 +6,7 @@ from uuid import uuid4
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from store import Store
 from recall_search import ProjectionIndex, combined_recall
@@ -73,3 +73,12 @@ class CombinedRecallTests(unittest.IsolatedAsyncioTestCase):
         result = await combined_recall(self.store, object(), self.index,
                                        "Milyen színű Ora doboza, és mikor jegyeztem fel?", [], self.reference)
         self.assertIsNone(result)
+
+    async def test_empty_shortlist_reuses_terms_without_calling_selector(self):
+        ai = SimpleNamespace(json_answer=AsyncMock(side_effect=AssertionError("empty shortlist")))
+        with patch("recall_search.plan", return_value=("semantic", ["próbatárgy"])):
+            result = await combined_recall(self.store, ai, self.index, "Hol a próbatárgy?", [], self.reference)
+        ai.json_answer.assert_not_awaited()
+        self.assertEqual(len(self.references), 1)
+        self.assertEqual(self.references[0]["terms"], ["próbatárgy"])
+        self.assertEqual(result["context"], "")

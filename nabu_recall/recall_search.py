@@ -70,9 +70,9 @@ class ProjectionIndex:
 
 
 def retired_mask(store, history):
-    retired = {normalized(row[0]) for row in store.db.execute("SELECT before_text FROM retired_memory_evidence")}
     if not any(entry["role"] == "assistant" for entry in history):
         return set()
+    retired = {normalized(row[0]) for row in store.db.execute("SELECT before_text FROM retired_memory_evidence")}
     for table in ("turns", "journal_archive"):
         for row in store.db.execute(f"""
             SELECT t.id,t.created,t.user_text,t.assistant_text,h.digest FROM {table} t
@@ -227,12 +227,13 @@ async def combined_recall(store, ai, index, query, history, reference):
     live_ids = {row["id"] for row in store.current_turns(journal)}
     offered = {row["id"]: row for row in memories[:24]}
     past = {row["id"]: row for row in journal}
+    mask = set() if terms.historical else retired_mask(store, history)
     result = await ai.json_answer(_SELECT, {
-        "query": query, "history": history, "scope": route,
+        "query": query, "history": [row for row in history if row["id"] not in mask], "scope": route,
         "memories": [{"id": key, "fact": row["fact"]} for key, row in offered.items()],
         "journal": [{"id": key, "user": row["user_text"], "created": row["created"],
                      "retired": key not in live_ids} for key, row in past.items()],
-    }, timeout=14)
+    }, timeout=14) if offered or past else {}
     if index.revision() != revision:
         return None
 
@@ -262,4 +263,4 @@ async def combined_recall(store, ai, index, query, history, reference):
             lines.append(f"Previous conversation ({row['created']}): USER: {row['user_text']} ASSISTANT: {row['assistant_text']}")
     else:
         lines = ["CURRENT CONFIRMED DURABLE FACTS ONLY.", *(f"Fact: {offered[key]['fact']}" for key in mids)]
-    return {"context": "\n".join(lines)[:10000], "obsolete_history_ids": []}
+    return {"context": "\n".join(lines)[:10000], "obsolete_history_ids": sorted(mask)}

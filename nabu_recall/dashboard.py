@@ -1,6 +1,7 @@
 """Ingress diagnostics with an independent password and gated maintenance."""
 import hashlib
 import hmac
+import re
 import os
 import secrets
 import shutil
@@ -9,6 +10,7 @@ from aiohttp import web
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
+from store import LEARNING_REVIEW, LEARNING_DISMISSED
 
 SESSION_AGE = 10 * 60  # Absolute lifetime since successful login, not idle timeout.
 
@@ -83,7 +85,7 @@ def login_page(version, configured=True, failed=False):
                    "<button type='submit'>Belépés</button></form></article>" % message)
     return _page(content, version)
 
-def render(store, state, tab="memories", developer_mode=False):
+def render(store, state, tab="memories", developer_mode=False, review_token=None):
     stats = store.statistics()
     title = "Nabu Recall — állapot"
     nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
@@ -102,12 +104,28 @@ def render(store, state, tab="memories", developer_mode=False):
                     (x["id"], escape(_time(x["updated"])), escape(x["fact"])) for x in items)
             or "<p>Még nincs tartós emlék.</p>")
     elif tab == "turns":
+        def review_form(row):
+            fingerprint = store._fingerprint(row).hex()
+            return (f'<form method="post" action="./learning-review">'
+                    f'<input type="hidden" name="row" value="{row["id"]}">'
+                    f'<input type="hidden" name="fingerprint" value="{fingerprint}">'
+                    f'<input type="hidden" name="csrf" value="{review_token(row["id"], fingerprint)}">'
+                    '<button type="submit" name="action" value="retry">Újrapróbálás</button> '
+                    '<button type="submit" name="action" value="dismiss">Tanulás elvetése</button></form>')
+
+        review_rows = store.learning_review() if review_token is not None else []
         items = store.recent_turns(35)
-        body = "<h2>Legutóbbi beszélgetések (maximum 35)</h2>" + (
+        statuses = {0: "feldolgozásra vár", 1: "feldolgozva", LEARNING_REVIEW: "tanulás: átnézendő",
+                    LEARNING_DISMISSED: "tanulás: elvetve"}
+        body = ("<h2>Tanuláshoz átnézendő beszélgetések</h2>"
+                + "".join(f'<article><small>#{row["id"]} · {escape(_time(row["created"]))}</small>'
+                          f'<p>{escape(row["user_text"][:2000])}</p>{review_form(row)}</article>'
+                          for row in review_rows)) if review_rows else ""
+        body += "<h2>Legutóbbi beszélgetések (maximum 35)</h2>" + (
             "".join("<article><small>#%d · %s · %s</small><p><b>Kérdés:</b> %s</p>"
                     "<p><b>Válasz:</b> %s</p></article>" %
                     (x["id"], escape(_time(x["created"])),
-                     {0: "feldolgozásra vár", 1: "feldolgozva"}.get(x["processed"], "tanulás: átnézendő"),
+                     statuses.get(x["processed"], "ismeretlen állapot"),
                      escape(x["user_text"][:2000]), escape(x["assistant_text"][:2000]))
                     for x in items) or "<p>Nincs naplóbejegyzés.</p>")
     elif tab == "audit":
@@ -208,7 +226,7 @@ def render(store, state, tab="memories", developer_mode=False):
     content = ("<section class='metrics'%s>%s</section>%s<main>%s</main>"
                "<footer>A tartalomhoz Home Assistant bejelentkezés és "
                "külön Nabu Recall Web UI jelszó szükséges. "
-               "A Web UI nem továbbít naplóadatot az OpenAI API-hoz.</footer>" %
+               "A tanulás újrapróbálása az APP OpenAI-feldolgozását használja.</footer>" %
                (activity, summary, nav, body))
     return _page(content, state.get("version", "ismeretlen"), title)
 
@@ -231,7 +249,7 @@ def _valid_session(value, key, now=None):
         return False
 
 def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None, replace_key=None,
-                     ai_getter=None, developer_mode=False, clear_test_memory=None):
+                     ai_getter=None, developer_mode=False, clear_test_memory=None, retry_learning=None):
     """HA ingress restriction plus independent fail-closed password session."""
     password = password if password is not None else os.getenv("DASHBOARD_PASSWORD", "")
     key = secrets.token_bytes(32)  # Restart revokes all web sessions.
@@ -268,12 +286,38 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
                 text=login_page(state.get("version"), bool(password)),
                 content_type="text/html"))
         tab = request.query.get("tab", "")
-        page = render(store, state, tab, developer_mode)
+        page = render(store, state, tab, developer_mode,
+                      review_token=lambda row, fingerprint: csrf(request, f"learning-review:{row}:{fingerprint}"))
         if developer_mode and request.query.get("reset") == "done":
             page = page.replace("<main>", '<main><p role="status">A tesztmemória törlése sikerült.</p>', 1)
         if tab == "key":
             page = page.replace("%CSRF%", csrf(request))
         return headers(web.Response(text=page, content_type="text/html"))
+
+    async def resolve_review(request):
+        if not authorized(request):
+            raise web.HTTPForbidden()
+        form = await request.post()
+        row, fingerprint = form.get("row", ""), form.get("fingerprint", "")
+        action, supplied = form.get("action"), form.get("csrf", "")
+        if (not isinstance(row, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", row)
+                or int(row) > 2**63 - 1
+                or not isinstance(fingerprint, str) or not re.fullmatch(r"[a-f0-9]{64}", fingerprint)
+                or not isinstance(supplied, str) or action not in ("retry", "dismiss")):
+            raise web.HTTPBadRequest(text="Hibás űrlap.")
+        if not hmac.compare_digest(supplied, csrf(request, f"learning-review:{row}:{fingerprint}")):
+            raise web.HTTPForbidden()
+        retry = action == "retry"
+        if lock is None:
+            changed = store.resolve_learning_review(int(row), fingerprint, retry)
+        else:
+            async with lock:
+                changed = store.resolve_learning_review(int(row), fingerprint, retry)
+        if not changed:
+            raise web.HTTPConflict(text="Ez a naplósor már nem átnézendő. Frissítsd az oldalt.")
+        if retry and retry_learning is not None:
+            retry_learning()
+        return headers(web.HTTPSeeOther(location="./?tab=turns"))
 
     async def reset_page(request):
         if not developer_mode or clear_test_memory is None or not authorized(request):
@@ -370,6 +414,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     app.router.add_post("/key", set_key)
+    app.router.add_post("/learning-review", resolve_review)
     app.router.add_get("/developer/reset", reset_page)
     app.router.add_post("/developer/reset", reset_execute)
     from maintenance_ui import setup_maintenance

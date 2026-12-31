@@ -69,6 +69,34 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("előszobában", context)
         self.assertNotIn("autóban", context)
 
+    async def test_many_retirements_keep_unrelated_journal_and_do_not_export_old_values(self):
+        import time
+        from unittest.mock import AsyncMock
+        from ai import SearchTerms
+
+        store = server.store
+        now = int(time.time())
+        related = store.add_turn("A próbadoboz a rekeszzónában volt.", "A rekeszzónában.", created=now-20)
+        independent = store.add_turn("Kapumotor próba", "A mérőpad ellenőrzése sikerült.", created=now-20)
+        with store.db:
+            store.db.executemany("INSERT INTO retired_memory_evidence(retired_at,last_turn_id,before_text) VALUES(?,?,?)",
+                                 [(now-10, independent, f"Próba — hely: szintetikus{i}") for i in range(70)]
+                                 + [(now-10, independent, "Próbadoboz — hely: rekeszzóna")])
+        all_ids = [related, independent]
+        server.ai.recall = AsyncMock(return_value={"turn_ids": all_ids})
+        turns = store.recent_turns()
+        terms = SearchTerms(["próbadoboz", "kapumotor"])
+        data = {"on_demand": True}
+        current = await server.reference_recall(data, "Mit tudsz róluk?", [], turns=turns, memories=[], terms=terms)
+        self.assertIn("mérőpad", current["context"])
+        self.assertNotIn("rekeszzóna", current["context"])
+        self.assertEqual([row["id"] for row in server.ai.recall.call_args.args[1]], [independent])
+        self.assertNotIn("retirements", server.ai.recall.call_args.kwargs)
+        terms.historical = True
+        history = await server.reference_recall(data, "Mit mondtam korábban?", [], turns=turns, memories=[], terms=terms)
+        self.assertIn("rekeszzónában", history["context"])
+        self.assertTrue(server.ai.recall.call_args.kwargs["historical"])
+
     async def test_two_distinct_durable_identifier_facts_both_reach_context(self):
         """Even if AI picks one memory, structured recall includes the other."""
         class FirstOnlyAI:

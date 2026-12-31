@@ -16,7 +16,17 @@ def _search_fold(value):
     return "".join(ch for ch in unicodedata.normalize("NFKD", value.casefold())
                    if not unicodedata.combining(ch))
 
+
+_RETIREMENT_STEMMER = snowballstemmer.stemmer("hungarian")
+
+
+def _retirement_words(text):
+    return frozenset(_search_fold(_RETIREMENT_STEMMER.stemWord(word))
+                     for word in re.findall(r"\w{3,}|\b\d+\b", text.casefold()))
+
 RETENTION_DAYS = 45
+LEARNING_REVIEW = 2
+LEARNING_DISMISSED = 3
 
 class Store:
     def __init__(self, path):
@@ -100,6 +110,20 @@ class Store:
     def pending(self, limit=20):
         return [dict(r) for r in self.db.execute(
             "SELECT * FROM turns WHERE processed=0 ORDER BY id LIMIT ?", (limit,))]
+
+    def learning_review(self):
+        return [dict(row) for row in self.db.execute(
+            "SELECT * FROM turns WHERE processed=? ORDER BY id LIMIT 35", (LEARNING_REVIEW,))]
+
+    def resolve_learning_review(self, turn_id, fingerprint, retry):
+        with self.db:
+            row = self.db.execute("SELECT * FROM turns WHERE id=? AND processed=?",
+                                  (turn_id, LEARNING_REVIEW)).fetchone()
+            if row is None or self._fingerprint(row).hex() != fingerprint:
+                return False
+            self.db.execute("UPDATE turns SET processed=? WHERE id=? AND processed=?",
+                            (0 if retry else LEARNING_DISMISSED, turn_id, LEARNING_REVIEW))
+            return True
 
     def clear_test_memory(self):
         """Atomically erase test memories and every replay/undo source, not keys."""
@@ -392,25 +416,39 @@ class Store:
         return [t for t in turns if t["id"] not in suppressed
                 or self._fingerprint(t) != suppressed[t["id"]]]
 
-    def retirement_context(self, turns):
-        """Bounded evidence and the old journal IDs to which it actually applies."""
+    def retirements_for(self, turns):
+        """Local evidence, bounded by the turn timestamps and IDs, for write validation."""
         if not turns:
-            return [], set(), False
-        rows = [dict(row) for row in self.db.execute(
-            "SELECT retired_at,last_turn_id,before_text,after_text FROM retired_memory_evidence "
-            "WHERE retired_at >= ? AND last_turn_id >= ? ORDER BY id DESC LIMIT 65",
-            (min(turn["created"] for turn in turns), min(turn["id"] for turn in turns)))]
-        if len(rows) > 64:
-            return [], {turn["id"] for turn in turns}, True
-        affected = set()
-        evidence = []
+            return
+        rows = self.db.execute(
+            "SELECT retired_at,last_turn_id,before_text FROM retired_memory_evidence "
+            "WHERE retired_at >= ? AND last_turn_id >= ?",
+            (min(turn["created"] for turn in turns), min(turn["id"] for turn in turns)))
         for row in rows:
             old_ids = [turn["id"] for turn in turns if turn["id"] <= row["last_turn_id"]
                        and turn["created"] <= row["retired_at"]]
             if old_ids:
-                affected.update(old_ids)
-                evidence.append({"turn_ids": old_ids, "before": row["before_text"], "after": row["after_text"]})
-        return evidence, affected, False
+                yield {"turn_ids": old_ids, "before": row["before_text"]}
+
+    def retired_journal_ids(self, turns):
+        """Find old candidate transcripts containing a retired value, without exporting it."""
+        words = {turn["id"]: _retirement_words(turn["user_text"]) | _retirement_words(turn["assistant_text"])
+                 for turn in turns}
+        affected = set()
+        for item in self.retirements_for(turns):
+            before = item["before"]
+            _, delimiter, detail = before.partition(" — ")
+            value = detail.partition(": ")[2] if delimiter else ""
+            retired = _retirement_words(value or before)
+            if retired:
+                # The value may be mentioned using a different name for the object.
+                affected.update(turn_id for turn_id in item["turn_ids"] if retired <= words[turn_id])
+        return affected
+
+    def current_journal(self, turns):
+        eligible = self.current_turns(turns)
+        retired = self.retired_journal_ids(eligible)
+        return [turn for turn in eligible if turn["id"] not in retired]
 
     def _retire_sources(self, operations, *, exact_only=False):
         """Keep transcripts readable as history, including after archive restore."""

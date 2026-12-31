@@ -472,6 +472,35 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.memory_list(), [])
         self.assertNotEqual(self.store.recent_turns()[0]["processed"], 1)
 
+    async def test_write_keeps_complete_relevant_entity_and_trims_optional_recency(self):
+        self.store.enable_fact_memory()
+        bridge = self.store.fact_bridge
+        full, _, links = bridge.candidates([])
+        bridge.commit([{"op": "create", "label": "próbadoboz", "owner": None, "facts": [
+            {"property": "hely", "value": "pince"}, {"property": "szín", "value": "kék"},
+        ]}], full, links, lambda: None, ("seed", b"seed", 0, "add", "ok"))
+        target = next(row for row in self.store.memory_list() if "pince" in row["fact"])
+        with self.store.db:
+            self.store.db.executemany("INSERT INTO memories(created,updated,fact) VALUES(1,1,?)",
+                                      [(f"Független emlék {i}",) for i in range(160)])
+        bridge.sync()
+        memories = self.store.memory_list(200)
+        fid = next(fid for fid, link in bridge.projected_snapshot()[1].items() if link["memory_id"] == target["id"])
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"mode": "write", "operations": [{"op": "update", "fact_id": fid, "value": "garázs"}]},
+            {"approved": True},
+        ])
+        result, snapshot, links, legacy = await bridge.prepare(
+            self.model, "A próbadoboz a garázsba került.", {"action": "update"}, memories, [],
+            relevant_ids=[target["id"]])
+        self.assertIsNone(legacy)
+        selected = self.model.json_answer.await_args_list[0].args[1]["snapshot"]["facts"]
+        self.assertEqual(len(selected), 160)
+        self.assertTrue({"pince", "kék"} <= {fact["value"] for fact in selected})
+        bridge.commit(result["plan"], snapshot, links, lambda: None, ("edit", b"edit", 0, "update", "ok"))
+        self.assertIn("garázs", self.store.memory_by_id(target["id"])["fact"])
+        self.assertEqual(len(self.store.memory_list(200)), 162)
+
     async def test_learning_reaches_ai_above_candidate_limit_and_keeps_relevant_entity(self):
         self.store.enable_fact_memory()
         db = self.store.db

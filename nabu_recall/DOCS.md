@@ -50,3 +50,9 @@ A háttértanuló az időközben megváltozott adatok alapján legfeljebb egysze
 A /bridge/manage kéréshez küldhető egyedi UUIDv4 az operation_id mezőben. A kliens az első küldés előtt rögzítse, és ugyanahhoz a művelethez tartsa meg. Megerősített írás azonos azonosítóval és azonos szöveggel, beszélgetésben újraindítás után sem fut újra. Az APP az előző visszaigazolást adja vissza replayed jelzéssel és üres effects listával. Eltérő kérés ugyanazzal az azonosítóval hibát ad. A korábbi 4.2.1 kliens nem küldött azonosítót, ezért az APP generál egyet, és az azonos szöveget ugyanazon beszélgetésben 60 másodpercig szűri. Ez szándékos ismétlést is kiszűrhet. Bizonytalan kimenetelnél ellenőrizd a tényleges állapotot.
 
 Az APP keresési módja a `recall_search_mode` mezőben választható. A `reference` az alapértelmezett, a `combined` a kombinált keresés. A módosítás az APP újraindítása után lép életbe.
+
+## A törölt tények és az átnézendő tanulás kezelése (5.3.1 fejlesztői verzió)
+
+A tartós emlék törlése és az eredeti beszélgetés megőrzése külön művelet. A titkosított helyi visszavonási nyom a törléstől vagy a javítástól számított 45 nap után esedékes takarításkor tűnik el. Az APP ezt helyben használja, és a visszavonási tábla régi értékeit nem küldi az OpenAI-nak. Az eredeti napló továbbra is 45 napig kereshető. Kifejezett történeti kérdésre az eredeti beszélgetés részlete OpenAI-feldolgozásra kerülhet.
+
+A **45 napos napló** felületén az átnézendő sorhoz válaszd az **Újrapróbálás** vagy a **Tanulás elvetése** műveletet. Az újrapróbálás visszateszi a sort az APP tanulási sorába. Az elvetés lezárja a sor tanulását. A napló szövegét mindkét művelet megőrzi.

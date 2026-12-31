@@ -11,12 +11,14 @@ _ALL = re.compile(r"\b(?:minden|osszes|all)\b")
 _EXCEPT = re.compile(r"\b(?:kiveve|except)\b")
 _NEGATED = re.compile(r"\b(?:ne|nem|nelkul|kihagyva|without|not)\b")
 _PLURAL_LIGHT = re.compile(r"\b(?:lampakat|lights)\b")
+_BOTH = re.compile(r"\b(?:mindket\w*|both)\b")
+_LIGHTING = re.compile(r"\b(?:vilagitas(?:t|sal)?|lighting)\b")
 _REFER_BACK = re.compile(r"\b(?:mindet|osszeset|oket|azokat|them)\b")
 _ALL_OFFERED = re.compile(r"(?:mindet|(?:az )?osszeset|mindkettot)(?:,? kerlek)?[.! ]*")
 _TARGET_KEYS = {"area_id": "area", "floor_id": "floor"}
 _GENERIC_NAMES = {"light", "lights", "lampa", "lampak", "vilagitas", "switch", "kapcsolo"}
 _LAMP = re.compile(r"\b(?:lampa\w*|vilagitas\w*|lights?|lamps?)\b")
-_TARGET_SUFFIX = r"(?:ban|ben|ba|be|on|en|t|ot|et|at|nak|nek|rol|tol|bol|ra|re|hoz|hez|val|vel)?"
+_TARGET_SUFFIX = r"(?:ban|ben|ba|be|on|en|(?<=[aeiou])n|t|ot|et|at|nak|nek|rol|tol|bol|ra|re|hoz|hez|val|vel)?"
 _AREA_SUFFIX = _TARGET_SUFFIX.replace("vel)", "vel|i)")
 
 
@@ -123,8 +125,12 @@ def _registered_light_rooms(known, floor_rooms, text):
         return set().union(*(floor_rooms[key] if is_floor else {key} for is_floor, key in mentions)), ambiguous
 
     included, ambiguous = rooms(affirmative)
-    if _NEGATED.search(affirmative):
+    head, *clauses = re.split(r"[,;.!?]", affirmative)
+    if _NEGATED.search(head):
         return set(), True
+    for clause in clauses:
+        if _NEGATED.search(clause) and (any(rooms(clause)) or not re.match(r"\s*(?:mert|hiszen|because)\b", clause)):
+            return set(), True
     if not exclusion:
         return included, ambiguous
     excluded, unclear = rooms(exclusion[0])
@@ -263,9 +269,12 @@ def _light_intent(text, rooms, available, whole=False):
     explicit = {next(iter(ids)) for ids in named_lights.values() if len(ids) == 1}
     named_areas = {available[eid][0] for eid in explicit}
     by_room = {room: {eid for eid, (area, _) in available.items() if area == room} for room in rooms - named_areas}
-    allow_all = whole or bool(_ALL.search(language) or _PLURAL_LIGHT.search(language))
-    choices = set().union(*(ids for ids in by_room.values() if len(ids) > 1)) if not allow_all else set()
     intended = explicit | set().union(*(by_room.values()))
+    allow_all = whole or bool(_ALL.search(language) or _PLURAL_LIGHT.search(language) or _LIGHTING.search(language))
+    both = bool(_BOTH.search(language))
+    if both and not allow_all and (len(intended) != 2 or (len(rooms) != 1 and explicit != intended)):
+        return intended, intended
+    choices = set().union(*(ids for ids in by_room.values() if len(ids) > 1)) if not (allow_all or both) else set()
     return intended, choices
 
 
@@ -322,6 +331,8 @@ class VerifiedTarget:
             "wait for the reply. A device search or a previous unrelated area does not select a target. "
             "A room reply supplies the room for the pending action. If multiple lights match a singular "
             "request, ask which light in that room and name the available choices. "
+            "Interpret scope and negation from the full utterance. Both lights requires exactly two "
+            "identified lights. A reason given after a command is not a second operation. "
             "If the answer is 'mindet' (all), use the same room and pending action for all the offered lights. "
             "For an explicit whole-floor request use the registered floor selector if available. "
             "With an exception, call only for the included areas or devices. "
@@ -379,7 +390,7 @@ class VerifiedTarget:
                     presenting = len(scope[0]) == 1 and choices and not ambiguous
                     # An unresolved exception is not a request to operate on
                     # the room supplied in a later reply.
-                    if _EXCEPT.search(language) or _NEGATED.search(language):
+                    if _EXCEPT.search(language) or (ambiguous and _NEGATED.search(language)):
                         self.turn.pop("pending_light_target", None)
                     else:
                         self.turn["pending_light_target"] = (
