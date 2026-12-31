@@ -1,3 +1,8 @@
+## 5.3.3-alpha.1
+
+- Az Agenda megjeleníti a HA feloldható témaszíneit. Hiányzó vagy érvénytelen HA-szín esetén a Recallban megadott tartalékszínt használja.
+- A tartós mentés ellenőrzésének időtúllépésekor az Assist jelzi, hogy az ellenőrzés megszakadt és a mentés elmaradt.
+
 ## 5.3.2
 
 - Az Agenda a már elmentett munkahely-kapcsolatot összeköti a hely címtényével. Az „útja” közterületnév és a sorvégi irányítószám támogatott. A házszám és a megadott irányítószám egyezése továbbra is szükséges.

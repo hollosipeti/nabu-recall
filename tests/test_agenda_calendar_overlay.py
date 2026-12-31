@@ -27,6 +27,17 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
         self.feed = SimpleNamespace(read=AsyncMock(return_value=[event()]), entity_id=lambda _: CALENDAR)
         self.overlay = overlay.Overlay(self.registry, self.feed)
 
+    async def test_agenda_preserves_the_configured_color_alongside_native_color(self):
+        self.registry.config.colors[CALENDAR] = "#ff8800"
+        self.feed.color = lambda _calendar: "amber"
+        result = await self.overlay.rows([CALENDAR], NOW, START)
+        row, = result["events"]
+        self.assertEqual((row["color"], row["fallback_color"]), ("amber", "#ff8800"))
+        self.feed.color = lambda _calendar: None
+        result = await self.overlay.rows([CALENDAR], NOW, START)
+        row, = result["events"]
+        self.assertEqual(row["color"], "#ff8800")
+
     def test_card_delete_revision_is_exact_and_unavailable_for_series(self):
         target = event()
         row = self.overlay.row(target, None)

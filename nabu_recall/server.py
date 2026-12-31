@@ -13,7 +13,7 @@ from aiohttp import web
 from agenda_places import lookup_address
 from store import Store
 from scope import Plan, removal_only, validate_plan_detailed
-from ai import AI, OpenAIRequestError
+from ai import AI, OpenAIRequestError, ScopeReviewTimeout
 from fact_bridge import SPEAKER
 from fact_memory import Rejected
 from key_vault import KeyVault
@@ -37,7 +37,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.2"
+VERSION = "5.3.3-alpha.1"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -442,6 +442,14 @@ async def _manage(request, check_open):
             return web.json_response({"status": "confirmed", "action": action,
                                       "message": message, "effects": effects, "operation_id": operation_id,
                                       "additional_request": additional})
+        except ScopeReviewTimeout:
+            event.update(validation="not_completed", execution="not_started", reason="scope_review_timeout")
+            record_diagnostic(event)
+            LOG.warning("Memory scope review timed out before write")
+            message = ("A mentés ellenőrzése időtúllépés miatt megszakadt. Az emléket nem mentettem el."
+                       if kind == "add" else
+                       "A memóriaművelet ellenőrzése időtúllépés miatt megszakadt. Az emlékek változatlanok maradtak.")
+            return web.json_response({"status": "error", "reason": "scope_review_timeout", "message": message})
         except Exception as exc:
             event.update(execution="error", reason=type(exc).__name__)
             record_diagnostic(event)

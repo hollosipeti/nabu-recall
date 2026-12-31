@@ -321,7 +321,9 @@ class Overlay:
                 unavailable.append(calendar)
                 continue
             color = self.feed.color(calendar) if hasattr(self.feed, "color") else None
-            events.extend(self.row(event, color or self.registry.config.colors.get(calendar)) for event in group)
+            fallback = self.registry.config.colors.get(calendar)
+            events.extend({**self.row(event, color or fallback), "fallback_color": fallback}
+                          for event in group)
         return {"events": events, "failed": unavailable, "legacy": self.legacy()}
 
     async def refresh_reminders(self, now, end):

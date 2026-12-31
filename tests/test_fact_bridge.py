@@ -110,6 +110,31 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
                        (person, "workplace", "Próba Tévé"))
         self.assertEqual(lookup_address(db, "Munkahely", ["Próba Anya"]), address)
 
+    async def test_memory_save_review_timeout_reports_no_write(self):
+        self.store.enable_fact_memory()
+        proposed = {"mode": "write", "operations": [{"op": "create", "label": "próbahely", "owner": None,
+                    "facts": [{"property": "cím", "value": "Mintaváros, Példa utca 24–26"}]}]}
+        before = self.archive_state()
+        with patch.object(self.model, "_request", AsyncMock(side_effect=[proposed, TimeoutError()])) as calls:
+            result = await self.request("Jegyezd meg a próbahely címét.", "add")
+        self.assertEqual(result, {"status": "error", "reason": "scope_review_timeout",
+                                 "message": "A mentés ellenőrzése időtúllépés miatt megszakadt. Az emléket nem mentettem el."})
+        self.assertEqual(calls.await_args_list[1].args[2:], (7, "scope_review"))
+        self.assertEqual(calls.await_count, 2)
+        self.assertEqual(self.archive_state(), before)
+
+    async def test_planning_timeout_and_real_clarification_keep_distinct_responses(self):
+        self.store.enable_fact_memory()
+        with patch.object(self.model, "_request", AsyncMock(side_effect=TimeoutError())):
+            result = await self.request("Jegyezd meg a próbahely címét.", "add")
+        self.assertEqual(result["message"], "A memóriaműveletet nem sikerült megerősíteni.")
+        with patch.object(self.model, "_request", AsyncMock(return_value={
+            "mode": "clarify", "question": "Melyik próbahelyre gondolsz?"
+        })):
+            result = await self.request("Jegyezd meg a próbahely címét.", "add")
+        self.assertEqual((result["reason"], result["message"]), ("clarify", "Melyik próbahelyre gondolsz?"))
+        self.assertEqual(self.store.memory_list(), [])
+
     async def request(self, text, action, conversation_id="", operation_id=None):
         data = {"utterance": text, "intent": {"action": action},
                 "conversation_id": conversation_id}

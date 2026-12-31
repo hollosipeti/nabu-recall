@@ -41,6 +41,21 @@
     return typeof code === "string" && /^[a-z0-9_]{1,48}$/.test(code) ? `${message} (${code})` : message;
   };
 
+  const calendarColor = (native, fallback, styles) => {
+    const usable = value => Boolean(value && !/\bvar\(/i.test(value) && CSS.supports("color", value));
+    if (typeof native === "string") {
+      const color = native.trim();
+      const themeName = color.toLowerCase();
+      const themeColor = /^[a-z][a-z-]*$/.test(themeName)
+        ? styles.getPropertyValue(`--${themeName}-color`).trim() : "";
+      if (usable(themeColor)) return themeColor;
+      const variable = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(color);
+      const resolved = variable ? styles.getPropertyValue(variable[1]).trim() || variable[2] : color;
+      if (usable(resolved)) return resolved;
+    }
+    return typeof fallback === "string" && usable(fallback) ? fallback : "";
+  };
+
   const el = (type, cls, value) => {
     const node = document.createElement(type);
     if (cls) node.className = cls;
@@ -409,6 +424,7 @@
 
     render() {
       const zone = this.home?.config?.time_zone || "UTC";
+      const themeStyles = getComputedStyle(this);
       const expanded = new Set([...this.shadowRoot.querySelectorAll("details[open]")].map(node => node.dataset.key));
       const scroll = this.shadowRoot.querySelector(".content")?.scrollTop || 0;
       const style = el("style", "", sheet);
@@ -508,7 +524,8 @@
             const icon = el("ha-icon");
             icon.setAttribute("icon", row.calendar ? "mdi:calendar-outline" : "mdi:calendar-account");
             icon.setAttribute("aria-hidden", "true");
-            if (row.color && CSS.supports("color", row.color)) icon.style.color = row.color;
+            const color = calendarColor(row.color, row.fallback_color, themeStyles);
+            if (color) icon.style.color = color;
             const body = el("div", "body", row.title);
             const plan = row.departure;
             const meta = [row.source, row.person_name, row.location || row.destination_name].filter(Boolean);
@@ -624,5 +641,5 @@
     window.customCards.push({type: TAG, name: "Nabu Recall Agenda",
       description: "Naptár, személyhez rendelt programok és indulási emlékeztetők", preview: false});
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = {refreshError, day, eventsForWindow, validHeight, editorData, applyEditorData};
+  if (typeof module !== "undefined" && module.exports) module.exports = {refreshError, calendarColor, day, eventsForWindow, validHeight, editorData, applyEditorData};
 })();

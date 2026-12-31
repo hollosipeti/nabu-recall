@@ -6,6 +6,7 @@ const elements = new Map();
 const customElements = {get: tag => elements.get(tag), define: (tag, element) => elements.set(tag, element)};
 const window = {};
 const HTMLElement = class {};
+const CSS = {supports: (_property, value) => /^#[a-f0-9]{6}$/i.test(value)};
 const Option = class { constructor(text, value) { Object.assign(this, {text, value}); } };
 const document = {createElement: tag => ({
   tag, children: [],
@@ -17,7 +18,7 @@ const document = {createElement: tag => ({
   addEventListener(_type, listener) { this.submit = listener; },
 })};
 eval(new TextDecoder().decode(source));
-const {refreshError, eventsForWindow, validHeight, editorData, applyEditorData} = module.exports;
+const {refreshError, calendarColor, eventsForWindow, validHeight, editorData, applyEditorData} = module.exports;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -27,6 +28,14 @@ assert(refreshError({code:"agenda_unavailable"}).includes("háttérszolgáltatá
 assert(refreshError({code:"unknown_error", message:"internal response"}).endsWith("(unknown_error)"),
   "Expose only the safe error code");
 assert(!refreshError({code:"<script>", message:"internal response"}).includes("<script>"), "Discard unsafe codes");
+const theme = {getPropertyValue: key => ({"--amber-color":" #ffbf00 "})[key] || ""};
+assert(calendarColor("amber", "#ff8800", theme) === "#ffbf00", "Resolve HA theme color");
+assert(calendarColor("#008080", "#ff8800", theme) === "#008080", "Use a native CSS color");
+assert(calendarColor("var(--amber-color)", "#ff8800", theme) === "#ffbf00", "Resolve an explicit theme variable");
+assert(calendarColor("var(--missing-color)", "#ff8800", theme) === "#ff8800", "Use saved fallback when a variable is missing");
+assert(calendarColor("invalid-color", "#ff8800", theme) === "#ff8800", "Use saved fallback when native color is invalid");
+assert(calendarColor(null, "#ff8800", theme) === "#ff8800", "Use saved fallback when native color is absent");
+assert(calendarColor("invalid-color", null, theme) === "", "Keep the card's own color when neither is available");
 
 const zone = "Europe/Budapest";
 const result = eventsForWindow(
@@ -123,7 +132,7 @@ async function checkEventControls() {
     && calls[2].data.agenda_event_id === "event", "Delete operates on the confirmed revision");
 }
 
-Promise.all([checkEventAssignment(), checkEventControls()]).then(() => print("Agenda Lovelace PASS: 29 assertions")).catch(error => {
+Promise.all([checkEventAssignment(), checkEventControls()]).then(() => print("Agenda Lovelace PASS: 36 assertions")).catch(error => {
   logError(error);
   imports.system.exit(1);
 });

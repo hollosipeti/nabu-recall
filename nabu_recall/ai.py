@@ -35,6 +35,10 @@ class EditBatch(list):
     reject_reason = None
 
 
+class ScopeReviewTimeout(TimeoutError):
+    """The write audit timed out before it could authorize a change."""
+
+
 class SearchTerms(list):
     """Preserve list consumers while carrying the existing planner's time intent."""
     historical = False
@@ -65,6 +69,8 @@ class AI:
             return await self._request(instruction, payload, timeout, operation)
         except BaseException as exc:
             outcome = type(exc).__name__
+            if operation == "scope_review" and isinstance(exc, TimeoutError):
+                raise ScopeReviewTimeout from exc
             raise
         finally:
             self.active_calls -= 1

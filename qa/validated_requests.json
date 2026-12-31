@@ -4909,6 +4909,56 @@
           "observed": "Az első referencia-mentést két modellhívás után az audit_rejected okkód zárta le. Az adatbázis változatlan maradt. Ez külön pont a korábbi, nulla modellhívásos F055 jelöltkorláttól. A referencia módosítási és törlési ismétlése előre ellenőrzött kiinduló emlékkel futott."
         }
       ]
+    },
+    {
+      "id": "F056",
+      "category": "agenda_card",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Az Agenda szintetikus Próbanaptárához narancssárga tartalékszín van beállítva. A HA saját témaszínt vagy érvénytelen értéket küld.",
+      "turns": [
+        {
+          "request": "Az Agenda naptárszíne egyezzen a Home Assistantban beállított színnel.",
+          "expected": "A megjeleníthető HA-szín nyer, egyébként az érvényes Agenda-szín látszik."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.2",
+          "integration": "5.3.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A tulajdonos natív naptárában narancssárga, az Agendában kék ikon látszott. Helyben a nyers nem CSS-kompatibilis érték felülírta a tartalékszínt."
+        }
+      ]
+    },
+    {
+      "id": "F057",
+      "category": "memory_management",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "A mentési terv elkészül, a scope_review a 7 másodperces határidőnél időtúllépést kap. Az eredeti személy- és címadat szintetikus mintával helyettesítve.",
+      "turns": [
+        {
+          "request": "Próba személy munkahelye: Próba Iroda. Címe: Mintaváros, Példa utca 24–26, 1234.",
+          "expected": "Az asszisztens megnevezi az ellenőrzés időtúllépését, és közli, hogy a mentés elmaradt. Valódi kétértelműségnél kérdez vissza."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.2",
+          "integration": "5.3.2",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az éles jelentésben a tervezés után a scope_review TimeoutError-ral ért véget, és az APP általános hibaüzenetet adott."
+        }
+      ]
     }
   ]
 }
