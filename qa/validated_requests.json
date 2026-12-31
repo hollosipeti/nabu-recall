@@ -4780,6 +4780,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az azonos helyentitáson tárolt workplace_of és address pár Munkahely névre not_found. Az útja és a sorvégi irányítószám külön-külön is kiesett az APP címszűrőjén."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.1",
+          "integration": "5.3.2-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 2,
+          "observed": "Élő magyar DEV Assist és GPT-6-Luna, elkülönített szintetikus adatbázis. Mindkét mondat mentése elsőre elfogadva. Az azonos munkahelyentitáson szereplő workplace_of és address megtartotta a személyt, helyet, házszámot, betűjelet és irányítószámot. A régi sorpár újramentés nélkül feloldható. Más személynek nincs találat. A hanggal felvett esemény a próbanaptárban visszaolvasható. Az élő APP-végpontról a DEV Core-ban futó Agenda szintetikus geokódoló és Waze-válasszal 20 perc menetidőt és 25 perccel korábbi indulást adott. Külső címfeloldást nem végeztünk a szintetikus címekkel."
         }
       ]
     }

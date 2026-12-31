@@ -5,6 +5,12 @@ A stabil 5.3.1 kiadás verziópárja **APP 5.3.1 és HA-integráció 5.3.1**. El
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.1) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.2-alpha.1 – munkahelyi cél feloldása
+
+A `fix/agenda-workplace-memory` ág DEV-csomagja `566b0ee`. A memóriában már szereplő, ugyanahhoz a helyhez tartozó személykapcsolat és címtény elegendő a „Munkahely” Agenda-célhoz. A címellenőrzés felismeri az „útja” közterületnevet és a sorvégi irányítószámot, a házszám és a megadott irányítószám egyezése továbbra is szükséges.
+
+Két magyar GPT-6-Luna Assist-mondat mentését és a szöveges Assisttal felvett helyi próbaesemény visszaolvasását igazoltuk a DEV-en. A tényleges APP-végponttal és a DEV Core-ba telepített Agenda-kóddal, szimulált geokódoló és Waze-válasszal igazoltuk az indulási becslést. Átment 752 Python-teszt, 106 naptárteszt és 29 Lovelace-ellenőrzés. [F054 próba](../qa/validated_requests.json)
+
 ## 5.3.1 – stabil javítókiadás
 
 Fejlesztési ág: `fix/530-validated-review`. Az ellenőrzés az APP 5.3.1-alpha.1 és a HA-integráció 5.3.1-alpha.1 csomagjain indult. Az APP 5.3.1-alpha.2 a visszavont érték szűrését a tárgyhoz is köti. A fejlesztői csomagokat a repó commitjára rögzítve telepítettük a ha-dev rendszerre.
