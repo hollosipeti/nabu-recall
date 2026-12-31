@@ -75,6 +75,10 @@ python3 qa/ha_regression.py --suite calendar --execute --allow-writes --isolated
 
 Az `--suite series` ugyanilyen kapcsolókkal fut. A kiválasztott naptárban az egyedi eseménynév, az időpontok és a teszttartományon belüli egyéb események változatlansága minden lépésnél ellenőrzött. Az aktuális időzóna Europe/Budapest. A próba az előre meghatározott, holnaptól kezdődő 22 napos időablakban vizsgálja a naptárat; más naptárat vagy az időablakon kívüli írást nem tud igazolni. A rendes egyszeri vagy sorozattörlés az eset része. Eltérés, hiba vagy bizonytalan végrehajtás után nincs automatikus újrapróbálkozás vagy automatikus takarítás.
 
+## Lámpacélok elfogadási próbája
+
+A lámpacél-védelem és a többfordulós utasítások változásakor a HUN Assist-tal ellenőrizd a [közös esetnyilvántartásban](validated_requests.json) szereplő F040–F043 eseteket, valamint a Q1009 emeleti kizárást. Egyetlen lámpás helyiség mellett szerepeljen kétlámpás helyiség, különböző típusú célpontokat tartalmazó kérés és teljes szint. A magyar álneveket a HA-regiszterből olvasd vissza. Visszakérdezésnél egyetlen lámpa sem változhat. Művelet után a kért és a kérésen kívüli lámpák állapotát is hasonlítsd össze. Ezek hiányában az egylámpás próba eredménye csak arra a párbeszédre érvényes.
+
 ## Jelentés, felülvizsgálat, összehasonlítás
 
 A futás egy helyi, csak a tulajdonosnak olvasható `nabu-ha-regression-JELZÉS.json` jelentést hoz létre; minden kérés előtt és után ment, így megszakításkor is megmarad az addigi eredmény. A fájl tartalmazhat magánjellegű HA-válaszokat, tehát csak ellenőrzött tartalommal oszd meg.

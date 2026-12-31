@@ -2084,6 +2084,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "ha-dev, HUN másolat, helyi szándékok BE, Normal. Recall, 8,2184 s. „Lekapcsoltam az emeleti lámpákat a hálókban, a fürdőszobában és a folyosón. A dolgozóban égve hagytam őket.” APP 3 hívás, 2342/404 token. Eltérő végállapotú lámpák — –. HUN_helyi_kontroll_2026-12-22.md"
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, GPT-6-Luna, 85b8645. Az előre felkapcsolt 11 lámpából a kilenc kért lámpa kialudt. Mindkét dolgozószobai lámpa égve maradt."
         }
       ]
     },
@@ -4194,6 +4204,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az Assist a konyhai Counter Lightot választotta, a célvédelem visszakérdezett. A kérés a garázst is tartalmazta."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, GPT-6-Luna, 85b8645. A két célzott lámpa kialudt. A konyhai mennyezeti lámpa égve maradt."
         }
       ]
     },
@@ -4231,6 +4251,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az AI a megfelelő mennyezeti lámpát választotta, a védelem mégis megismételte a kérdést."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 4,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, GPT-6-Luna, 85b8645. A két pontosítás alatt egyik lámpa sem kapcsolt. A „mennyezeti” után csak a mennyezeti lámpa gyulladt fel."
         }
       ]
     },
@@ -4264,6 +4294,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A magyar tükörvilágítás-pontosítás után újra ugyanaz a kérdés hangzott el."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 3,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, GPT-6-Luna, 85b8645. A két pontosítás alatt egyik lámpa sem kapcsolt. A végső válasz után kizárólag a tükörvilágítás égett."
         }
       ]
     },
@@ -4293,6 +4333,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A helyiségenkénti hat eszközhívást a védelem ugyanazzal a célpontkérdéssel blokkolta."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, GPT-6-Luna, 85b8645. A közvetlen kérés pontosan 11 emeleti lámpát kapcsolt fel. Külön párbeszédben a megmaradt teljes szintre vonatkozó kérés az „az emeleten” pontosítás után szintén 11 lámpát kapcsolt, a többi érintetlen maradt."
         }
       ]
     }
