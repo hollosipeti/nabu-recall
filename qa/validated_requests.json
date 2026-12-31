@@ -4525,6 +4525,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "71 visszavonási nyom mellett valódi DEV GPT-6-Luna válasz megtalálta a független kapumotoros naplósort. A determinisztikus regresszió külön ellenőrizte a jelöltkör tartalmát."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.2",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV GPT-6-Luna, elkülönített szintetikus SQLCipher-adatbázis. 71 visszavonás mellett a független naplótalálat megmaradt, az elküldött automatikus kérésből a visszavont érték kimaradt, a történeti keresésre visszajött. Ugyanaz a hely egy másik tárgynál aktuális jelöltként elérhető maradt."
         }
       ]
     },
@@ -4560,6 +4570,16 @@
           "outcome": "PASS",
           "attempts": 1,
           "observed": "A telepített DEV APP szintetikus keresésén a rögzített automatikus kérésben nem szerepelt a visszavont érték és a retirements mező. Kifejezett történeti keresésre az eredeti naplórészlet visszajött."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.2",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV GPT-6-Luna, elkülönített szintetikus SQLCipher-adatbázis. 71 visszavonás mellett a független naplótalálat megmaradt, az elküldött automatikus kérésből a visszavont érték kimaradt, a történeti keresésre visszajött. Ugyanaz a hely egy másik tárgynál aktuális jelöltként elérhető maradt."
         }
       ]
     },

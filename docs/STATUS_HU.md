@@ -5,7 +5,7 @@ A stabil 5.3.0 kiadás verziópárja **APP 5.3.0 és HA-integráció 5.3.0**. El
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.3.1-alpha.1 – fejlesztői ellenőrzés
+## 5.3.1 – fejlesztői ellenőrzés
 
 Fejlesztési ág: `fix/530-validated-review`. Az ellenőrzés az APP 5.3.1-alpha.1 és a HA-integráció 5.3.1-alpha.1 csomagjain indult. Az APP 5.3.1-alpha.2 a visszavont érték szűrését a tárgyhoz is köti. A telepítés a repó commitjára rögzített ha-dev csomagból történik.
 
@@ -13,9 +13,9 @@ Fejlesztési ág: `fix/530-validated-review`. Az ellenőrzés az APP 5.3.1-alpha
 - F049–F050. Az átnézendő naplósor tanulása újrapróbálható vagy elvethető. Mindkét művelet megőrzi a naplót. Az újrapróbálás az APP OpenAI-feldolgozását indítja. Nagy memóriánál a teljes releváns entitások férnek be először. Ha a teljes releváns kör továbbra sem fér bele, a módosítás pontosítást igényel.
 - F051–F053. Pontosabb lámpahatókör-ellenőrzés, üres kombinált jelöltlistánál kihagyott választóhívás és újrahasznált APP HTTP-munkamenet. A jelenlegi stabil csatorna 5.3.0.
 
-**Ellenőrzött csomag:** `6813792`. A ha-dev APP és integráció 5.3.1-alpha.1. A telepítés előtt a Core- és APP-mentés ellenőrzése sikerült, a visszaállítási tervet szárazon próbáltuk. A teljes helyi kiadási ellenőrzésben 749 Python-teszt, 106 naptárteszt és 29 Lovelace-ellenőrzés sikerült. A 4.1.0, 5.2.0, 5.2.3 és 5.3.0 tényleges APP-kódjával előállított nyolc tiszta és WAL SQLCipher-minta az új konténerben egyenként 252/252 tartós sort megőrzött. A napló, archívum, kulcs, beállítások, újraolvasás és írás is ellenőrzött.
+**Ellenőrzött csomagok:** a ha-dev APP 5.3.1-alpha.2 és integráció 5.3.1-alpha.1 (`0379538`). Az integráció élő próbái az azonos integrációs tartalmú `6813792` csomagon futottak. A telepítés előtt a Core- és APP-mentés ellenőrzése sikerült, a visszaállítási tervet szárazon próbáltuk. A teljes helyi kiadási ellenőrzésben 750 Python-teszt, 106 naptárteszt és 29 Lovelace-ellenőrzés sikerült. A 4.1.0, 5.2.0, 5.2.3 és 5.3.0 tényleges APP-kódjával előállított nyolc tiszta és WAL SQLCipher-minta az új konténerben egyenként 252/252 tartós sort megőrzött. A napló, archívum, kulcs, beállítások, újraolvasás és írás is ellenőrzött.
 
-Élő DEV-en a GPT-6-Lunával 10 állapot-visszaolvasásos magyar Assist-forduló és 4 célzott lámpaismétlés sikeres. A verziózott Agenda-kártya elérhető, a beállított naptárak olvashatók. Egy helyi esemény létrehozása, visszaolvasása és törlése sikerült. APP-oldalon valódi modellhívással ellenőriztük a 71 visszavonási nyom melletti naplókeresést, a történeti visszakeresést és a módosítást 168 szintetikus tény között.
+Élő DEV-en a GPT-6-Lunával 10 állapot-visszaolvasásos magyar Assist-forduló és 4 célzott lámpaismétlés sikeres. A verziózott Agenda-kártya elérhető, a beállított naptárak olvashatók. Egy helyi esemény létrehozása, visszaolvasása és törlése sikerült. APP-oldalon valódi modellhívással ellenőriztük a 71 visszavonási nyom melletti naplókeresést, a történeti visszakeresést, az azonos értékű másik tárgy naplótalálatát és a módosítást 168 szintetikus tény között.
 
 Az azonos rövid modellkérésből álló 5+5 próbán az APP HTTP-mediánja 1183 ms-ról 807 ms-ra csökkent. Öt kérés egyetlen új kapcsolattal és négy újrahasználattal futott le. Ez kis minta, teljes Assist-szintű gyorsulást ebből nem állapítunk meg. [Hibák és tételes bizonyítékok](../qa/validated_requests.json)
 
