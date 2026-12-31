@@ -253,14 +253,20 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
                                      send_result=Mock(), send_error=Mock())
         with self.assertRaises(PermissionError):
             await setup.async_agenda_command(self.hass, connection, {"id": 1})
+        for action in ("create_event", "delete_event"):
+            with self.assertRaises(PermissionError):
+                await setup.async_agenda_command(self.hass, connection, {"id": 1, action: {}})
         connection.send_result.assert_not_called()
         connection.user.is_admin = True
         await setup.async_agenda_command(self.hass, connection, {"id": 2,
             "start": "2027-01-02T00:00:00+00:00", "end": "2027-01-03T00:00:00+00:00"})
         connection.send_result.assert_called_once_with(2, {
-            "events": [], "failed": [], "legacy": [],
+            "events": [], "failed": [], "legacy": [], "default_calendar": None,
             "people": {"qa_a": {"name": "Teszt A"}, "qa_b": {"name": "Teszt B"}},
         })
+
+        await setup.async_agenda_command(self.hass, connection, {"id": 3, "create_event": {}, "delete_event": {}})
+        self.assertEqual(connection.send_error.call_args.args[:2], (3, "invalid_fields"))
 
         entry = SimpleNamespace(entry_id="fixture", data={"upstream": "conversation.synthetic"})
         self.hass.data[parent.AGENDA_OWNER] = entry.entry_id
