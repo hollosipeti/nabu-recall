@@ -4425,6 +4425,26 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az Assist a memory_manage törlést hívta. Az APP not_found eredményt adott, miközben a tulajdonos képernyőjén a #81-es tartós sor látható."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.0-beta.1",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Szintetikus SQLite-fixtúrán a #81 a teljes táblában létezett és a belső tényazonosító eltért. A régen felvett sor az adott mondat jelöltlistájában nem szerepelt."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.2",
+          "integration": "5.3.0-beta.4",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő DEV HUN Assist, GPT-6-Luna, 18e4660. Elkülönített szintetikus adatbázison a #81 eltűnt, a #82 és minden további sor megmaradt. Az ismételt kérés hiányzó találatot adott."
         }
       ]
     }
