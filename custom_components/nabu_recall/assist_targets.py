@@ -12,6 +12,7 @@ _EXCEPT = re.compile(r"\b(?:kiveve|except)\b")
 _NEGATED = re.compile(r"\b(?:ne|nem|nelkul|kihagyva|without|not)\b")
 _PLURAL_LIGHT = re.compile(r"\b(?:lampakat|lights)\b")
 _REFER_BACK = re.compile(r"\b(?:mindet|osszeset|oket|azokat|them)\b")
+_ALL_OFFERED = re.compile(r"(?:mindet|(?:az )?osszeset|mindkettot)(?:,? kerlek)?[.! ]*")
 _TARGET_KEYS = {"area_id": "area", "floor_id": "floor"}
 _GENERIC_NAMES = {"light", "lights", "lampa", "lampak", "vilagitas", "switch", "kapcsolo"}
 _LAMP = re.compile(r"\b(?:lampa\w*|vilagitas\w*|lights?|lamps?)\b")
@@ -268,11 +269,18 @@ def _light_intent(text, rooms, available, whole=False):
     return intended, choices
 
 
-def _light_question(args, text, scope, previous, whole=False):
+def _light_question(args, text, scope, previous, whole=False, *, offered=()):
     """A room confirms a scope. A singular request still needs one light."""
     rooms, scoped, available = scope
     language = normalize_title(text)
-    intended, choices = _light_intent(text, rooms, available, whole)
+    if offered:
+        # Keep the actual offered set, including when fresh entities appear.
+        # If any offered entity is no longer controllable, reconfirm the scope.
+        if not set(offered).issubset({eid for eid, (area, _) in available.items() if area in rooms}):
+            return "A lámpák köre megváltozott. Melyiket kapcsoljam?", set()
+        intended, choices = set(offered), set()
+    else:
+        intended, choices = _light_intent(text, rooms, available, whole)
     targets = target_values(args)
     named = {value for key, value in targets if key == "name"}
     entities = {value for key, value in targets if key == "entity_id"}
@@ -286,7 +294,7 @@ def _light_question(args, text, scope, previous, whole=False):
             or ({"area", "floor"}.intersection(args) and (not scoped or scoped - selected_areas))
             or set(args) & {"device_id", "label_id"}):
         selection.clear()
-    if _REFER_BACK.search(language):
+    if not offered and _REFER_BACK.search(language):
         prior = {value for key, value in previous if key == "entity_id"}
         if selection and {normalize_title(eid) for eid in selection}.issubset(prior):
             return None, selection
@@ -314,10 +322,11 @@ class VerifiedTarget:
             "wait for the reply. A device search or a previous unrelated area does not select a target. "
             "A room reply supplies the room for the pending action. If multiple lights match a singular "
             "request, ask which light in that room and name the available choices. "
+            "If the answer is 'mindet' (all), use the same room and pending action for all the offered lights. "
             "For an explicit whole-floor request use the registered floor selector if available. "
             "With an exception, call only for the included areas or devices. "
             "For distinct targets, call this tool for each target group until none is listed in remaining_targets. "
-            "Report success only for confirmed targets. For 'all of them' use only the last verified targets."
+            "Report success only for confirmed targets. Without a pending choice, 'all of them' refers only to the last verified targets."
         )
 
     def __getattr__(self, name):
@@ -345,9 +354,11 @@ class VerifiedTarget:
             or _REFER_BACK.search(language) and any(value.startswith("light.") for _, value in self.previous))
         pending = self.pending_light if self.pending_light and kind == self.pending_light[0] else None
         whole = bool(pending and len(pending) > 2 and pending[2] and not _LAMP.search(language))
+        offered = pending[3] if pending and len(pending) > 3 and _ALL_OFFERED.fullmatch(language) else ()
         origin, aliases, scope, ambiguous = await _context(
             hass, context, scoped, self.text, light=light, pending_rooms=pending[1] if pending else ())
-        question, selected = _light_question(scoped, self.text, scope, self.previous, whole) if scope else (None, set())
+        question, selected = (_light_question(scoped, self.text, scope, self.previous, whole, offered=offered)
+                              if scope else (None, set()))
         if ambiguous:
             question = "Melyik helyiségre gondolsz?"
         if selected and _intent(self.tool) == "call_action" and (
@@ -364,15 +375,17 @@ class VerifiedTarget:
             if self.turn is not None:
                 self.turn["target_clarification"] = question
                 if scope:
+                    _, choices = _light_intent(self.text, scope[0], scope[2], whole)
+                    presenting = len(scope[0]) == 1 and choices and not ambiguous
                     # An unresolved exception is not a request to operate on
                     # the room supplied in a later reply.
                     if _EXCEPT.search(language) or _NEGATED.search(language):
                         self.turn.pop("pending_light_target", None)
                     else:
                         self.turn["pending_light_target"] = (
-                            kind, frozenset() if ambiguous else frozenset(scope[0]), whole or bool(_ALL.search(language)))
-                    _, choices = _light_intent(self.text, scope[0], scope[2], whole)
-                    if len(scope[0]) == 1 and choices and not ambiguous:
+                            kind, frozenset() if ambiguous else frozenset(scope[0]),
+                            whole or bool(_ALL.search(language)), frozenset(choices) if presenting else frozenset())
+                    if presenting:
                         names = [scope[2][eid][1][0] for eid in sorted(choices)]
                         question = "Melyik lámpára gondolsz? " + " vagy ".join(names) + "?"
                         self.turn["target_clarification"] = question
@@ -393,7 +406,7 @@ class VerifiedTarget:
                     verified.add(("entity_id", normalize_title(entry["id"])))
             if selected and scope:
                 intended, _ = _light_intent(self.text, scope[0], scope[2], whole)
-                missing = intended - {value for key, value in verified if key == "entity_id"}
+                missing = (set(offered) if offered else intended) - {value for key, value in verified if key == "entity_id"}
                 self.turn["unverified_light_targets"] = missing
                 if missing:
                     data["remaining_targets"] = sorted(missing)

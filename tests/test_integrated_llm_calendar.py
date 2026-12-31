@@ -372,6 +372,25 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(_light_question({"floor": "Ground Floor"}, "az emeleten",
                                              ({"bath"}, {"outside"}, available), (), True)[0])
 
+    def test_all_reply_authorizes_only_the_lights_previously_offered(self):
+        from _nabu_test_package.assist_targets import _light_question
+        available = {"light.ceiling": ("office", ("Ceiling Light",)),
+                     "light.desk": ("office", ("Desk Lamp",)),
+                     "light.hall": ("hall", ("Hall Light",))}
+        offered = {"light.ceiling", "light.desk"}
+        previous = {("entity_id", "light.hall")}
+        office = ({"office"}, {"office"}, available)
+        self.assertEqual(_light_question({"area": "Office"}, "Mindet!", office, previous,
+                                         offered=offered), (None, offered))
+        self.assertIsNotNone(_light_question({"area": "Hall"}, "Mindet!", ({"office"}, {"hall"}, available),
+                                             previous, offered=offered)[0])
+        extra = {**available, "light.new": ("office", ("New Lamp",))}
+        self.assertIsNotNone(_light_question({"area": "Office"}, "Mindet!", ({"office"}, {"office"}, extra),
+                                             previous, offered=offered)[0])
+        stale = {eid: value for eid, value in available.items() if eid != "light.desk"}
+        self.assertIsNotNone(_light_question({"area": "Office"}, "Mindet!", ({"office"}, {"office"}, stale),
+                                             previous, offered=offered)[0])
+
     def test_floor_scope_excludes_named_room_and_rejects_unclear_exclusion(self):
         from _nabu_test_package.assist_targets import _light_question, _registered_light_rooms
         known = {(True, "floor"): ("Emelet",), (False, "bath"): ("Emeleti fürdő",),

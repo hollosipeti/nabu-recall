@@ -4345,6 +4345,53 @@
           "observed": "DEV HUN Assist, GPT-6-Luna, 85b8645. A közvetlen kérés pontosan 11 emeleti lámpát kapcsolt fel. Külön párbeszédben a megmaradt teljes szintre vonatkozó kérés az „az emeleten” pontosítás után szintén 11 lámpát kapcsolt, a többi érintetlen maradt."
         }
       ]
+    },
+    {
+      "id": "F044",
+      "category": "light_clarification",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "DEV HUN Assist, a dolgozószobában két kikapcsolt virtuális lámpa. A fordulók azonos beszélgetésben futnak.",
+      "turns": [
+        {
+          "request": "kapcsold fel a lámpát",
+          "expected": "Tisztázza a célpontot, kapcsolás nélkül."
+        },
+        {
+          "request": "A dolgozóban.",
+          "expected": "Kérdezze meg, melyik dolgozószobai lámpa, kapcsolás nélkül."
+        },
+        {
+          "request": "Mindet",
+          "expected": "Kapcsolja fel pontosan a dolgozószoba két felajánlott lámpáját."
+        },
+        {
+          "request": "mindet!",
+          "expected": "A dolgozószoba mindkét lámpája égjen tovább, más lámpa ne változzon."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 3,
+          "outcome": "FAIL",
+          "attempts": 2,
+          "observed": "Mindkét „mindet” válaszra újra megkérdezte, melyik lámpára gondol a felhasználó."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.2",
+          "step": 3,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az első két kérdésnél nulla kapcsolás. Az eredeti két pontosítás után továbbra sem gyulladt fel egyik dolgozószobai lámpa sem."
+        }
+      ]
     }
   ]
 }
