@@ -252,10 +252,13 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         class ReadOnly:
             supported_features = None
 
+        class ProviderError(Exception):
+            pass
+
         class BrokenProvider:
             @property
             def supported_features(self):
-                raise RuntimeError("QA provider capability lookup failed")
+                raise ProviderError("QA provider capability lookup failed")
 
         calendars = {"calendar.read_only": ReadOnly(), "calendar.broken": BrokenProvider(),
                      "calendar.local": SimpleNamespace(supported_features=3)}

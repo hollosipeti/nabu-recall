@@ -33,7 +33,7 @@ def capabilities(hass, overlay, calendars):
         # of its events while its write interface is unavailable.
         try:
             _, _, create, delete = supported(hass, overlay, calendar)
-        except (AttributeError, ImportError, KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
+        except Exception as exc:
             _LOGGER.warning("Agenda calendar write capabilities unavailable (%s)", type(exc).__name__)
             continue
         if create or delete:
