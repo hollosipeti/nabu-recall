@@ -5,7 +5,7 @@ set -eu
 BRANCH="${1:-main}"
 case "$BRANCH" in
   main) REF="heads/main" ;;
-  v5.3.0-beta.1|v5.3.0-beta.2|v5.3.0-beta.3|v5.3.0-beta.4) REF="tags/$BRANCH" ;;
+  v5.3.0-beta.1|v5.3.0-beta.2|v5.3.0-beta.3|v5.3.0-beta.4|v5.3.0-beta.5) REF="tags/$BRANCH" ;;
   *) echo "HIBA: nem engedélyezett ág." >&2; exit 1 ;;
 esac
 if [ ! -d /config ]; then

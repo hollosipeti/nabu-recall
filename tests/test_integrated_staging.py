@@ -14,7 +14,7 @@ class InstallerStagingTests(unittest.TestCase):
     def test_only_explicit_staging_and_stable_branches(self):
         script = (ROOT / "install_integration.sh").read_text(encoding="utf-8")
         self.assertIn('main) REF="heads/main" ;;', script)
-        self.assertIn('v5.3.0-beta.1|v5.3.0-beta.2|v5.3.0-beta.3|v5.3.0-beta.4) REF="tags/$BRANCH" ;;', script)
+        self.assertIn('v5.3.0-beta.1|v5.3.0-beta.2|v5.3.0-beta.3|v5.3.0-beta.4|v5.3.0-beta.5) REF="tags/$BRANCH" ;;', script)
         for ref in ("dev-2.0.3-qa", "feature/nabu-proactive", "candidate-4.2.0-data-preservation"):
             result = subprocess.run(["sh", str(ROOT/"install_integration.sh"), ref], capture_output=True)
             self.assertNotEqual(result.returncode, 0)
@@ -28,7 +28,7 @@ class InstallerStagingTests(unittest.TestCase):
 
     def test_release_version(self):
         staging = json.loads((ROOT / "custom_components/nabu_recall/manifest.json").read_text())
-        self.assertEqual(staging["version"], "5.3.0-beta.4")
+        self.assertEqual(staging["version"], "5.3.0-beta.5")
         self.assertEqual(staging["domain"], "nabu_recall")
 
 if __name__ == "__main__":

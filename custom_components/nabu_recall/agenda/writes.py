@@ -1,10 +1,13 @@
 """Administrator-only Agenda card writes, using the shared calendar engine."""
 from datetime import datetime
+import logging
 import re
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from .model import AgendaError, ITEM_ID, entity_id, fields, identifier, text, when
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def supported(hass, overlay, calendar):
@@ -16,7 +19,8 @@ def supported(hass, overlay, calendar):
         entity, _ = overlay.feed._entity(calendar)
     except AgendaError:
         return None, None, False, False
-    features = entity.supported_features
+    features = getattr(entity, "supported_features", None)
+    features = features if isinstance(features, int) else 0
     google = google_target(hass, calendar, overlay.google_edit)
     return entity, google, bool(features & CalendarEntityFeature.CREATE_EVENT), bool(
         google or features & CalendarEntityFeature.DELETE_EVENT)
@@ -25,7 +29,13 @@ def supported(hass, overlay, calendar):
 def capabilities(hass, overlay, calendars):
     result = {}
     for calendar in dict.fromkeys(calendars):
-        _, _, create, delete = supported(hass, overlay, calendar)
+        # Write capabilities are optional. A provider can still supply all
+        # of its events while its write interface is unavailable.
+        try:
+            _, _, create, delete = supported(hass, overlay, calendar)
+        except (AttributeError, ImportError, KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
+            _LOGGER.warning("Agenda calendar write capabilities unavailable (%s)", type(exc).__name__)
+            continue
         if create or delete:
             result[calendar] = {"create": create, "delete": delete}
     return result

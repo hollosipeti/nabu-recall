@@ -26,6 +26,21 @@
     event_started: "Az esemény már elkezdődött.",
     not_scheduled: "Nincs indulási becslés.",
   };
+  const refreshErrors = {
+    agenda_unavailable: "Az Agenda háttérszolgáltatása nem érhető el.",
+    invalid_calendar_window: "Az Agenda lekérdezési időszaka érvénytelen.",
+    invalid_entity_id: "A kártyához beállított egyik naptárazonosító érvénytelen.",
+    invalid_id: "A kártyához beállított egyik naptárazonosító érvénytelen.",
+    invalid_collection: "A kártyához beállított naptárak listája érvénytelen.",
+    unknown_command: "Az Agenda kártya végpontja nem érhető el a Home Assistantban.",
+    unauthorized: "Az Agenda megnyitásához adminisztrátori jogosultság kell.",
+  };
+  const refreshError = error => {
+    const code = error?.code;
+    const message = Object.hasOwn(refreshErrors, code) ? refreshErrors[code] : "Az Agenda frissítése sikertelen.";
+    return typeof code === "string" && /^[a-z0-9_]{1,48}$/.test(code) ? `${message} (${code})` : message;
+  };
+
   const el = (type, cls, value) => {
     const node = document.createElement(type);
     if (cls) node.className = cls;
@@ -219,13 +234,13 @@
           ...event, calendar: true, calendarId: event.calendar, source: name(event.calendar),
         }));
         this.events = [];
-      } catch {
+      } catch (error) {
         if (generation === this.generation) {
           this.items = [];
           this.events = [];
           this.legacy = [];
           this.calendarWrites = {};
-          this.errors = ["Az Agenda frissítése sikertelen."];
+          this.errors = [refreshError(error)];
         }
       } finally {
         if (this.busy === generation) this.busy = null;
@@ -609,5 +624,5 @@
     window.customCards.push({type: TAG, name: "Nabu Recall Agenda",
       description: "Naptár, személyhez rendelt programok és indulási emlékeztetők", preview: false});
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = {day, eventsForWindow, validHeight, editorData, applyEditorData};
+  if (typeof module !== "undefined" && module.exports) module.exports = {refreshError, day, eventsForWindow, validHeight, editorData, applyEditorData};
 })();

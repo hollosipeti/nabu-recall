@@ -248,6 +248,38 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.runtime.snapshot()), 1)
         self.assertEqual(len((await self.runtime.storage.async_load())["items"]), 1)
 
+    async def test_list_survives_unknown_and_failing_calendar_write_capabilities(self):
+        class ReadOnly:
+            supported_features = None
+
+        class BrokenProvider:
+            @property
+            def supported_features(self):
+                raise RuntimeError("QA provider capability lookup failed")
+
+        calendars = {"calendar.read_only": ReadOnly(), "calendar.broken": BrokenProvider(),
+                     "calendar.local": SimpleNamespace(supported_features=3)}
+        overlay = self.runtime.overlay
+        rows = [{"title": "Olvasható esemény"}]
+        connection = SimpleNamespace(user=SimpleNamespace(is_admin=True), send_result=Mock(), send_error=Mock())
+        fake = {
+            PACKAGE: parent, setup.__name__: setup, card_writes.__name__: card_writes,
+            "homeassistant.components.calendar.const": module(
+                "homeassistant.components.calendar.const",
+                CalendarEntityFeature=SimpleNamespace(CREATE_EVENT=1, DELETE_EVENT=2)),
+            PACKAGE + ".google_calendar": module(PACKAGE + ".google_calendar", google_target=lambda *_: None),
+        }
+        with patch.dict(sys.modules, fake), patch.object(overlay, "rows",
+                AsyncMock(return_value={"events": rows, "legacy": [], "failed": []})), patch.object(
+                    overlay.feed, "_entity", side_effect=lambda calendar: (calendars[calendar], None)):
+            await setup.async_agenda_command(self.hass, connection, {
+                "id": 8, "calendars": list(calendars), "start": "2027-01-02T00:00:00+00:00",
+                "end": "2027-01-03T00:00:00+00:00"})
+        connection.send_error.assert_not_called()
+        result = connection.send_result.call_args.args[1]
+        self.assertEqual(result["events"], rows)
+        self.assertEqual(result["calendar_writes"], {"calendar.local": {"create": True, "delete": True}})
+
     async def test_websocket_admin_and_ai_scope(self):
         connection = SimpleNamespace(user=SimpleNamespace(is_admin=False),
                                      send_result=Mock(), send_error=Mock())

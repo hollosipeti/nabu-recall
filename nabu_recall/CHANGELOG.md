@@ -1,5 +1,9 @@
 **APP 5.3.0-beta.2 DEV-javítás.** A Tartós emlékek nézet pontos `#azonosító` szerinti törlése az ottani sorra vonatkozik. A strukturált emlék törlése a meglévő tranzakcióval és törlési nyugtával történik. A HA-integráció változatlanul 5.3.0-beta.4.
 
+## 5.3.0-beta.5
+
+- Az Agenda megjeleníti az olvasható eseményeket akkor is, ha valamelyik naptár írási képessége nem kérdezhető le. Frissítési hibánál a kártya kiírja az elérhető hibakódot.
+
 ## 5.3.0-beta.4
 
 - Az Agenda-kártyán létrehozható és megerősítés után törölhető az egyszeri naptáresemény. Az APP verziója 5.3.0-beta.1.

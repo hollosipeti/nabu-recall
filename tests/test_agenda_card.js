@@ -17,11 +17,16 @@ const document = {createElement: tag => ({
   addEventListener(_type, listener) { this.submit = listener; },
 })};
 eval(new TextDecoder().decode(source));
-const {eventsForWindow, validHeight, editorData, applyEditorData} = module.exports;
+const {refreshError, eventsForWindow, validHeight, editorData, applyEditorData} = module.exports;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
+
+assert(refreshError({code:"agenda_unavailable"}).includes("háttérszolgáltatása"), "Show a known backend error");
+assert(refreshError({code:"unknown_error", message:"internal response"}).endsWith("(unknown_error)"),
+  "Expose only the safe error code");
+assert(!refreshError({code:"<script>", message:"internal response"}).includes("<script>"), "Discard unsafe codes");
 
 const zone = "Europe/Budapest";
 const result = eventsForWindow(
@@ -118,7 +123,7 @@ async function checkEventControls() {
     && calls[2].data.agenda_event_id === "event", "Delete operates on the confirmed revision");
 }
 
-Promise.all([checkEventAssignment(), checkEventControls()]).then(() => print("Agenda Lovelace PASS: 26 assertions")).catch(error => {
+Promise.all([checkEventAssignment(), checkEventControls()]).then(() => print("Agenda Lovelace PASS: 29 assertions")).catch(error => {
   logError(error);
   imports.system.exit(1);
 });

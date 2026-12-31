@@ -4447,6 +4447,31 @@
           "observed": "Élő DEV HUN Assist, GPT-6-Luna, 18e4660. Elkülönített szintetikus adatbázison a #81 eltűnt, a #82 és minden további sor megmaradt. Az ismételt kérés hiányzó találatot adott."
         }
       ]
+    },
+    {
+      "id": "F046",
+      "category": "agenda_card",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "A tulajdonos éles HA-rendszeren használja a béta csomagot, és teljes Core-újraindítást jelzett.",
+      "turns": [
+        {
+          "request": "Az Agenda frissítése az újraindítás után",
+          "expected": "A kártya lekéri és megjeleníti az elérhető naptáreseményeket."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "unknown",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A kártya az „Az Agenda frissítése sikertelen” üzenetet mutatja. A konkrét éles WebSocket-hibakód ismeretlen."
+        }
+      ]
     }
   ]
 }
