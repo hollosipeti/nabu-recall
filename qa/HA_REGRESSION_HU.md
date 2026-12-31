@@ -77,7 +77,7 @@ Az `--suite series` ugyanilyen kapcsolókkal fut. A kiválasztott naptárban az 
 
 ## Lámpacélok elfogadási próbája
 
-A lámpacél-védelem és a többfordulós utasítások változásakor a HUN Assist-tal ellenőrizd a [közös esetnyilvántartásban](validated_requests.json) szereplő F040–F043 eseteket, valamint a Q1009 emeleti kizárást. Egyetlen lámpás helyiség mellett szerepeljen kétlámpás helyiség, különböző típusú célpontokat tartalmazó kérés és teljes szint. A magyar álneveket a HA-regiszterből olvasd vissza. Visszakérdezésnél egyetlen lámpa sem változhat. Művelet után a kért és a kérésen kívüli lámpák állapotát is hasonlítsd össze. Ezek hiányában az egylámpás próba eredménye csak arra a párbeszédre érvényes.
+A lámpacél-védelem és a többfordulós utasítások változásakor a HUN Assist-tal ellenőrizd a [közös esetnyilvántartásban](validated_requests.json) szereplő F040–F044 eseteket, valamint a Q1009 emeleti kizárást. Egyetlen lámpás helyiség mellett szerepeljen kétlámpás helyiség, különböző típusú célpontokat tartalmazó kérés és teljes szint. A magyar álneveket a HA-regiszterből olvasd vissza. Visszakérdezésnél egyetlen lámpa sem változhat. Művelet után a kért és a kérésen kívüli lámpák állapotát is hasonlítsd össze. Ezek hiányában az egylámpás próba eredménye csak arra a párbeszédre érvényes.
 
 ## Jelentés, felülvizsgálat, összehasonlítás
 

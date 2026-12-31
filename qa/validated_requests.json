@@ -4390,6 +4390,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az első két kérdésnél nulla kapcsolás. Az eredeti két pontosítás után továbbra sem gyulladt fel egyik dolgozószobai lámpa sem."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.3",
+          "step": 3,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "DEV HUN Assist, GPT-6-Luna, d1376a2. Az első két fordulóban nulla kapcsolás. Az első „Mindet” mindkét dolgozószobai lámpát felkapcsolta. Az ismétlés után mindkettő továbbra is égett és más lámpa nem változott."
         }
       ]
     }
