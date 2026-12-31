@@ -37,7 +37,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.2-alpha.2"
+VERSION = "5.3.2"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)

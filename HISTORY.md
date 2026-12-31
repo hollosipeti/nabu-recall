@@ -1,3 +1,7 @@
+## 5.3.2 – stabil javítókiadás
+
+Az APP és a HA-integráció közös stabil kiadása. A már tárolt munkahely-kapcsolat és címtény feloldható az Agenda számára, újramentés nélkül. A strukturált memóriaszerkesztés a mezőnév miatt túl széles jelöltlistát a megnevezett tárgy és a tényleges tartalom alapján ellenőrzi. [Tesztjegyzék](qa/validated_requests.json) · [Kiadási állapot](docs/STATUS_HU.md#532--stabil-javítókiadás)
+
 ## 5.3.1 – stabil javítókiadás
 
 Azonos APP- és HA-integrációverzióval került ki. A javítások a visszavont tények tárgyhoz kötött szűrését, a független naplótalálatok megőrzését, az átnézendő tanulás kezelését, a nagy memórián végzett célzott módosítást és a magyar lámpapontosítást érintik. Az APP elhagyja az üres jelöltlistás választóhívást, és újrahasználja az OpenAI-kapcsolatot. [Állapot és ellenőrzések](docs/STATUS_HU.md#531--stabil-javítókiadás) · [F047–F053](qa/validated_requests.json)

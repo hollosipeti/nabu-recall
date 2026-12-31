@@ -1,3 +1,8 @@
+## 5.3.2
+
+- Az Agenda a már elmentett munkahely-kapcsolatot összeköti a hely címtényével. Az „útja” közterületnév és a sorvégi irányítószám támogatott. A házszám és a megadott irányítószám egyezése továbbra is szükséges.
+- A túl széles strukturált memóriaszerkesztési jelöltlistát az APP a mezőnevek nélkül is ellenőrzi. Az eredeti biztonsági korlát és a kétértelmű kérés pontosítása megmarad.
+
 ## 5.3.2-alpha.2
 
 - A strukturált memóriaszerkesztés a túl széles találatlistát mezőnevek nélkül is ellenőrzi. Az eredeti biztonsági korlátok és a kétértelmű kérés pontosítása megmarad. A javítás a mentést, módosítást, törlést és megtartást végző közös APP-útvonalat érinti.

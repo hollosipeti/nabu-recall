@@ -1,17 +1,21 @@
 # Nabu Recall – kiadási állapot
 
-A stabil 5.3.1 kiadás verziópárja **APP 5.3.1 és HA-integráció 5.3.1**. Először az APP-ot, utána a HA-integrációt frissítsd. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+A stabil 5.3.2 kiadás verziópárja **APP 5.3.2 és HA-integráció 5.3.2**. Először az APP-ot, utána a HA-integrációt frissítsd. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.1) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.2) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.3.2-alpha.2 – a memóriaszerkesztési jelöltlista javítása
+## 5.3.2 – stabil javítókiadás
+
+A stabil csomag a DEV-en ellenőrzött munkahely-címfeloldási és memóriaszerkesztési javításokat tartalmazza.
+
+### A memóriaszerkesztési jelöltlista javítása
 
 Az APP DEV-commitja `c76245a`, a DEV-integráció 5.3.2-alpha.1. A gyakori strukturált mezőnév által túltöltött jelöltlistát az APP újból ellenőrzi a tények mezőnevei nélkül. Az eredeti név, tulajdonos, érték és a régi szöveges sorok kereshetők maradnak. A kisebb listának a teljes kérésben megnevezett entitáshoz kell tartoznia. Valóban túl széles hatókörnél vagy a teljes entitás ténykorlátjának túllépésekor pontosítást kér.
 
 Az F055 eredeti módosítási és törlési kérésében 147-ről 26-ra, illetve 1-re csökkent a jelöltlista, az első helyezett ugyanaz a tény maradt. A DEV-en a kombinált út 6/6, a referenciaút ellenőrzött kezdőállapotból 5/5 fordulóban sikeres. A módosított érték, a törlés és a többértelmű kérés utáni változatlan adatbázis igazolt. Az első referencia-mentés modell-audit elutasítását külön rögzítettük. 756 Python-, 106 naptár- és 29 Lovelace-ellenőrzés átment. [F055](../qa/validated_requests.json)
 
-## 5.3.2-alpha.1 – munkahelyi cél feloldása
+### Munkahelyi cél feloldása
 
 A `fix/agenda-workplace-memory` ág DEV-csomagja `566b0ee`. A memóriában már szereplő, ugyanahhoz a helyhez tartozó személykapcsolat és címtény elegendő a „Munkahely” Agenda-célhoz. A címellenőrzés felismeri az „útja” közterületnevet és a sorvégi irányítószámot, a házszám és a megadott irányítószám egyezése továbbra is szükséges.
 
