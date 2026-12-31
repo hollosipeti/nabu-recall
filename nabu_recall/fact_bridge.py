@@ -3,9 +3,11 @@ import re
 import time
 from collections import defaultdict
 
+import snowballstemmer
+
 from fact_memory import FactStore, Memory, PLAN, AUDIT, Rejected, canonical
 import legacy_conversion
-from store import LEARNING_REVIEW
+from store import LEARNING_REVIEW, _search_fold
 
 SPEAKER = "shared-assist-speaker"
 MAX_CANDIDATES = 160
@@ -88,6 +90,30 @@ class FactBridge:
         if len(selected["facts"]) > MAX_CANDIDATES:
             raise Rejected("candidate_truncated")
         return snapshot, selected, links
+
+    def has_named_candidate(self, utterance, memories):
+        """Require a registered label before using a narrower mutation shortlist."""
+        if not memories:
+            return False
+        stemmer = snowballstemmer.stemmer("hungarian")
+
+        def stems(text):
+            return [_search_fold(stemmer.stemWord(word))
+                    for word in re.findall(r"[^\W_]+", text.casefold())]
+
+        words = stems(utterance)
+        placeholders = ",".join("?" for _ in memories)
+        for (label,) in self.db.execute(
+                "SELECT DISTINCT e.label FROM fact_projection p "
+                "JOIN fact f ON f.id=p.fact_id JOIN entity e ON e.id=f.entity_id "
+                f"WHERE p.opaque=0 AND p.memory_id IN ({placeholders})",
+                [row["id"] for row in memories]):
+            name = stems(label)
+            if any(len(word) >= 3 for word in name) and any(
+                words[start:start + len(name)] == name for start in range(len(words) - len(name) + 1)
+            ):
+                return True
+        return False
 
     def learning_candidates(self, relevant_ids, recent_ids):
         """Pick complete entities in relevance order, then add recent context."""

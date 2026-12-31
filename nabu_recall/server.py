@@ -15,6 +15,7 @@ from store import Store
 from scope import Plan, removal_only, validate_plan_detailed
 from ai import AI, OpenAIRequestError
 from fact_bridge import SPEAKER
+from fact_memory import Rejected
 from key_vault import KeyVault
 from dashboard import create_dashboard
 from learning_source import live_agenda_only, routine_control_only, simple_preference_query
@@ -36,7 +37,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.2-alpha.1"
+VERSION = "5.3.2-alpha.2"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -92,6 +93,14 @@ def record_diagnostic(event):
     event["operation"] = event["operation"] if event["operation"] in allowed else "none"
     state["diagnostics"].append(event)
     del state["diagnostics"][:-30]
+
+
+def clarify_memory_candidates(event):
+    event.update(validation="rejected", execution="not_started", reason="candidate_truncated")
+    record_diagnostic(event)
+    return web.json_response({"status": "not_found",
+        "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?",
+        "reason": "candidate_truncated"})
 
 
 def replace_ai_key(value, *, session=None):
@@ -243,6 +252,12 @@ async def _manage(request, check_open):
                     primary, extra = store.recall_search_terms(utterance, [])
                     relevant = store.memory_search(primary, limit=121, supplemental=extra)
                     truncated = len(relevant) > 120
+                    if truncated and fact_bridge is not None:
+                        refined = store.memory_search(primary, limit=121, supplemental=extra,
+                                                      without_property_names=True)
+                        if len(refined) <= 120 and fact_bridge.has_named_candidate(utterance, refined):
+                            relevant = refined
+                            truncated = False
                     if relevant:
                         relevant_ids = [row["id"] for row in relevant[:120]]
                     memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
@@ -261,14 +276,17 @@ async def _manage(request, check_open):
                                            conversation_id, int(time.time()))
             if fact_bridge is not None:
                 if truncated:
-                    return web.json_response({"status": "not_found",
-                        "message": "Túl sok lehetséges találat van. Pontosítanád, melyikre gondolsz?"})
+                    return clarify_memory_candidates(event)
                 check_open()
                 ai_started = time.monotonic()
                 try:
                     result, snapshot, links, legacy_ids = await fact_bridge.prepare(
                         ai, utterance, intent, memories, dialogue, dashboard_row=dashboard_row,
                         relevant_ids=relevant_ids)
+                except Rejected as exc:
+                    if str(exc) != "candidate_truncated":
+                        raise
+                    return clarify_memory_candidates(event)
                 except asyncio.CancelledError:
                     event.update(validation="not_completed", reason="TimeoutOrCancellation",
                                  execution="stopped")

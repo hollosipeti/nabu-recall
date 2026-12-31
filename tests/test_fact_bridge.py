@@ -346,6 +346,90 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.store.clear_test_memory()
         self.assertEqual(self.store.fact_bridge.engine.snapshot(),{"entities":[],"facts":[]})
 
+    def seed_edit_candidates(self, repeated=False):
+        self.store.enable_fact_memory()
+        db = self.store.db
+        identities = [("Zénó", "próbatermosz"), ("Dóra", "próbatermosz")]
+        identities += [(f"Teszt {i}", "próbatermosz" if repeated else f"próbatárgy{i}") for i in range(140)]
+        with db:
+            for owner, label in identities:
+                entity = db.execute("INSERT INTO entity(label,owner) VALUES(?,?)", (label, owner)).lastrowid
+                fact = db.execute("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)",
+                                  (entity, "hely", "a lila dobozban")).lastrowid
+                rendered = f"{owner}: {label} — hely: a lila dobozban"
+                row = db.execute("INSERT INTO memories(created,updated,fact) VALUES(1,1,?)", (rendered,)).lastrowid
+                db.execute("INSERT INTO fact_projection VALUES(?,?,?,0)", (fact, row, rendered))
+
+    async def test_edit_candidate_limit_ignores_matches_in_structured_property_names_alone(self):
+        self.seed_edit_candidates()
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"mode": "write", "operations": [{"op": "update", "fact_id": 1, "value": "a felső fiókban"}]},
+            {"approved": True},
+            {"mode": "write", "operations": [{"op": "delete", "fact_id": 1}]},
+            {"approved": True},
+        ])
+        changed = await self.request("Módosítsd Zénó próbatermoszának helyét: most a felső fiókban van.", "update")
+        self.assertEqual(changed["status"], "confirmed")
+        self.assertEqual(self.store.memory_by_id(1)["fact"], "Zénó: próbatermosz — hely: a felső fiókban")
+        deleted = await self.request("Töröld a tartós emlékeidből Zénó próbatermoszának helyét.", "delete")
+        self.assertEqual(deleted["status"], "confirmed")
+        self.assertIsNone(self.store.memory_by_id(1))
+        self.assertEqual(self.store.memory_by_id(2)["fact"], "Dóra: próbatermosz — hely: a lila dobozban")
+        for call in self.model.json_answer.await_args_list:
+            ids = {fact["id"] for fact in call.args[1]["snapshot"]["facts"]}
+            self.assertTrue({1, 2} <= ids)
+        self.assertEqual(len(self.store.memory_list()), 141)
+
+    async def test_edit_candidate_limit_still_blocks_overwide_identity_matches(self):
+        self.seed_edit_candidates(repeated=True)
+        self.model.json_answer = AsyncMock(side_effect=AssertionError("Selection requires clarification"))
+        for text, action in [("Töröld a próbatermosz helyét.", "delete"),
+                             ("Csak a próbatermosz helyét tartsd meg.", "retain")]:
+            with self.subTest(action=action):
+                result = await self.request(text, action)
+                self.assertEqual(result["status"], "not_found")
+                self.assertIn("Pontosítanád", result["message"])
+        self.model.json_answer.assert_not_awaited()
+        self.assertEqual(len(self.store.memory_list()), 142)
+
+    async def test_keep_only_gets_all_properties_and_ungrounded_edit_stays_pending(self):
+        self.seed_edit_candidates()
+        bridge = self.store.fact_bridge
+        snapshot, _, links = bridge.candidates([])
+        bridge.commit([{"op": "add", "entity_id": 1, "property": "szín", "value": "kék"}],
+                      snapshot, links, lambda: None, ("seed", b"seed", 0, "add", "ok"))
+        untouched = await self.request("Töröld a helyét.", "delete")
+        self.assertEqual(untouched["status"], "not_found")
+        self.assertEqual(untouched["reason"], "candidate_truncated")
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"mode": "write", "operations": [{"op": "delete", "fact_id": 143}]},
+            {"approved": True},
+        ])
+        result = await self.request("Zénó próbatermoszának csak a helyét tartsd meg.", "retain")
+        self.assertEqual(result["status"], "confirmed")
+        facts = self.model.json_answer.await_args_list[0].args[1]["snapshot"]["facts"]
+        self.assertEqual({row["property"] for row in facts if row["entity_id"] == 1}, {"hely", "szín"})
+        self.assertIsNone(self.store.memory_by_id(143))
+        self.assertIsNotNone(self.store.memory_by_id(1))
+
+    async def test_edit_candidate_expansion_preserves_complete_entity_limit(self):
+        self.store.enable_fact_memory()
+        db = self.store.db
+        with db:
+            entity = db.execute("INSERT INTO entity(label) VALUES('próbatárgy')").lastrowid
+            for index in range(161):
+                prop, value = f"mező{index}", "lila doboz" if index == 0 else str(index)
+                fact = db.execute("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)",
+                                  (entity, prop, value)).lastrowid
+                rendered = f"próbatárgy — {prop}: {value}"
+                row = db.execute("INSERT INTO memories(created,updated,fact) VALUES(1,1,?)", (rendered,)).lastrowid
+                db.execute("INSERT INTO fact_projection VALUES(?,?,?,0)", (fact, row, rendered))
+        self.model.json_answer = AsyncMock(side_effect=AssertionError("Incomplete entity"))
+        result = await self.request("Módosítsd a lila dobozban őrzött emléket.", "update")
+        self.assertEqual((result["status"], result["reason"]), ("not_found", "candidate_truncated"))
+        self.model.json_answer.assert_not_awaited()
+        self.assertEqual(len(self.store.memory_list()), 161)
+
     async def test_structured_update_keeps_ids_and_removed_fact_remains_history_only(self):
         self.store.enable_fact_memory()
         self.model.json_answer = AsyncMock(side_effect=[

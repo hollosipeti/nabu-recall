@@ -234,7 +234,7 @@ class Store:
         supplemental += [stem for stem in stems if len(stem) >= 4]
         return primary, supplemental
 
-    def memory_search(self, terms, limit=160, *, supplemental=()):
+    def memory_search(self, terms, limit=160, *, supplemental=(), without_property_names=False):
         """Rank matches across the FULL memory table; bounded output for AI.
 
         Preserve the original substring search for primary terms. Supplemental
@@ -267,8 +267,21 @@ class Store:
         if not clean and not extra:
             return []
         limit = min(max(int(limit), 1), 200)
+        source = "memories"
+        content = "fact"
+        if without_property_names:
+            # Structured property names describe fields, not target identities.
+            # Verbatim legacy text is still searched in full.
+            source = """(
+                SELECT m.*, CASE WHEN p.opaque=0 AND p.rendered=m.fact
+                    THEN coalesce(e.owner, '') || ' ' || e.label || ' ' || f.value
+                    ELSE m.fact END AS searchable
+                FROM memories m LEFT JOIN fact_projection p ON p.memory_id=m.id
+                LEFT JOIN fact f ON f.id=p.fact_id LEFT JOIN entity e ON e.id=f.entity_id
+            )"""
+            content = "searchable"
         # One full-table search; no newest-first window before matching.
-        conditions = ["unicode_fold(fact) LIKE ? ESCAPE '\\'" for term in clean]
+        conditions = [f"unicode_fold({content}) LIKE ? ESCAPE '\\'" for term in clean]
         patterns = ["%" + term.replace("\\", "\\\\")
                     .replace("%", "\\%").replace("_", "\\_") + "%"
                     for term in folded]
@@ -279,16 +292,18 @@ class Store:
         extra_exact = [re.compile(prefix_expression([term.casefold()])) for term in extra]
         extra_folded = [re.compile(prefix_expression([_search_fold(term)])) for term in extra]
         if extra:
-            conditions.append("word_prefix_match(unicode_fold(fact), ?)")
+            conditions.append(f"word_prefix_match(unicode_fold({content}), ?)")
             patterns.append(prefix_expression([_search_fold(term) for term in extra]))
+        extra_field = ", searchable" if without_property_names else ""
         rows = [dict(r) for r in self.db.execute(
-            "SELECT id, created, updated, fact, source_turn FROM memories "
-            "WHERE " + " OR ".join(conditions), patterns
+            f"SELECT id, created, updated, fact, source_turn{extra_field} "
+            f"FROM {source} WHERE " + " OR ".join(conditions), patterns
         )]
 
         def rank(row):
-            fact = row["fact"].casefold()
-            folded_fact = _search_fold(row["fact"])
+            text = row[content]
+            fact = text.casefold()
+            folded_fact = _search_fold(text)
             return (-sum(1 for term in exact if term in fact)
                     -sum(1 for term in extra_exact if term.search(fact)),
                     -sum(1 for term in folded if term in folded_fact)
@@ -296,7 +311,11 @@ class Store:
                     -row["updated"], -row["id"])
 
         rows.sort(key=rank)
-        return rows[:limit]
+        selected = rows[:limit]
+        if without_property_names:
+            for row in selected:
+                del row["searchable"]
+        return selected
 
     def memory_duplicate_page(self, after_id=0, max_memories=120):
         """Find exact or reordered-token duplicates across ALL durable memories.

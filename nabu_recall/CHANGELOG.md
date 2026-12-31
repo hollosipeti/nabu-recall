@@ -1,3 +1,7 @@
+## 5.3.2-alpha.2
+
+- A strukturált memóriaszerkesztés a túl széles találatlistát mezőnevek nélkül is ellenőrzi. Az eredeti biztonsági korlátok és a kétértelmű kérés pontosítása megmarad. A javítás a mentést, módosítást, törlést és megtartást végző közös APP-útvonalat érinti.
+
 ## 5.3.2-alpha.1
 
 - Az Agenda feloldja a személy munkahelyét a már elmentett munkahely-kapcsolat és a hozzá tartozó címtény alapján. Az „útja” típusú közterületnév és a cím végén megadott irányítószám is érvényes. A geokódolás továbbra is ellenőrzi a házszámot és a megadott irányítószámot.
