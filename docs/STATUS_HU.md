@@ -1,11 +1,15 @@
 # Nabu Recall – kiadási állapot
 
-A stabil 5.3.2 kiadás verziópárja **APP 5.3.2 és HA-integráció 5.3.2**. Először az APP-ot, utána a HA-integrációt frissítsd. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+A stabil 5.3.3 kiadás verziópárja **APP 5.3.3 és HA-integráció 5.3.3**. Először az APP-ot, utána a HA-integrációt frissítsd. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.2) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.3.3-alpha.1 – Agenda-színek és mentési visszajelzés
+## 5.3.3 – stabil javítókiadás
+
+Az APP és a HA-integráció egyaránt 5.3.3. A két javítás DEV-ellenőrzésének bizonyítékai alább szerepelnek.
+
+### 5.3.3-alpha.1 – előzetes DEV-próba
 
 A `fix/agenda-colors-memory-feedback` ág `4035f96` commitjából készült APP és integráció a DEV-en fut. Az Agenda a használható HA-színt, ennek hiányában az Agenda beállított színét, végül az alapértelmezett kéket használja. A tartós mentés külön magyar üzenetben jelzi, ha az ellenőrzés időtúllépése miatt elmaradt a mentés.
 

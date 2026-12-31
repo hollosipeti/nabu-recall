@@ -1,3 +1,8 @@
+## 5.3.3
+
+- Az Agenda a használható HA-naptárszínt, ennek hiányában az Agenda beállított színét, végül az alapértelmezett kéket használja.
+- Ha a tartós mentés ellenőrzése időtúllépéssel megszakad, az Assist közli az okot és a mentés elmaradását. A pontosítás továbbra is a ténylegesen többértelmű kérésekhez tartozik.
+
 ## 5.3.3-alpha.1
 
 - Az Agenda megjeleníti a HA feloldható témaszíneit. Hiányzó vagy érvénytelen HA-szín esetén a Recallban megadott tartalékszínt használja.

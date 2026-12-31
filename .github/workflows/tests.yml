@@ -70,9 +70,17 @@ jobs:
           persist-credentials: false
       - name: Seed databases with the 5.3.1 APP
         run: python qa/verify_upgrade_410.py seed "$RUNNER_TEMP/nabu-upgrade-531" .legacy-531/nabu_recall nabu_recall --legacy-version 5.3.1
+      - name: Checkout the previous 5.3.2 APP
+        uses: actions/checkout@v4
+        with:
+          ref: 3380091e1a9fcbc04817198471f229ac5cac8f2a
+          path: .legacy-532
+          persist-credentials: false
+      - name: Seed databases with the 5.3.2 APP
+        run: python qa/verify_upgrade_410.py seed "$RUNNER_TEMP/nabu-upgrade-532" .legacy-532/nabu_recall nabu_recall --legacy-version 5.3.2
       - name: Verify in-place upgrade with actual new APP image (clean and WAL)
         run: |
-          for version in 410 520 523 530 531; do
+          for version in 410 520 523 530 531 532; do
             for fixture in clean wal; do
               docker run --rm --network none --entrypoint /venv/bin/python \
                 -v "$RUNNER_TEMP/nabu-upgrade-$version/$fixture:/fixture" \

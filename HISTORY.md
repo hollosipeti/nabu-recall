@@ -1,3 +1,7 @@
+## 5.3.3 – stabil javítókiadás
+
+Az APP és a HA-integráció közös stabil kiadása. Az F056 az Agenda naptárszíneinek feloldását, az F057 a mentési ellenőrzés időtúllépésének magyar visszajelzését javítja. [Kiadási állapot](docs/STATUS_HU.md#533--stabil-javítókiadás) · [Tesztjegyzék](qa/validated_requests.json)
+
 ## 5.3.2 – stabil javítókiadás
 
 Az APP és a HA-integráció közös stabil kiadása. A már tárolt munkahely-kapcsolat és címtény feloldható az Agenda számára, újramentés nélkül. A strukturált memóriaszerkesztés a mezőnév miatt túl széles jelöltlistát a megnevezett tárgy és a tényleges tartalom alapján ellenőrzi. [Tesztjegyzék](qa/validated_requests.json) · [Kiadási állapot](docs/STATUS_HU.md#532--stabil-javítókiadás)
