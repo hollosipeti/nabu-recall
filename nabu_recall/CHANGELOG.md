@@ -1,3 +1,7 @@
+## 5.3.1-alpha.2
+
+- A visszavont érték szűrése a keresett tárgyat is figyelembe veszi. Másik tárgy azonos értéke továbbra is visszakereshető. A HA-integráció verziója 5.3.1-alpha.1.
+
 ## 5.3.1-alpha.1
 
 - A visszavont tények helyi szűrése megőrzi a független naplótalálatokat. A visszavonási tábla szövege nem kerül az OpenAI-kérésekbe. A kifejezett történeti keresés és a 45 napos napló megmaradt.

@@ -430,24 +430,28 @@ class Store:
             if old_ids:
                 yield {"turn_ids": old_ids, "before": row["before_text"]}
 
-    def retired_journal_ids(self, turns):
+    def retired_journal_ids(self, turns, *, hints=""):
         """Find old candidate transcripts containing a retired value, without exporting it."""
         words = {turn["id"]: _retirement_words(turn["user_text"]) | _retirement_words(turn["assistant_text"])
                  for turn in turns}
+        subjects = _retirement_words(hints)
         affected = set()
         for item in self.retirements_for(turns):
             before = item["before"]
-            _, delimiter, detail = before.partition(" — ")
+            label, delimiter, detail = before.partition(" — ")
             value = detail.partition(": ")[2] if delimiter else ""
             retired = _retirement_words(value or before)
             if retired:
-                # The value may be mentioned using a different name for the object.
-                affected.update(turn_id for turn_id in item["turn_ids"] if retired <= words[turn_id])
+                subject = _retirement_words(label.rsplit(": ", 1)[-1]) if value else frozenset()
+                # The search terms can bind an alias. A matching value alone
+                # does not make an unrelated old transcript historical-only.
+                affected.update(turn_id for turn_id in item["turn_ids"] if retired <= words[turn_id]
+                                and subject <= (words[turn_id] | subjects))
         return affected
 
-    def current_journal(self, turns):
+    def current_journal(self, turns, *, hints=""):
         eligible = self.current_turns(turns)
-        retired = self.retired_journal_ids(eligible)
+        retired = self.retired_journal_ids(eligible, hints=hints)
         return [turn for turn in eligible if turn["id"] not in retired]
 
     def _retire_sources(self, operations, *, exact_only=False):

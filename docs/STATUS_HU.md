@@ -7,7 +7,7 @@ A stabil 5.3.0 kiadás verziópárja **APP 5.3.0 és HA-integráció 5.3.0**. El
 
 ## 5.3.1-alpha.1 – fejlesztői ellenőrzés
 
-Fejlesztési ág: `fix/530-validated-review`. Az APP és a HA-integráció egyaránt 5.3.1-alpha.1. A telepítés a repó commitjára rögzített ha-dev csomagból történik.
+Fejlesztési ág: `fix/530-validated-review`. Az ellenőrzés az APP 5.3.1-alpha.1 és a HA-integráció 5.3.1-alpha.1 csomagjain indult. Az APP 5.3.1-alpha.2 a visszavont érték szűrését a tárgyhoz is köti. A telepítés a repó commitjára rögzített ha-dev csomagból történik.
 
 - F047–F048. A visszavont tények szűrése lokális, a kapcsolódó régi naplójelöltek kizárásával. A visszavont értékeket tartalmazó helyi segédtábla a visszavonástól számítva legfeljebb 45 napig szükséges a szűréshez. A segédtábla értékei kimaradnak az OpenAI-kérésekből. A kifejezett történeti kérdéshez kiválasztott 45 napos napló továbbra is az OpenAI-feldolgozás része lehet.
 - F049–F050. Az átnézendő naplósor tanulása újrapróbálható vagy elvethető. Mindkét művelet megőrzi a naplót. Az újrapróbálás az APP OpenAI-feldolgozását indítja. Nagy memóriánál a teljes releváns entitások férnek be először. Ha a teljes releváns kör továbbra sem fér bele, a módosítás pontosítást igényel.

@@ -36,7 +36,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.1-alpha.1"
+VERSION = "5.3.1-alpha.2"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -252,12 +252,12 @@ async def _manage(request, check_open):
                 now = int(time.time())
                 dialogue = [
                     {"user": row["user_text"][:2000], "assistant": row["assistant_text"][:2000]}
-                    for row in store.current_journal(store.recent_turns(30))
+                    for row in store.current_journal(store.recent_turns(30), hints=utterance)
                     if row["conversation_id"] == conversation_id
                     and type(row["created"]) is int and 0 <= now - row["created"] <= 300
                 ][:4][::-1]
             if kind in ("add", "update"):
-                context = previous_context(store.current_journal(store.recent_turns(30)),
+                context = previous_context(store.current_journal(store.recent_turns(30), hints=utterance),
                                            conversation_id, int(time.time()))
             if fact_bridge is not None:
                 if truncated:
@@ -617,7 +617,7 @@ async def reference_recall(data, query, active_history, *, terms=None, memories=
     if turns is None:
         turns = [] if ownership else store.candidates(terms)
     if time_range is None and not getattr(terms, "historical", False) and not historical_wording:
-        turns = store.current_journal(turns)
+        turns = store.current_journal(turns, hints=" ".join((query, *terms)))
     if time_range is not None:
         turns = [turn for turn in turns if in_window(turn, time_range)]
         # A timeless durable fact does not establish what was discussed

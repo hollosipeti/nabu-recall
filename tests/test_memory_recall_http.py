@@ -97,6 +97,25 @@ class HistoricalRecallTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("rekeszzónában", history["context"])
         self.assertTrue(server.ai.recall.call_args.kwargs["historical"])
 
+    async def test_same_value_on_a_different_subject_remains_searchable(self):
+        import time
+        from unittest.mock import AsyncMock
+        from ai import SearchTerms
+
+        store = server.store
+        now = int(time.time())
+        old = store.add_turn("A próbakerékpár piros.", "", created=now-20)
+        current = store.add_turn("A munkapad festése piros.", "", created=now-20)
+        with store.db:
+            store.db.execute("INSERT INTO retired_memory_evidence(retired_at,last_turn_id,before_text) VALUES(?,?,?)",
+                             (now-10, current, "próbakerékpár — szín: piros"))
+        server.ai.recall = AsyncMock(return_value={"turn_ids": [old, current]})
+        result = await server.reference_recall(
+            {"on_demand": True}, "Milyen színű a munkapad?", [],
+            terms=SearchTerms(["munkapad"]), turns=store.recent_turns(), memories=[])
+        self.assertIn("munkapad festése piros", result["context"])
+        self.assertNotIn("próbakerékpár", result["context"])
+
     async def test_two_distinct_durable_identifier_facts_both_reach_context(self):
         """Even if AI picks one memory, structured recall includes the other."""
         class FirstOnlyAI:
