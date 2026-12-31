@@ -4515,6 +4515,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "65 megfelelő nyomnál a referenciaút a független találatot is eldobta."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "71 visszavonási nyom mellett valódi DEV GPT-6-Luna válasz megtalálta a független kapumotoros naplósort. A determinisztikus regresszió külön ellenőrizte a jelöltkör tartalmát."
         }
       ]
     },
@@ -4540,6 +4550,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az APP normál keresési kérésében 64 nyers korábbi tény szerepelt."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A telepített DEV APP szintetikus keresésén a rögzített automatikus kérésben nem szerepelt a visszavont érték és a retirements mező. Kifejezett történeti keresésre az eredeti naplórészlet visszajött."
         }
       ]
     },
@@ -4565,6 +4585,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az állapot címkéje látható, az állapot célzott kezelésére nincs művelet."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A DEV APP hitelesített naplóűrlapján az egyik sor újra a tanulási sorba került, a másik elvetett állapotú lett. Mindkét naplósor megmaradt. A helyi HTTP-teszt hibás CSRF-et és ismételt beküldést is visszautasított."
         }
       ]
     },
@@ -4590,6 +4620,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A 161 kiválasztott tény candidate_truncated hibát adott."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A DEV APP GPT-6-Luna modellje 168 szintetikus ténynél a kijelölt helyet módosította. Az ugyanahhoz az entitáshoz tartozó szín és a 166 független tény megmaradt. Az állapotot az adatbázisból ellenőriztük."
         }
       ]
     },
@@ -4615,6 +4655,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A helyiségfeloldás eldobta a nappalit. A folyosón, a mindkét lámpát és a világítást alak lokálisan is hibázott."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A telepített DEV HUN Assist állapot-visszaolvasásos körében a 10 forduló helyes volt. A folyosón, mindkét lámpát, világítást, okhatározós mellékmondat, tiltás, mindet pontosítás és hőmérséklet szerepelt. A kezdeti gyors mintavétel három eltérést mutatott. Stabil állapot-visszaolvasással az átfogó kör és a négy célzott ismétlés is sikerült. A DEV virtuális lámpák kiinduló állapotát és az átmeneti aliast visszaállítottuk."
         }
       ]
     },
@@ -4640,6 +4690,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A választó üres memóriát és naplót kapott, majd lefutott a referenciaút."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A kombinált választó üres jelöltlistánál nulla hívást kapott. A referenciaút megkapta a már előállított keresőkifejezéseket."
         }
       ]
     },
@@ -4665,6 +4725,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Két modellkérés két külön aiohttp.ClientSession példányt nyitott."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.1-alpha.1",
+          "integration": "5.3.1-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 5,
+          "observed": "Valódi DEV GPT-6-Luna, 5+5 azonos rövid kérés. Kérésenkénti munkamenet: 5 új kapcsolat, 1183 ms medián, 1416 ms maximum. Közös munkamenet: 1 új és 4 újrahasznált kapcsolat, 807 ms medián, 922 ms maximum. A minta a HTTP-hívást mérte, nem a teljes Assist-válaszidőt."
         }
       ]
     }

@@ -54,15 +54,17 @@ def seed(root, legacy, candidate, legacy_version="4.1.0"):
     require(defaults["recall_search_mode"] == "reference", "Upgrade must opt in to combined search")
     require(defaults["openai_model"] == "gpt-6-luna", "Unexpected new installation model")
     require(new_config["schema"]["recall_search_mode"] == "list(reference|combined)", "Invalid mode schema")
-    new_config["options"].pop("recall_search_mode")
-    new_config["schema"].pop("recall_search_mode")
+    legacy_has_mode = "recall_search_mode" in old_config["options"]
+    if not legacy_has_mode:
+        new_config["options"].pop("recall_search_mode")
+        new_config["schema"].pop("recall_search_mode")
     defaults["openai_model"] = old_config["options"]["openai_model"]
     for field in ("options", "schema"):
         require(old_config[field] == new_config[field], f"APP options changed: {field}")
     new_run = (candidate / "run.sh").read_text().replace("gpt-6-luna", old_config["options"]["openai_model"])
     mode_lines = [line for line in new_run.splitlines(keepends=True) if line.startswith("export RECALL_SEARCH_MODE=")]
     require(len(mode_lines) == 1 and 'reference' in mode_lines[0], "Invalid mode fallback")
-    require(old_run == new_run.replace(mode_lines[0], ""),
+    require(old_run == (new_run if legacy_has_mode else new_run.replace(mode_lines[0], "")),
             "APP run configuration/data path changed")
     require((legacy / "encryption.py").read_bytes() == (candidate / "encryption.py").read_bytes(),
             "Encryption implementation changed")

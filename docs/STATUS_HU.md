@@ -13,6 +13,12 @@ Fejlesztési ág: `fix/530-validated-review`. Az APP és a HA-integráció egyar
 - F049–F050. Az átnézendő naplósor tanulása újrapróbálható vagy elvethető. Mindkét művelet megőrzi a naplót. Az újrapróbálás az APP OpenAI-feldolgozását indítja. Nagy memóriánál a teljes releváns entitások férnek be először. Ha a teljes releváns kör továbbra sem fér bele, a módosítás pontosítást igényel.
 - F051–F053. Pontosabb lámpahatókör-ellenőrzés, üres kombinált jelöltlistánál kihagyott választóhívás és újrahasznált APP HTTP-munkamenet. A jelenlegi stabil csatorna 5.3.0.
 
+**Ellenőrzött csomag:** `6813792`. A ha-dev APP és integráció 5.3.1-alpha.1. A telepítés előtt a Core- és APP-mentés ellenőrzése sikerült, a visszaállítási tervet szárazon próbáltuk. A teljes helyi kiadási ellenőrzésben 749 Python-teszt, 106 naptárteszt és 29 Lovelace-ellenőrzés sikerült. A 4.1.0, 5.2.0, 5.2.3 és 5.3.0 tényleges APP-kódjával előállított nyolc tiszta és WAL SQLCipher-minta az új konténerben egyenként 252/252 tartós sort megőrzött. A napló, archívum, kulcs, beállítások, újraolvasás és írás is ellenőrzött.
+
+Élő DEV-en a GPT-6-Lunával 10 állapot-visszaolvasásos magyar Assist-forduló és 4 célzott lámpaismétlés sikeres. A verziózott Agenda-kártya elérhető, a beállított naptárak olvashatók. Egy helyi esemény létrehozása, visszaolvasása és törlése sikerült. APP-oldalon valódi modellhívással ellenőriztük a 71 visszavonási nyom melletti naplókeresést, a történeti visszakeresést és a módosítást 168 szintetikus tény között.
+
+Az azonos rövid modellkérésből álló 5+5 próbán az APP HTTP-mediánja 1183 ms-ról 807 ms-ra csökkent. Öt kérés egyetlen új kapcsolattal és négy újrahasználattal futott le. Ez kis minta, teljes Assist-szintű gyorsulást ebből nem állapítunk meg. [Hibák és tételes bizonyítékok](../qa/validated_requests.json)
+
 ## 5.3.0 – stabil kiadás
 
 A Tartós emlékek nézet pontos `#azonosító` szerinti törlése a kijelzett sorra vonatkozik. A DEV élő próbájában a #81 törlésekor a #82 és minden további tesztsor megmaradt. Az Agenda olvasása folytatódik, ha egy naptár írási képessége nem kérdezhető le. A kártya lekérdezési hibánál megjeleníti az elérhető hibakódot. A DEV-reprodukció bizonyította ezt a hibaokot. Az eredetileg jelzett éles hibához nem állt rendelkezésre a WebSocket-hibakód. [F045 és F046](../qa/validated_requests.json)
