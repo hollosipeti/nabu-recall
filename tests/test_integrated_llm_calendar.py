@@ -372,6 +372,27 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(_light_question({"floor": "Ground Floor"}, "az emeleten",
                                              ({"bath"}, {"outside"}, available), (), True)[0])
 
+    def test_floor_scope_excludes_named_room_and_rejects_unclear_exclusion(self):
+        from _nabu_test_package.assist_targets import _light_question, _registered_light_rooms
+        known = {(True, "floor"): ("Emelet",), (False, "bath"): ("Emeleti fürdő",),
+                 (False, "office"): ("Dolgozó",)}
+        floor_rooms = {"floor": {"bath", "office"}}
+        text = "Kapcsold le az emeleten a lámpákat, kivéve a dolgozóban!"
+        rooms, ambiguous = _registered_light_rooms(known, floor_rooms, text)
+        self.assertEqual((rooms, ambiguous), ({"bath"}, False))
+        available = {"light.ceiling": ("bath", ("Ceiling Light",)),
+                     "light.mirror": ("bath", ("Mirror Light",)),
+                     "light.office": ("office", ("Desk Lamp",))}
+        self.assertEqual(_light_question({"area": "Bath"}, text, (rooms, {"bath"}, available), ()),
+                         (None, {"light.ceiling", "light.mirror"}))
+        self.assertIsNotNone(_light_question({"floor": "First Floor"}, text,
+                                             (rooms, floor_rooms["floor"], available), ())[0])
+        self.assertEqual(_registered_light_rooms(known, floor_rooms, "Az emeleten, kivéve a másikban."),
+                         (set(), True))
+        self.assertEqual(_registered_light_rooms(known, floor_rooms, "Ne kapcsold fel a lámpákat az emeleten."),
+                         (set(), True))
+        self.assertEqual(_registered_light_rooms(known, floor_rooms, "Az emeleti fürdőben."), ({"bath"}, False))
+
     def test_registered_hungarian_room_matches_inflection_and_unique_short_form(self):
         from _nabu_test_package.assist_targets import area_mentions, _light_question
         from _nabu_test_package.calendar_ranges import normalize_title

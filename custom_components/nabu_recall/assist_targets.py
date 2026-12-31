@@ -8,6 +8,9 @@ _SWITCH = {"HassTurnOn", "HassTurnOff", "HassToggle", "HassLightSet"}
 _READ = {"HassGetState", "GetEntityState", "GetLiveContext", "render_template"}
 _TARGETS = ("area", "floor", "name", "entity_id", "device_id", "label_id")
 _ALL = re.compile(r"\b(?:minden|osszes|all)\b")
+_EXCEPT = re.compile(r"\b(?:kiveve|except)\b")
+_NEGATED = re.compile(r"\b(?:ne|nem|nelkul|kihagyva|without|not)\b")
+_PLURAL_LIGHT = re.compile(r"\b(?:lampakat|lights)\b")
 _REFER_BACK = re.compile(r"\b(?:mindet|osszeset|oket|azokat|them)\b")
 _TARGET_KEYS = {"area_id": "area", "floor_id": "floor"}
 _GENERIC_NAMES = {"light", "lights", "lampa", "lampak", "vilagitas", "switch", "kapcsolo"}
@@ -110,6 +113,26 @@ def target_values(args):
             if isinstance(value, str) and value}
 
 
+def _registered_light_rooms(known, floor_rooms, text):
+    """Expand registered levels, with explicit room exclusions checked separately."""
+    affirmative, *exclusion = _EXCEPT.split(normalize_title(text), maxsplit=1)
+
+    def rooms(part):
+        mentions, ambiguous = area_mentions(known, part)
+        return set().union(*(floor_rooms[key] if is_floor else {key} for is_floor, key in mentions)), ambiguous
+
+    included, ambiguous = rooms(affirmative)
+    if _NEGATED.search(affirmative):
+        return set(), True
+    if not exclusion:
+        return included, ambiguous
+    excluded, unclear = rooms(exclusion[0])
+    if not included or not excluded or unclear or _NEGATED.search(exclusion[0]):
+        return set(), True
+    remaining = included - excluded
+    return remaining, ambiguous or not remaining
+
+
 async def _context(hass, context, args, text="", *, light=False, pending_rooms=()):
     from homeassistant.helpers import area_registry, device_registry, entity_registry, floor_registry, intent
 
@@ -205,8 +228,7 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
     # A stand-alone floor name expands only through actual registry membership.
     known = {(False, area): names for area, names in area_labels.items()}
     known.update({(True, floor): names for floor, names in floor_labels.items()})
-    mentioned, ambiguous = area_mentions(known, language)
-    named_rooms = set().union(*(floor_rooms[key] if is_floor else {key} for is_floor, key in mentioned))
+    named_rooms, ambiguous = _registered_light_rooms(known, floor_rooms, language)
     rooms = named_rooms or set(pending_rooms) or selected_rooms(origin)
     from homeassistant.components.homeassistant import async_should_expose
     from homeassistant.auth.permissions.const import POLICY_CONTROL
@@ -230,7 +252,7 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
 
 def _light_intent(text, rooms, available, whole=False):
     """Resolve each named room independently and keep singular targets narrow."""
-    language = normalize_title(text)
+    language = _EXCEPT.split(normalize_title(text), maxsplit=1)[0]
     named_lights = {}
     for eid, (area, names) in available.items():
         if not rooms or area in rooms:
@@ -240,7 +262,7 @@ def _light_intent(text, rooms, available, whole=False):
     explicit = {next(iter(ids)) for ids in named_lights.values() if len(ids) == 1}
     named_areas = {available[eid][0] for eid in explicit}
     by_room = {room: {eid for eid, (area, _) in available.items() if area == room} for room in rooms - named_areas}
-    allow_all = whole or bool(_ALL.search(language))
+    allow_all = whole or bool(_ALL.search(language) or _PLURAL_LIGHT.search(language))
     choices = set().union(*(ids for ids in by_room.values() if len(ids) > 1)) if not allow_all else set()
     intended = explicit | set().union(*(by_room.values()))
     return intended, choices
@@ -293,6 +315,7 @@ class VerifiedTarget:
             "A room reply supplies the room for the pending action. If multiple lights match a singular "
             "request, ask which light in that room and name the available choices. "
             "For an explicit whole-floor request use the registered floor selector if available. "
+            "With an exception, call only for the included areas or devices. "
             "For distinct targets, call this tool for each target group until none is listed in remaining_targets. "
             "Report success only for confirmed targets. For 'all of them' use only the last verified targets."
         )
