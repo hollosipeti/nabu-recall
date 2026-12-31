@@ -11,6 +11,12 @@ A `fix/agenda-workplace-memory` ág DEV-csomagja `566b0ee`. A memóriában már 
 
 Két magyar GPT-6-Luna Assist-mondat mentését és a szöveges Assisttal felvett helyi próbaesemény visszaolvasását igazoltuk a DEV-en. A tényleges APP-végponttal és a DEV Core-ba telepített Agenda-kóddal, szimulált geokódoló és Waze-válasszal igazoltuk az indulási becslést. Átment 752 Python-teszt, 106 naptárteszt és 29 Lovelace-ellenőrzés. [F054 próba](../qa/validated_requests.json)
 
+### Rövid teljes DEV-próba
+
+Az 5.3.2-alpha.1 szöveges GPT-6-Luna Assist közös, ötfordulós memóriamintáján mind a referencia-, mind a kombinált út sikeres volt. A további 11 kombinált fordulóból nyolc sikerült. A hőmérséklet- és lámpapontosítás, a naptár írása és visszaolvasása, az általános kérdés és az új emlék mentése átment. A módosítás és a törlés a jelöltlista kapuján elakadt, a köztes visszakeresés ezért a változatlan régi értéket adta. Az F055 reprodukcióban a „helyét” töve mindkét műveletre 147 jelöltet okozott, pedig a kért tény első volt. A 120-as határ az APP-modellhívás és az írás előtt megállította a műveletet. [F055](../qa/validated_requests.json)
+
+Az Agenda verziózott kártyáján egy helyi esemény létrehozása, visszaolvasása és törlése sikerült. A Photon a Nyugati pályaudvart feloldotta. Mesterséges indulóponttal a valódi DEV Waze-művelet négy útvonalat adott, a legrövidebb 9,8 perc volt. A 752 Python-teszt, 106 naptárteszt és 29 Lovelace-ellenőrzés átment. A mobil- és Assist-értesítési hívásokat, valamint az ismétlésvédelmet determinisztikus próbák ellenőrizték. A fizikai kézbesítés és a hallható bemondás nyitott.
+
 ## 5.3.1 – stabil javítókiadás
 
 Fejlesztési ág: `fix/530-validated-review`. Az ellenőrzés az APP 5.3.1-alpha.1 és a HA-integráció 5.3.1-alpha.1 csomagjain indult. Az APP 5.3.1-alpha.2 a visszavont érték szűrését a tárgyhoz is köti. A fejlesztői csomagokat a repó commitjára rögzítve telepítettük a ha-dev rendszerre.

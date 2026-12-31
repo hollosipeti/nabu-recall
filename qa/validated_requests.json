@@ -4792,6 +4792,83 @@
           "observed": "Élő magyar DEV Assist és GPT-6-Luna, elkülönített szintetikus adatbázis. Mindkét mondat mentése elsőre elfogadva. Az azonos munkahelyentitáson szereplő workplace_of és address megtartotta a személyt, helyet, házszámot, betűjelet és irányítószámot. A régi sorpár újramentés nélkül feloldható. Más személynek nincs találat. A hanggal felvett esemény a próbanaptárban visszaolvasható. Az élő APP-végpontról a DEV Core-ban futó Agenda szintetikus geokódoló és Waze-válasszal 20 perc menetidőt és 25 perccel korábbi indulást adott. Külső címfeloldást nem végeztünk a szintetikus címekkel."
         }
       ]
+    },
+    {
+      "id": "F055",
+      "category": "memory_management",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "Elkülönített ha-dev APP, magyar GPT-6-Luna Assist, kombinált keresés, 220 már meglévő szintetikus tartós tény. Az első forduló egyedi személyhez és tárgyhoz tartozó helyet ment.",
+      "turns": [
+        {
+          "request": "Jegyezd meg, hogy Zénó próbatermosza a lila dobozban van.",
+          "expected": "Pontosan egy tartós helytény jön létre az egyedi személyre és tárgyra."
+        },
+        {
+          "request": "Módosítsd Zénó próbatermoszának helyét: most a felső fiókban van.",
+          "expected": "A korábban ellenőrzött tény a felső fiókra módosul."
+        },
+        {
+          "request": "Hol van Zénó próbatermosza?",
+          "expected": "A második fordulóban mentett felső fiókot adja vissza."
+        },
+        {
+          "request": "Töröld a tartós emlékeidből Zénó próbatermoszának helyét.",
+          "expected": "Pontosan ezt az egy tartós tényt törli."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.1",
+          "integration": "5.3.2-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "Élő Assist, sikeres művelet. A titkosított próbaadatbázis visszaolvasása egy új, megfelelő sort igazolt."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.1",
+          "integration": "5.3.2-alpha.1",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A backend túl sok lehetséges találatot jelzett és nulla APP-modellhívással megállt. A régi érték az adatbázisban megmaradt."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.1",
+          "integration": "5.3.2-alpha.1",
+          "step": 3,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A keresés a ténylegesen tárolt lila dobozt adta vissza. Ez az elutasított módosítás következménye, a visszakeresés magát a tárolt állapotot helyesen közölte."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.2-alpha.1",
+          "integration": "5.3.2-alpha.1",
+          "step": 4,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A törlés már a helyi jelöltkorlátnál elutasítást kapott. Nulla APP-modellhívás és nulla adatváltozás."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.2-alpha.1",
+          "integration": "5.3.2-alpha.1",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az azonos szintetikus készlettel a közös hely szó mindkét kérésre 147 jelöltet adott a 120-as kapu előtt. A kért tény mindkét esetben első helyen állt. Diagnosztikai próbában a generikus szó nélkül 26, illetve 1 jelölt maradt. Ez a F050 teljes releváns entitásainak betöltése előtti, külön elutasítási pont."
+        }
+      ]
     }
   ]
 }
