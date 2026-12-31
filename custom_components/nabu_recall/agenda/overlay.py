@@ -35,10 +35,19 @@ class Event:
     start: object
     end: object
     location: str | None
+    recurring: bool = False
 
     @property
     def id(self):
         return event_reference(self.calendar_key, self.uid, self.instance)
+
+
+    @property
+    def delete_revision(self):
+        if not self.id or self.recurring or self.instance:
+            return None
+        values = [self.id, self.title, self.start.isoformat(), self.end.isoformat(), self.location]
+        return sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()[:32]
 
 
 def calendar_reference(hass, calendar, uid, instance=None):
@@ -86,7 +95,7 @@ class CalendarFeed:
         return [
             Event(calendar, record.id if record else None,
                   None if row.rrule and not row.recurrence_id else row.uid,
-                  row.recurrence_id, row.summary, row.start, row.end, row.location or None)
+                  row.recurrence_id, row.summary, row.start, row.end, row.location or None, bool(row.rrule))
             for row in values
         ]
 
@@ -151,6 +160,7 @@ class Overlay:
         self.registry = registry
         self.feed = feed
         self.default = None
+        self.google_edit = False
         self.live = {}
         self.live_events = {}
 
@@ -300,7 +310,7 @@ class Overlay:
                 "assigned_person_id": self.registry.config.person_id(saved.person_id) if saved else None,
                 "title": event.title, "starts_at": event.start.isoformat(), "end": event.end.isoformat(),
                 "location": metadata.get("location") or event.location or metadata["departure"].get("location_label"),
-                "observed_start": event.start.isoformat(),
+                "observed_start": event.start.isoformat(), "delete_revision": event.delete_revision,
                 "departure": metadata["departure"]}
 
     async def rows(self, calendars, start, end):

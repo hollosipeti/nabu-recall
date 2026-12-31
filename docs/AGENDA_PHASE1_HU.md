@@ -1,5 +1,11 @@
 # Nabu Recall Agenda és indulási emlékeztető
 
+## Esemény létrehozása és törlése a kártyán
+
+Az 5.3.0-beta.4 fejlesztői integráció **Új esemény** gombja a kártyán megjelenő, írásra alkalmas naptárakat kínálja fel. Ha a beállított alapértelmezett naptár is köztük van, előre ki van választva. Add meg a címet és a kezdést, illetve szükség esetén a befejezést és a helyszínt. Időzített eseménynél a befejezés alapértelmezésben 30 perccel későbbi. Egész napos eseménynél a megadott utolsó nap is hozzátartozik az eseményhez. A dátum és az óra a Home Assistant időzónájában értendő.
+
+Az egyszeri esemény részleteiben az **Esemény törlése** gomb megerősítést kér, és kiírja a címet, a kezdést és a naptárt. A kártya időközben változott eseménynél újraolvasást kér. Az ismétlődő eseményeknél és a törlést nem támogató naptáraknál a gomb rejtve marad. A keresés és mentés ugyanazokat az ellenőrzéseket használja, mint a naptárműveletek. A kártya frissítése után teljes HA Core-újraindítás tölti be az új kártyafájlt.
+
 ## 5.2.0 – naptárhoz kapcsolt Agenda
 
 Az APP és az integráció közös verziója 5.2.0. A naptári esemény a meglévő HA-naptárban jön létre. Ha a kérésben nincs naptárnév, a Recall beállított alapértelmezett írási naptára a cél. Ha a kártyához sem választasz külön naptárat, a beállított alapértelmezett naptár jelenik meg.

@@ -18,7 +18,7 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = "/nabu_recall/agenda-card-5.2.9.js"
+CARD_URL = "/nabu_recall/agenda-card-5.3.0-beta.4.js"
 
 
 @websocket_api.websocket_command({
@@ -28,6 +28,8 @@ CARD_URL = "/nabu_recall/agenda-card-5.2.9.js"
     probatio.Optional("calendars"): list,
     probatio.Optional("link_legacy"): dict,
     probatio.Optional("set_event"): dict,
+    probatio.Optional("create_event"): dict,
+    probatio.Optional("delete_event"): dict,
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -37,6 +39,23 @@ async def async_agenda_command(hass, connection, msg):
         connection.send_error(msg["id"], "agenda_unavailable", "Az Agenda nem érhető el.")
         return
     try:
+        actions = set(msg) & {"link_legacy", "set_event", "create_event", "delete_event"}
+        if len(actions) > 1:
+            raise AgendaError("invalid_fields")
+        if actions & {"create_event", "delete_event"}:
+            from homeassistant.exceptions import HomeAssistantError
+            from aiohttp import ClientError
+            from .writes import mutate
+
+            action, = actions
+            try:
+                result = await mutate(hass, connection, runtime.overlay, action, msg[action])
+            except AgendaError:
+                raise
+            except (ClientError, HomeAssistantError, KeyError, ValueError, OSError, RuntimeError, TimeoutError):
+                raise AgendaError("calendar_write_unverified") from None
+            connection.send_result(msg["id"], result)
+            return
         if "link_legacy" in msg:
             keys = ("legacy_id", "calendar", "agenda_event_id", "observed_start")
             args = fields(msg["link_legacy"], keys, keys)
@@ -62,6 +81,11 @@ async def async_agenda_command(hass, connection, msg):
         calendars = tuple(dict.fromkeys(overlay.calendar_ids(msg.get("calendars", runtime.overlay.calendars()))))
         result = await runtime.overlay.rows(calendars, start, end)
         result["people"] = runtime.catalog()["people"]
+        result["default_calendar"] = runtime.overlay.default
+        if calendars:
+            from .writes import capabilities
+
+            result["calendar_writes"] = capabilities(hass, runtime.overlay, calendars)
     except AgendaError as exc:
         connection.send_error(msg["id"], str(exc), agenda_error_message(exc))
     except (KeyError, ValueError, OSError, RuntimeError):
@@ -114,7 +138,7 @@ async def async_register(hass):
     hass.data[_LOADED] = True
 
 
-async def async_enable(hass, raw_config, *, enabled=True, default_calendar=None, memory=None):
+async def async_enable(hass, raw_config, *, enabled=True, default_calendar=None, memory=None, google_edit=False):
     config = configuration(raw_config)
     lock = hass.data.setdefault(_LOCK, asyncio.Lock())
     async with lock:
@@ -140,6 +164,7 @@ async def async_enable(hass, raw_config, *, enabled=True, default_calendar=None,
             runtime.config = config
             runtime.memory = memory
             runtime.overlay.default = default_calendar
+            runtime.overlay.google_edit = google_edit
             runtime.overlay.live = {}
             runtime.overlay.live_events = {}
             runtime.departures.clear()

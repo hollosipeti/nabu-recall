@@ -211,7 +211,7 @@ def select_event_candidate(matches, values, now):
     return matches[0]
 
 
-async def edit_event(hass, entity, values, now, google=None, expected_identity=None):
+async def edit_event(hass, entity, values, now, google=None, expected_identity=None, *, single_only=False, context=None):
     ensure_calendar_write_allowed(values.get('action'))
     scope = values.get("scope", "single")
     values = dict(values)
@@ -231,6 +231,8 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         raise ValueError("Az esemény időközben megváltozott; kérdezd le újra")
     if not event.uid or not event.uid.strip():
         raise ValueError("Az eseménynek nincs használható azonosítója")
+    if single_only and (event.rrule or event.recurrence_id or scope != "single"):
+        raise ValueError("A kártyáról csak egyszeri esemény törölhető")
     if event.rrule and not event.recurrence_id:
         raise ValueError("Ismétlődő sorozat módosítása vagy törlése nem támogatott")
     if values["action"] == "delete":
@@ -240,12 +242,14 @@ async def edit_event(hass, entity, values, now, google=None, expected_identity=N
         if any(k in values for k in ("new_title", "new_start", "new_end", "new_location", "new_rrule",
                                      "event_type", "change_duration", "replace_recurrence")):
             raise ValueError("Törléshez nem adható új érték")
-        if google is not None and (event.recurrence_id or scope in ("series", "following")):
+        if google is not None and (single_only or event.recurrence_id or scope in ("series", "following")):
             from .google_calendar import patch_google_event
             result = await patch_google_event(hass, google, event, values, event.start, event.end, event.summary, now)
             return {**result, "verified_write": result.get("status") == "deleted"}
         if event.recurrence_id:
             raise ValueError("Ismétlődő alkalom törléséhez Google Naptár bővítés szükséges")
+        if context is not None:
+            entity.async_set_context(context)
         reserve_calendar_write()
         await entity.async_delete_event(event.uid, recurrence_id=event.recurrence_id)
         remaining = await entity.async_get_events(hass, start, end)

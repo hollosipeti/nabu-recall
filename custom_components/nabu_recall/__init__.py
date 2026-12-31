@@ -33,7 +33,7 @@ async def _async_agenda_options(hass, entry):
     try:
         await async_enable(hass, record.get("config", {}), enabled=record.get("enabled", False),
                            default_calendar=entry.options.get("calendar_entity", entry.data.get("calendar_entity")),
-                           memory=memory)
+                           memory=memory, google_edit=entry.options.get("google_calendar_edit", False))
     except (AgendaError, OSError, RuntimeError) as exc:
         _LOGGER.warning("Optional Nabu Recall Agenda unavailable (%s)", type(exc).__name__)
 

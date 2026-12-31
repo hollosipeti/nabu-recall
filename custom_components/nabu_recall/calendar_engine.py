@@ -15,6 +15,11 @@ from .calendar_mutation import (SeriesConfirmationRequired, edit_event, ensure_c
 from .google_calendar import create_google_event, google_target, delete_confirmed_series, move_google_event
 from .calendar_draft import create_plan, edit_plan, clear_draft, draft_key, query_target, record_query_targets
 
+
+class CalendarDuplicateEvent(ValueError):
+    """The card requested an event already present with the same details."""
+
+
 def available_calendars(hass, llm_context, default_id):
     """Explicitly configured default plus calendars exposed to this assistant."""
     registry = er.async_get(hass)
@@ -365,7 +370,7 @@ class CalendarEngine:
                 values["calendar"] = named[0]
         if values.get("omit_location") and not values.get("location") and home_arrival(calendar_user_text.get()):
             values = {**values, "omit_location": False, "location": "Otthon"}
-        return await self._with_draft(create_plan, self._create, values)
+        return await self._with_draft(create_plan, self.create_verified, values)
 
     async def _with_draft(self, planner, execute, values):
         key = draft_key()
@@ -422,7 +427,7 @@ class CalendarEngine:
                 turn["calendar_draft_pending"] = False
             return result
 
-    async def _create(self, values):
+    async def create_verified(self, values, *, reject_duplicate=False):
         hass, llm_context = self.hass, self.context
         ensure_calendar_write_allowed("create")
         title = values["title"].strip()
@@ -476,11 +481,6 @@ class CalendarEngine:
         async with calendar_write_lock(hass, target):
             await check_control(hass, llm_context.context, target)
             google = self.google_resolver(hass, target, self.google_enabled)
-            if rule is None and google is not None:
-                result = await create_google_event(hass, google, title, start, end, location=location)
-                return {**result, "calendar": target, "title": title, **actual,
-                        **agenda_reference(hass, target, result.get("event_uid"), observed_start=start.isoformat()),
-                        "verified_write": result.get("status") == "created"}
             component = hass.data.get(DATA_COMPONENT)
             entity = component.get_entity(target) if component else None
             read = getattr(entity, "async_get_events", None)
@@ -499,7 +499,16 @@ class CalendarEngine:
                         and (getattr(event, "location", "") or "") == location
                         and bool(getattr(event, "recurrence_id", None)) == bool(rule)}
 
-            previous = await read_matches()
+            previous = await read_matches() if reject_duplicate or google is None or rule is not None else None
+            if reject_duplicate and previous is None:
+                raise ValueError("A naptár írás előtt nem ellenőrizhető")
+            if reject_duplicate and previous:
+                raise CalendarDuplicateEvent()
+            if rule is None and google is not None:
+                result = await create_google_event(hass, google, title, start, end, location=location)
+                return {**result, "calendar": target, "title": title, **actual,
+                        **agenda_reference(hass, target, result.get("event_uid"), observed_start=start.isoformat()),
+                        "verified_write": result.get("status") == "created"}
             if rule is not None:
                 # Use the same HA native entity interface and validator as the calendar UI.
                 from homeassistant.components.calendar import WEBSOCKET_EVENT_SCHEMA

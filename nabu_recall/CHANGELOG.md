@@ -1,3 +1,7 @@
+## 5.3.0-beta.4
+
+- Az Agenda-kártyán létrehozható és megerősítés után törölhető az egyszeri naptáresemény. Az APP verziója 5.3.0-beta.1.
+
 ## 5.3.0-beta.3
 
 - A lámpákra visszakérdező párbeszédben a „mindet” pontosítás a felajánlott lámpákra vonatkozik. Az APP verziója 5.3.0-beta.1.

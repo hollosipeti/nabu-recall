@@ -45,6 +45,7 @@ with patch.dict(sys.modules, {
         SimpleNamespace(data=data, error=error)),
 }):
     setup = importlib.import_module(PACKAGE + ".agenda")
+    card_writes = importlib.import_module(PACKAGE + ".agenda.writes")
     models = importlib.import_module(PACKAGE + ".agenda.model")
     agenda_tool = importlib.import_module(PACKAGE + ".agenda.tool")
     read_capability = importlib.import_module(PACKAGE + ".memory_tool")

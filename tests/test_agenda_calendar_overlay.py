@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
 
-from test_agenda_phase1 import fixture, models, setup
+from test_agenda_phase1 import card_writes, fixture, models, setup
 
 overlay = setup.overlay
 
@@ -26,6 +26,27 @@ class AgendaCalendarOverlay(unittest.IsolatedAsyncioTestCase):
         self.registry = setup.Registry(models.configuration(fixture()), self.storage)
         self.feed = SimpleNamespace(read=AsyncMock(return_value=[event()]), entity_id=lambda _: CALENDAR)
         self.overlay = overlay.Overlay(self.registry, self.feed)
+
+    def test_card_delete_revision_is_exact_and_unavailable_for_series(self):
+        target = event()
+        row = self.overlay.row(target, None)
+        self.assertEqual(row["delete_revision"], target.delete_revision)
+        self.assertNotEqual(target.delete_revision, replace(target, title="Új cím").delete_revision)
+        self.assertNotEqual(target.delete_revision, replace(target, end=target.end + timedelta(hours=1)).delete_revision)
+        self.assertIsNone(self.overlay.row(replace(target, recurring=True), None)["delete_revision"])
+        self.assertIsNone(self.overlay.row(event(instance="occurrence"), None)["delete_revision"])
+        self.assertIsNone(self.overlay.row(event(uid=None), None)["delete_revision"])
+
+    def test_card_create_validates_dates_and_never_takes_a_recurrence(self):
+        base = {"calendar": CALENDAR, "title": "Cím", "date": "2027-01-03", "all_day": False}
+        self.assertEqual(card_writes.create_fields({**base, "start_time": "12:30"})["start_minute"], 30)
+        whole_day = card_writes.create_fields({**base, "all_day": True, "end_date": "2027-01-04"})
+        self.assertEqual((whole_day["schedule"], whole_day["last_day_inclusive"]), ("all_day", "2027-01-04"))
+        for changes in ({"start_time": "24:00"}, {"all_day": True, "start_time": "10:00"},
+                        {"start_time": "10:00", "end_date": "2027-01-04"},
+                        {"start_time": "10:00", "rrule": "FREQ=DAILY"}):
+            with self.subTest(changes=changes), self.assertRaises(models.AgendaError):
+                card_writes.create_fields({**base, **changes})
 
     async def attach(self, ref=None):
         return await self.overlay.attach(CALENDAR, (ref or event()).id, START, {"person_id": "qa_a"})

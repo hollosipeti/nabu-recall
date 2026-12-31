@@ -81,6 +81,20 @@
     summary .chevron { color:var(--quiet); --mdc-icon-size:16px }
     details[open] .chevron { transform:rotate(180deg) }
     .detail { padding:2px 6px 6px 30px }
+    .create { padding:0 10px; white-space:nowrap; color:var(--primary-color); font-weight:650 }
+    .event-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+      padding:10px 4px; border-bottom:1px solid var(--rule) }
+    .event-form label { display:grid; gap:4px; font-size:12px; color:var(--quiet) }
+    .event-form label[hidden] { display:none }
+    .event-form input:not([type=checkbox]), .event-form select {
+      box-sizing:border-box; width:100%; min-width:0; min-height:40px; padding:6px;
+      border:1px solid var(--rule); border-radius:5px; background:var(--card-background-color);
+      color:var(--primary-text-color); font:inherit }
+    .event-form .full { grid-column:1 / -1 }
+    .event-form .check { display:flex; align-items:center; gap:6px }
+    .event-actions { display:flex; justify-content:flex-end; align-items:center; gap:6px }
+    .event-actions .save { color:var(--primary-color); font-weight:650 }
+    .delete-event { color:var(--error-color); padding:0 8px }
     .empty { color:var(--quiet); text-align:center; padding:9px 0 }
     .error { color:var(--error-color); padding:6px 3px }
   `;
@@ -143,6 +157,10 @@
       else delete this.config.calendars;
       this.generation = (this.generation || 0) + 1;
       this.items = [];
+      this.eventForm = null;
+      this.writeNotice = null;
+      this.calendarWrites = {};
+      this.defaultCalendar = null;
       this.people = {};
       this.legacy = [];
       this.events = [];
@@ -174,7 +192,7 @@
     getCardSize() { return this.config.max_height ? Math.ceil((this.config.max_height + 43) / 50) : 5; }
 
     async refresh() {
-      if (!this.isConnected || !this.home || this.busy === this.generation) return;
+      if (!this.isConnected || !this.home || this.eventForm || this.writePending || this.busy === this.generation) return;
       const generation = this.generation;
       this.busy = generation;
       const home = this.home;
@@ -194,6 +212,8 @@
         const name = id => home.states[id]?.attributes?.friendly_name || id;
         this.errors = agenda.failed.map(id => "Naptár nem elérhető: " + name(id));
         this.legacy = agenda.legacy;
+        this.calendarWrites = agenda.calendar_writes || {};
+        this.defaultCalendar = agenda.default_calendar;
         this.people = agenda.people || {};
         this.items = agenda.events.map(event => ({
           ...event, calendar: true, calendarId: event.calendar, source: name(event.calendar),
@@ -204,6 +224,7 @@
           this.items = [];
           this.events = [];
           this.legacy = [];
+          this.calendarWrites = {};
           this.errors = ["Az Agenda frissítése sikertelen."];
         }
       } finally {
@@ -213,6 +234,124 @@
           this.render();
         }
       }
+    }
+
+    calendarName(id) {
+      return this.home.states[id]?.attributes?.friendly_name || id;
+    }
+
+    async writeEvent(action, payload, status) {
+      if (this.writePending) return;
+      this.writePending = true;
+      this.writeNotice = null;
+      status.textContent = "";
+      const generation = this.generation;
+      try {
+        await this.home.callWS({type: "nabu_recall/agenda", [action]: payload});
+      } catch (error) {
+        const codes = ["event_exists", "event_not_verified", "invalid_event_time", "calendar_read_only",
+                       "calendar_unavailable", "calendar_write_unverified"];
+        status.textContent = codes.includes(error?.code) && error?.message ||
+          "A művelet nem igazolható. Ellenőrizd a naptárt.";
+        return;
+      } finally {
+        this.writePending = false;
+      }
+      if (this.generation !== generation || !this.isConnected) return;
+      this.eventForm = null;
+      this.writeNotice = action === "create_event" ? "Esemény létrehozva." : "Esemény törölve.";
+      this.generation++;
+      await this.refresh();
+    }
+
+    createForm(calendars, zone) {
+      const form = el("form", "event-form");
+      const field = (label, type, cls = "") => {
+        const wrapper = el("label", cls, label);
+        const input = el(type === "select" ? "select" : "input");
+        if (type !== "select") input.type = type;
+        wrapper.append(input);
+        form.append(wrapper);
+        return input;
+      };
+      const title = field("Esemény neve", "text", "full");
+      title.required = true;
+      title.maxLength = 200;
+      const calendar = field("Naptár", "select", "full");
+      for (const id of calendars) calendar.append(new Option(this.calendarName(id), id));
+      calendar.value = calendars.includes(this.defaultCalendar) ? this.defaultCalendar : calendars[0];
+      const allDay = field("Egész napos", "checkbox", "check full");
+      const start = field("Kezdőnap", "date");
+      start.required = true;
+      start.value = day(Date.now(), zone);
+      const end = field("Befejező nap (opcionális)", "date");
+      const startTime = field("Kezdés", "time");
+      const endTime = field("Befejezés (opcionális)", "time");
+      const updateTimeFields = () => {
+        startTime.parentElement.hidden = endTime.parentElement.hidden = allDay.checked;
+        startTime.required = !allDay.checked;
+      };
+      allDay.onchange = updateTimeFields;
+      updateTimeFields();
+      const location = field("Helyszín (opcionális)", "text", "full");
+      location.maxLength = 1024;
+      const status = el("div", "error full");
+      status.setAttribute("role", "status");
+      const buttons = el("div", "event-actions full");
+      const cancel = el("button", "", "Mégse");
+      cancel.type = "button";
+      cancel.onclick = () => {
+        if (this.writePending) return;
+        this.eventForm = null;
+        this.render();
+      };
+      const save = el("button", "save", "Létrehozás");
+      buttons.append(cancel, save);
+      form.append(status, buttons);
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (this.writePending) return;
+        if (!title.value.trim()) {
+          status.textContent = "Add meg az esemény nevét.";
+          return;
+        }
+        if (!allDay.checked && end.value && !endTime.value) {
+          status.textContent = "A befejező naphoz időpontot is adj meg.";
+          return;
+        }
+        const payload = {
+          calendar: calendar.value, title: title.value.trim(), date: start.value,
+          all_day: allDay.checked, location: location.value.trim(),
+          ...(end.value ? {end_date: end.value} : {}),
+          ...(allDay.checked ? {} : {start_time: startTime.value,
+            ...(endTime.value ? {end_time: endTime.value} : {})}),
+        };
+        save.disabled = cancel.disabled = true;
+        await this.writeEvent("create_event", payload, status);
+        save.disabled = cancel.disabled = false;
+      });
+      return form;
+    }
+
+    eventDeletion(row, zone) {
+      const line = el("div", "detail");
+      const remove = el("button", "delete-event", "Esemény törlése");
+      remove.type = "button";
+      const status = el("div", "error");
+      status.setAttribute("role", "status");
+      remove.onclick = async () => {
+        if (this.writePending) return;
+        const starts = day(row.start, zone) + (row.allDay ? " · Egész nap" : " · " + time(row.start, zone));
+        if (!window.confirm(`Törlöd ezt az eseményt?\n${row.title}\n${starts}\n${row.source}`)) return;
+        remove.disabled = true;
+        await this.writeEvent("delete_event", {
+          calendar: row.calendarId, agenda_event_id: row.id,
+          observed_start: row.observed_start, revision: row.delete_revision,
+        }, status);
+        remove.disabled = false;
+      };
+      line.append(remove, status);
+      return line;
     }
 
     eventOptions(row) {
@@ -267,9 +406,29 @@
       button.type = "button";
       button.setAttribute("aria-label", "Frissítés");
       button.onclick = () => this.refresh();
-      header.append(icon, el("h2", "", this.config.title), button);
+      header.append(icon, el("h2", "", this.config.title));
+      const calendars = Object.keys(this.calendarWrites).filter(id => this.calendarWrites[id].create);
+      if (calendars.length) {
+        const create = el("button", "create", "+ Új esemény");
+        create.type = "button";
+        create.disabled = Boolean(this.eventForm);
+        create.onclick = () => {
+          if (this.writePending) return;
+          this.eventForm = this.createForm(calendars, zone);
+          this.render();
+          this.eventForm.querySelector("input").focus();
+        };
+        header.append(create);
+      }
+      header.append(button);
       const content = el("div", "content");
       if (this.config.max_height) content.style.maxHeight = this.config.max_height + "px";
+      if (this.eventForm) content.append(this.eventForm);
+      if (this.writeNotice) {
+        const notice = el("div", "meta detail", this.writeNotice);
+        notice.setAttribute("role", "status");
+        content.append(notice);
+      }
       for (const error of this.errors) content.append(el("div", "error", error));
       if (this.legacy.length) {
         const archive = el("details");
@@ -357,6 +516,9 @@
             details.append(summary, el("div", "meta detail", info));
             if (row.id && row.observed_start && row.calendarId && !row.allDay) {
               details.append(this.eventOptions(row));
+            }
+            if (row.delete_revision && this.calendarWrites[row.calendarId]?.delete) {
+              details.append(this.eventDeletion(row, zone));
             }
             section.append(details);
           }

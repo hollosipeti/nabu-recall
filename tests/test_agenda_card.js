@@ -9,7 +9,10 @@ const HTMLElement = class {};
 const Option = class { constructor(text, value) { Object.assign(this, {text, value}); } };
 const document = {createElement: tag => ({
   tag, children: [],
-  append(...children) { this.children.push(...children); },
+  append(...children) {
+    for (const child of children) if (child && typeof child === "object") child.parentElement = this;
+    this.children.push(...children);
+  },
   setAttribute() {},
   addEventListener(_type, listener) { this.submit = listener; },
 })};
@@ -76,7 +79,46 @@ async function checkEventAssignment() {
     "Save keeps the selected person and leaves automation to the global setting");
 }
 
-checkEventAssignment().then(() => print("Agenda Lovelace PASS: 20 assertions")).catch(error => {
+async function checkEventControls() {
+  const calls = [];
+  const card = {calendarName: id => id, defaultCalendar: "calendar.preferred",
+    writeEvent: async (action, data) => calls.push({action, data})};
+  const form = cardPrototype.createForm.call(card, ["calendar.other", "calendar.preferred"], zone);
+  const fields = form.children.slice(0, 8).map(label => label.children[0]);
+  const [title, calendar, allDay, start, end, startTime, endTime, location] = fields;
+  assert(calendar.value === "calendar.preferred", "Select the integration's writable default");
+  title.value = "Próba";
+  start.value = "2027-01-03";
+  end.value = "";
+  startTime.value = "08:15";
+  endTime.value = "08:45";
+  location.value = "Műhely";
+  await form.submit({preventDefault() {}});
+  assert(calls[0].action === "create_event" && calls[0].data.location === "Műhely"
+    && calls[0].data.start_time === "08:15" && calls[0].data.end_time === "08:45", "Create sends local form fields");
+  allDay.checked = true;
+  allDay.onchange();
+  end.value = "2027-01-04";
+  await form.submit({preventDefault() {}});
+  assert(calls[1].data.all_day && !Object.hasOwn(calls[1].data, "start_time")
+    && calls[1].data.end_date === "2027-01-04", "All-day excludes clock fields");
+  const row = {calendarId: "calendar.preferred", source: "Próbanaptár", title: "Próba",
+    id: "event", delete_revision: "revision", observed_start: "2027-01-03T08:15:00+01:00",
+    start: "2027-01-03T08:15:00+01:00"};
+  const [remove] = cardPrototype.eventDeletion.call(card, row, zone).children;
+  window.confirm = () => false;
+  await remove.onclick();
+  assert(calls.length === 2, "Cancelling never writes");
+  let prompt;
+  window.confirm = message => { prompt = message; return true; };
+  await remove.onclick();
+  assert(prompt.includes("Próbanaptár") && prompt.includes("08:15") && prompt.includes("Próba"),
+    "Deletion confirms the calendar, title and start");
+  assert(calls[2].action === "delete_event" && calls[2].data.revision === "revision"
+    && calls[2].data.agenda_event_id === "event", "Delete operates on the confirmed revision");
+}
+
+Promise.all([checkEventAssignment(), checkEventControls()]).then(() => print("Agenda Lovelace PASS: 26 assertions")).catch(error => {
   logError(error);
   imports.system.exit(1);
 });
