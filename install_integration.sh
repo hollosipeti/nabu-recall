@@ -1,10 +1,11 @@
 #!/bin/sh
 # Review script before executing; copies ONLY the custom integration to /config.
 set -eu
-# Install only the main release.
+# Install the main integration or the pinned preview.
 BRANCH="${1:-main}"
 case "$BRANCH" in
-  main) ;;
+  main) REF="heads/main" ;;
+  v5.3.0-beta.1) REF="tags/$BRANCH" ;;
   *) echo "HIBA: nem engedélyezett ág." >&2; exit 1 ;;
 esac
 if [ ! -d /config ]; then
@@ -16,9 +17,9 @@ for command in curl unzip mktemp cp mv basename date; do
 done
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-curl -fsSL --retry 2 https://github.com/hollosipeti/nabu-recall/archive/refs/heads/${BRANCH}.zip -o "$TMP/repo.zip"
+curl -fsSL --retry 2 https://github.com/hollosipeti/nabu-recall/archive/refs/${REF}.zip -o "$TMP/repo.zip"
 unzip -q "$TMP/repo.zip" -d "$TMP"
-SRC="$TMP/nabu-recall-${BRANCH}/custom_components/nabu_recall"
+SRC="$TMP/nabu-recall-${BRANCH#v}/custom_components/nabu_recall"
 DEST="/config/custom_components/nabu_recall"
 [ -f "$SRC/manifest.json" ] || { echo "Hiányzó integráció, leállás." >&2; exit 1; }
 mkdir -p "/config/custom_components"

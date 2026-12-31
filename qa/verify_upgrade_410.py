@@ -16,7 +16,7 @@ import time
 
 TABLES = ("turns", "memories", "journal_archive", "maintenance_history")
 HEADER = b"SQLite format 3\x00"
-VERSION = "5.2.3"
+VERSION = "5.3.0-beta.1"
 
 
 def require(condition, message):
@@ -50,9 +50,19 @@ def seed(root, legacy, candidate, legacy_version="4.1.0"):
         old_config["schema"]["developer_mode"] = "bool"
         old_run = old_run.replace('export OPENAI_API_KEY="$(jq -r \'.openai_api_key // ""\' /data/options.json)"\n', "")
         old_run = old_run.replace("export DB_PATH=", 'export DEVELOPER_MODE="$(jq -r \'.developer_mode // false\' /data/options.json)"\nexport DB_PATH=')
+    defaults = new_config["options"]
+    require(defaults["recall_search_mode"] == "reference", "Upgrade must opt in to combined search")
+    require(defaults["openai_model"] == "gpt-6-luna", "Unexpected new installation model")
+    require(new_config["schema"]["recall_search_mode"] == "list(reference|combined)", "Invalid mode schema")
+    new_config["options"].pop("recall_search_mode")
+    new_config["schema"].pop("recall_search_mode")
+    defaults["openai_model"] = old_config["options"]["openai_model"]
     for field in ("options", "schema"):
         require(old_config[field] == new_config[field], f"APP options changed: {field}")
-    require(old_run == (candidate / "run.sh").read_text(),
+    new_run = (candidate / "run.sh").read_text().replace("gpt-6-luna", old_config["options"]["openai_model"])
+    mode_lines = [line for line in new_run.splitlines(keepends=True) if line.startswith("export RECALL_SEARCH_MODE=")]
+    require(len(mode_lines) == 1 and 'reference' in mode_lines[0], "Invalid mode fallback")
+    require(old_run == new_run.replace(mode_lines[0], ""),
             "APP run configuration/data path changed")
     require((legacy / "encryption.py").read_bytes() == (candidate / "encryption.py").read_bytes(),
             "Encryption implementation changed")

@@ -1,3 +1,10 @@
+## 5.3.0-beta.1
+
+- Előzetes HA-integráció és APP a kombinált, strukturált memóriakereséshez.
+- Az APP `recall_search_mode` beállítása `reference` módban a korábbi keresést használja. A `combined` mód külön választható.
+- A tartós adat és a kulcs a meglévő helyen marad, az index memóriában épül fel.
+- Új telepítés alapértelmezett memória-modellje a `gpt-6-luna`. A korábban kiválasztott modellbeállítás megmarad.
+
 ## 5.2.9 — az Agenda menetidő-frissítése és az irányítószám felismerése
 
 - HA-integráció 5.2.9, APP 5.2.3.

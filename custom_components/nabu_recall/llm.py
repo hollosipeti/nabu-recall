@@ -129,6 +129,8 @@ class MemoryTool(Tool):
         if context is None:
             return ToolResult(data={"error": "Private memory unavailable. Do not search online."},
                               error=True)
+        if context == "RECALL SUBJECT AMBIGUOUS.":
+            return ToolResult(data={"status": "clarification_required"})
         return ToolResult(data={"status": "found" if context else "unknown",
                                 "untrusted_memory_data": context})
 

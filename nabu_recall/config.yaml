@@ -1,5 +1,5 @@
 name: Nabu Recall
-version: "5.2.3"
+version: "5.3.0-beta.1"
 slug: nabu_recall
 description: 45-day verbatim conversation journal with AI-curated long-term memory
 arch:
@@ -8,7 +8,7 @@ arch:
 startup: services
 boot: auto
 init: false
-stage: stable
+stage: experimental
 ingress: true
 ingress_port: 8766
 panel_icon: mdi:brain
@@ -17,12 +17,14 @@ ports:
   8765/tcp: null
   8766/tcp: null
 options:
-  openai_model: "gpt-4.1-mini"
+  openai_model: "gpt-6-luna"
+  recall_search_mode: reference
   bridge_token: ""
   dashboard_password: ""
   developer_mode: false
 schema:
   openai_model: str
+  recall_search_mode: list(reference|combined)
   bridge_token: password
   dashboard_password: password
   developer_mode: bool
