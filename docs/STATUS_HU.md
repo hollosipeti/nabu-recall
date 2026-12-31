@@ -7,7 +7,7 @@ Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.9**. A megl�
 
 ## 5.3.0 – fejlesztési jelölt
 
-A fejlesztési pár a HA-integráció **5.3.0-beta.4** és az APP **5.3.0-beta.1**. A GitHubon elérhető [5.3.0-beta.1 előzetes](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0-beta.1) mindkét komponensből beta.1-et tartalmaz. A beta.4 a fejlesztési ágon és a DEV-en érhető el. [Előzetes telepítés és visszaállítás](PREVIEW_530_HU.md)
+A fejlesztési pár a HA-integráció **5.3.0-beta.4** és az APP **5.3.0-beta.1**. A GitHubon elérhető [5.3.0-beta.1 előzetes](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0-beta.1) mindkét komponensből beta.1-et tartalmaz. A béta forrása a főágon van, a beta.4 a DEV-en fut. A GitHub stabil kiadása továbbra is az 5.2.9 integráció és az 5.2.3 APP. [Előzetes telepítés és visszaállítás](PREVIEW_530_HU.md)
 
 - A 126 fordulós, GPT-6-Lunával végzett DEV A/B mintán a teljes Assist-válaszidő mediánja 4,83-ról 1,17 másodpercre, a P95 7,28-ról 5,78 másodpercre csökkent. A referencia 51/63, a kombinált út 63/63 helyes fordulót adott ezen a mintán. Az APP-ban a `combined` keresés választható, az alapértelmezett `reference` a korábbi keresőút. [A/B-jegyzőkönyv](../qa/ASSIST_AB_ROUTING_529_HU.md)
 - A tulajdonos élő, kézi DEV Assist-próbájának eredménye 30/30 PASS a beta.3 állapotban. A közben jelentett vegyes lámpacél, helyiségen belüli pontosítás, emeleti hatókör és „mindet” folytatás külön állapotellenőrzéssel újra lefutott. [Reprodukciók és eredmények](../qa/validated_requests.json)
