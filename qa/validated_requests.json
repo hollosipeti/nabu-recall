@@ -4470,6 +4470,26 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A kártya az „Az Agenda frissítése sikertelen” üzenetet mutatja. A konkrét éles WebSocket-hibakód ismeretlen."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "unknown",
+          "integration": "5.3.0-beta.4",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Szintetikus olvasható naptárnál a hiányzó írási képesség TypeError hibával megszakította az egész Agenda-lista visszaadását."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.0-beta.2",
+          "integration": "5.3.0-beta.5",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A szintetikus hiányzó és hibás írási képesség mellett a lista megmaradt. DEV-en a Google- és helyi naptár közös listázása sikerült, a helyi naptár írási próbái átmentek. Az eredeti éles hibakód továbbra is ismeretlen."
         }
       ]
     }
