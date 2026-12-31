@@ -1,3 +1,10 @@
+## 5.3.1
+
+- A visszavont tények helyi szűrése megőrzi a független naplótalálatokat és ugyanannak az értéknek a másik tárgyhoz tartozó előfordulását. A segédtábla értékei kimaradnak az OpenAI-kérésekből. A kifejezett történeti visszakeresés megmaradt.
+- A naplóban újrapróbálható vagy elvethető az átnézendő tanulás. Nagy memóriánál a teljes releváns entitások előnyt élveznek.
+- A lámpavezérlés kezeli a javított magyar helyiségalakokat, a két lámpára vagy a teljes világításra szóló kéréseket és a magyarázó mellékmondatot. A bizonytalan hatókör továbbra is pontosítást igényel.
+- Az üres kombinált jelöltlista nem indít választóhívást. Az APP újrahasználja az OpenAI HTTP-munkamenetét. A kiadási CI futtatja a Lovelace-tesztet és az 5.3.0 APP tiszta/WAL adatmegőrzési próbáját.
+
 ## 5.3.1-alpha.2
 
 - A visszavont érték szűrése a keresett tárgyat is figyelembe veszi. Másik tárgy azonos értéke továbbra is visszakereshető. A HA-integráció verziója 5.3.1-alpha.1.

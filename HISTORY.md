@@ -1,3 +1,7 @@
+## 5.3.1 – stabil javítókiadás
+
+Azonos APP- és HA-integrációverzióval került ki. A javítások a visszavont tények tárgyhoz kötött szűrését, a független naplótalálatok megőrzését, az átnézendő tanulás kezelését, a nagy memórián végzett célzott módosítást és a magyar lámpapontosítást érintik. Az APP elhagyja az üres jelöltlistás választóhívást, és újrahasználja az OpenAI-kapcsolatot. [Állapot és ellenőrzések](docs/STATUS_HU.md#531--stabil-javítókiadás) · [F047–F053](qa/validated_requests.json)
+
 ## 5.3.0 – stabil keresés és Agenda
 
 Az 5.2.9 HA-integráció és az 5.2.3 APP az új kiadás összehasonlítási és visszaállítási alapja. A kombinált keresés opt-in maradt. Az 5.3.0 előzetes DEV-próbáin a lámpapontosítás, a több célpont és az emeleti kizárás külön állapotellenőrzést kapott. Az Agenda-kártya létrehozási és törlési műveleteit helyi DEV-naptárral ellenőriztük.
