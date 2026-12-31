@@ -364,8 +364,13 @@ class VerifiedTarget:
             if self.turn is not None:
                 self.turn["target_clarification"] = question
                 if scope:
-                    self.turn["pending_light_target"] = (
-                        kind, frozenset() if ambiguous else frozenset(scope[0]), whole or bool(_ALL.search(language)))
+                    # An unresolved exception is not a request to operate on
+                    # the room supplied in a later reply.
+                    if _EXCEPT.search(language) or _NEGATED.search(language):
+                        self.turn.pop("pending_light_target", None)
+                    else:
+                        self.turn["pending_light_target"] = (
+                            kind, frozenset() if ambiguous else frozenset(scope[0]), whole or bool(_ALL.search(language)))
                     _, choices = _light_intent(self.text, scope[0], scope[2], whole)
                     if len(scope[0]) == 1 and choices and not ambiguous:
                         names = [scope[2][eid][1][0] for eid in sorted(choices)]
