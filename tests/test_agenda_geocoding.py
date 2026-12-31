@@ -85,6 +85,21 @@ class GeocodingTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(geo.choose_result({"features": [wrong, wrong_letter, right]}, label),
                              ("ok", "47.5,19.042"))
 
+    def test_workplace_address_with_utja_and_trailing_postcode(self):
+        self.assertEqual(geo.destination_in_title("Próba Apa érjen a munkahelyére"), "Munkahely")
+        labels = ("Mintaváros, Példa útja 64/A, 1234", "1234 Mintaváros, Példa útja 64/A")
+        match = feature("", "Mintaváros", 19.042, street="Példa útja", number="64/A")
+        match["properties"]["postcode"] = "1234"
+        arcgis = {"attributes": {"Addr_type": "PointAddress", "StName": "Példa", "StType": "útja",
+                                 "City": "Mintaváros", "Postal": "1234", "AddNum": "64/A"},
+                  "location": {"x": 19.042, "y": 47.5}}
+        for label in labels:
+            self.assertEqual(geo.choose_result({"features": [match]}, label), ("ok", "47.5,19.042"))
+            self.assertEqual(geo.choose_arcgis({"candidates": [arcgis]}, label), ("ok", "47.5,19.042"))
+            for wrong in (label.replace("64/A", "64/B"), label.replace("1234", "1235")):
+                self.assertEqual(geo.choose_result({"features": [match]}, wrong), ("geocode_not_found", None))
+                self.assertEqual(geo.choose_arcgis({"candidates": [arcgis]}, wrong), ("geocode_not_found", None))
+
     def test_postcode_is_checked_separately_from_house_number(self):
         label = "Szentendre, Vasúti Villasor, 2000 Magyarország"
         street = feature("Vasúti Villasor", "Szentendre", 19.045)

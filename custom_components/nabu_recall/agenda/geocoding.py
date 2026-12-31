@@ -10,13 +10,13 @@ from urllib.parse import urlsplit
 DEFAULT_ENDPOINT = "https://photon.komoot.io/api/"
 ARCGIS_ENDPOINT = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates"
 _HOME = {"haza", "otthon", "otthonra"}
-_WORK = {"munka", "munkahely", "munkahelyre", "iroda", "irodaba"}
+_WORK = {"munka", "munkahely", "munkahelye", "munkahelyre", "munkahelyere", "iroda", "irodaba"}
 _RAIL = {"hev", "allomas", "palyaudvar", "vasutallomas", "megallo"}
 _GENERIC = {"magyarorszag", "hungary", "a", "az"}
 COORDINATE_TEXT = re.compile(r"\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*")
 _STREET_SHORT = re.compile(r"(?<=\s)(u|krt|sgt)\.?\s*(?=\d)", re.IGNORECASE)
 _STREET_NAMES = {"u": "utca", "krt": "körút", "sgt": "sugárút"}
-_HOUSE = re.compile(r"\b(utca|út|tér|körút|sugárút|köz|sétány|rakpart|sor|dűlő|fasor|park)\s+"
+_HOUSE = re.compile(r"\b(utca|út|útja|tér|körút|sugárút|köz|sétány|rakpart|sor|dűlő|fasor|park)\s+"
                     r"(\d+)(?:\s*[/\-]?\s*([a-z])(?!\w))?(?=$|[\s,.;])", re.IGNORECASE)
 _HOUSE_VALUE = re.compile(r"\s*(\d+)(?:\s*[/\-]?\s*([a-z]))?\s*\.?\s*", re.IGNORECASE)
 _POSTCODE = re.compile(r"^\s*([1-9][0-9]{3})(?=\s+[^\W\d_])|"
@@ -54,7 +54,7 @@ def destination_in_title(title):
     parts = words(title)
     if {"ne", "nem"}.intersection(parts):
         return None
-    if "munkahelyre" in parts:
+    if {"munkahelyre", "munkahelyere"}.intersection(parts):
         return "Munkahely"
     if "szokasos helyszinre" in " ".join(parts):
         return "Szokásos helyszín"
@@ -165,14 +165,20 @@ def choose_result(data, query, *, railway=False):
 
 
 def exact_address(query):
-    parts = [part.strip() for part in normalize_address(query).split(",")
-             if travel_label(part) not in {"magyarorszag", "hungary"}]
+    query = normalize_address(query)
+    postal = _POSTCODE.search(query)
+    postcode = None
+    if postal:
+        postcode = postal[1] or postal[2]
+        query = query[:postal.start()] + query[postal.end():]
+    parts = [part.strip() for part in query.split(",")
+             if travel_label(part) not in {"", "magyarorszag", "hungary"}]
     if len(parts) != 2:
         return None
     address, city = parts if _HOUSE.search(parts[0]) else parts[::-1]
     house = _HOUSE.search(address.casefold())
     if house and house.end() == len(address.rstrip(".")) and city:
-        return travel_label(address[:house.start(2)]), travel_label(city), house.groups()[1:]
+        return travel_label(address[:house.start(2)]), travel_label(city), house.groups()[1:], postcode
     return None
 
 
@@ -180,7 +186,7 @@ def choose_arcgis(data, query):
     expected = exact_address(query)
     if expected is None:
         return "geocode_not_found", None
-    street, city, house = expected
+    street, city, house, postcode = expected
     candidates = data.get("candidates") if isinstance(data, dict) else None
     if not isinstance(candidates, list):
         return "geocode_unavailable", None
@@ -193,8 +199,9 @@ def choose_arcgis(data, query):
             continue
         number = _HOUSE_VALUE.fullmatch(str(attributes.get("AddNum") or "").casefold())
         name = " ".join(str(attributes.get(field) or "") for field in ("StName", "StType"))
-        if not number or number.groups() != house or travel_label(name) != street or (
-                travel_label(str(attributes.get("City") or "")) != city):
+        if (not number or number.groups() != house or travel_label(name) != street
+                or travel_label(str(attributes.get("City") or "")) != city
+                or (postcode and attributes.get("Postal") != postcode)):
             continue
         if coords := coordinate_pair(point.get("y"), point.get("x")):
             matches.append((coords, point["y"], point["x"]))
@@ -240,7 +247,7 @@ class Geocoder:
                 try:
                     async with asyncio.timeout(8):
                         data = await self._request(ARCGIS_ENDPOINT, {"f": "json", "SingleLine": destination,
-                            "sourceCountry": "HUN", "outFields": "Addr_type,AddNum,StName,StType,City",
+                            "sourceCountry": "HUN", "outFields": "Addr_type,AddNum,StName,StType,City,Postal",
                             "maxLocations": 5, "outSR": 4326, "forStorage": "false"})
                     fallback = choose_arcgis(data, destination)
                     if fallback[0] != "geocode_not_found":

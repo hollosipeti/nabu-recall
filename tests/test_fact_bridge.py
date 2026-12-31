@@ -82,6 +82,34 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
                 db.execute("DELETE FROM memories")
             self.assertEqual(await lookup("Fogorvos", ["Teszt A"]), {"status": "not_found"})
 
+    async def test_agenda_resolves_workplace_and_address_from_same_saved_entity(self):
+        self.store.enable_fact_memory()
+        db = self.store.db
+        with db:
+            workplace = db.execute("INSERT INTO entity(label,owner) VALUES('Próba Tévé',NULL)").lastrowid
+            db.executemany("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)", [
+                (workplace, "workplace_of", "Próba Apa"),
+                (workplace, "address", "Mintaváros, Példa útja 64, 1234"),
+            ])
+        from agenda_places import lookup_address
+        address = {"status": "ok", "address": "Mintaváros, Példa útja 64, 1234"}
+        self.assertEqual(lookup_address(db, "Munkahely", ["Próba Apa"]), address)
+        self.assertEqual(lookup_address(db, "Próba Tévé", ["Próba Apa"]), address)
+        self.assertEqual(lookup_address(db, "Munkahely", ["Próba Anya"]), {"status": "not_found"})
+        with db:
+            other = db.execute("INSERT INTO entity(label,owner) VALUES('Próba Iroda',NULL)").lastrowid
+            db.executemany("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)", [
+                (other, "workplace_of", "Próba Apa"),
+                (other, "address", "1234 Mintaváros, Csend útja 12"),
+            ])
+        self.assertEqual(lookup_address(db, "Munkahely", ["Próba Apa"]), {"status": "ambiguous"})
+        self.assertEqual(lookup_address(db, "Próba Tévé", ["Próba Apa"]), address)
+        with db:
+            person = db.execute("INSERT INTO entity(label,owner) VALUES('Próba Anya',NULL)").lastrowid
+            db.execute("INSERT INTO fact(entity_id,property,value) VALUES(?,?,?)",
+                       (person, "workplace", "Próba Tévé"))
+        self.assertEqual(lookup_address(db, "Munkahely", ["Próba Anya"]), address)
+
     async def request(self, text, action, conversation_id="", operation_id=None):
         data = {"utterance": text, "intent": {"action": action},
                 "conversation_id": conversation_id}

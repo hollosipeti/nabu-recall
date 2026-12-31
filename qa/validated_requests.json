@@ -4757,6 +4757,31 @@
           "observed": "Valódi DEV GPT-6-Luna, 5+5 azonos rövid kérés. Kérésenkénti munkamenet: 5 új kapcsolat, 1183 ms medián, 1416 ms maximum. Közös munkamenet: 1 új és 4 újrahasznált kapcsolat, 807 ms medián, 922 ms maximum. A minta a HTTP-hívást mérte, nem a teljes Assist-válaszidőt."
         }
       ]
+    },
+    {
+      "id": "F054",
+      "category": "agenda_place",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "Tartós munkahely és cím két tényként ugyanazon helyen. Az adatok szintetikusak, az eredeti címforma megmaradt.",
+      "turns": [
+        {
+          "request": "Jegyezd meg. Próba Apa munkahelye: Próba Tévé, Mintaváros, Példa útja 64, 1234",
+          "expected": "A személy és a munkahely kapcsolata, valamint a teljes cím megmarad. Az Agenda a Munkahely célhoz ezt a címet találja meg."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "local_reproduction",
+          "app": "5.3.1",
+          "integration": "5.3.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az azonos helyentitáson tárolt workplace_of és address pár Munkahely névre not_found. Az útja és a sorvégi irányítószám külön-külön is kiesett az APP címszűrőjén."
+        }
+      ]
     }
   ]
 }
