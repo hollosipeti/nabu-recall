@@ -1,3 +1,11 @@
+## 5.3.0
+
+- Stabil HA-integráció és APP. A Tartós emlékek nézetből megadott pontos `#azonosító` a kijelzett sort törli, a meglévő törlési nyugtával. Szomszédos emlékek megmaradnak.
+- Az Agenda megőrzi az olvasható listát akkor is, ha egy naptár írási képessége nem kérdezhető le. A kártyáról időzített és egész napos esemény hozható létre, és megerősítés után egyszeri esemény törölhető.
+- A `combined` keresés választható. Az alapértelmezett `reference` a korábbi keresőutat használja. Az alapmodell `gpt-6-luna`; a már megadott modellbeállítás frissítéskor megmarad.
+- A magyar lámpapontosítás megőrzi az ellenőrzött helyiséget és a felajánlott lámpákat. A több célpontot érintő és az emeleti, kizárásos kérések célvédelme is bővült.
+- Először az APP-ot frissítsd, majd a HA-integrációt. Az integráció frissítése után teljes HA Core-újraindítás szükséges.
+
 **APP 5.3.0-beta.2 DEV-javítás.** A Tartós emlékek nézet pontos `#azonosító` szerinti törlése az ottani sorra vonatkozik. A strukturált emlék törlése a meglévő tranzakcióval és törlési nyugtával történik. A HA-integráció változatlanul 5.3.0-beta.4.
 
 ## 5.3.0-beta.5

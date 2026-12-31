@@ -1,18 +1,18 @@
 # Nabu Recall – kiadási állapot
 
-Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.9**. A meglévő 5.2.3-as APP-pal csak a HA-integrációt kell frissíteni. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+A stabil 5.3.0 kiadás verziópárja **APP 5.3.0 és HA-integráció 5.3.0**. Először az APP-ot, utána a HA-integrációt frissítsd. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.9) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
-## 5.3.0 – fejlesztési jelölt
+## 5.3.0 – stabil kiadás
 
-A fejlesztési pár a HA-integráció **5.3.0-beta.4** és az APP **5.3.0-beta.1**. A GitHubon elérhető [5.3.0-beta.1 előzetes](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0-beta.1) mindkét komponensből beta.1-et tartalmaz. A béta forrása a főágon van, a beta.4 a DEV-en fut. A GitHub stabil kiadása továbbra is az 5.2.9 integráció és az 5.2.3 APP. [Előzetes telepítés és visszaállítás](PREVIEW_530_HU.md)
+A Tartós emlékek nézet pontos `#azonosító` szerinti törlése a kijelzett sorra vonatkozik. A DEV élő próbájában a #81 törlésekor a #82 és minden további tesztsor megmaradt. Az Agenda olvasása folytatódik, ha egy naptár írási képessége nem kérdezhető le. A kártya lekérdezési hibánál megjeleníti az elérhető hibakódot. A DEV-reprodukció bizonyította ezt a hibaokot. Az eredetileg jelzett éles hibához nem állt rendelkezésre a WebSocket-hibakód. [F045 és F046](../qa/validated_requests.json)
 
 - A 126 fordulós, GPT-6-Lunával végzett DEV A/B mintán a teljes Assist-válaszidő mediánja 4,83-ról 1,17 másodpercre, a P95 7,28-ról 5,78 másodpercre csökkent. A referencia 51/63, a kombinált út 63/63 helyes fordulót adott ezen a mintán. Az APP-ban a `combined` keresés választható, az alapértelmezett `reference` a korábbi keresőút. [A/B-jegyzőkönyv](../qa/ASSIST_AB_ROUTING_529_HU.md)
 - A tulajdonos élő, kézi DEV Assist-próbájának eredménye 30/30 PASS a beta.3 állapotban. A közben jelentett vegyes lámpacél, helyiségen belüli pontosítás, emeleti hatókör és „mindet” folytatás külön állapotellenőrzéssel újra lefutott. [Reprodukciók és eredmények](../qa/validated_requests.json)
 - A beta.4 Agenda-kártyán létrehozható időzített és egész napos esemény, és megerősítés után törölhető az egyszeri esemény. A fejlesztési páron 740 Python-teszt, 106 naptárteszt és 26 Lovelace-ellenőrzés sikerült. A DEV helyi naptárában igazoltuk a létrehozást, a duplikált mentés megállítását, az elavult kijelölés elutasítását és a törlést. A kártyáról indított Google-írásra és -törlésre ez a DEV-próba nem terjedt ki. [Agenda-kártya használata](AGENDA_PHASE1_HU.md#esemény-létrehozása-és-törlése-a-kártyán)
-- A közzétett beta.1-nél sikerült a távoli CI, a tényleges előző APP-forrásról az SQLCipher-adatmegőrzés, valamint a DEV-frissítés és a teljes visszaállítás. A beta.4 jelölt távoli kiadási CI-ja még nincs igazolva. A stabil főkiadáshoz a csomagverziókat, a Supervisor-csatornát és a kiadási ellenőrzéseket a végleges commitra kell összehangolni.
+- A stabil csomag CI-ja az előző 5.2.3 APP tényleges forrásával is ellenőrzi a tiszta és WAL-os SQLCipher-frissítést. Az eredeti előzetes kiadás és annak külön tesztcsatornája történeti referenciaként elérhető. [Előzetes](PREVIEW_530_HU.md)
 
 ## 5.2.9 – rögzített stabil fejlesztési alap
 

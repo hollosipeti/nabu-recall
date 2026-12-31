@@ -2,9 +2,11 @@
 
 ## Esemény létrehozása és törlése a kártyán
 
-Az 5.3.0-beta.4 fejlesztői integráció **Új esemény** gombja a kártyán megjelenő, írásra alkalmas naptárakat kínálja fel. Ha a beállított alapértelmezett naptár is köztük van, előre ki van választva. Add meg a címet és a kezdést, illetve szükség esetén a befejezést és a helyszínt. Időzített eseménynél a befejezés alapértelmezésben 30 perccel későbbi. Egész napos eseménynél a megadott utolsó nap is hozzátartozik az eseményhez. A dátum és az óra a Home Assistant időzónájában értendő.
+Az 5.3.0 integráció **Új esemény** gombja a kártyán megjelenő, írásra alkalmas naptárakat kínálja fel. Ha a beállított alapértelmezett naptár is köztük van, előre ki van választva. Add meg a címet és a kezdést, illetve szükség esetén a befejezést és a helyszínt. Időzített eseménynél a befejezés alapértelmezésben 30 perccel későbbi. Egész napos eseménynél a megadott utolsó nap is hozzátartozik az eseményhez. A dátum és az óra a Home Assistant időzónájában értendő.
 
 Az egyszeri esemény részleteiben az **Esemény törlése** gomb megerősítést kér, és kiírja a címet, a kezdést és a naptárt. A kártya időközben változott eseménynél újraolvasást kér. Az ismétlődő eseményeknél és a törlést nem támogató naptáraknál a gomb rejtve marad. A keresés és mentés ugyanazokat az ellenőrzéseket használja, mint a naptárműveletek. A kártya frissítése után teljes HA Core-újraindítás tölti be az új kártyafájlt.
+
+Ha egy szolgáltatónál az írási képesség nem érhető el, a kártya az olvasható eseményeket továbbra is megjeleníti. Lekérdezési hibánál a rövid üzenet mellett a rendelkezésre álló WebSocket-hibakód is látszik.
 
 ## 5.2.0 – naptárhoz kapcsolt Agenda
 

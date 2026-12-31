@@ -1,11 +1,11 @@
 #!/bin/sh
 # Review script before executing; copies ONLY the custom integration to /config.
 set -eu
-# Install the main integration or the pinned preview.
+# Install the main integration or a pinned release.
 BRANCH="${1:-main}"
 case "$BRANCH" in
   main) REF="heads/main" ;;
-  v5.3.0-beta.1|v5.3.0-beta.2|v5.3.0-beta.3|v5.3.0-beta.4|v5.3.0-beta.5) REF="tags/$BRANCH" ;;
+  v5.3.0|v5.3.0-beta.1|v5.3.0-beta.2|v5.3.0-beta.3|v5.3.0-beta.4|v5.3.0-beta.5) REF="tags/$BRANCH" ;;
   *) echo "HIBA: nem engedélyezett ág." >&2; exit 1 ;;
 esac
 if [ ! -d /config ]; then

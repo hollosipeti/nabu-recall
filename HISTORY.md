@@ -1,3 +1,9 @@
+## 5.3.0 – stabil keresés és Agenda
+
+Az 5.2.9 HA-integráció és az 5.2.3 APP az új kiadás összehasonlítási és visszaállítási alapja. A kombinált keresés opt-in maradt. Az 5.3.0 előzetes DEV-próbáin a lámpapontosítás, a több célpont és az emeleti kizárás külön állapotellenőrzést kapott. Az Agenda-kártya létrehozási és törlési műveleteit helyi DEV-naptárral ellenőriztük.
+
+A felületen látható #azonosító korábban kimaradhatott a törlés jelöltlistájából, illetve eltérhetett a belső tényazonosítótól. Az F045 reprodukcióban a javítás csak a kijelzett sort törölte. Az F046 reprodukcióban egy olvasható naptár hibás írási képessége a teljes Agenda-listát eldobta. Az írási képesség elkülönítése után a lista megmaradt. Az eredeti éles Agenda-hibához nem áll rendelkezésre konkrét hibakód. [Kiadási állapot](docs/STATUS_HU.md#530--stabil-kiadás) · [Tesztjegyzék](qa/validated_requests.json)
+
 ## 5.2.0 – stabil kiadás
 
 A jóváhagyott 5.2.0-rc.1 működését egységes stabil 5.2.0 APP- és HA-integrációverzióval tesszük elérhetővé. A meglévő APP tároló- és alkalmazásazonosítója megegyezik az 5.1.1-ével. [Frissítés és visszaállítás](docs/UPGRADE_520_HU.md).
