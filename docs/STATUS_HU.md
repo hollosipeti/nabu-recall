@@ -5,6 +5,15 @@ Az aktuális stabil verziópár **APP 5.2.3 és HA-integráció 5.2.9**. A megl�
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.9) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.0 – fejlesztési jelölt
+
+A fejlesztési pár a HA-integráció **5.3.0-beta.4** és az APP **5.3.0-beta.1**. A GitHubon elérhető [5.3.0-beta.1 előzetes](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.0-beta.1) mindkét komponensből beta.1-et tartalmaz. A beta.4 a fejlesztési ágon és a DEV-en érhető el. [Előzetes telepítés és visszaállítás](PREVIEW_530_HU.md)
+
+- A 126 fordulós, GPT-6-Lunával végzett DEV A/B mintán a teljes Assist-válaszidő mediánja 4,83-ról 1,17 másodpercre, a P95 7,28-ról 5,78 másodpercre csökkent. A referencia 51/63, a kombinált út 63/63 helyes fordulót adott ezen a mintán. Az APP-ban a `combined` keresés választható, az alapértelmezett `reference` a korábbi keresőút. [A/B-jegyzőkönyv](../qa/ASSIST_AB_ROUTING_529_HU.md)
+- A tulajdonos élő, kézi DEV Assist-próbájának eredménye 30/30 PASS a beta.3 állapotban. A közben jelentett vegyes lámpacél, helyiségen belüli pontosítás, emeleti hatókör és „mindet” folytatás külön állapotellenőrzéssel újra lefutott. [Reprodukciók és eredmények](../qa/validated_requests.json)
+- A beta.4 Agenda-kártyán létrehozható időzített és egész napos esemény, és megerősítés után törölhető az egyszeri esemény. A fejlesztési páron 740 Python-teszt, 106 naptárteszt és 26 Lovelace-ellenőrzés sikerült. A DEV helyi naptárában igazoltuk a létrehozást, a duplikált mentés megállítását, az elavult kijelölés elutasítását és a törlést. A kártyáról indított Google-írásra és -törlésre ez a DEV-próba nem terjedt ki. [Agenda-kártya használata](AGENDA_PHASE1_HU.md#esemény-létrehozása-és-törlése-a-kártyán)
+- A közzétett beta.1-nél sikerült a távoli CI, a tényleges előző APP-forrásról az SQLCipher-adatmegőrzés, valamint a DEV-frissítés és a teljes visszaállítás. A beta.4 jelölt távoli kiadási CI-ja még nincs igazolva. A stabil főkiadáshoz a csomagverziókat, a Supervisor-csatornát és a kiadási ellenőrzéseket a végleges commitra kell összehangolni.
+
 ## 5.2.9 – rögzített stabil fejlesztési alap
 
 A fejlesztési összehasonlítási és visszaállítási pont a `v5.2.9` tag, a kiadási commit `6a7ad09b7253c62e5b76513795b9e799090483e8`. A kiadás az 5.2.3-as APP-csomagot változatlanul használja. [Kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.2.9)

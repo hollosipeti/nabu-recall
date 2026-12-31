@@ -71,7 +71,7 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ### 3.2 HA-integráció
 
-Az **5.3.0-beta.1 előzetes** külön tesztcsatornán érhető el. A telepítés, a kapcsoló és a visszaállítás lépéseit az [előzetes kiadás útmutatója](docs/PREVIEW_530_HU.md) tartalmazza.
+Az **5.3.0-beta.1 előzetes** külön tesztcsatornán érhető el. A fejlesztési ág beta.4 integrációja a DEV-en az Agenda-kártyás eseménylétrehozást és az egyszeri események megerősített törlését is tartalmazza. A fejlesztési és a stabil verziókat a [kiadási állapot](docs/STATUS_HU.md#530--fejlesztési-jelölt) követi. A közzétett előzetes telepítési, keresésváltási és visszaállítási lépései külön útmutatóban szerepelnek. [Előzetes kiadás útmutatója](docs/PREVIEW_530_HU.md)
 
 A második komponens külön települ a Home Assistant fájlrendszerébe. Az Agenda tartós helyfeloldásához az 5.2.3-as APP szükséges. HACS-telepítés esetén ott válaszd az 5.2.9-es integrációt. Az APP-ot a Home Assistant alkalmazáskezelőjében frissítsd. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítés előtt készíts mentést, majd futtasd a MAIN telepítőt a **Home Assistant Terminal** felületén. [A telepítő forrása](install_integration.sh)
 

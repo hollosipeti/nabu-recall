@@ -23,4 +23,6 @@ Teljes visszaállításhoz válaszd az 5.2.9 integrációt a HACS verzióválasz
 
 ## Bizonyíték
 
-A korábbi DEV A/B teszt 126 magyar Assist-fordulóban, szintetikus fixtúrán mérte a kombinált út válaszidejét és pontosságát. Éles használat eredményei még nincsenek. [Mérési jegyzőkönyv](../qa/ASSIST_AB_ROUTING_529_HU.md)
+A DEV A/B teszt 126 magyar Assist-fordulóban, szintetikus fixtúrán mérte a kombinált út válaszidejét és pontosságát. [Mérési jegyzőkönyv](../qa/ASSIST_AB_ROUTING_529_HU.md)
+
+A fejlesztési ágon az APP beta.1 mellé beta.4 integráció került. A tulajdonos a beta.3 állapotot működő DEV Assisttal kézzel végigpróbálta, 30/30 PASS eredménnyel. A beta.4 új kártyaműveleteit helyi DEV-naptárral ellenőriztük. A termelési HA-frissítés eredményét külön rögzítjük, ha megtörténik. [Részletes kiadási állapot](STATUS_HU.md#530--fejlesztési-jelölt)
