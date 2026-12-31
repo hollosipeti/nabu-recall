@@ -110,8 +110,22 @@ class FactBridge:
         omitted_relevant = len(relevant.keys() - selected)
         return snapshot, self.select_entities(snapshot, selected), links, omitted_relevant
 
-    async def prepare(self, ai, utterance, intent, memories, dialogue):
+    async def prepare(self, ai, utterance, intent, memories, dialogue, *, dashboard_row=None):
         kind = intent["action"]
+        if kind == "delete" and dashboard_row is not None:
+            snapshot, links = self.projected_snapshot()
+            binding = next((link for link in links.values() if link["memory_id"] == dashboard_row["id"]), None)
+            if binding is None or binding["rendered"] != dashboard_row["fact"]:
+                raise Rejected("stale_projection")
+            # A precise row command refers to the displayed projection ID.
+            # The internal fact may have a completely different identifier.
+            if not binding["opaque"]:
+                result = {"mode": "write", "plan": [{"op": "delete", "id": binding["fact_id"]}],
+                          "additional_request": False}
+                return result, snapshot, links, None
+            # Keep the existing semantic review for verbatim legacy rows.
+            return {"mode": "legacy", "additional_request": False}, snapshot, links, [dashboard_row["id"]]
+
         full, snapshot, links = self.candidates([m["id"] for m in memories])
         opaque = {r["id"] for r in snapshot["facts"] if links[r["id"]]["opaque"]}
         legacy = None

@@ -4402,6 +4402,31 @@
           "observed": "DEV HUN Assist, GPT-6-Luna, d1376a2. Az első két fordulóban nulla kapcsolás. Az első „Mindet” mindkét dolgozószobai lámpát felkapcsolta. Az ismétlés után mindkettő továbbra is égett és más lámpa nem változott."
         }
       ]
+    },
+    {
+      "id": "F045",
+      "category": "memory_delete",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "A Tartós emlékek nézetben két külön sor tartozik egy szintetikus tárgyhoz. A felhasználó a #81 egyetlen sort nevezi meg. A nézet száma a tartós vetület azonosítója.",
+      "turns": [
+        {
+          "request": "Töröld a #81 tartós emlékedet",
+          "expected": "Csak a Tartós emlékek nézet #81-es sora törlődjön. A #82-es és minden más emlék maradjon meg."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "unknown",
+          "integration": "unknown",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az Assist a memory_manage törlést hívta. Az APP not_found eredményt adott, miközben a tulajdonos képernyőjén a #81-es tartós sor látható."
+        }
+      ]
     }
   ]
 }

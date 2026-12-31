@@ -17,7 +17,8 @@ from key_vault import KeyVault
 from dashboard import create_dashboard
 from learning_source import live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
-from management import operation_kind, validate_batch, previous_context, context_needed, identical_existing_fact
+from management import (operation_kind, validate_batch, previous_context, context_needed,
+                        identical_existing_fact, dashboard_delete_id)
 from structured_context import enrich_selected_facts
 from current_facts import authoritative_preferences, current_ownership_question
 from current_facts import HISTORY
@@ -33,7 +34,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.0-beta.1"
+VERSION = "5.3.0-beta.2"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -219,15 +220,27 @@ async def _manage(request, check_open):
             if fact_bridge is not None:
                 fact_bridge.sync()
             edit_revision = store.edit_revision()
-            # Present the complete small store. In larger stores include
-            # inflected matches even when the target predates the recent window.
-            memories = store.memory_list(41)
+            # Resolve explicit dashboard rows before the bounded semantic
+            # candidate list. Only a single standalone row command qualifies.
+            direct_id = dashboard_delete_id(utterance) if (
+                kind == "delete" and fact_bridge is not None
+                and intent.get("scope") in (None, "single") and "target" not in intent) else None
+            dashboard_row = store.memory_by_id(direct_id) if direct_id is not None else None
             truncated = False
-            if len(memories) > 40:
-                primary, extra = store.recall_search_terms(utterance, [])
-                relevant = store.memory_search(primary, limit=121, supplemental=extra)
-                truncated = len(relevant) > 120
-                memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
+            if direct_id is not None:
+                if dashboard_row is None:
+                    return web.json_response({"status": "not_found",
+                        "message": f"A #{direct_id} azonosítójú tartós emlék nem található. Frissítsd az emléklistát."})
+                memories = [dashboard_row]
+            else:
+                # Present the complete small store. In larger stores include
+                # inflected matches even when the target predates the recent window.
+                memories = store.memory_list(41)
+                if len(memories) > 40:
+                    primary, extra = store.recall_search_terms(utterance, [])
+                    relevant = store.memory_search(primary, limit=121, supplemental=extra)
+                    truncated = len(relevant) > 120
+                    memories = list({m["id"]: m for m in relevant[:120] + memories[:40]}.values())
             context = None
             dialogue = []
             if conversation_id and (kind in ("delete", "retain") or fact_bridge is not None):
@@ -249,7 +262,7 @@ async def _manage(request, check_open):
                 ai_started = time.monotonic()
                 try:
                     result, snapshot, links, legacy_ids = await fact_bridge.prepare(
-                        ai, utterance, intent, memories, dialogue)
+                        ai, utterance, intent, memories, dialogue, dashboard_row=dashboard_row)
                 except asyncio.CancelledError:
                     event.update(validation="not_completed", reason="TimeoutOrCancellation",
                                  execution="stopped")

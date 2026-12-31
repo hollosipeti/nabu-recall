@@ -164,6 +164,10 @@ class Store:
         return [dict(r) for r in self.db.execute(
             "SELECT * FROM memories ORDER BY updated DESC, id DESC LIMIT ?", (limit,))]
 
+    def memory_by_id(self, memory_id):
+        row = self.db.execute("SELECT * FROM memories WHERE id=?", (memory_id,)).fetchone()
+        return dict(row) if row is not None else None
+
     def memory_page(self, after_id=0, limit=200):
         """Stable keyset paging over every durable fact, not the latest 200."""
         if type(after_id) is not int or after_id < 0:

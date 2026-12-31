@@ -7,6 +7,21 @@ EDIT = re.compile(r"\b(?:javítsd|javítsuk|javíts|javítsam|módosítsd|módos
 SAVE = re.compile(r"\b(?:jegyezd\s+meg|emlékezz\s+(?:rá|arra)|mentsd\s+el|mentsük\s+el|tárold\s+el|rögzítsd)\b", re.I)
 BULK = re.compile(r"\b(?:mindent|mindet|minden|összes(?:et|t)?|valamennyit|teljes(?:en)?|reset|full\s*clean|ürítsd|minden\s+emlék)\b", re.I)
 
+_DASHBOARD_DELETE = re.compile(
+    r"\s*(?:kérlek,?\s+)?(?:töröld|felejtsd\s+el|távolítsd\s+el)\s+"
+    r"a[z]?\s+#([1-9][0-9]{0,18})(?:-(?:as|es|os|ös))?\s+"
+    r"(?:tartós\s+)?emlék(?:et|edet|emet)[.!]?\s*", re.I)
+
+
+def dashboard_delete_id(text):
+    """Recognize only a complete explicit request to delete one dashboard row."""
+    match = _DASHBOARD_DELETE.fullmatch(text) if isinstance(text, str) else None
+    if match:
+        memory_id = int(match[1])
+        if memory_id <= 2**63 - 1:
+            return memory_id
+
+
 # Requests targeting the Home Assistant calendar are actions, not durable-memory commands.
 CALENDAR_DESTINATION = re.compile(
     r"\b(?:naptárba|naptárban|naptárból|naptáramba|naptáramban|"

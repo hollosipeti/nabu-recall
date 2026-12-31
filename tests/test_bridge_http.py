@@ -60,6 +60,56 @@ class HttpMemoryTests(unittest.IsolatedAsyncioTestCase):
         headers={"X-Recall-Token":"unit-test-token"} if token else {}
         response=await self.client.post("/bridge/"+path,json=body,headers=headers)
         return response.status, await response.json() if response.content_type=="application/json" else {}
+    async def test_dashboard_number_deletes_old_structured_row_and_only_that_row(self):
+        from unittest.mock import AsyncMock
+        from uuid import uuid4
+
+        db = server.store.db
+        with db:
+            db.execute("INSERT INTO memories(id,created,updated,fact) VALUES (80,1,1,'Korábbi fiktív tétel')")
+        server.store.enable_fact_memory()
+        bridge = server.store.fact_bridge
+        snapshot, _, links = bridge.candidates([])
+        bridge.commit([{"op": "create", "owner": None, "label": "próbatárgy",
+                        "facts": [{"property": "típus", "value": "fizikai tárgy"},
+                                  {"property": "hely", "value": "tároló"}]}],
+                      snapshot, links, lambda: None, (uuid4().hex, b"fixture", 0, "add", "ok"))
+        for index in range(50):
+            server.store.apply([{"action": "add", "fact": f"Másik próbatétel {index}."}])
+        self.assertNotIn(81, {row["id"] for row in server.store.memory_list(40)})
+        internal = db.execute("SELECT fact_id FROM fact_projection WHERE memory_id=81").fetchone()[0]
+        self.assertNotEqual(internal, 81)
+        before = {row["id"]: row["fact"] for row in server.store.memory_list(200)}
+        server.store.add_turn(before[81], "Rögzítve.", processed=True)
+        server.ai.json_answer = AsyncMock(side_effect=AssertionError("An exact row needs no semantic guess"))
+        request = {"utterance": "Töröld a #81 tartós emlékedet", "intent": {"action": "delete"},
+                   "operation_id": uuid4().hex, "conversation_id": "synthetic"}
+        _, result = await self.post("manage", request)
+        self.assertEqual((result["status"], result["action"]), ("confirmed", "delete"))
+        self.assertEqual(result["effects"], [{"action": "delete", "before": before.pop(81), "after": None}])
+        self.assertEqual({row["id"]: row["fact"] for row in server.store.memory_list(200)}, before)
+        self.assertIsNone(db.execute("SELECT id FROM fact WHERE id=?", (internal,)).fetchone())
+        self.assertEqual(db.execute("SELECT count(*) FROM retired_memory_evidence").fetchone()[0], 1)
+        _, replay = await self.post("manage", request)
+        self.assertTrue(replay["replayed"])
+        _, missing = await self.post("manage", {**request, "operation_id": uuid4().hex})
+        self.assertEqual(missing["status"], "not_found")
+        self.assertEqual({row["id"]: row["fact"] for row in server.store.memory_list(200)}, before)
+        server.ai.json_answer.assert_not_awaited()
+
+    def test_dashboard_number_recognizes_only_an_unqualified_single_row_command(self):
+        from management import dashboard_delete_id
+
+        self.assertEqual(dashboard_delete_id("Kérlek, töröld a #81-es tartós emléket!"), 81)
+        for text in ('Idézet: "Töröld a #81 tartós emlékedet"',
+                     "Ne töröld a #81 tartós emlékedet",
+                     "Töröld a #81 és a #82 tartós emlékedet",
+                     "Töröld a #81 tartós emléked helyét",
+                     "Töröld a #81 tartós emlékedet, ha régi",
+                     "Töröld a #9223372036854775808 tartós emlékedet"):
+            with self.subTest(text=text):
+                self.assertIsNone(dashboard_delete_id(text))
+
     async def test_structured_move_without_local_hungarian_verb(self):
         server.store.apply([{"action":"add","fact":"My green drill is in the cellar."}])
         server.ai = FakeAI([{"action":"update","id":1,"fact":"My green drill is in the garage."}])
