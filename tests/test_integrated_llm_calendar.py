@@ -342,6 +342,36 @@ class CalendarPlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(_light_question({"area": "Konyha"}, "Kapcsold le mindet!",
                                              (set(), {"k"}, room), {("entity_id", "light.counter")})[0])
 
+    def test_mixed_light_scope_preserves_independent_room_targets(self):
+        from _nabu_test_package.assist_targets import _light_intent, _light_question, area_mentions
+        from _nabu_test_package.calendar_ranges import normalize_title
+        text = "Kapcsold le a garázs lámpáját és a konyhai pultvilágítást."
+        rooms, ambiguous = area_mentions({"garage": ("Garázs",), "kitchen": ("Konyha",)}, normalize_title(text))
+        self.assertEqual((rooms, ambiguous), ({"garage", "kitchen"}, False))
+        available = {"light.counter": ("kitchen", ("Counter Light", "Pultvilágítás")),
+                     "light.kitchen_main": ("kitchen", ("Ceiling Light",)),
+                     "light.garage": ("garage", ("Ceiling Light",))}
+        self.assertEqual(_light_intent(text, rooms, available), ({"light.counter", "light.garage"}, set()))
+        self.assertEqual(_light_question({"area": "Kitchen", "name": "Counter Light"}, text,
+                                         (rooms, {"kitchen"}, available), ()), (None, {"light.counter"}))
+        self.assertIsNotNone(_light_question({"area": "Kitchen"}, text,
+                                             (rooms, {"kitchen"}, available), ())[0])
+
+    def test_registered_lamp_pick_and_floor_only_permit_requested_targets(self):
+        from _nabu_test_package.assist_targets import _light_question
+        available = {"light.ceiling": ("bath", ("Ceiling Light", "Mennyezeti")),
+                     "light.mirror": ("bath", ("Mirror Light", "Tükörvilágítás")),
+                     "light.other": ("outside", ("Ceiling Light",))}
+        self.assertEqual(_light_question({"area": "Bath", "name": "Ceiling Light"}, "mennyezeti",
+                                         ({"bath"}, {"bath"}, available), ()), (None, {"light.ceiling"}))
+        self.assertIsNotNone(_light_question({"area": "Bath", "name": "Mirror Light"}, "mennyezeti",
+                                             ({"bath"}, {"bath"}, available), ())[0])
+        self.assertEqual(_light_question({"floor": "First Floor"}, "az emeleten",
+                                         ({"bath"}, {"bath"}, available), (), True),
+                         (None, {"light.ceiling", "light.mirror"}))
+        self.assertIsNotNone(_light_question({"floor": "Ground Floor"}, "az emeleten",
+                                             ({"bath"}, {"outside"}, available), (), True)[0])
+
     def test_registered_hungarian_room_matches_inflection_and_unique_short_form(self):
         from _nabu_test_package.assist_targets import area_mentions, _light_question
         from _nabu_test_package.calendar_ranges import normalize_title

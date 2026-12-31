@@ -1,3 +1,7 @@
+## 5.3.0-beta.2
+
+- HA-integrációs javítás a több célpontot megnevező lámpakérésekhez, a helyiségen belüli pontosításhoz és a névvel megadott emeletekhez. Az APP verziója 5.3.0-beta.1.
+
 ## 5.3.0-beta.1
 
 - Előzetes HA-integráció és APP a kombinált, strukturált memóriakereséshez.

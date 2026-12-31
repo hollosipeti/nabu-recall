@@ -352,6 +352,8 @@ class RecallAgent(ConversationEntity):
                 if not any(getattr(row, "role", None) == "tool_result"
                            and getattr(row, "tool_name", "").startswith("nabu_recall__") for row in contents):
                     correction = clarification
+            if correction is None and calendar_turn.get().get("unverified_light_targets"):
+                correction = "A kért lámpák egy részének kapcsolását nem tudtam igazolni."
             if correction is not None:
                 answer = correction
                 result.response.async_set_speech(answer)

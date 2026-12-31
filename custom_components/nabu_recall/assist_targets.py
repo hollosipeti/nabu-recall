@@ -13,6 +13,7 @@ _TARGET_KEYS = {"area_id": "area", "floor_id": "floor"}
 _GENERIC_NAMES = {"light", "lights", "lampa", "lampak", "vilagitas", "switch", "kapcsolo"}
 _LAMP = re.compile(r"\b(?:lampa\w*|vilagitas\w*|lights?|lamps?)\b")
 _TARGET_SUFFIX = r"(?:ban|ben|ba|be|on|en|t|ot|et|at|nak|nek|rol|tol|bol|ra|re|hoz|hez|val|vel)?"
+_AREA_SUFFIX = _TARGET_SUFFIX.replace("vel)", "vel|i)")
 
 
 def named_target(label, utterance):
@@ -30,14 +31,14 @@ def area_mentions(area_labels, utterance):
             name = normalize_title(label)
             if not name:
                 continue
-            for match in re.finditer(rf"(?<!\w){re.escape(name)}{_TARGET_SUFFIX}(?!\w)", utterance):
+            for match in re.finditer(rf"(?<!\w){re.escape(name)}{_AREA_SUFFIX}(?!\w)", utterance):
                 exact.setdefault(match.span(), set()).add(area)
             qualifier, space, head = name.rpartition(" ")
             if not space or len(head) < 8:
                 continue
             # Keep the entire qualifier and at least five letters of the head.
             stems = "|".join(re.escape(head[:size]) for size in range(len(head) - 3, 4, -1))
-            for match in re.finditer(rf"(?<!\w){re.escape(qualifier)} (?:{stems}){_TARGET_SUFFIX}(?!\w)", utterance):
+            for match in re.finditer(rf"(?<!\w){re.escape(qualifier)} (?:{stems}){_AREA_SUFFIX}(?!\w)", utterance):
                 shortened.setdefault(match.span(), set()).add(area)
     matches = {**shortened, **exact}
     longest = [areas for (start, end), areas in matches.items()
@@ -141,7 +142,20 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
 
     device = devices.async_get(context.device_id) if context.device_id else None
     origin = area_names(device_registry.async_get_effective_area_id(hass, device)) if device else ()
+    floor_labels = {floor.floor_id: labels(floor, floor.floor_id) for floor in floors.async_list_floors()}
+    area_labels = {area.id: area_names(area.id) for area in areas.async_list_areas()}
+    floor_rooms = {floor: {area.id for area in areas.async_list_areas() if area.floor_id == floor}
+                   for floor in floor_labels}
     scoped_areas = selected_rooms(strings(args.get("area")))
+    if "floor" in args:
+        selected_floors = [set(key for key, names in floor_labels.items()
+                               if normalize_title(value) in map(normalize_title, names))
+                           for value in strings(args["floor"])]
+        floor_scope = set().union(*(floor_rooms[next(iter(ids))] for ids in selected_floors)) if (
+            selected_floors and all(len(ids) == 1 for ids in selected_floors)) else set()
+        scoped_areas = scoped_areas & floor_scope if "area" in args else floor_scope
+    if "area" in args and any(len(selected_rooms((value,))) != 1 for value in strings(args["area"])):
+        scoped_areas = set()
     alias_index = {}
     for key, values in args.items():
         if key not in _TARGETS:
@@ -187,8 +201,12 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
         return origin, alias_index, None, False
 
     language = normalize_title(text)
-    named_rooms, ambiguous = area_mentions({area.id: area_names(area.id)
-                                            for area in areas.async_list_areas()}, language)
+    # Match the entire registered room first when it contains a floor name.
+    # A stand-alone floor name expands only through actual registry membership.
+    known = {(False, area): names for area, names in area_labels.items()}
+    known.update({(True, floor): names for floor, names in floor_labels.items()})
+    mentioned, ambiguous = area_mentions(known, language)
+    named_rooms = set().union(*(floor_rooms[key] if is_floor else {key} for is_floor, key in mentioned))
     rooms = named_rooms or set(pending_rooms) or selected_rooms(origin)
     from homeassistant.components.homeassistant import async_should_expose
     from homeassistant.auth.permissions.const import POLICY_CONTROL
@@ -201,15 +219,17 @@ async def _context(hass, context, args, text="", *, light=False, pending_rooms=(
         area = effective_area(record)
         if (area and async_should_expose(hass, context.assistant, state.entity_id)
                 and (not user_id or user and user.permissions.check_entity(state.entity_id, POLICY_CONTROL))):
-            names = tuple(name for name in (state.name, *intent.async_get_entity_aliases(hass, record, state=state))
+            names = tuple(name for name in (*getattr(record, "aliases", ()), state.name,
+                                             *intent.async_get_entity_aliases(hass, record, state=state))
                           if isinstance(name, str) and name)
             candidates[state.entity_id] = (area, names)
+    if "floor" in args and "area" not in args:
+        scoped_areas.intersection_update(area for area, _ in candidates.values())
     return origin, alias_index, (rooms, scoped_areas, candidates), ambiguous
 
 
-def _light_question(args, text, scope, previous):
-    """A room confirms a scope. A singular request still needs one light."""
-    rooms, scoped, available = scope
+def _light_intent(text, rooms, available, whole=False):
+    """Resolve each named room independently and keep singular targets narrow."""
     language = normalize_title(text)
     named_lights = {}
     for eid, (area, names) in available.items():
@@ -218,19 +238,31 @@ def _light_question(args, text, scope, previous):
                 if named_target(name, language):
                     named_lights.setdefault(normalize_title(name), set()).add(eid)
     explicit = {next(iter(ids)) for ids in named_lights.values() if len(ids) == 1}
-    intended = explicit or {eid for eid, (area, _) in available.items() if area in rooms}
+    named_areas = {available[eid][0] for eid in explicit}
+    by_room = {room: {eid for eid, (area, _) in available.items() if area == room} for room in rooms - named_areas}
+    allow_all = whole or bool(_ALL.search(language))
+    choices = set().union(*(ids for ids in by_room.values() if len(ids) > 1)) if not allow_all else set()
+    intended = explicit | set().union(*(by_room.values()))
+    return intended, choices
+
+
+def _light_question(args, text, scope, previous, whole=False):
+    """A room confirms a scope. A singular request still needs one light."""
+    rooms, scoped, available = scope
+    language = normalize_title(text)
+    intended, choices = _light_intent(text, rooms, available, whole)
     targets = target_values(args)
     named = {value for key, value in targets if key == "name"}
     entities = {value for key, value in targets if key == "entity_id"}
     selection = {eid for eid, (area, names) in available.items()
-                 if (not scoped or area in scoped)
+                 if (not {"area", "floor"}.intersection(args) or area in scoped)
                  and (not named or named.intersection(map(normalize_title, names)))
                  and (not entities or normalize_title(eid) in entities)}
     selected_names = {normalize_title(name) for eid in selection for name in available[eid][1]}
     selected_areas = {available[eid][0] for eid in selection}
     if (not targets or (named - selected_names) or (entities - set(map(normalize_title, selection)))
-            or ("area" in args and (not scoped or scoped - selected_areas))
-            or set(args) & {"floor", "device_id", "label_id"}):
+            or ({"area", "floor"}.intersection(args) and (not scoped or scoped - selected_areas))
+            or set(args) & {"device_id", "label_id"}):
         selection.clear()
     if _REFER_BACK.search(language):
         prior = {value for key, value in previous if key == "entity_id"}
@@ -238,11 +270,9 @@ def _light_question(args, text, scope, previous):
             return None, selection
         if previous:
             return "Melyik korábban vezérelt lámpákra gondolsz?", set()
-    if not rooms and not explicit:
+    if not intended:
         return None, set()
-    individually_scoped = len({available[eid][0] for eid in intended}) == len(intended)
-    multiple = bool(explicit or individually_scoped or _ALL.search(language))
-    if len(intended) > 1 and not multiple:
+    if choices:
         return "Melyik lámpára gondolsz?" if len(rooms) != 1 else "Melyik lámpára gondolsz ebben a helyiségben?", set()
     if selection and selection.issubset(intended):
         return None, selection
@@ -261,7 +291,10 @@ class VerifiedTarget:
             "device-area context. If missing, ask one short question, retain the original task and "
             "wait for the reply. A device search or a previous unrelated area does not select a target. "
             "A room reply supplies the room for the pending action. If multiple lights match a singular "
-            "request, ask which light in that room. For 'all of them' use only the last verified targets."
+            "request, ask which light in that room and name the available choices. "
+            "For an explicit whole-floor request use the registered floor selector if available. "
+            "For distinct targets, call this tool for each target group until none is listed in remaining_targets. "
+            "Report success only for confirmed targets. For 'all of them' use only the last verified targets."
         )
 
     def __getattr__(self, name):
@@ -287,10 +320,11 @@ class VerifiedTarget:
             or any((key == "entity_id" and value.startswith("light."))
                    or (key == "name" and _LAMP.search(value)) for key, value in target_values(scoped))
             or _REFER_BACK.search(language) and any(value.startswith("light.") for _, value in self.previous))
+        pending = self.pending_light if self.pending_light and kind == self.pending_light[0] else None
+        whole = bool(pending and len(pending) > 2 and pending[2] and not _LAMP.search(language))
         origin, aliases, scope, ambiguous = await _context(
-            hass, context, scoped, self.text, light=light,
-            pending_rooms=self.pending_light[1] if self.pending_light and kind == self.pending_light[0] else ())
-        question, selected = _light_question(scoped, self.text, scope, self.previous) if scope else (None, set())
+            hass, context, scoped, self.text, light=light, pending_rooms=pending[1] if pending else ())
+        question, selected = _light_question(scoped, self.text, scope, self.previous, whole) if scope else (None, set())
         if ambiguous:
             question = "Melyik helyiségre gondolsz?"
         if selected and _intent(self.tool) == "call_action" and (
@@ -298,13 +332,22 @@ class VerifiedTarget:
                 or set(scoped) not in ({"area"}, {"entity_id"})):
             question = "Melyik lámpára gondolsz?"
         if not question and not selected:
-            question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
-                                       temperature=temperature, previous=self.previous)
+            if light:
+                question = "Hol kapcsoljam fel?" if kind == "HassTurnOn" else "Melyik eszközre vagy helyiségre gondolsz?"
+            else:
+                question = target_question(self.tool, args, self.text, origin=origin, aliases=aliases,
+                                           temperature=temperature, previous=self.previous)
         if question:
             if self.turn is not None:
                 self.turn["target_clarification"] = question
                 if scope:
-                    self.turn["pending_light_target"] = kind, frozenset() if ambiguous else frozenset(scope[0])
+                    self.turn["pending_light_target"] = (
+                        kind, frozenset() if ambiguous else frozenset(scope[0]), whole or bool(_ALL.search(language)))
+                    _, choices = _light_intent(self.text, scope[0], scope[2], whole)
+                    if len(scope[0]) == 1 and choices and not ambiguous:
+                        names = [scope[2][eid][1][0] for eid in sorted(choices)]
+                        question = "Melyik lámpára gondolsz? " + " vagy ".join(names) + "?"
+                        self.turn["target_clarification"] = question
             return ToolResult(data={"status": "clarification_required", "message": question}, error=True)
         if selected and _intent(self.tool) in {"HassTurnOn", "HassTurnOff", "HassToggle"}:
             tool_input = replace(tool_input, tool_args={**args, "domain": "light"})
@@ -320,4 +363,10 @@ class VerifiedTarget:
             for entry in (data.get("data") or {}).get("success", ()):
                 if isinstance(entry, dict) and entry.get("type") == "entity" and isinstance(entry.get("id"), str):
                     verified.add(("entity_id", normalize_title(entry["id"])))
+            if selected and scope:
+                intended, _ = _light_intent(self.text, scope[0], scope[2], whole)
+                missing = intended - {value for key, value in verified if key == "entity_id"}
+                self.turn["unverified_light_targets"] = missing
+                if missing:
+                    data["remaining_targets"] = sorted(missing)
         return result

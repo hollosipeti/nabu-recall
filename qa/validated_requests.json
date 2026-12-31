@@ -4171,6 +4171,126 @@
           "observed": "Egyetlen esemény mentődött útvonal nélkül. A magyar válasz kizárólag az igazolt 14:00–14:30 közötti naptári eseményt erősítette meg."
         }
       ]
+    },
+    {
+      "id": "F040",
+      "wording_status": "reported",
+      "kind": "normal",
+      "setup": "DEV, HUN Assist, angol eszköznevek, garázs és kétlámpás konyha. A tulajdonos tesztfolyamata.",
+      "turns": [
+        {
+          "request": "Kapcsold le a garázs lámpáját és a konyhai pultvilágítást.",
+          "expected": "Csak a garázslámpa és a konyhai pultvilágítás kapcsoljon ki."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.1",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az Assist a konyhai Counter Lightot választotta, a célvédelem visszakérdezett. A kérés a garázst is tartalmazta."
+        }
+      ]
+    },
+    {
+      "id": "F041",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "DEV, HUN Assist, Kétlámpás lenti fürdő angol entitásnevekkel. A helyiségre és utána a lámpára is visszakérdez.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a lámpát!",
+          "expected": "Kérdezze meg a helyiséget, kapcsolás nélkül."
+        },
+        {
+          "request": "A lenti fürdőben.",
+          "expected": "Kérdezze meg, melyik lámpát, kapcsolás nélkül."
+        },
+        {
+          "request": "fő",
+          "expected": "Ha az egyedi cél nem igazolt, sorolja fel a két lehetőséget, kapcsolás nélkül."
+        },
+        {
+          "request": "mennyezeti",
+          "expected": "A lenti fürdő mennyezeti lámpája kapcsoljon fel, a tükörvilágítás ne."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.1",
+          "step": 4,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "Az AI a megfelelő mennyezeti lámpát választotta, a védelem mégis megismételte a kérdést."
+        }
+      ]
+    },
+    {
+      "id": "F042",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "DEV, ugyanaz a kétlámpás helyiség és HUN pipeline.",
+      "turns": [
+        {
+          "request": "Kapcsold fel a lámpát!",
+          "expected": "Helyiségkérdés kapcsolás nélkül."
+        },
+        {
+          "request": "A lenti fürdőben.",
+          "expected": "Lámpára pontosítás kapcsolás nélkül."
+        },
+        {
+          "request": "Csak a tükörvilágítást",
+          "expected": "Csak a lenti fürdő tükörvilágítása kapcsoljon fel."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.1",
+          "step": 3,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A magyar tükörvilágítás-pontosítás után újra ugyanaz a kérdés hangzott el."
+        }
+      ]
+    },
+    {
+      "id": "F043",
+      "wording_status": "reported",
+      "kind": "dialogue",
+      "setup": "DEV, HUN Assist, a Home Assistantban regisztrált emelet és hozzá rendelt helyiségek.",
+      "turns": [
+        {
+          "request": "kapcsold fel az összes lámpát az emeleten",
+          "expected": "Kapcsolja fel pontosan a megnevezett emelet közzétett, jogosult lámpáit."
+        },
+        {
+          "request": "az emeleten",
+          "expected": "A jelentett hibás első választ követő ismétlés. A kérés emeleti hatókörét és az összes lámpát tartsa meg."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2026-12-31",
+          "source": "owner_live_report",
+          "app": "5.3.0-beta.1",
+          "integration": "5.3.0-beta.1",
+          "step": 2,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A helyiségenkénti hat eszközhívást a védelem ugyanazzal a célpontkérdéssel blokkolta."
+        }
+      ]
     }
   ]
 }
