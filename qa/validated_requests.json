@@ -4932,6 +4932,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "A tulajdonos natív naptárában narancssárga, az Agendában kék ikon látszott. Helyben a nyers nem CSS-kompatibilis érték felülírta a tartalékszínt."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.3-alpha.1",
+          "integration": "5.3.3-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A DEV-ről letöltött verziózott kártya hét szintetikus esetben a várt ikonszínt jelenítette meg Chromeban."
         }
       ]
     },
@@ -4957,6 +4967,16 @@
           "outcome": "FAIL",
           "attempts": 1,
           "observed": "Az éles jelentésben a tervezés után a scope_review TimeoutError-ral ért véget, és az APP általános hibaüzenetet adott."
+        },
+        {
+          "date": "2026-12-31",
+          "source": "automated_qa",
+          "app": "5.3.3-alpha.1",
+          "integration": "5.3.3-alpha.1",
+          "step": 1,
+          "outcome": "PASS",
+          "attempts": 1,
+          "observed": "A magyar GPT-6-Luna DEV Assist szintetikus kéréssel és kényszerített scope_review-időtúllépéssel a pontos magyar hibaüzenetet adta. Az elkülönített tesztadatbázisban nulla új emlék és nulla függő tanulási tétel maradt."
         }
       ]
     }

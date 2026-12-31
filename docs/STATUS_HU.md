@@ -5,6 +5,12 @@ A stabil 5.3.2 kiadás verziópárja **APP 5.3.2 és HA-integráció 5.3.2**. El
 - [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.2) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.3-alpha.1 – Agenda-színek és mentési visszajelzés
+
+A `fix/agenda-colors-memory-feedback` ág `4035f96` commitjából készült APP és integráció a DEV-en fut. Az Agenda a használható HA-színt, ennek hiányában az Agenda beállított színét, végül az alapértelmezett kéket használja. A tartós mentés külön magyar üzenetben jelzi, ha az ellenőrzés időtúllépése miatt elmaradt a mentés.
+
+Átment 759 Python-teszt, 106 naptárteszt és 36 Lovelace-ellenőrzés. A DEV-ről letöltött verziózott kártyával Chromeban hét szintetikus színpróba is átment. A magyar GPT-6-Luna DEV Assist a kényszerített `scope_review`-időtúllépésre a pontos üzenetet adta, és nem keletkezett új emlék vagy függő tanulási tétel. [F056 és F057](../qa/validated_requests.json)
+
 ## 5.3.2 – stabil javítókiadás
 
 A stabil csomag a DEV-en ellenőrzött munkahely-címfeloldási és memóriaszerkesztési javításokat tartalmazza.
