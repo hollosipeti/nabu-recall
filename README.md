@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Kiadási verziópár: APP 5.3.3 + HA-integráció 5.3.3.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Kiadási verziópár: APP 5.3.4 + HA-integráció 5.3.3.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.2 migráció és visszaállítás](docs/AGENDA_522_MIGRATION_HU.md)
 
@@ -43,7 +43,7 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ## 3. Telepítés
 
-**A stabil verziópár az 5.3.3 APP és az 5.3.3 integráció.** [Stabil csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3)
+**A stabil verziópár az 5.3.4 APP és az 5.3.3 HA-integráció.** Az APP az alkalmazásboltból frissíthető. [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3)
 
 **Ha a Nabu Recall már fut:** ne töröld a meglévő APP-ot, ne telepítsd új instance-ként és ne adj hozzá másik repositoryt csak a verziószám miatt. A [frissítési útmutató](#4-frissítés-és-visszaállítás) szerint járj el.
 
@@ -51,7 +51,7 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ![Alkalmazásbolt](Pics/setupapps.png) ![Telepítés](Pics/installapp.png)
 
-Új HAOS-példányhoz add hozzá a `https://github.com/hollosipeti/nabu-recall` tárolót az alkalmazásboltban, majd telepítsd az 5.3.3 APP-ot. Meglévő APP esetén a jelenlegi azonosító és adatkönyvtár megtartásával, az alkalmazásboltban frissíts.
+Új HAOS-példányhoz add hozzá a `https://github.com/hollosipeti/nabu-recall` tárolót az alkalmazásboltban, majd telepítsd az 5.3.4 APP-ot. Meglévő APP esetén a jelenlegi azonosító és adatkönyvtár megtartásával, az alkalmazásboltban frissíts.
 
 ![Alkalmazás konfigurációja (korábbi képernyőkép)](Pics/app.png)
 
@@ -65,10 +65,12 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 | `bridge_token` | Legalább 32 karakteres véletlen belső kapcsolati token; generálható: `openssl rand -hex 32` |
 | `dashboard_password` | Jelszó az APP Web UI-jához |
 | `recall_search_mode` | `reference` a korábbi kereséshez, `combined` a kombinált út bekapcsolásához. Mentés után indítsd újra az APP-ot. |
-| `developer_mode` | Alapérték: `false`; éles rendszeren maradjon kikapcsolva |
+| `developer_mode` | Alapérték: `false`. Bekapcsolva elérhető a kijelölt sorok törlése mindkét memórianézetben és a teljes tesztmemória törlése a Memóriakezelésben. |
 
-5. Mentsd a konfigurációt, indítsd el az APP-ot. Az **OPEN WEB UI** gombbal nyisd meg a jelszóval védett dashboardot. Az **API-kulcs** fülön add meg az APP OpenAI Platform API-kulcsát; a titkosított helyi kulcstárból a felület nem jeleníti meg újra az értéket. Frissítéskor ellenőrizd a korábbi kulcs migrációját.
+5. Mentsd a konfigurációt, indítsd el az APP-ot. Az **OPEN WEB UI** gombbal nyisd meg a jelszóval védett dashboardot. A **Rendszer → API-kulcs** menüpontban add meg az APP OpenAI Platform API-kulcsát; a titkosított helyi kulcstárból a felület nem jeleníti meg újra az értéket. Frissítéskor ellenőrizd a korábbi kulcs migrációját.
 6. A 8765 és 8766 portokat ne tedd ki a külső hálózatra. A belső HA-kapcsolat elegendő.
+
+A **Tartós emlékek** fül egy kártyán mutatja az összetartozó mezőket. A **45 napos napló** felületén az **Átnézendő** szűrővel láthatod a tanuláshoz ellenőrzendő sorokat. A **Memóriakezelés → Ismétlések keresése** helyben fut. A régi, szöveges emlékekhez külön AI-elemzés indítható.
 
 ### 3.2 HA-integráció
 
@@ -119,7 +121,8 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 | APP | HA-integráció | Mire számíthatsz |
 | --- | --- | --- |
-| 5.3.3 | 5.3.3 | Stabil verziópár. Agenda-naptárszínek és pontos visszajelzés a mentés ellenőrzésének időtúllépésekor. |
+| 5.3.4 | 5.3.3 | Megújult APP Web UI, csoportosított emlékekkel és fejlesztői takarítással. |
+| 5.3.3 | 5.3.3 | Korábbi stabil verziópár. Agenda-naptárszínek és pontos visszajelzés a mentés ellenőrzésének időtúllépésekor. |
 | 5.3.2 | 5.3.2 | Korábbi stabil verziópár. Mentett munkahely feloldása és pontosabb memóriaszerkesztési jelöltlista. |
 | 5.3.1 | 5.3.1 | Korábbi stabil verziópár. Naplókeresés, átnézendő tanulás, lámpapontosítás és APP-kapcsolat újrahasználata. |
 | 5.3.0 | 5.3.0 | Korábbi stabil verziópár. Azonosítós memóriatörlés, kombinált keresés és naptárműveletek az Agenda-kártyán. |
@@ -129,11 +132,11 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 | 5.2.0 | 5.2.3 | A HA és a mentett Agenda-helyek továbbra is használhatók. A tartós címtényhez frissítsd az APP-ot is. |
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
-2. Frissítsd az APP-ot **5.3.3-re** az alkalmazásboltban. Ellenőrizd a ténylegesen futó APP-verziót a dashboardon.
-3. Ezután frissítsd külön a **HA-integrációt 5.3.3-re** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont verziózott kiadási csomagja). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
-4. Ellenőrizd az **5.3.3-es APP** és az **5.3.3-es HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+2. Frissítsd az APP-ot **5.3.4-re** az alkalmazásboltban. Ellenőrizd a ténylegesen futó APP-verziót a dashboardon.
+3. Ha a HA-integrációd régebbi, frissítsd külön **5.3.3-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont verziózott kiadási csomagja). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
+4. Ellenőrizd az **5.3.4-es APP** és az **5.3.3-es HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
-Az adatmegőrzési kapu a 4.1.0, az 5.2.0, az 5.2.3, az 5.3.0 és az előző stabil 5.3.1 APP-kóddal létrehozott SQLCipher-mintákat használja, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
+Az adatmegőrzési kapu a 4.1.0, az 5.2.0, az 5.2.3, az 5.3.0, az 5.3.1, az 5.3.2 és az előző stabil 5.3.3 APP-kóddal létrehozott SQLCipher-mintákat használja, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
 **Visszaállítás:** az egymáshoz tartozó APP-adatokat, kulcsokat és Core-integrációt az ellenőrzött korábbi mentésből állítsd vissza. A telepítő a korábbi integráció mappáját külön is megőrzi. A visszaállított integráció ellenőrzése előtt várd meg a [teljes Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás). Az időközben újonnan mentett emlékek elveszhetnek; a külső naptárban már végrehajtott írást a kód visszaállítása nem vonja vissza. A [4.1.0 → 4.2.0 adatmegőrzési kapu](docs/UPGRADE_410_HU.md) történeti referencia.
 

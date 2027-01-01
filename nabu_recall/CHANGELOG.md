@@ -1,3 +1,9 @@
+## 5.3.4
+
+- Megújult Web UI. A tartós emlékek összetartozó mezői egy kártyára kerültek, a listák kereshetők.
+- Fejlesztői módban a két memórianézetben kijelölhetők a törlendő sorok. A teljes tesztmemória törlése a Memóriakezelésbe került.
+- A helyi ismétléskeresés és a régi, szöveges emlékek külön AI-elemzése a Memóriakezelésből érhető el.
+
 ## 5.3.3
 
 - Az Agenda a használható HA-naptárszínt, ennek hiányában az Agenda beállított színét, végül az alapértelmezett kéket használja.

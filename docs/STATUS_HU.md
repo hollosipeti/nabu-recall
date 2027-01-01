@@ -1,9 +1,13 @@
 # Nabu Recall – kiadási állapot
 
-A stabil 5.3.3 kiadás verziópárja **APP 5.3.3 és HA-integráció 5.3.3**. Először az APP-ot, utána a HA-integrációt frissítsd. A frissítés után [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+Az aktuális verziópár **APP 5.3.4 és HA-integráció 5.3.3**. Az APP az alkalmazásboltból frissíthető. Ha a HA-integrációt is frissíted, utána [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-- [Kiadási csomagok](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
+
+## 5.3.4 – APP Web UI
+
+A `ui/app-memory-management` ág `e21fa5a` változatát 762 Python-teszt, két böngészős elrendezési próba és a DEV-en futó APP három Web UI-oldalának ellenőrzése igazolta. Az APP frissítése a Web UI-t érinti. A HA-integráció 5.3.3.
 
 ## 5.3.3 – stabil javítókiadás
 

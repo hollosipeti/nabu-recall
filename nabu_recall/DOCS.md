@@ -1,8 +1,8 @@
-# Nabu Recall APP 5.3.3
+# Nabu Recall APP 5.3.4
 
 A Home Assistant Assist kiegészítése tartós memóriával, 45 napos naplóval és intelligens naptárkezeléssel. Két komponensből áll: ez a HAOS APP tárolja és dolgozza fel az emlékeket; a külön Nabu Recall HA-integráció köti össze az APP-ot a meglévő OpenAI Conversation ügynökkel.
 
-A stabil verziópár APP 5.3.3 és HA-integráció 5.3.3. Az Agenda az integráció opcionális funkciója; nem az APP-ban hoz létre egy második eseményt. A Tartós emlékek nézet `#azonosítójával` pontosan egy kijelzett sor törölhető. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Bizonytalan törlési tervnél pontosítás szükséges. A napló továbbra is kereshető. [Aktuális elfogadási állapot](https://github.com/hollosipeti/nabu-recall/blob/main/docs/STATUS_HU.md)
+A stabil verziópár APP 5.3.4 és HA-integráció 5.3.3. Az Agenda az integráció opcionális funkciója; nem az APP-ban hoz létre egy második eseményt. A Tartós emlékek nézet `#azonosítójával` pontosan egy kijelzett sor törölhető. A pontosan megjelölt objektum adatai több sorból is eltávolíthatók. Bizonytalan törlési tervnél pontosítás szükséges. A napló továbbra is kereshető. [Aktuális elfogadási állapot](https://github.com/hollosipeti/nabu-recall/blob/main/docs/STATUS_HU.md)
 
 ## Mire használható?
 - Tartós emlék mentése, visszakeresése, javítása, célzott részleges és többsoros törlése; 45 napos kereshető napló.
@@ -16,15 +16,15 @@ Az Agenda asszisztenses használatát és az automatikus mobilértesítést kül
 
 ## Beállítás
 
-Az APP Supervisor konfigurációjában: `openai_model` (példa: `gpt-6-luna`), legalább 32 karakteres `bridge_token`, `dashboard_password`. Az OpenAI API-kulcsot a jelszóval védett APP Web UI **API-kulcs** fülén add meg vagy cseréld; a felület csak a beállítottságot mutatja, az értéket soha. Régi telepítésnél az APP induláskor titkosított helyi tárba migrálja a kulcsot, majd a Supervisor saját API-ján törli a régi options mezőt. Ha ezt nem tudja igazolni, az indulás leáll. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra.
+Az APP Supervisor konfigurációjában: `openai_model` (példa: `gpt-6-luna`), legalább 32 karakteres `bridge_token`, `dashboard_password`. Az OpenAI API-kulcsot a jelszóval védett APP Web UI **Rendszer → API-kulcs** menüpontjában add meg vagy cseréld; a felület csak a beállítottságot mutatja, az értéket soha. Régi telepítésnél az APP induláskor titkosított helyi tárba migrálja a kulcsot, majd a Supervisor saját API-ján törli a régi options mezőt. Ha ezt nem tudja igazolni, az indulás leáll. A belső APP-cím a Home Assistant által kijelzett Hostname és 8765 port. A két portot ne tedd ki külső hálózatra.
 
-A `developer_mode` alapértelmezésben kikapcsolt. Bekapcsolva a jelszóval védett dashboard egyetlen megerősítő gombbal végleg törölheti a fejlesztői tesztmemóriát: tartós tények, aktív és archivált napló, függő tanulás, műveleti nyugták és visszavonási előzmények. A művelet nem indít AI-hívást; a konfigurációt és kulcsokat megőrzi. Csak elkülönített fejlesztői rendszerben használd, ellenőrzött mentés után.
+A `developer_mode` alapértelmezésben kikapcsolt. Bekapcsolva a **Tartós emlékek** és a **45 napos napló** listájában törlésre jelölhetők az egyes sorok. A törlést az előnézetben kell jóváhagyni. A védett naplósorok kimaradnak. A **Memóriakezelés** alatt külön megerősítéssel törölhető a teljes tesztmemória: tartós tények, aktív és archivált napló, függő tanulás, műveleti nyugták és visszavonási előzmények. A művelet nem indít AI-hívást; a konfigurációt és kulcsokat megőrzi. Csak elkülönített fejlesztői rendszerben használd, ellenőrzött mentés után.
 
 ## Frissítés és mentés
 
 A migráció előtti mentésekben a régi Supervisor options mező még tartalmazhatja a korábbi kulcsot; a mentések önmaguktól nem tisztulnak meg.
 
-A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az 5.3.3-ra váltáshoz először az APP-ot, majd a HA-integrációt frissítsd. Az integráció frissítése után indítsd újra teljesen a Home Assistant Core-t.
+A meglévő APP-ot frissítsd, ne telepítsd újra. Ha a jelenlegi APP a `recovery-3.3.0-baseline` repository-csatornához tartozik, azt őrizd meg; a 3.3.1 ugyanott elérhető. Az APP 5.3.4 az 5.3.3 HA-integrációval használható. Ha régebbi integrációról is frissítesz, először az APP-ot frissítsd. Az integráció frissítése után indítsd újra teljesen a Home Assistant Core-t.
 
 A teljes HA-mentésben őrizd meg a titkosított `/data/recall.sqlite3` adatbázist, a hozzá tartozó `/data/recall.key` fájlt, a `/data/key_vault/openai.sqlite3` titkosított kulcstárat és a külön, 0600 jogosultságú `/data/key_vault/openai.key` titkosítókulcsot. A kulcstár és a kulcs együtt állítható vissza; bármelyik hiányánál az APP nem hozhat létre üres helyettesítőt. A teljes APP-mentés birtokosa mindkettőhöz hozzáférhet, ezért a mentés is titkos adatként kezelendő. A 4.1.0 → 4.2.0 normál verziófrissítés adatmegőrzési tesztje sikeres két mesterséges SQLCipher-adatbázison (252/252 tartós sor mindkettőben). Az éles frissítés ellenőrzött APP- és Core-mentést, utána a tényleges emlékek ellenőrzését igényli. A 4.1.0-ról ne válts 3.3.1-re eltávolítással. A korábbi próba történeti referencia, nem az 5.2.0 teljes éles migrációs bizonyítéka. Az Agenda beállításait és tárolóit a Core-mentésben is őrizd meg.
 
