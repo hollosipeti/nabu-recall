@@ -1,3 +1,8 @@
+## 5.3.5-alpha.1
+
+- A Mi történt? Web UI összekapcsolja az Assist és az APP műveleti nyomvonalát. A legutóbbi 30 kérés részletei újraindításig érhetők el.
+- A megosztható hibajelentés kategóriákat, igazolt állapotokat és mért időket tartalmaz.
+
 ## 5.3.4
 
 - Megújult Web UI. A tartós emlékek összetartozó mezői egy kártyára kerültek, a listák kereshetők.

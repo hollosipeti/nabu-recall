@@ -9,6 +9,7 @@ import json
 from fact_memory import AUDIT as FACT_AUDIT, PLAN as FACT_PLAN
 from legacy_conversion import AUDIT as CONVERSION_AUDIT
 from scope import Plan, REVIEW, RULES, canonical_plan
+from turn_trace import ai_step
 
 LOG = logging.getLogger("nabu_recall.ai")
 CALL_IDS = count(1)
@@ -74,9 +75,12 @@ class AI:
             raise
         finally:
             self.active_calls -= 1
+            elapsed = (time.monotonic() - started) * 1000
+            ai_step(operation, {"ok": "ok", "TimeoutError": "timeout",
+                                "CancelledError": "cancelled"}.get(outcome, "error"), elapsed)
             LOG.info("AI end id=%d op=%s unix_ms=%d elapsed_ms=%.1f result=%s active=%d",
                      call_id, operation, time.time_ns() // 1000000,
-                     (time.monotonic() - started) * 1000, outcome, self.active_calls)
+                     elapsed, outcome, self.active_calls)
 
     async def _request(self, instruction, payload, timeout, operation):
         req = {

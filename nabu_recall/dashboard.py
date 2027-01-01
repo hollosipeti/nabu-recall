@@ -16,6 +16,7 @@ from contextlib import nullcontext
 from fact_bridge import SPEAKER
 from maintenance import memory_digest, MaintenanceConflict
 from store import LEARNING_REVIEW, LEARNING_DISMISSED
+from turn_trace import TRACE_ID, report
 
 SESSION_AGE = 10 * 60  # Absolute lifetime since successful login, not idle timeout.
 
@@ -102,7 +103,7 @@ def app_nav(prefix="./"):
         f'<a href="{prefix}maintenance">Memóriakezelés</a>'
         '<details><summary>Rendszer</summary>'
         f'<a href="{prefix}">Állapot</a><a href="{prefix}?tab=storage">Memória és tárhely</a>'
-        f'<a href="{prefix}?tab=diagnostics">Műveleti diagnosztika</a>'
+        f'<a href="{prefix}?tab=diagnostics">Mi történt?</a>'
         f'<a href="{prefix}?tab=key">API-kulcs</a></details>'
         f'<form action="{prefix}logout" method="post"><button>Kijelentkezés</button></form></nav>'
     )
@@ -258,14 +259,27 @@ def render(store, state, tab="memories", review_token=None,
                ", ".join("#%d" % x for x in audit["sample_referenced_ids"]) or "—")
         )
     elif tab == "diagnostics":
+        traces = state.get("request_traces")
+        body = ("<h2>Mi történt?</h2>"
+                "<p>Az utolsó 30 látható kérés műveleti nyomvonala. Újraindításkor a lista kiürül.</p>")
+        if traces and traces.items:
+            for ident, trace in reversed(traces.items.items()):
+                summary, lines = report(trace)
+                body += (f'<article><details><summary>{escape(_time(trace["time"]))} · '
+                         f'{escape(summary)}</summary><ol>')
+                body += "".join(f"<li>{escape(text)}</li>" for text in lines)
+                body += (f'</ol><a href="./diagnostics/{ident}" download>Megosztható hibajelentés</a>'
+                         '</details></article>')
+        else:
+            body += "<p>Még nincs kérésnyomvonal.</p>"
         events = state.get("diagnostics", [])[-30:]
-        body = "<h2>Műveleti diagnosztika</h2>" + (
+        body += "<details><summary>Korábbi APP memóriadiagnosztika</summary>" + (
             "".join("<article><p>AI művelet: %s · Python: %s · ok: %s · végrehajtás: %s</p>"
                     "<p>Várakozás: %.1f ms · AI: %.1f ms · ellenőrzés: %.1f ms · DB: %.1f ms</p></article>" %
                     (escape(str(e["operation"])), escape(str(e["validation"])),
                      escape(str(e["reason"])), escape(str(e["execution"])),
                      e["lock_ms"], e["ai_ms"], e["validation_ms"], e["db_ms"])
-                    for e in reversed(events)) or "<p>Még nincs művelet.</p>")
+                    for e in reversed(events)) or "<p>Még nincs művelet.</p>") + "</details>"
     elif tab == "key":
         body = ("<h2>APP API-kulcs</h2><p>%s</p>"
                 "<form method='post' action='./key'><label for='new_key'>Új API-kulcs</label>"
@@ -387,6 +401,20 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
         if tab == "key":
             page = page.replace("%CSRF%", csrf(request))
         return headers(web.Response(text=page, content_type="text/html"))
+
+    async def download_trace(request):
+        if not authorized(request):
+            raise web.HTTPForbidden()
+        ident = request.match_info["trace_id"]
+        traces = state.get("request_traces")
+        trace = traces.items.get(ident) if traces and TRACE_ID.fullmatch(ident) else None
+        if trace is None:
+            raise web.HTTPNotFound()
+        summary, lines = report(trace)
+        response = web.Response(text="\n".join(("Nabu Recall – műveleti nyomvonal", summary, *lines, "")),
+                                content_type="text/plain")
+        response.headers["Content-Disposition"] = 'attachment; filename="nabu-recall-muvelet.txt"'
+        return headers(response)
 
     async def resolve_review(request):
         if not authorized(request):
@@ -550,6 +578,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
 
     app = web.Application(middlewares=[ingress_only], client_max_size=4096)
     app.router.add_get("/", home)
+    app.router.add_get("/diagnostics/{trace_id}", download_trace)
     app.router.add_post("/login", login)
     app.router.add_post("/logout", logout)
     app.router.add_post("/key", set_key)

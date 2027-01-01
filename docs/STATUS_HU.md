@@ -5,6 +5,12 @@ Az aktuális verziópár **APP 5.3.4 és HA-integráció 5.3.3**. Az APP az alka
 - [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.5-alpha.1 – Mi történt? (fejlesztői ág)
+
+Az Assist egy véletlen műveleti azonosítóval társítja az APP keresési és írási lépéseit a saját eszközeredményeihez. A telepített APP **Rendszer → Mi történt?** oldala legfeljebb 30 kérés részleteit tartja a memóriában. A megosztható jelentésben kategóriák, állapotok és időmérések vannak. A kérésszöveg, válasz, valódi beszélgetésazonosító, személy- és eszközazonosító nem kerül a jelentésbe.
+
+A nyomvonal az Assist értelmezésétől a naplózásig követi az elérhető műveleti eredményeket. A beszédfelismerés, a hangos lejátszás, a későbbi Agenda-ütemezőfutás és a fizikai kézbesítés külön folyamat. Ha az APP nem kapja meg az Assist befejezését, a már beérkezett APP-lépések külön látszanak.
+
 ## 5.3.4 – APP Web UI
 
 A `ui/app-memory-management` ág `e21fa5a` változatát 762 Python-teszt, két böngészős elrendezési próba és a DEV-en futó APP három Web UI-oldalának ellenőrzése igazolta. Az APP frissítése a Web UI-t érinti. A HA-integráció 5.3.3.

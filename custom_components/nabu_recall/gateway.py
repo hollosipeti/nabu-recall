@@ -1,4 +1,6 @@
 """Private HAOS application HTTP bridge."""
+from time import monotonic
+
 import aiohttp
 
 class Bridge:
@@ -6,16 +8,38 @@ class Bridge:
         self.session = session
         self.base = url.rstrip("/")
         self.headers = {"X-Recall-Token": token}
+        self.trace = None
 
     async def post(self, path, payload, timeout=5):
-        async with self.session.post(
-            self.base + "/bridge/" + path,
-            json=payload, headers=self.headers,
-            timeout=aiohttp.ClientTimeout(total=timeout),
-            allow_redirects=False,
-        ) as response:
-            response.raise_for_status()
-            return await response.json()
+        trace = self.trace
+        tracked = trace is not None and path in ("recall", "manage", "agenda_place")
+        step = trace.begin_call(path) if tracked else None
+        headers = self.headers
+        started = monotonic() if step is not None else 0
+        outcome = "error"
+        if trace is not None and (step is not None or path == "turn"):
+            headers = {**headers, "X-Nabu-Trace": trace.id}
+            if step is not None:
+                headers["X-Nabu-Step"] = str(step)
+            else:
+                payload = {**payload, "request_trace": trace.summary()}
+        try:
+            async with self.session.post(
+                self.base + "/bridge/" + path,
+                json=payload, headers=headers,
+                timeout=aiohttp.ClientTimeout(total=timeout),
+                allow_redirects=False,
+            ) as response:
+                response.raise_for_status()
+                result = await response.json()
+                outcome = "returned"
+                return result
+        except TimeoutError:
+            outcome = "timeout"
+            raise
+        finally:
+            if step is not None:
+                trace.finish_call(step, outcome, started)
 
     async def ping(self):
         return (await self.post("ping", {})).get("ok") is True

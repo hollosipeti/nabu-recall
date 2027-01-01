@@ -18,6 +18,7 @@ from fact_bridge import SPEAKER
 from fact_memory import Rejected
 from key_vault import KeyVault
 from dashboard import create_dashboard
+from turn_trace import RequestTraces, mark, mutation
 from learning_source import live_agenda_only, routine_control_only, simple_preference_query
 from journal_time import journal_window, in_window
 from management import (operation_kind, validate_batch, previous_context, context_needed,
@@ -37,7 +38,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.4"
+VERSION = "5.3.5-alpha.1"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -72,6 +73,7 @@ async def clear_test_memory():
     state["last_learn"] = "A fejlesztői tesztmemória törölve."
     state["last_recall"] = "A fejlesztői tesztmemória törölve."
     state["diagnostics"].clear()
+    traces.clear()
     return counts
 
 
@@ -87,12 +89,16 @@ SCOPED_RECALL_MISS = ("If the requested current detail is missing, state exactly
 state = {'activity': activity, 'token_usage': {}, 'last_learn': 'Még nincs adat.', 'last_recall': 'Még nincs adat.', 'version': VERSION, 'diagnostics': []}
 
 
+traces = RequestTraces()
+state["request_traces"] = traces
+
 def record_diagnostic(event):
     """Only fixed categories and numeric timings; never model text or IDs."""
     allowed = {"add", "update", "delete", "mixed", "none"}
     event["operation"] = event["operation"] if event["operation"] in allowed else "none"
     state["diagnostics"].append(event)
     del state["diagnostics"][:-30]
+    mutation(event)
 
 
 def clarify_memory_candidates(event):
@@ -131,7 +137,9 @@ async def agenda_place(request):
         raise web.HTTPBadRequest()
     if store.fact_bridge is None:
         raise web.HTTPServiceUnavailable()
-    return web.json_response(lookup_address(store.db, label, people))
+    result = lookup_address(store.db, label, people)
+    mark("place", result["status"])
+    return web.json_response(result)
 
 async def log_turn(request):
     data = await request.json()
@@ -151,6 +159,7 @@ async def log_turn(request):
     done = native_only or disposition == "rejected"
     turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
                              processed=done)
+    traces.append_turn(request, data.get("request_trace"), done)
     if not done:
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})
@@ -587,6 +596,7 @@ async def recall(request):
     if not isinstance(query, str) or len(query) > 4000:
         raise web.HTTPBadRequest()
     if ai is None:
+        mark("route", "ai_unavailable")
         return web.json_response({"context": "", "ai_ready": False})
     try:
         async def reference(**reuse):
@@ -598,7 +608,10 @@ async def recall(request):
             except (OpenAIRequestError, asyncio.TimeoutError):
                 result = None
             if result is not None:
+                mark("route", "combined")
                 return web.json_response(result)
+            mark("route", "fallback")
+        mark("route", "reference")
         return web.json_response(await reference())
     except OpenAIRequestError as exc:
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"
@@ -782,7 +795,7 @@ async def openai_transport(app):
             await cleanup(app)
 
 
-app = web.Application(middlewares=[authorization], client_max_size=64 * 1024)
+app = web.Application(middlewares=[authorization, traces.observe], client_max_size=64 * 1024)
 app.router.add_post("/bridge/ping", ping)
 app.router.add_post("/bridge/agenda_place", agenda_place)
 app.router.add_post("/bridge/turn", log_turn)

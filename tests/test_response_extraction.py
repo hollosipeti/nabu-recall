@@ -201,6 +201,7 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
             "contextmanager": __import__("contextlib").contextmanager,
             "calendar_user_text": calendar_user_text,
             "calendar_turn": calendar_turn,
+            "RequestTrace": import_module(package.__name__ + ".request_trace").RequestTrace,
             "discard_series_delete_confirmation": self.mutation.discard_series_delete_confirmation,
             "confirm_series_delete": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value={"title":"Test","ha_sync_confirmed":True}),
             "direct_agenda": __import__("unittest.mock", fromlist=["AsyncMock"]).AsyncMock(return_value=None),

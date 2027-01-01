@@ -8,6 +8,7 @@ from homeassistant.components.conversation.const import ConversationEntityFeatur
 from homeassistant.const import MATCH_ALL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .gateway import Bridge
+from .request_trace import RequestTrace
 from .memory_tool import MemoryRead, assist_upstream, native_only
 from .repo_instructions import compose_instructions
 from .calendar_mutation import calendar_user_text, calendar_turn, discard_series_delete_confirmation
@@ -211,7 +212,7 @@ class RecallAgent(ConversationEntity):
         state = {'conversation_id': getattr(chat, 'conversation_id', None) or user_input.conversation_id,
                  'entry_id': getattr(self.entry, 'entry_id', None),
                  'user_id': getattr(user_input.context, 'user_id', None),
-                 'device_id': user_input.device_id}
+                 'device_id': user_input.device_id, 'request_trace': RequestTrace()}
         turn_token = calendar_turn.set(state)
         try:
             result = await self._process_turn(user_input)
@@ -242,6 +243,8 @@ class RecallAgent(ConversationEntity):
         if upstream in (self.entity_id, user_input.agent_id):
             raise ValueError("Nabu Recall cannot call itself as upstream agent")
         bridge = Bridge(async_get_clientsession(self.hass), opts["url"], opts["token"])
+        trace = calendar_turn.get()["request_trace"]
+        bridge.trace = trace
         # Nabu Recall behavioral instructions are shipped with this integration
         # and are never copied into the user's editable OpenAI Instructions field.
         # The upstream HA OpenAI agent still controls HA tools and chat behavior.
@@ -251,6 +254,7 @@ class RecallAgent(ConversationEntity):
             answer = "A Recall használatához kizárólag Assist-vezérlésre beállított OpenAI ügynök szükséges."
             response.async_set_speech(answer)
             record_direct_reply(self.entity_id, answer)
+            trace.outcome = "upstream_unavailable"
             await self._log(bridge, user_input.text, answer, user_input.conversation_id or "",
                             native_only=True)
             return conversation.ConversationResult(response=response,
@@ -288,12 +292,14 @@ class RecallAgent(ConversationEntity):
         with read.scope(), calendar_tool_scope(chat, user_input.text, calendar_turn.get(),
                                               previous_targets, pending_light) as write_error:
             with suppress_nested_text() if chat is not None else _passthrough():
+                upstream_started = monotonic()
                 result = await conversation.async_converse(
                     self.hass, text=user_input.text,
                     conversation_id=user_input.conversation_id,
                     context=user_input.context, language=user_input.language,
                     agent_id=upstream, device_id=user_input.device_id,
                     satellite_id=user_input.satellite_id, extra_system_prompt=extra)
+                trace.upstream_ms = round((monotonic() - upstream_started) * 1000, 1)
         memory = read.context or ""
         receipt_reply = None
         if chat is not None:
@@ -373,6 +379,14 @@ class RecallAgent(ConversationEntity):
         # persisted learning queue and does not wait for inference on this path.
         live = (read.action is not None or
                 (chat is not None and read.context is None and not read.failed and native_only(chat.content[start:])))
+        if chat is not None:
+            trace.read_tools(chat.content[start:])
+        trace.record_targets(calendar_turn.get())
+        if (calendar_turn.get().get("target_clarification") or prepared_prompt
+                or calendar_turn.get().get("calendar_draft_pending") or getattr(result, "continue_conversation", False)):
+            trace.outcome = "clarification_required"
+        elif not answer:
+            trace.outcome = "unverified"
         await self._log(bridge, user_input.text, answer,
                         result.conversation_id or user_input.conversation_id or "",
                         native_only=live, memory_action="rejected" if read.action and read.outcome and read.outcome.get("status") != "confirmed" else None)
