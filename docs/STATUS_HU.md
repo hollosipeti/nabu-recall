@@ -11,6 +11,12 @@ Az Assist egy véletlen műveleti azonosítóval társítja az APP keresési és
 
 A nyomvonal az Assist értelmezésétől a naplózásig követi az elérhető műveleti eredményeket. A beszédfelismerés, a hangos lejátszás, a későbbi Agenda-ütemezőfutás és a fizikai kézbesítés külön folyamat. Ha az APP nem kapja meg az Assist befejezését, a már beérkezett APP-lépések külön látszanak.
 
+A DEV-en az APP és a HA-integráció egyaránt 5.3.5-alpha.1, a futó build commitja `b854396`. A 766 Python-teszt, 106 naptárteszt és 36 Lovelace-ellenőrzés átment. A végső build négy magyar Assist-kérése és a kétfordulós virtuális lámpapróba sikeres. Az első fordulóban nulla kapcsolás történt, a pontosítás után csak a célzott lámpa kapcsolt. A nyomvonal mindkét fordulót megkülönböztette. A letöltött jelentésekben a tesztkérések szövege és a jelszó nem jelent meg. Elkülönített DEV APP-adatbázissal, valódi magyar GPT-6-Luna Assist mellett a kényszerített `scope_review`-időtúllépés a pontos hangválaszt és az írás elmaradását adta, nulla új emlékkel és nulla függő tanulási tétellel.
+
+A `d0c1a1e` DEV-build és az 5.3.4 APP / 5.3.3 integráció összevetése négy szöveges HUN Assist-kérés négy ismétlését mérte. Teljes Assist-medián: 2320,0 → 1936,2 ms, P95: 7820,4 → 7203,3 ms. Mindkét mintában 12 eszközhívás történt. Három eset mindkét verzióban 4/4 sikeres. A szenzorkérésnél a referencia eszköznevére építő kezdeti pontozást a tényleges szenzorértékhez viszonyított külön kalibráció váltotta fel. A referencia és a jelölt egyaránt 4/4 helyes szenzorértéket adott. A kis, szöveges minta a mért esetekre vonatkozik. A végső build a referencia-visszaesés címkézését pontosította, amit külön automatizált próba ellenőrzött.
+
+Párosított helyi HTTP-mérésben buildenként két 300-as, bemelegített sorozat futott szimulált AI-val. Sorozatonként 330 modellhívás és 660 HTTP-hívás történt, a 30 bemelegítő körrel együtt. A nyomvonal medián többlete a két összevetésben 0,087–0,567 ms volt. A mért Assist-mintában nem jelent meg végponttól végpontig tartó lassulás. Sem főági összevonás, sem közzététel nem történt.
+
 ## 5.3.4 – APP Web UI
 
 A `ui/app-memory-management` ág `e21fa5a` változatát 762 Python-teszt, két böngészős elrendezési próba és a DEV-en futó APP három Web UI-oldalának ellenőrzése igazolta. Az APP frissítése a Web UI-t érinti. A HA-integráció 5.3.3.
