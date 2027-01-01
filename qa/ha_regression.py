@@ -283,21 +283,21 @@ def dashboard_probe(ha):
             if (await ws.receive_json())["type"] != "auth_ok":
                 raise ValueError
 
-            async def query(i, endpoint, method="get"):
-                await ws.send_json(dict(id=i, type="supervisor/api", method=method, endpoint=endpoint))
+            async def query(i, command, **fields):
+                await ws.send_json(dict(id=i, type=command, **fields))
                 reply = await ws.receive_json()
                 if reply.get("id") != i or not reply.get("success"):
                     raise ValueError
                 return reply["result"]
 
-            apps = await query(1, "/addons")
+            apps = await query(1, "supervisor/api", endpoint="/addons", method="get")
             slug, = [a["slug"] for a in apps["addons"] if a["state"] == "started"
                      and re.fullmatch(r"[a-zA-Z0-9_]+_nabu_recall", a["slug"])]
-            info = await query(2, f"/addons/{slug}/info")
+            info = await query(2, "supervisor/ingress/info", slug=slug)
             path = info["ingress_url"].rstrip("/") + "/"
             if not re.fullmatch(r"/api/hassio_ingress/[\w.-]+/", path):
                 raise ValueError
-            session = await query(3, "/ingress/session", "post")
+            session = await query(3, "supervisor/ingress/session", slug=slug)
             client.cookie_jar.update_cookies({"ingress_session": session["session"]})
         return ha.base + path
 
