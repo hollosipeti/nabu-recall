@@ -1,4 +1,6 @@
 """Synthetic credential migration, encryption, and backup restoration."""
+import aiohttp
+from aiohttp import web
 import json
 import os
 import shutil
@@ -36,11 +38,11 @@ class _Session:
     async def __aexit__(self, *_):
         return False
 
-    def post(self, url, json, headers):
+    def post(self, url, json, headers, *, allow_redirects):
         self.calls.append((url, json))
         return _Reply({"result": "ok"})
 
-    def get(self, url, headers):
+    def get(self, url, headers, *, allow_redirects):
         return _Reply({"result": "ok", "data": {"options": {"openai_model": "test"}}})
 
 
@@ -99,6 +101,63 @@ class VaultTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(self.secret, json.dumps(calls))
         self.assertNotIn(self.secret, options.read_text())
         self.assertNotIn("openai_api_key", options.read_text())
+
+    async def test_current_installation_starts_without_supervisor_request(self):
+        options = self.root / "options.json"
+        options.write_text(json.dumps({"openai_model": "synthetic"}))
+        self.vault.set(self.secret)
+        with patch("key_vault.aiohttp.ClientSession") as session:
+            self.assertFalse(await self.vault.migrate_supervisor_option(
+                options, "", supervisor_socket=str(self.root / "missing.sock")))
+        session.assert_not_called()
+        self.assertEqual(self.vault.get(), self.secret)
+
+    async def test_socket_migration_removes_only_legacy_option_without_token(self):
+        options = self.root / "options.json"
+        retained = {"openai_model": "synthetic", "developer_mode": True}
+        options.write_text(json.dumps({**retained, "openai_api_key": self.secret}))
+        socket = self.root / "supervisor.sock"
+        calls = []
+        active = {}
+
+        async def change(request):
+            self.assertNotIn("Authorization", request.headers)
+            supplied = await request.json()
+            calls.append("options")
+            active.update(supplied["options"])
+            return web.json_response({"result": "ok"})
+
+        async def info(request):
+            self.assertNotIn("Authorization", request.headers)
+            calls.append("info")
+            return web.json_response({"result": "ok", "data": {"options": active}})
+
+        app = web.Application()
+        app.router.add_post("/addons/self/options", change)
+        app.router.add_get("/addons/self/info", info)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        self.addAsyncCleanup(runner.cleanup)
+        await web.UnixSite(runner, str(socket)).start()
+        self.assertTrue(await self.vault.migrate_supervisor_option(
+            options, "unused-fallback-token", supervisor_socket=str(socket)))
+        self.assertEqual(calls, ["options", "info"])
+        self.assertEqual(active, retained)
+        self.assertEqual(json.loads(options.read_text()), retained)
+        self.assertEqual(self.vault.get(), self.secret)
+
+    async def test_broken_socket_does_not_retry_over_tcp(self):
+        options = self.root / "options.json"
+        options.write_text(json.dumps({"openai_api_key": self.secret}))
+        real_session = aiohttp.ClientSession
+        with patch("key_vault.aiohttp.ClientSession", wraps=real_session) as session:
+            with self.assertRaisesRegex(RuntimeError, "cleanup not verified"):
+                await self.vault.migrate_supervisor_option(
+                    options, "unused-fallback-token", supervisor_socket=str(self.root / "missing.sock"))
+        session.assert_called_once()
+        self.assertIsInstance(session.call_args.kwargs["connector"], aiohttp.UnixConnector)
+        self.assertEqual(self.vault.get(), self.secret)
+        self.assertIn("openai_api_key", json.loads(options.read_text()))
 
     async def test_failed_cleanup_keeps_sealed_key(self):
         options = self.root / "options.json"

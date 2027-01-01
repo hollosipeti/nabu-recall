@@ -58,7 +58,7 @@ class KeyVault:
         finally:
             db.close()
 
-    async def migrate_supervisor_option(self, options_path, supervisor_token):
+    async def migrate_supervisor_option(self, options_path, supervisor_token, *, supervisor_socket=None):
         """Seal legacy value, then request removal from Supervisor's source of truth.
 
         Fail closed if removal cannot be confirmed. Never log response bodies.
@@ -76,22 +76,39 @@ class KeyVault:
             self.set(legacy)
         elif existing != legacy:
             raise RuntimeError("Legacy credential differs from sealed credential")
-        if not supervisor_token:
+        session_options = {}
+        if supervisor_socket:
+            # Since Supervisor 2026.11.1 the app's socket supplies its identity.
+            # A socket error must not silently downgrade to the old TCP path.
+            base = "http://localhost"
+            headers = {}
+            session_options["connector"] = aiohttp.UnixConnector(path=supervisor_socket)
+        elif supervisor_token:
+            base = "http://supervisor"
+            headers = {"Authorization": "Bearer " + supervisor_token}
+        else:
             raise RuntimeError("Supervisor access required to remove legacy credential")
+
         safe = {name: value for name, value in options.items() if name != "openai_api_key"}
-        headers = {"Authorization": "Bearer " + supervisor_token}
         timeout = aiohttp.ClientTimeout(total=10)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.post("http://supervisor/addons/self/options",
-                                    json={"options": safe}, headers=headers) as response:
-                if response.status != 200 or (await response.json()).get("result") != "ok":
-                    raise RuntimeError("Supervisor credential cleanup failed")
-            async with session.get("http://supervisor/addons/self/info", headers=headers) as response:
-                if response.status != 200:
-                    raise RuntimeError("Supervisor credential cleanup not verified")
-                body = await response.json()
-                if body.get("result") != "ok" or "openai_api_key" in body.get("data", {}).get("options", {}):
-                    raise RuntimeError("Supervisor still holds legacy credential")
+        try:
+            async with aiohttp.ClientSession(timeout=timeout, **session_options) as session:
+                async with session.post(f"{base}/addons/self/options", json={"options": safe},
+                                        headers=headers, allow_redirects=False) as response:
+                    if response.status != 200 or (await response.json()).get("result") != "ok":
+                        raise RuntimeError("Supervisor credential cleanup failed")
+                async with session.get(f"{base}/addons/self/info", headers=headers,
+                                       allow_redirects=False) as response:
+                    if response.status != 200:
+                        raise RuntimeError("Supervisor credential cleanup not verified")
+                    body = await response.json()
+                    active = body.get("data", {}).get("options")
+                    if body.get("result") != "ok" or not isinstance(active, dict):
+                        raise RuntimeError("Supervisor credential cleanup not verified")
+                    if "openai_api_key" in active:
+                        raise RuntimeError("Supervisor still holds legacy credential")
+        except (aiohttp.ClientError, TimeoutError, ValueError, AttributeError):
+            raise RuntimeError("Supervisor credential cleanup not verified") from None
         # Supervisor owns this file, but the current container can retain a
         # stale copy until restart. Replace it only after Supervisor confirms.
         fd, temporary = tempfile.mkstemp(prefix=".options-clean-", dir=str(Path(options_path).parent))

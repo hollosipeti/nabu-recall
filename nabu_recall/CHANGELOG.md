@@ -1,3 +1,7 @@
+## 5.3.5-alpha.3
+
+- A régi Supervisor-kulcsmező eltávolítása a Supervisor által biztosított alkalmazássocketen fut, ha az elérhető. A régebbi Supervisorokon a meglévő APP-token használható.
+
 ## 5.3.5-alpha.2
 
 - A Mi történt? nézet a naplóból mutatja a kérést és a választ. Együtt látszanak az azonos beszélgetés fordulói, a legutóbbi beszélgetés alapból nyitva.
