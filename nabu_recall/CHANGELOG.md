@@ -1,3 +1,8 @@
+## 5.3.5-alpha.2
+
+- A Mi történt? nézet a naplóból mutatja a kérést és a választ. Együtt látszanak az azonos beszélgetés fordulói, a legutóbbi beszélgetés alapból nyitva.
+- Fejlesztői módban a hibajelentés egy kattintással tartalmazza a beszélgetés szövegét és nyomvonalát. A felismerhető hitelesítő adatok kitakarva jelennek meg.
+
 ## 5.3.5-alpha.1
 
 - A Mi történt? Web UI összekapcsolja az Assist és az APP műveleti nyomvonalát. A legutóbbi 30 kérés részletei újraindításig érhetők el.

@@ -16,7 +16,7 @@ from contextlib import nullcontext
 from fact_bridge import SPEAKER
 from maintenance import memory_digest, MaintenanceConflict
 from store import LEARNING_REVIEW, LEARNING_DISMISSED
-from turn_trace import TRACE_ID, report
+from turn_trace import TRACE_ID, conversation_groups, redact_transcript, report
 
 SESSION_AGE = 10 * 60  # Absolute lifetime since successful login, not idle timeout.
 
@@ -188,6 +188,33 @@ def learning_review_form(store, row, review_token, prefix="./", journal=False):
             '<button name="action" value="dismiss">Tanulás elvetése</button></form>')
 
 
+def trace_view(store, traces):
+    body = '<h2>Mi történt?</h2>'
+    if not traces or not traces.items:
+        return body + "<p>Még nincs kérésnyomvonal.</p>"
+    for index, group in enumerate(conversation_groups(store, traces)):
+        ident, latest, row = group[0]
+        question = row["user_text"].strip() if row is not None else ""
+        heading = question[:120] + ("…" if len(question) > 120 else "") if question else report(latest)[0]
+        opened = " open" if index == 0 else ""
+        body += (f'<article><details{opened}><summary>{escape(_time(latest["time"]))} · '
+                 f'{escape(heading)}</summary>')
+        for _, trace, turn in reversed(group):
+            summary, lines = report(trace)
+            body += f'<section><h3>{escape(_time(trace["time"]))}</h3>'
+            if turn is not None:
+                body += (f'<p><strong>Kérés</strong><br>{escape(turn["user_text"])}</p>'
+                         f'<p><strong>Válasz</strong><br>{escape(turn["assistant_text"] or "—")}</p>')
+            else:
+                body += "<p>A kapcsolódó naplóbejegyzés nem érhető el.</p>"
+            body += f'<p><strong>{escape(summary)}</strong></p><ol>'
+            body += "".join(f"<li>{escape(text)}</li>" for text in lines)
+            body += "</ol></section>"
+        body += (f'</details><p><a href="./diagnostics/{ident}" download>Hibajelentés letöltése</a></p>'
+                 '</article>')
+    return body
+
+
 def render(store, state, tab="memories", review_token=None,
            search="", page_number=0, memory_token=None, notice=""):
     stats = store.statistics()
@@ -259,19 +286,7 @@ def render(store, state, tab="memories", review_token=None,
                ", ".join("#%d" % x for x in audit["sample_referenced_ids"]) or "—")
         )
     elif tab == "diagnostics":
-        traces = state.get("request_traces")
-        body = ("<h2>Mi történt?</h2>"
-                "<p>Az utolsó 30 látható kérés műveleti nyomvonala. Újraindításkor a lista kiürül.</p>")
-        if traces and traces.items:
-            for ident, trace in reversed(traces.items.items()):
-                summary, lines = report(trace)
-                body += (f'<article><details><summary>{escape(_time(trace["time"]))} · '
-                         f'{escape(summary)}</summary><ol>')
-                body += "".join(f"<li>{escape(text)}</li>" for text in lines)
-                body += (f'</ol><a href="./diagnostics/{ident}" download>Megosztható hibajelentés</a>'
-                         '</details></article>')
-        else:
-            body += "<p>Még nincs kérésnyomvonal.</p>"
+        body = trace_view(store, state.get("request_traces"))
         events = state.get("diagnostics", [])[-30:]
         body += "<details><summary>Korábbi APP memóriadiagnosztika</summary>" + (
             "".join("<article><p>AI művelet: %s · Python: %s · ok: %s · végrehajtás: %s</p>"
@@ -407,12 +422,21 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
             raise web.HTTPForbidden()
         ident = request.match_info["trace_id"]
         traces = state.get("request_traces")
-        trace = traces.items.get(ident) if traces and TRACE_ID.fullmatch(ident) else None
-        if trace is None:
+        if not traces or not TRACE_ID.fullmatch(ident) or ident not in traces.items:
             raise web.HTTPNotFound()
-        summary, lines = report(trace)
-        response = web.Response(text="\n".join(("Nabu Recall – műveleti nyomvonal", summary, *lines, "")),
-                                content_type="text/plain")
+        group = next(group for group in conversation_groups(store, traces)
+                     if any(item[0] == ident for item in group))
+        model = ai_getter() if ai_getter is not None else ai
+        credentials = (password, os.getenv("BRIDGE_TOKEN"), getattr(model, "key", None))
+        content = ["Nabu Recall – műveleti nyomvonal"]
+        for _, trace, turn in reversed(group):
+            content.extend(("", _time(trace["time"])))
+            if developer_mode and turn is not None:
+                content.extend(("Kérés: " + redact_transcript(turn["user_text"], credentials),
+                                "Válasz: " + redact_transcript(turn["assistant_text"], credentials)))
+            summary, lines = report(trace)
+            content.extend((summary, *lines))
+        response = web.Response(text="\n".join(content) + "\n", content_type="text/plain")
         response.headers["Content-Disposition"] = 'attachment; filename="nabu-recall-muvelet.txt"'
         return headers(response)
 

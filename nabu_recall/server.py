@@ -38,7 +38,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.5-alpha.1"
+VERSION = "5.3.5-alpha.2"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -157,9 +157,15 @@ async def log_turn(request):
     if disposition not in (None, "rejected"):
         raise web.HTTPBadRequest()
     done = native_only or disposition == "rejected"
-    turn_id = store.add_turn(user, assistant, str(data.get("conversation_id", ""))[:160],
-                             processed=done)
-    traces.append_turn(request, data.get("request_trace"), done)
+    conversation_id = str(data.get("conversation_id", ""))[:160]
+    created = int(time.time())
+    turn_id = store.add_turn(user, assistant, conversation_id, created=created, processed=done)
+    trace = data.get("request_trace")
+    if type(trace) is dict:
+        traces.append_turn(request, trace, done, {
+            "id": turn_id, "created": created, "conversation_id": conversation_id,
+            "user_text": user, "assistant_text": assistant,
+        })
     if not done:
         schedule_learning()
     return web.json_response({"ok": True, "id": turn_id})

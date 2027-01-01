@@ -73,10 +73,52 @@ class RequestTraceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 403)
             await client.post("/login", data={"password": "fixture"}, allow_redirects=False)
             response = await client.get("/?tab=diagnostics")
-            self.assertIn("Mi történt?", await response.text())
+            page = await response.text()
+            self.assertIn("Mi történt?", page)
+            self.assertIn(PRIVATE, page)
             response = await client.get(f"/diagnostics/{IDENT}")
             self.assertEqual(response.status, 200)
             self.assertNotIn(PRIVATE, await response.text())
+
+    async def test_grouped_dev_export_redacts_secrets_and_uses_only_active_journal(self):
+        second, other = "b" * 32, "c" * 32
+        first_text = "Kapcsold fel a <lámpát>!"
+        second_text = "A garázsban."
+        token = "sk-proj-synthetic-token-value"
+        secret = "local-test-dashboard-pass"
+        for ident, thread, user, answer in (
+                (IDENT, "synthetic-conversation", first_text, "Hol kapcsoljam fel?"),
+                (second, "synthetic-conversation", second_text, f"Kapcsoltam. API-kulcs: {token}; {secret}"),
+                (other, "other-conversation", "Eltérő párbeszéd", "Másik válasz")):
+            response = await self.client.post("/bridge/turn", headers={**self.headers, "X-Nabu-Trace": ident}, json={
+                "user": user, "assistant": answer, "conversation_id": thread, "native_only": True,
+                "request_trace": {"outcome": "returned"},
+            })
+            self.assertEqual(response.status, 200)
+        dashboard = create_dashboard(self.store, {"request_traces": self.traces}, secret,
+                                     developer_mode=True)
+        async with TestClient(TestServer(dashboard)) as client:
+            await client.post("/login", data={"password": secret}, allow_redirects=False)
+            page = await (await client.get("/?tab=diagnostics")).text()
+            self.assertIn("Kapcsold fel a &lt;lámpát&gt;!", page)
+            self.assertNotIn(first_text, page)
+            export = await (await client.get(f"/diagnostics/{second}")).text()
+            self.assertLess(export.index(first_text), export.index(second_text))
+            self.assertIn("Hol kapcsoljam fel?", export)
+            self.assertNotIn("Eltérő párbeszéd", export)
+            for value in (token, secret, "synthetic-conversation"):
+                self.assertNotIn(value, export)
+            row_id = self.traces.items[second]["journal_link"][0]
+            with self.store.db:
+                self.store.db.execute("DELETE FROM turns WHERE id=?", (row_id,))
+                self.store.db.execute(
+                    "INSERT INTO turns(id,created,conversation_id,user_text,assistant_text) VALUES(?,?,?,?,?)",
+                    (row_id, 0, "synthetic-conversation", "Újrahasznált sorazonosító", "Eltérő szöveg"))
+            page = await (await client.get("/?tab=diagnostics")).text()
+            self.assertNotIn(second_text, page)
+            stale = await (await client.get(f"/diagnostics/{second}")).text()
+            self.assertNotIn(second_text, stale)
+            self.assertNotIn("Újrahasznált sorazonosító", stale)
 
     async def test_combined_reference_reuse_is_reported_as_reference(self):
         async def combined(store, model, index, query, history, reference):

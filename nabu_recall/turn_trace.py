@@ -1,6 +1,7 @@
-"""Authenticated, bounded request diagnostics. No prompts, payloads or entity IDs."""
+"""Bounded request diagnostics. The transcript stays in the existing journal."""
 from collections import OrderedDict
 from contextvars import ContextVar
+from hashlib import sha256
 import math
 import re
 from time import monotonic, time
@@ -125,12 +126,15 @@ class RequestTraces:
             self.items.popitem(last=False)
         return item
 
-    def append_turn(self, request, raw, done):
+    def append_turn(self, request, raw, done, journal_turn=None):
         if type(raw) is not dict:
             return
         ident = request.headers.get("X-Nabu-Trace", "")
         if TRACE_ID.fullmatch(ident) and (summary := sanitize_summary(raw)) is not None:
-            self.entry(ident).update(ha=summary, journal="recorded" if done else "queued")
+            trace = self.entry(ident)
+            trace.update(ha=summary, journal="recorded" if done else "queued")
+            if journal_turn is not None:
+                trace["journal_link"] = (journal_turn["id"], journal_fingerprint(journal_turn))
 
     @web.middleware
     async def observe(self, request, handler):
@@ -150,6 +154,50 @@ class RequestTraces:
             _current.reset(token)
             span["elapsed_ms"] = duration((monotonic() - started) * 1000)
             self.entry(ident)["app"][int(step)] = span
+
+
+def journal_fingerprint(row):
+    fields = ("created", "conversation_id", "user_text", "assistant_text")
+    return sha256(repr(tuple(row[field] for field in fields)).encode()).digest()
+
+
+def conversation_groups(store, traces):
+    """Join only active, still-matching journal rows when the dashboard is read."""
+    ids = {trace["journal_link"][0] for trace in traces.items.values() if "journal_link" in trace}
+    rows = {}
+    if ids:
+        markers = ",".join("?" for _ in ids)
+        rows = {row["id"]: row for row in store.db.execute(
+            f"SELECT id, created, conversation_id, user_text, assistant_text "
+            f"FROM turns WHERE id IN ({markers})", tuple(ids))}
+    groups = {}
+    for ident, trace in reversed(traces.items.items()):
+        journal_id, digest = trace.get("journal_link", (None, None))
+        row = rows.get(journal_id)
+        if row is not None and journal_fingerprint(row) != digest:
+            row = None
+        thread = row["conversation_id"] if row is not None else None
+        key = ("conversation", thread) if thread not in (None, "", "None") else ("request", ident)
+        groups.setdefault(key, []).append((ident, trace, row))
+    return groups.values()
+
+
+_PEM = re.compile(r"-----BEGIN [^-\r\n]*PRIVATE KEY-----.*?(?:-----END [^-\r\n]*PRIVATE KEY-----|\Z)", re.DOTALL)
+_TOKENS = re.compile(r"(?i)\b(?:sk-[a-z0-9_-]{12,}|eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+)")
+_CREDENTIAL = re.compile(
+    r"(?i)(\b(?:bearer[ \t]+|(?:api[-_ ]?kulcs|api[-_ ]?key|jelsz[óo]|jelszavam|password|"
+    r"bridge[-_ ]?token|supervisor[-_ ]?token|access[-_ ]?token|token)\s*[:=]\s*))"
+    r"""(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)"""
+)
+
+
+def redact_transcript(text, secrets):
+    for secret in secrets:
+        if isinstance(secret, str) and secret:
+            text = text.replace(secret, "[kitakarva]")
+    text = _PEM.sub("[kitakarva]", text)
+    text = _TOKENS.sub("[kitakarva]", text)
+    return _CREDENTIAL.sub(r"\1[kitakarva]", text)
 
 
 def report(trace):
