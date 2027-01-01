@@ -26,11 +26,10 @@ def _csrf(key, session):
 
 
 def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None,
-                      lock=None):
+                      lock=None, developer_mode=False, reset_available=False, dashboard_csrf=None):
     preview_lock = asyncio.Lock()
     plans = {}
     progress = {}
-    duplicate_progress = {}
     messages = {}
     confirmations = {}
     batch_undo = {}
@@ -56,7 +55,7 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                 (_html(action), _html(csrf), entries, _html(label)))
 
     def render_page(request, notice=""):
-        from dashboard import _page
+        from dashboard import app_nav, _page
         session_id = request.cookies.get("recall_ui", "")
         notice = notice or messages.pop(session_id, "")
         csrf = token(request)
@@ -67,24 +66,7 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
         if plan and time.monotonic() - plan["at"] > MAX_AGE:
             plan = None
         audit = store.journal_integrity_summary()
-        body = (
-            '<nav><a href="./">Vissza a Nabu Recallhoz</a></nav>'
-            '<h2>Memóriakezelés</h2>'
-            '<article><h3>Forgó memória — végleges kézi törlés</h3>'
-            '<p>Jelölőnégyzetek, dátum/keresés, külön végső jóváhagyás. '
-            'A kijelölt, már feldolgozott, tartós emlékhez nem kötött '
-            'párbeszédek <b>végleg törlődnek</b>, archiválás nélkül.</p>'
-            '<p><a href="./maintenance/journal">Forgó memória — kiválasztás és végleges törlés →</a></p>'
-            '</article>'
-            '<p><b>1.</b> A naplókarbantartás a hibás, üres válaszú '
-            'beszélgetések áthelyezése egy titkosított archívumba.</p>'
-            '<p><b>2.</b> Az emlékellenőrzés az ismétlődő vagy ütköző '
-            'tartós tényekből készít javaslatokat. Az AI csak javasol.</p>'
-            '<p><b>3.</b> Pipáld ki kizárólag a helyes összevonásokat, '
-            'ellenőrizd az összegzést, majd hagyd jóvá a kijelölteket.</p>'
-            '<p>A tartós memória soha nem tisztul automatikusan az itt '
-            'megjelenő javaslatok alapján.</p>'
-        )
+        body = app_nav() + '<h2>Memóriakezelés</h2>'
         if notice:
             body += '<article><p>%s</p></article>' % _html(notice)
         body += (
@@ -111,26 +93,38 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                      % (rec["count"], form_button(
                          "undo-cleanup", "Naplók visszaállítása", csrf,
                          {"history_id": rec["history_id"]})))
-        body += '<article><h3>Tartós emlékek — ismétlések keresése</h3>'
-        body += '<p>Az elemzés legfeljebb 160 emléket vizsgál egy adagban. '
-        body += 'Az adagok sorban, növekvő memória-ID szerint haladnak; '
-        body += 'a korábbi emlékek sem maradnak ki.</p>'
-        body += '<p>A keresési előszűrés helyben fut, de az AI által végzett értékelés API-tokeneket használ. Az ellenőrzés nem módosít automatikusan.</p>'
-        cursor = progress.get(request.cookies.get("recall_ui", ""), 0)
+        body += ('<article><h3>Tartós emlékek</h3>'
+                 '<p><a href="./maintenance?duplicates=0">Ismétlések keresése</a></p>')
+        if "duplicates" in request.query:
+            try:
+                batch = store.memory_duplicate_page(after_id=int(request.query["duplicates"]))
+            except ValueError:
+                raise web.HTTPBadRequest(text="Érvénytelen kezdőazonosító.") from None
+            body += ('<p>A helyi keresés hasonló szövegű jelölteket mutat. '
+                     'Az emlékek ellenőrzéséhez nyisd meg a találatot.</p><ul>')
+            body += "".join(f'<li><a href="./?tab=memories&amp;search=%23{row["id"]}">'
+                            f'#{row["id"]}</a> · {_html(row["fact"])}</li>'
+                            for row in batch["memories"])
+            body += "</ul>"
+            if not batch["memories"]:
+                body += "<p>Nincs ismétlésjelölt.</p>"
+            if batch["more"]:
+                body += f'<a href="./maintenance?duplicates={batch["cursor"]}">Következő találatok →</a>'
+        body += ('<details><summary>Haladó AI-elemzés</summary>'
+                 '<p>Az AI a régi, szöveges emlékekhez készít összevonási javaslatot. A jóváhagyás előtt az eredeti emlékek '
+                 'és a javasolt eredmény is ellenőrizhető.</p>')
+        cursor = progress.get(session_id, 0)
         if cursor:
             body += '<p><b>Következő adag kezdőazonosítója:</b> #%d</p>' % cursor
             body += form_button("restart-analysis", "Újrakezdés az első emléktől", csrf)
-        duplicate_cursor = duplicate_progress.get(
-            request.cookies.get("recall_ui", ""), 0)
         if (ai() if callable(ai) else ai) is None:
             body += '<p>AI API-kulcs nélkül a javaslatkészítés nem elérhető.</p>'
         else:
-            body += form_button(
-                "scan-duplicates", "Teljes állomány duplikátumjelöltjei",
-                csrf, {"after_id": duplicate_cursor})
-            body += form_button("analyze", "Következő adag szemantikai AI-elemzése",
-                                csrf, {"after_id": cursor})
-        body += '</article>'
+            body += form_button("analyze", "Következő adag elemzése", csrf, {"after_id": cursor})
+            if "duplicates" in request.query and batch["memories"]:
+                body += form_button("scan-duplicates", "Ismétlésjelöltek AI-ellenőrzése",
+                                    csrf, {"after_id": int(request.query["duplicates"])})
+        body += '</details></article>'
         if plan:
             body += '<h3>Talált összevonási javaslatok</h3>'
             body += '<p>Mindegyiknél az AI által javasolt végleges tény látható. '
@@ -204,6 +198,9 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
             'Egy későbbi teljes adatbázis-visszaállítás a mentés időpontjára '
             'állítja vissza az összes adatot.</p>'
         )
+        if developer_mode and reset_available:
+            body += ('<article><h3>Fejlesztői tesztmemória</h3>'
+                     '<a href="./developer/reset">Teljes tesztmemória törlése</a></article>')
         return headers(web.Response(
             text=_page(body, state.get("version", "?"),
                        "Nabu Recall — kézi karbantartás"),
@@ -241,14 +238,23 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                     batch = store.memory_duplicate_page(
                         after_id=cursor, max_memories=120)
                     memories = batch["memories"]
-                    duplicate_progress[session] = (
-                        batch["cursor"] if batch["more"] else 0)
                 else:
                     memories = store.memory_page(after_id=cursor, limit=160)
                     if memories:
                         progress[session] = memories[-1]["id"]
+                if store.fact_bridge is not None and memories:
+                    ids = [row["id"] for row in memories]
+                    placeholders = ",".join("?" for _ in ids)
+                    structured = {row[0] for row in store.db.execute(
+                        f"SELECT memory_id FROM fact_projection WHERE opaque=0 AND memory_id IN ({placeholders})",
+                        ids)}
+                    memories = [row for row in memories if row["id"] not in structured]
                 if not memories:
-                    raise MaintenanceConflict("No matching durable memories")
+                    plans.pop(session, None)
+                    confirmations.pop(session, None)
+                    notice = "Ebben az adagban nincs régi, szöveges emlék az AI-elemzéshez."
+                    messages[session] = notice
+                    return headers(web.HTTPSeeOther(location="../maintenance"))
                 # Preview is read-only. Serialize previews without delaying voice edits.
                 revision = store.edit_revision()
                 async with preview_lock:
@@ -276,7 +282,6 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
                 notice = "%d ellenőrzött javaslat; semmit nem módosítottam." % len(candidates)
             elif name == "restart-analysis":
                 progress[session] = 0
-                duplicate_progress[session] = 0
                 plans.pop(session, None)
                 confirmations.pop(session, None)
                 notice = "Az optimalizálási áttekintés az elejéről indul."
@@ -348,4 +353,5 @@ def setup_maintenance(app, store, state, key, authorized, headers, page, ai=None
 
     app.router.add_get("/maintenance", home)
     app.router.add_post("/maintenance/{action}", perform)
-    setup_journal_delete(app, store, state, authorized, headers, page, token, lock)
+    setup_journal_delete(app, store, state, authorized, headers, page, token, lock,
+                         developer_mode, dashboard_csrf)

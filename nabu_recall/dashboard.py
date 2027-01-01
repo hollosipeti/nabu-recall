@@ -10,6 +10,11 @@ from aiohttp import web
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
+from urllib.parse import urlencode
+from contextlib import nullcontext
+
+from fact_bridge import SPEAKER
+from maintenance import memory_digest, MaintenanceConflict
 from store import LEARNING_REVIEW, LEARNING_DISMISSED
 
 SESSION_AGE = 10 * 60  # Absolute lifetime since successful login, not idle timeout.
@@ -56,6 +61,11 @@ input{background:#101722;color:#fff;border:1px solid #536171;padding:12px;
  border-radius:8px;width:100%;box-sizing:border-box;font-size:16px}
 button{background:#59d9db;color:#10202b;padding:10px 18px;border:0;
  border-radius:8px;font-weight:bold;cursor:pointer}
+.app-nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}
+.app-nav details a{display:block}.app-nav summary{cursor:pointer;color:#59d9db}
+.app-nav form{margin-left:auto}.memory-field{padding:10px 0;border-top:1px solid #304052}
+.memory-field p{margin:0 0 4px}.memory-field summary{color:#b3bdc9;cursor:pointer}
+input[type=checkbox]{width:auto;accent-color:#59d9db}button.danger{background:#ffb2a8}
 form{max-width:380px} form.approvals{max-width:none} .warn{color:#ffb2a8}
 """
 
@@ -85,41 +95,114 @@ def login_page(version, configured=True, failed=False):
                    "<button type='submit'>Belépés</button></form></article>" % message)
     return _page(content, version)
 
-def render(store, state, tab="memories", developer_mode=False, review_token=None):
+def app_nav(prefix="./"):
+    return (
+        f'<nav class="app-nav" aria-label="Fő navigáció"><a href="{prefix}?tab=memories">Tartós emlékek</a>'
+        f'<a href="{prefix}maintenance/journal">45 napos napló</a>'
+        f'<a href="{prefix}maintenance">Memóriakezelés</a>'
+        '<details><summary>Rendszer</summary>'
+        f'<a href="{prefix}">Állapot</a><a href="{prefix}?tab=storage">Memória és tárhely</a>'
+        f'<a href="{prefix}?tab=diagnostics">Műveleti diagnosztika</a>'
+        f'<a href="{prefix}?tab=key">API-kulcs</a></details>'
+        f'<form action="{prefix}logout" method="post"><button>Kijelentkezés</button></form></nav>'
+    )
+
+
+def memory_rows(store, ids=None):
+    columns = "m.id,m.fact,m.updated"
+    source = "memories m"
+    if store.fact_bridge is not None:
+        columns += ",e.id AS entity_id,e.label,e.owner,f.property,f.value"
+        source += (" LEFT JOIN fact_projection p ON p.memory_id=m.id AND p.opaque=0"
+                   " LEFT JOIN fact f ON p.fact_id=f.id LEFT JOIN entity e ON f.entity_id=e.id")
+    else:
+        columns += ",NULL AS entity_id,NULL AS label,NULL AS owner,NULL AS property,NULL AS value"
+    where = "" if ids is None else " WHERE m.id IN (" + ",".join("?" for _ in ids) + ")"
+    return list(store.db.execute(f"SELECT {columns} FROM {source}{where} ORDER BY m.updated DESC,m.id DESC", ids or ()))
+
+
+def memory_view(store, search, page_number, token):
+    groups = {}
+    for row in memory_rows(store):
+        entity = row["entity_id"]
+        key = ("entity", entity) if entity is not None else ("legacy", row["id"])
+        groups.setdefault(key, []).append(row)
+    phrase = search.strip().casefold()
+    groups = [rows for rows in groups.values() if not phrase or any(
+        phrase in row["fact"].casefold() or phrase == f'#{row["id"]}' for row in rows
+    )]
+    fields = {"workplace": "Munkahely", "workplace_of": "Munkahelye",
+              "workplace_address": "Munkahely címe", "munkahelyi_cím": "Munkahely címe",
+              "munkahelyi_cim": "Munkahely címe", "address": "Cím", "location": "Hely",
+              "type": "Típus"}
+    page_size = 20
+    parts = ['<h2>Tartós emlékek</h2><form action="./" method="get">'
+             '<input type="hidden" name="tab" value="memories">'
+             f'<label>Keresés<input type="search" name="search" maxlength="120" value="{escape(search)}"></label>'
+             '<button>Szűrés</button></form>']
+    if token:
+        parts.append('<form class="approvals" action="./memories/delete" method="post">'
+                     f'<input type="hidden" name="csrf" value="{token}">')
+    current = groups[page_number * page_size:(page_number + 1) * page_size]
+    for rows in current:
+        entity = rows[0]
+        parts.append("<article>")
+        if entity["entity_id"] is not None:
+            owner = entity["owner"]
+            title = f'{owner}: {entity["label"]}' if owner and owner != SPEAKER else entity["label"]
+            parts.append(f'<h3>{escape(title)}</h3>')
+        for row in rows:
+            field = row["property"]
+            caption = (f'<strong>{escape(fields.get(field, field.replace("_", " ").capitalize()))}</strong> · '
+                       f'{escape(row["value"])}' if field else escape(row["fact"]))
+            checkbox = (f'<input type="checkbox" name="memory_id" value="{row["id"]}"> '
+                        if token else "")
+            caption = f'<label>{checkbox}{caption}</label>' if checkbox else caption
+            parts.append(f'<div class="memory-field"><p>{caption}</p>'
+                         f'<details><summary>Részletek</summary><small>#{row["id"]} · '
+                         f'{escape(_time(row["updated"]))}</small></details></div>')
+        parts.append("</article>")
+    if token:
+        if current:
+            parts.append('<button>Kijelöltek törlése</button> <button type="reset">Kijelölés törlése</button>'
+                         '<p>Egyszerre legfeljebb 20 emlékmező jelölhető ki.</p>')
+        parts.append("</form>")
+    if not current:
+        parts.append("<p>Nincs találat.</p>")
+    for index, label in ((page_number - 1, "← Előző oldal"), (page_number + 1, "Következő oldal →")):
+        if 0 <= index and index * page_size < len(groups):
+            url = urlencode({"tab": "memories", "search": search, "page": index})
+            parts.append(f'<a href="./?{escape(url)}">{label}</a> ')
+    return "".join(parts)
+
+
+def learning_review_form(store, row, review_token, prefix="./", journal=False):
+    fingerprint = store._fingerprint(row).hex()
+    return (f'<form method="post" action="{prefix}learning-review">'
+            f'<input type="hidden" name="row" value="{row["id"]}">'
+            f'<input type="hidden" name="fingerprint" value="{fingerprint}">'
+            f'<input type="hidden" name="csrf" value="{review_token(row["id"], fingerprint)}">'
+            + ('<input type="hidden" name="view" value="journal">' if journal else "")
+            + '<button name="action" value="retry">Újrapróbálás</button> '
+            '<button name="action" value="dismiss">Tanulás elvetése</button></form>')
+
+
+def render(store, state, tab="memories", review_token=None,
+           search="", page_number=0, memory_token=None, notice=""):
     stats = store.statistics()
     title = "Nabu Recall — állapot"
-    nav = ('<nav><a href="./?tab=memories">Tartós emlékek</a> · '
-           '<a href="./?tab=turns">45 napos napló</a> · '
-           '<a href="./?tab=storage">Memória és tárhely</a> · <a href="./?tab=diagnostics">Műveleti diagnosztika</a> · '
-           '<a href="./?tab=key">API-kulcs</a> · <a href="./maintenance">Memóriakezelés</a> · '
-           + ('<a href="./developer/reset">Fejlesztői tesztmemória</a> · ' if developer_mode else '') +
-           '<a href="./">Állapot</a></nav>'
-           '<form action="./logout" method="post">'
-           '<button type="submit">Kijelentkezés</button></form>')
-    body = ""
+    nav = app_nav()
+    body = f'<p role="status">{escape(notice)}</p>' if notice else ""
     if tab == "memories":
-        items = store.memory_list(100)
-        body = "<h2>Tartós emlékek</h2>" + (
-            "".join("<article><small>#%d · %s</small><p>%s</p></article>" %
-                    (x["id"], escape(_time(x["updated"])), escape(x["fact"])) for x in items)
-            or "<p>Még nincs tartós emlék.</p>")
+        body += memory_view(store, search, page_number, memory_token)
     elif tab == "turns":
-        def review_form(row):
-            fingerprint = store._fingerprint(row).hex()
-            return (f'<form method="post" action="./learning-review">'
-                    f'<input type="hidden" name="row" value="{row["id"]}">'
-                    f'<input type="hidden" name="fingerprint" value="{fingerprint}">'
-                    f'<input type="hidden" name="csrf" value="{review_token(row["id"], fingerprint)}">'
-                    '<button type="submit" name="action" value="retry">Újrapróbálás</button> '
-                    '<button type="submit" name="action" value="dismiss">Tanulás elvetése</button></form>')
-
         review_rows = store.learning_review() if review_token is not None else []
         items = store.recent_turns(35)
         statuses = {0: "feldolgozásra vár", 1: "feldolgozva", LEARNING_REVIEW: "tanulás: átnézendő",
                     LEARNING_DISMISSED: "tanulás: elvetve"}
         body = ("<h2>Tanuláshoz átnézendő beszélgetések</h2>"
                 + "".join(f'<article><small>#{row["id"]} · {escape(_time(row["created"]))}</small>'
-                          f'<p>{escape(row["user_text"][:2000])}</p>{review_form(row)}</article>'
+                          f'<p>{escape(row["user_text"][:2000])}</p>{learning_review_form(store, row, review_token)}</article>'
                           for row in review_rows)) if review_rows else ""
         body += "<h2>Legutóbbi beszélgetések (maximum 35)</h2>" + (
             "".join("<article><small>#%d · %s · %s</small><p><b>Kérdés:</b> %s</p>"
@@ -286,8 +369,19 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
                 text=login_page(state.get("version"), bool(password)),
                 content_type="text/html"))
         tab = request.query.get("tab", "")
-        page = render(store, state, tab, developer_mode,
-                      review_token=lambda row, fingerprint: csrf(request, f"learning-review:{row}:{fingerprint}"))
+        search = request.query.get("search", "")
+        try:
+            page_number = int(request.query.get("page", "0")) if tab == "memories" else 0
+            if len(search) > 120 or not 0 <= page_number <= 100000:
+                raise ValueError()
+        except ValueError:
+            raise web.HTTPBadRequest(text="Érvénytelen keresés vagy oldalszám.")
+        page = render(store, state, tab,
+                      review_token=lambda row, fingerprint: csrf(request, f"learning-review:{row}:{fingerprint}"),
+                      search=search, page_number=page_number,
+                      memory_token=csrf(request, "memory-delete") if developer_mode else None,
+                      notice="A kijelölt tartós emlékek törölve." if developer_mode and
+                      request.query.get("deleted") == "yes" and tab == "memories" else "")
         if developer_mode and request.query.get("reset") == "done":
             page = page.replace("<main>", '<main><p role="status">A tesztmemória törlése sikerült.</p>', 1)
         if tab == "key":
@@ -317,13 +411,58 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
             raise web.HTTPConflict(text="Ez a naplósor már nem átnézendő. Frissítsd az oldalt.")
         if retry and retry_learning is not None:
             retry_learning()
-        return headers(web.HTTPSeeOther(location="./?tab=turns"))
+        return headers(web.HTTPSeeOther(location="./maintenance/journal?review=1"
+                                        if form.get("view") == "journal" else "./?tab=turns"))
+
+    async def delete_memories(request):
+        if not developer_mode or not authorized(request):
+            raise web.HTTPForbidden()
+        form = await request.post()
+        if not hmac.compare_digest(str(form.get("csrf", "")).encode(), csrf(request, "memory-delete").encode()):
+            raise web.HTTPForbidden()
+        selected = form.getall("memory_id", [])
+        if (not 1 <= len(selected) <= 20 or len(set(selected)) != len(selected)
+                or any(not re.fullmatch(r"[1-9][0-9]{0,18}", item)
+                       or int(item) > 2**63 - 1 for item in selected)):
+            raise web.HTTPBadRequest(text="Jelölj ki 1–20 tartós emlékmezőt.")
+        ids = sorted(map(int, selected))
+        async with lock if lock is not None else nullcontext():
+            try:
+                digest = memory_digest(store, ids)
+            except MaintenanceConflict:
+                raise web.HTTPConflict(text="A kijelölés megváltozott. Válaszd ki újra az emlékeket.") from None
+            rows = memory_rows(store, ids)
+            signature = csrf(request, f'memory-confirm:{ids}:{digest}:{[tuple(row) for row in rows]}')
+            confirmation = form.get("confirm")
+            if confirmation is not None:
+                if not hmac.compare_digest(str(confirmation).encode(), signature.encode()):
+                    raise web.HTTPConflict(text="Az emlékek megváltoztak. Ellenőrizd újra a kijelölést.")
+                operations = []
+                for row in rows:
+                    words = re.findall(r"\w+", row["label"] or row["fact"])
+                    operations.append({"action": "delete", "id": row["id"], "before": row["fact"],
+                                       "anchor": max(words, key=len, default=row["fact"]),
+                                       "owner": row["owner"] if row["owner"] != SPEAKER else None,
+                                       "value": row["value"]})
+                store.apply_confirmed_batch(operations)
+                return headers(web.HTTPSeeOther(location="../?tab=memories&deleted=yes"))
+
+        body = app_nav("../") + '<h2>A kijelölt emlékek törlésének ellenőrzése</h2><ul>'
+        body += "".join(f'<li>#{row["id"]} · {escape(row["fact"])}</li>' for row in rows)
+        body += ('</ul><p>A felsorolt emlékmezők törlődnek a tartós memóriából.</p>'
+                 '<form method="post" action="./delete">'
+                 f'<input type="hidden" name="csrf" value="{csrf(request, "memory-delete")}">'
+                 f'<input type="hidden" name="confirm" value="{signature}">')
+        body += "".join(f'<input type="hidden" name="memory_id" value="{item}">' for item in ids)
+        body += ('<button class="danger">Kijelöltek törlésének megerősítése</button> '
+                 '<a href="../?tab=memories">Mégse</a></form>')
+        return headers(web.Response(text=_page(body, state.get("version", "?")), content_type="text/html"))
 
     async def reset_page(request):
         if not developer_mode or clear_test_memory is None or not authorized(request):
             raise web.HTTPForbidden()
         body = (
-            '<nav><a href="../">Vissza</a></nav>'
+            '<nav><a href="../maintenance">Vissza a memóriakezeléshez</a></nav>'
             '<h2>Fejlesztői tesztmemória törlése</h2>'
             '<article><p>A tartós és forgó memória, a függő tanulási adatok, '
             'valamint a visszaállításhoz és ismétléshez tárolt emlékadatok '
@@ -331,7 +470,7 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
             '<form method="post" action="./reset">'
             '<input type="hidden" name="csrf" value="%s">'
             '<input type="hidden" name="confirm" value="yes">'
-            '<button type="submit">Teljes tesztmemória törlése</button>'
+            '<button class="danger" type="submit">Teljes tesztmemória törlése</button>'
             '</form></article>' % escape(csrf(request, "reset"), quote=True))
         return headers(web.Response(text=_page(body, state.get("version", "ismeretlen")),
                                     content_type="text/html"))
@@ -415,9 +554,11 @@ def create_dashboard(store, state, password=None, ai=None, lock=None, vault=None
     app.router.add_post("/logout", logout)
     app.router.add_post("/key", set_key)
     app.router.add_post("/learning-review", resolve_review)
+    app.router.add_post("/memories/delete", delete_memories)
     app.router.add_get("/developer/reset", reset_page)
     app.router.add_post("/developer/reset", reset_execute)
     from maintenance_ui import setup_maintenance
     setup_maintenance(app, store, state, key, authorized, headers, _page,
-                      ai_getter if ai_getter is not None else ai, lock)
+                      ai_getter if ai_getter is not None else ai, lock, developer_mode,
+                      clear_test_memory is not None, csrf)
     return app
