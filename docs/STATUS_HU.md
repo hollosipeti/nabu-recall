@@ -5,6 +5,16 @@ Az aktuális verziópár **APP 5.3.4 és HA-integráció 5.3.3**. Az APP az alka
 - [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.5-alpha.3 – Supervisor-socket és kulcsmigráció
+
+A DEV-en az APP `1c20d17` buildje és az 5.3.5-alpha.1 integráció fut. A 2026.12.4 Supervisor által adott alkalmazássocket elsőbbséget kap a régi kulcsmező eltávolításakor. A socket hiányában a régebbi Supervisorok saját APP-tokenje használható. Felkínált, de hibás socketnél az APP megőrzi a kulcsot, és elutasítja a nem igazolható migrációt. [Supervisor 2026.11.1](https://github.com/home-assistant/supervisor/releases/tag/2026.11.1)
+
+A korábbi `/addons/ae268072_nabu_recall/info` figyelmeztetés a Core tokenjéhez tartozott. A DEV-en átvizsgált Recall-integrációban és YAML-fájlokban nincs közvetlen Core-tokenes hívás. A korábbi hívó folyamat nincs azonosítva. A `3737f3b` DEV QA-segéd a teljes APP-info helyett a dedikált Ingress-parancsokat használja. A DEV Supervisor naplójában a próba előtt és után egyaránt egy egyező Core-figyelmeztetés és nulla Recall APP-figyelmeztetés volt. [A Core-token kivezetése](https://www.home-assistant.io/more-info/supervisor-token)
+
+A futó DEV APP valódi socketjén az önazonosítás token nélkül HTTP 200-at adott. A migrációs kód szintetikus kulcsot zárt ideiglenes titkosított tárolóba, a valódi Supervisorhoz token nélkül küldte vissza a változatlan opciókat, majd igazolta az opciók és a helyi konfiguráció egyezését. Az ismétlés nem indított migrációt. Régi mező tényleges eltávolítását valós Unix socketes, szimulált Supervisorral igazolta a teszt. A külön Supervisor-teszt-APP-ok nem szolgáltattak pozitív bizonyítékot, az ideiglenes példányokat és image-eket eltávolítottuk.
+
+770 Python-teszt sikeres. A későbbi QA-segéd módosításával az érintett 25 teszt és a valós DEV Ingress-próba is átment. A kontrollált APP-próbában változatonként két 300-as sorozat futott. A medián tartománya 11,38–11,46 ms-ról 11,15–11,38 ms-ra, a P95 14,67–16,05 ms-ról 14,21–14,33 ms-ra változott, az AI- és HTTP-hívásszám azonos. A 8–8 szöveges DEV Assist-próbában mindkét változat helyes válaszokat adott. A jelöltben egy aritmetikai forduló plusz eszközhívást kapott. Az élő minta mediánja 2,15-ről 1,85 mp-re, a P95 6,33-ról 6,95 mp-re változott. A főág és az éles HA érintetlen.
+
 ## 5.3.5-alpha.2 – beszélgetés és nyomvonal egy helyen
 
 A DEV-en az APP 5.3.5-alpha.2 `dbeae3d` buildje és az 5.3.5-alpha.1 integráció fut. A **Rendszer → Mi történt?** oldalon a legutóbbi beszélgetés nyitva jelenik meg, és a kérés, válasz és műveleti nyomvonal fordulónként egymás alatt olvasható. A szöveg a meglévő aktív naplóból származik. Fejlesztői módban ugyanaz a beszélgetés egy kattintással letölthető, a felismerhető hitelesítő adatok kitakarásával.
