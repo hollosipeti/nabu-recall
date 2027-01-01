@@ -41,6 +41,7 @@ class RequestTraceTests(unittest.IsolatedAsyncioTestCase):
         self.model = model
         bridge = web.Application(middlewares=[server.authorization, traces.observe])
         bridge.router.add_post("/bridge/manage", server.manage)
+        bridge.router.add_post("/bridge/recall", server.recall)
         bridge.router.add_post("/bridge/turn", server.log_turn)
         self.client = TestClient(TestServer(bridge))
         await self.client.start_server()
@@ -76,6 +77,18 @@ class RequestTraceTests(unittest.IsolatedAsyncioTestCase):
             response = await client.get(f"/diagnostics/{IDENT}")
             self.assertEqual(response.status, 200)
             self.assertNotIn(PRIVATE, await response.text())
+
+    async def test_combined_reference_reuse_is_reported_as_reference(self):
+        async def combined(store, model, index, query, history, reference):
+            return await reference(terms=["próba"])
+
+        with patch.multiple(server, RECALL_SEARCH_MODE="combined", combined_recall=combined):
+            with patch.object(server, "reference_recall", return_value={"context": "fixture"}):
+                result = await self.client.post("/bridge/recall", headers=self.headers,
+                                                json={"query": "próba", "on_demand": True})
+        self.assertEqual(await result.json(), {"context": "fixture"})
+        events = self.traces.items[IDENT]["app"][1]["events"]
+        self.assertEqual(events, [("route", "combined", None), ("route", "reference_reused", None)])
 
     async def test_legacy_or_forged_ids_do_not_fill_trace_buffer(self):
         for headers in ({}, {**self.headers, "X-Nabu-Trace": PRIVATE}):

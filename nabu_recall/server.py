@@ -600,18 +600,18 @@ async def recall(request):
         return web.json_response({"context": "", "ai_ready": False})
     try:
         async def reference(**reuse):
+            mark("route", "reference_reused" if reuse else "reference")
             return await reference_recall(data, query, active_history, **reuse)
 
         if RECALL_SEARCH_MODE == "combined" and data.get("on_demand") is True:
+            mark("route", "combined")
             try:
                 result = await combined_recall(store, ai, recall_index, query, active_history, reference)
             except (OpenAIRequestError, asyncio.TimeoutError):
                 result = None
             if result is not None:
-                mark("route", "combined")
                 return web.json_response(result)
             mark("route", "fallback")
-        mark("route", "reference")
         return web.json_response(await reference())
     except OpenAIRequestError as exc:
         state["last_recall"] = f"OpenAI hiba: HTTP {exc.status}, {exc.code}"
