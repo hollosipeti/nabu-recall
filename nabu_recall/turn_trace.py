@@ -49,6 +49,7 @@ STATUS_LABELS = {
     "fallback": "Visszatérés a referencia-kereséshez", "ai_unavailable": "Az APP AI nem elérhető",
     "scope_review_timeout": "Az írás ellenőrzése időtúllépés miatt megszakadt",
     "candidate_truncated": "Túl sok lehetséges memóriajelölt",
+    "fact_conflict": "A régi és az új emlék ütközik. Megerősítés szükséges.",
     "committed": "Adatbázisba írva", "not_started": "Az írás el sem indult",
     "unchanged": "Nem változott adat", "recorded": "A naplóbejegyzés mentve",
     "queued": "A napló mentve, tanulásra vár",
@@ -82,7 +83,7 @@ def ai_step(operation, outcome, elapsed_ms):
 
 
 def mutation(event):
-    reason = allowed(event["reason"], ("scope_review_timeout", "candidate_truncated"), "unverified")
+    reason = allowed(event["reason"], ("scope_review_timeout", "candidate_truncated", "fact_conflict"), "unverified")
     execution = allowed(event["execution"], ("committed", "not_started", "unchanged", "error"))
     if reason != "unverified":
         mark("reason", reason)
@@ -212,6 +213,8 @@ def report(trace):
         summary = "A memóriaírás ellenőrzése időtúllépés miatt megszakadt. Az írás el sem indult."
     elif reason == "candidate_truncated":
         summary = "A memóriaművelethez túl sok találat volt. Az írás el sem indult."
+    elif reason == "fact_conflict":
+        summary = "A régi és az új emlék ütközik. Az írás megerősítésre vár."
     elif ha:
         important = ("scope_review_timeout", "confirmation_required", "confirmation_pending",
                      "clarification_required", "pending", "needs_origin", "needs_destination",

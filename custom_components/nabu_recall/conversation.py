@@ -313,6 +313,8 @@ class RecallAgent(ConversationEntity):
         # Only validate an answer after the agent has chosen its tools.
         verified = None
         if read.outcome:
+            if read.outcome.get("status") == "clarification_required":
+                result.continue_conversation = True
             verified = read.outcome["message"]
             if read.outcome.get("additional_request") is True and verified not in answer:
                 verified = (verified + " " + answer).strip()

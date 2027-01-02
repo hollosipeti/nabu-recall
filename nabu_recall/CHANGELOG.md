@@ -1,3 +1,7 @@
+## 5.3.5-alpha.4
+
+- Ütköző tartós emléknél az Assist megmutatja a régi és az új értéket, majd pontosítást kér. A világos javítás ugyanabban a fordulóban végrehajtható.
+
 ## 5.3.5-alpha.3
 
 - A régi Supervisor-kulcsmező eltávolítása a Supervisor által biztosított alkalmazássocketen fut, ha az elérhető. A régebbi Supervisorokon a meglévő APP-token használható.

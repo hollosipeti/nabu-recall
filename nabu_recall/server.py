@@ -38,7 +38,7 @@ lock = asyncio.Lock()
 learning_lock = asyncio.Lock()
 # The companion allows 25 s. Reserve one second for commit and response delivery.
 MANAGE_BUDGET = 24.0
-VERSION = "5.3.5-alpha.3"
+VERSION = "5.3.5-alpha.4"
 RECALL_SEARCH_MODE = os.getenv("RECALL_SEARCH_MODE", "reference")
 DEFAULT_MODEL = "gpt-6-luna"
 recall_index = ProjectionIndex(store.db)
@@ -316,7 +316,9 @@ async def _manage(request, check_open):
                         record_diagnostic(event)
                         message = (result["answer"] if result["mode"] == "clarify"
                                    else "A tartós emlékek változatlanok maradtak.")
-                        return web.json_response({"status": "not_found", "message": message,
+                        status = ("clarification_required" if result["mode"] == "clarify"
+                                  and kind in ("add", "update") else "not_found")
+                        return web.json_response({"status": status, "message": message,
                                                   "reason": event["reason"]})
                     check_open()
                     if store.edit_revision() != edit_revision:

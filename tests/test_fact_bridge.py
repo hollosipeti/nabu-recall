@@ -135,6 +135,42 @@ class FactBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result["reason"], result["message"]), ("clarify", "Melyik próbahelyre gondolsz?"))
         self.assertEqual(self.store.memory_list(), [])
 
+    async def test_conflicting_save_asks_then_explicit_reply_can_replace(self):
+        self.store.enable_fact_memory()
+        bridge = self.store.fact_bridge
+        before, links = bridge.projected_snapshot()
+        bridge.commit([{"op": "create", "label": "próbahely", "owner": None,
+                        "facts": [{"property": "cím", "value": "Régi utca 10"},
+                                  {"property": "név", "value": "Próba Iroda"}]}],
+                      before, links, lambda: None, ("fixture", "fixture", False, "add", "OK"))
+        original = bridge.engine.snapshot()
+        self.model.json_answer = AsyncMock(side_effect=[
+            {"mode": "write", "operations": [{"op": "add", "entity_id": 1,
+                                             "property": "CÍM", "value": "Új utca 25"}]},
+            {"mode": "conflict", "fact_id": 1, "value": "Új utca 25"},
+            {"mode": "write", "operations": [{"op": "update", "fact_id": 1, "value": "Új utca 25"}]},
+            {"approved": True},
+            {"mode": "write", "operations": [{"op": "update", "fact_id": 1, "value": "Harmadik utca 11"}]},
+            {"approved": True},
+        ])
+        first = "Jegyezd meg, hogy a próbahely címe Új utca 25."
+        for _ in range(2):
+            result = await self.request(first, "add", "fixture-conversation")
+            self.assertEqual((result["status"], result["reason"]), ("clarification_required", "fact_conflict"))
+            self.assertIn("Régi utca 10", result["message"])
+            self.assertIn("Új utca 25", result["message"])
+            self.assertEqual(bridge.engine.snapshot(), original)
+        self.assertEqual(self.model.json_answer.await_count, 2)
+        self.store.add_turn(first, result["message"], "fixture-conversation", processed=True)
+        result = await self.request("Igen, váltsa fel a régit.", "add", "fixture-conversation")
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual(self.model.json_answer.await_args.args[1]["dialogue"][-1]["user"], first)
+        result = await self.request("Javítsd a címet Harmadik utca 11-re.", "update", "new-conversation")
+        self.assertEqual(result["status"], "confirmed")
+        self.assertEqual({row["property"]: row["value"] for row in bridge.engine.snapshot()["facts"]},
+                         {"cím": "Harmadik utca 11", "név": "Próba Iroda"})
+        self.assertEqual(self.model.json_answer.await_count, 6)
+
     async def request(self, text, action, conversation_id="", operation_id=None):
         data = {"utterance": text, "intent": {"action": action},
                 "conversation_id": conversation_id}

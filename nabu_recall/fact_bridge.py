@@ -178,6 +178,9 @@ class FactBridge:
                 timeout=7 if prompt == AUDIT else 16)
             if prompt != PLAN or not isinstance(result, dict):
                 return result
+            if result.get("mode") == "conflict" and (kind not in ("add", "update")
+                    or type(result.get("fact_id")) is not int or result["fact_id"] in opaque):
+                return {}
             if result.get("mode") == "convert" and may_convert:
                 draft = dict(result)
                 additional = draft.pop("additional_request", False) is True

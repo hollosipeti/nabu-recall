@@ -264,6 +264,14 @@ class RealAgentRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.calendar_turn.get())
         return result
 
+    async def test_memory_conflict_keeps_assist_listening_without_learning(self):
+        question = "Az új érték váltja fel a régit?"
+        self.manage_outcome = {"status": "clarification_required", "message": question}
+        result = await self.ask("Jegyezd meg az új címet!", "memory_manage")
+        self.assertTrue(result.continue_conversation)
+        self.assertEqual(extract_spoken_answer(result), question)
+        self.assertTrue(self.dispositions[-1])
+
     def seed_series_confirmation(self):
         token=self.calendar_turn.set({"conversation_id":"same-conversation","device_id":None,"user_id":None})
         try:
