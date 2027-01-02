@@ -1,9 +1,13 @@
 # Nabu Recall – kiadási állapot
 
-Az aktuális verziópár **APP 5.3.4 és HA-integráció 5.3.3**. Az APP az alkalmazásboltból frissíthető. Ha a HA-integrációt is frissíted, utána [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+A főági stabil verziópár **APP 5.3.5 és HA-integráció 5.3.5**. Az APP az alkalmazásboltból frissíthető. Ha a HA-integrációt is frissíted, utána [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
-- [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
+- [Korábbi verziózott HACS-kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
+
+## 5.3.5 – főági stabil kiadás
+
+A főági APP és HA-integráció a nyomvonalat, a szöveges DEV-hibajelentést, a Supervisor-socketes kulcsmigrációt és az ütköző emlékek pontosítását tartalmazza. A fejlesztői bizonyítékok az alábbi szakaszokban szerepelnek. [Kiadási megjegyzések](../nabu_recall/CHANGELOG.md#535)
 
 ## 5.3.5-alpha.4 – ütköző tartós emlékek
 

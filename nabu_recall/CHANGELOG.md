@@ -1,3 +1,9 @@
+## 5.3.5
+
+- A **Mi történt?** oldal fordulónként mutatja a kérdést, a választ és a műveleti nyomvonalat. Fejlesztői módban a hibajelentés a felismert hitelesítő adatok kitakarásával tölthető le.
+- Ütköző tartós emléknél az Assist pontosítást kér. A kifejezett javítás ugyanabban a fordulóban végrehajtható.
+- A régi Supervisor-kulcsmező eltávolítása előnyben részesíti az alkalmazássocketet. Régebbi Supervisoroknál az APP saját tokenje marad a tartalék út.
+
 ## 5.3.5-alpha.4
 
 - Ütköző tartós emléknél az Assist megmutatja a régi és az új értéket, majd pontosítást kér. A világos javítás ugyanabban a fordulóban végrehajtható.

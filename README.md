@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Kiadási verziópár: APP 5.3.4 + HA-integráció 5.3.3.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Kiadási verziópár: APP 5.3.5 + HA-integráció 5.3.5.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.2 migráció és visszaállítás](docs/AGENDA_522_MIGRATION_HU.md)
 
@@ -43,7 +43,7 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ## 3. Telepítés
 
-**A stabil verziópár az 5.3.4 APP és az 5.3.3 HA-integráció.** Az APP az alkalmazásboltból frissíthető. [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3)
+**A főági stabil verziópár az 5.3.5 APP és az 5.3.5 HA-integráció.** Az APP az alkalmazásboltból frissíthető. Az integráció kézi telepítése a [3.2. pontban](#32-ha-integráció) szerepel.
 
 **Ha a Nabu Recall már fut:** ne töröld a meglévő APP-ot, ne telepítsd új instance-ként és ne adj hozzá másik repositoryt csak a verziószám miatt. A [frissítési útmutató](#4-frissítés-és-visszaállítás) szerint járj el.
 
@@ -51,7 +51,7 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ![Alkalmazásbolt](Pics/setupapps.png) ![Telepítés](Pics/installapp.png)
 
-Új HAOS-példányhoz add hozzá a `https://github.com/hollosipeti/nabu-recall` tárolót az alkalmazásboltban, majd telepítsd az 5.3.4 APP-ot. Meglévő APP esetén a jelenlegi azonosító és adatkönyvtár megtartásával, az alkalmazásboltban frissíts.
+Új HAOS-példányhoz add hozzá a `https://github.com/hollosipeti/nabu-recall` tárolót az alkalmazásboltban, majd telepítsd az 5.3.5 APP-ot. Meglévő APP esetén a jelenlegi azonosító és adatkönyvtár megtartásával, az alkalmazásboltban frissíts.
 
 ![Alkalmazás konfigurációja (korábbi képernyőkép)](Pics/app.png)
 
@@ -74,11 +74,11 @@ A **Tartós emlékek** fül egy kártyán mutatja az összetartozó mezőket. A 
 
 ### 3.2 HA-integráció
 
-A HA-integráció külön települ. A stabil telepítéshez válaszd a HACS verzióválasztójában a **v5.3.3** verziót. Új HACS-telepítéshez a `https://github.com/hollosipeti/nabu-recall` tárolót integrációként add hozzá. Kézi telepítéshez használd a [v5.3.3 kiadási csomagot](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) vagy a verzióhoz rögzített telepítőt a Home Assistant Terminalban.
+Az 5.3.5 integráció kézi telepítéséhez használd a főági telepítőt a Home Assistant Terminalban. A [verziózott HACS-kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) a v5.3.3 integrációt tartalmazza.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/v5.3.3/install_integration.sh -o /tmp/install_nabu.sh
-sh /tmp/install_nabu.sh v5.3.3
+curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh
+sh /tmp/install_nabu.sh main
 ```
 
 A kézi telepítő a korábbi integráció mappáját a `/config/nabu_recall_backups` alatt tárolja.
@@ -121,6 +121,7 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 | APP | HA-integráció | Mire számíthatsz |
 | --- | --- | --- |
+| 5.3.5 | 5.3.5 | Főági stabil verziópár. Műveleti nyomvonal, visszakérdezés ütköző emléknél és Supervisor-socketes kulcsmigráció. |
 | 5.3.4 | 5.3.3 | Megújult APP Web UI, csoportosított emlékekkel és fejlesztői takarítással. |
 | 5.3.3 | 5.3.3 | Korábbi stabil verziópár. Agenda-naptárszínek és pontos visszajelzés a mentés ellenőrzésének időtúllépésekor. |
 | 5.3.2 | 5.3.2 | Korábbi stabil verziópár. Mentett munkahely feloldása és pontosabb memóriaszerkesztési jelöltlista. |
@@ -132,17 +133,19 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 | 5.2.0 | 5.2.3 | A HA és a mentett Agenda-helyek továbbra is használhatók. A tartós címtényhez frissítsd az APP-ot is. |
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
-2. Frissítsd az APP-ot **5.3.4-re** az alkalmazásboltban. Ellenőrizd a ténylegesen futó APP-verziót a dashboardon.
-3. Ha a HA-integrációd régebbi, frissítsd külön **5.3.3-ra** a meglévő telepítési mód szerint (HACS vagy a 3.2. pont verziózott kiadási csomagja). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
-4. Ellenőrizd az **5.3.4-es APP** és az **5.3.3-es HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+2. Frissítsd az APP-ot **5.3.5-re** az alkalmazásboltban. Ellenőrizd a ténylegesen futó APP-verziót a dashboardon.
+3. Frissítsd a **HA-integrációt 5.3.5-re** a [3.2. pont főági telepítőjével](#32-ha-integráció). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
+4. Ellenőrizd az **5.3.5-ös APP** és az **5.3.5-ös HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
-Az adatmegőrzési kapu a 4.1.0, az 5.2.0, az 5.2.3, az 5.3.0, az 5.3.1, az 5.3.2 és az előző stabil 5.3.3 APP-kóddal létrehozott SQLCipher-mintákat használja, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
+Az adatmegőrzési kapu a 4.1.0, az 5.2.0, az 5.2.3, az 5.3.0, az 5.3.1, az 5.3.2, az 5.3.3 és az előző stabil 5.3.4 APP-kóddal létrehozott SQLCipher-mintákat használja, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 
 **Visszaállítás:** az egymáshoz tartozó APP-adatokat, kulcsokat és Core-integrációt az ellenőrzött korábbi mentésből állítsd vissza. A telepítő a korábbi integráció mappáját külön is megőrzi. A visszaállított integráció ellenőrzése előtt várd meg a [teljes Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás). Az időközben újonnan mentett emlékek elveszhetnek; a külső naptárban már végrehajtott írást a kód visszaállítása nem vonja vissza. A [4.1.0 → 4.2.0 adatmegőrzési kapu](docs/UPGRADE_410_HU.md) történeti referencia.
 
 ## 5. Memória és Web UI
 
 A Nabu Recall APP **OPEN WEB UI** gombjával, a `dashboard_password` megadásával érhetők el a tartós emlékek, a 45 napos napló, a diagnosztika és a memóriakezelési műveletek. A munkamenet 10 percig érvényes a bejelentkezéstől.
+
+A **Rendszer → Mi történt?** oldalon a legutóbbi beszélgetés kérdése, válasza és műveleti nyomvonala együtt látható. A **Hibajelentés letöltése** fejlesztői módban tartalmazza a beszélgetés szövegét is, a felismerhető hitelesítő adatok kitakarásával.
 
 ![Memória Web UI](Pics/webui2.png)
 
@@ -157,7 +160,7 @@ A Nabu Recall APP **OPEN WEB UI** gombjával, a `dashboard_password` megadásáv
 | „Hol tartottam korábban a tartalék elemeket?” | Történeti visszakeresés, ha a napló megőrizte |
 | „Hány fok van most a garázsban, és hol tartom a tartalék elemeket?” | Friss szenzoradat és tartós emlék egy válaszban |
 
-A valódi mentést a Web UI-n ellenőrizheted. Nem minden beszélgetésből lesz tartós emlék; az automatikus tanulás háttérben történhet. A hangos törlés célzott tulajdonságra, emlékazonosítóra vagy egy azonosított tárgy összes tartós tényére vonatkozhat. Bizonytalan tárgynál vagy hatókörnél pontosítás szükséges. A történeti napló törlése külön művelet, nem azonos a tartós tény törlésével.
+Ha egy új mentési kérés ütközik egy meglévő ténnyel és a csere bizonytalan, az Assist visszakérdez. A kifejezett javítás külön forduló nélkül menthető. A valódi mentést a Web UI-n ellenőrizheted. Nem minden beszélgetésből lesz tartós emlék; az automatikus tanulás háttérben történhet. A hangos törlés célzott tulajdonságra, emlékazonosítóra vagy egy azonosított tárgy összes tartós tényére vonatkozhat. Bizonytalan tárgynál vagy hatókörnél pontosítás szükséges. A történeti napló törlése külön művelet, nem azonos a tartós tény törlésével.
 
 A Web UI-ban külön jóváhagyással karbantartási javaslatokat, naplóarchiválást és kiválasztott forgómemória-bejegyzések végleges törlését is kezelheted. A végleges naplótörlés nem visszavonható az APP-on belül; a védett (feldolgozatlan vagy aktív emlékhez hivatkozott) sorok nem törölhetők. A támogatott karbantartási műveletek visszavonási feltételei eltérnek. [Karbantartási útmutató](docs/SAFE_CLEANUP_HU.md).
 
