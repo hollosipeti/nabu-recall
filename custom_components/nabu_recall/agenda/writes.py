@@ -1,4 +1,4 @@
-"""Administrator-only Agenda card writes, using the shared calendar engine."""
+"""Agenda calendar writes using the shared calendar engine."""
 from datetime import datetime
 import logging
 import re

@@ -2,7 +2,7 @@
 
 ## Az Agenda megtekintése
 
-Az 5.3.6-os integrációtól a bejelentkezett felhasználók a Home Assistantban számukra olvasható naptárak eseményeit minden képernyőszélességen egy oszlopban látják. Az esemény létrehozása, törlése és az Agenda-hozzárendelések szerkesztése a kártyán adminisztrátori jogosultsággal érhető el.
+Az 5.3.6-os integrációtól a bejelentkezett felhasználók a Home Assistantban számukra olvasható naptárak eseményeit minden képernyőszélességen egy oszlopban látják. Az 5.3.7-es integrációtól az esemény létrehozásához és törléséhez a naptár Home Assistant-beli olvasási és vezérlési jogosultsága kell. Az Agenda személy-hozzárendeléseinek szerkesztése adminisztrátori művelet.
 
 ## Esemény létrehozása és törlése a kártyán
 

@@ -134,11 +134,12 @@ async function checkEventControls() {
 
 async function checkFamilyRefresh() {
   const calls = [];
+  const response = {events: [{calendar: "calendar.shared", title: "Családi program"}], failed: [], legacy: []};
   const card = {generation: 1, isConnected: true, config: {days: 7},
     home: {user: {is_admin: false}, config: {time_zone: zone}, states: {},
       callWS: async message => {
         calls.push(message);
-        return {events: [{calendar: "calendar.shared", title: "Családi program"}], failed: [], legacy: []};
+        return response;
       }},
     render() {},
   };
@@ -146,9 +147,14 @@ async function checkFamilyRefresh() {
   assert(calls.length === 1 && calls[0].type === "nabu_recall/agenda", "Non-admins load the Agenda");
   assert(card.items[0].title === "Családi program" && !card.errors.length, "Family event is displayed");
   assert(!Object.keys(card.calendarWrites).length, "Read-only responses expose no writing controls");
+  response.calendar_writes = {"calendar.shared": {create: true, delete: true}};
+  response.default_calendar = "calendar.shared";
+  await cardPrototype.refresh.call(card);
+  assert(card.defaultCalendar === "calendar.shared" && card.calendarWrites["calendar.shared"].create &&
+    card.calendarWrites["calendar.shared"].delete, "Family card uses the server-authorized calendar actions");
 }
 
-Promise.all([checkEventAssignment(), checkEventControls(), checkFamilyRefresh()]).then(() => print("Agenda Lovelace PASS: 39 assertions")).catch(error => {
+Promise.all([checkEventAssignment(), checkEventControls(), checkFamilyRefresh()]).then(() => print("Agenda Lovelace PASS: 40 assertions")).catch(error => {
   logError(error);
   imports.system.exit(1);
 });

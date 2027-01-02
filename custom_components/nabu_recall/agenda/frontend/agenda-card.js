@@ -271,7 +271,7 @@
         await this.home.callWS({type: "nabu_recall/agenda", [action]: payload});
       } catch (error) {
         const codes = ["event_exists", "event_not_verified", "invalid_event_time", "calendar_read_only",
-                       "calendar_unavailable", "calendar_write_unverified"];
+                       "calendar_unavailable", "calendar_write_unverified", "unauthorized"];
         status.textContent = codes.includes(error?.code) && error?.message ||
           "A művelet nem igazolható. Ellenőrizd a naptárt.";
         return;
@@ -534,7 +534,7 @@
             chevron.setAttribute("aria-hidden", "true");
             summary.append(icon, body, el("span", "time", row.allDay ? "Egész nap" : time(row.start, zone)), chevron);
             details.append(summary, el("div", "meta detail", info));
-            if (row.id && row.observed_start && row.calendarId && !row.allDay) {
+            if (this.home?.user?.is_admin && row.id && row.observed_start && row.calendarId && !row.allDay) {
               details.append(this.eventOptions(row));
             }
             if (row.delete_revision && this.calendarWrites[row.calendarId]?.delete) {

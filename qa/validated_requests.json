@@ -5004,6 +5004,31 @@
           "observed": "A kártya megnyitása adminisztrátori jogosultságot kért."
         }
       ]
+    },
+    {
+      "id": "F059",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Bejelentkezett, nem adminisztrátor Home Assistant-felhasználó egy számára olvasható és vezérelhető, írást támogató naptárral.",
+      "turns": [
+        {
+          "request": "NE kelljen egy bejegyzéshez ADMIN jog!",
+          "expected": "A jogosult normál felhasználó létrehozhatja és törölheti a naptáreseményt az Agenda-kártyán."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2027-01-02",
+          "source": "owner_live_report",
+          "app": "5.3.5",
+          "integration": "5.3.6",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A kártya már olvasható normál fiókkal, de a naptáresemény-művelet továbbra is adminjoghoz kötött."
+        }
+      ]
     }
   ]
 }

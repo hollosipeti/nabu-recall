@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import probatio
-from homeassistant.auth.permissions.const import POLICY_READ
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 
@@ -19,17 +19,21 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = "/nabu_recall/agenda-card-5.3.6.js"
+CARD_URL = "/nabu_recall/agenda-card-5.3.7.js"
 
 _EVENT_FIELDS = {
     "calendar", "title", "starts_at", "end", "location", "destination_name",
     "person_name", "color", "fallback_color",
 }
 _DEPARTURE_FIELDS = {"status", "departure_at", "travel_minutes", "buffer_minutes"}
+_DELETE_FIELDS = {"id", "observed_start", "delete_revision"}
 
 
-def _read_only_event(event):
-    return {**{key: event[key] for key in _EVENT_FIELDS if key in event},
+def _family_event(event, calendar_writes):
+    allowed = _EVENT_FIELDS
+    if event.get("delete_revision") and calendar_writes.get(event["calendar"], {}).get("delete"):
+        allowed = allowed | _DELETE_FIELDS
+    return {**{key: event[key] for key in allowed if key in event},
             "departure": {key: value for key, value in event.get("departure", {}).items()
                           if key in _DEPARTURE_FIELDS}}
 
@@ -48,8 +52,8 @@ def _read_only_event(event):
 async def async_agenda_command(hass, connection, msg):
     actions = set(msg) & {"link_legacy", "set_event", "create_event", "delete_event"}
     user = connection.user
-    if actions and not user.is_admin:
-        connection.send_error(msg["id"], "unauthorized", "Az Agenda módosításához adminisztrátori jogosultság kell.")
+    if actions & {"link_legacy", "set_event"} and not user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Az Agenda-hozzárendelés módosításához adminisztrátori jogosultság kell.")
         return
     runtime = hass.data.get(DATA_KEY)
     if runtime is None:
@@ -59,11 +63,17 @@ async def async_agenda_command(hass, connection, msg):
         if len(actions) > 1:
             raise AgendaError("invalid_fields")
         if actions & {"create_event", "delete_event"}:
+            action, = actions
+            calendar = entity_id(msg[action].get("calendar"), "calendar")
+            if not user.is_admin and not all(user.permissions.check_entity(calendar, policy)
+                                             for policy in (POLICY_READ, POLICY_CONTROL)):
+                connection.send_error(msg["id"], "unauthorized", "Nincs jogosultság a naptár módosítására.")
+                return
+
             from homeassistant.exceptions import HomeAssistantError
             from aiohttp import ClientError
             from .writes import mutate
 
-            action, = actions
             try:
                 result = await mutate(hass, connection, runtime.overlay, action, msg[action])
             except AgendaError:
@@ -97,20 +107,23 @@ async def async_agenda_command(hass, connection, msg):
         calendars = tuple(dict.fromkeys(overlay.calendar_ids(msg.get("calendars", runtime.overlay.calendars()))))
         if not user.is_admin:
             calendars = tuple(calendar for calendar in calendars if user.permissions.check_entity(calendar, POLICY_READ))
-            result = await runtime.overlay.rows(calendars, start, end) if calendars else {"events": [], "failed": []}
-            connection.send_result(msg["id"], {
-                "events": [_read_only_event(event) for event in result["events"]],
-                "failed": result["failed"],
-                "legacy": [],
-            })
-            return
-        result = await runtime.overlay.rows(calendars, start, end)
-        result["people"] = runtime.catalog()["people"]
-        result["default_calendar"] = runtime.overlay.default
-        if calendars:
+        result = await runtime.overlay.rows(calendars, start, end) if calendars or user.is_admin else {
+            "events": [], "failed": [], "legacy": []}
+        writable = calendars if user.is_admin else tuple(
+            calendar for calendar in calendars if user.permissions.check_entity(calendar, POLICY_CONTROL))
+        if writable:
             from .writes import capabilities
 
-            result["calendar_writes"] = capabilities(hass, runtime.overlay, calendars)
+            result["calendar_writes"] = capabilities(hass, runtime.overlay, writable)
+        if user.is_admin:
+            result["people"] = runtime.catalog()["people"]
+            result["default_calendar"] = runtime.overlay.default
+        else:
+            writes = result.get("calendar_writes", {})
+            result["events"] = [_family_event(event, writes) for event in result["events"]]
+            result["legacy"] = []
+            if writes.get(runtime.overlay.default, {}).get("create"):
+                result["default_calendar"] = runtime.overlay.default
     except AgendaError as exc:
         connection.send_error(msg["id"], str(exc), agenda_error_message(exc))
     except (KeyError, ValueError, OSError, RuntimeError):
