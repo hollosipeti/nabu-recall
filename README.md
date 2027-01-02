@@ -3,7 +3,7 @@
   Nabu Recall – memória a Home Assistant hangasszisztenséhez
 </h1>
 
-**Kiadási verziópár: APP 5.3.5 + HA-integráció 5.3.5.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
+**Kiadási verziópár: APP 5.3.5 + HA-integráció 5.3.6.** AI-alapú tartós emlékezet, 45 napos beszélgetési napló, naptárkezelés és opcionális Agenda a Home Assistant Assist számára. A Nabu Recall a meglévő OpenAI Conversation ügynököt egészíti ki.
 
 Az Agenda a meglévő naptáreseményekhez rendeli a személyt, helyszínt és az opcionális indulási emlékeztetőt. [5.2.2 migráció és visszaállítás](docs/AGENDA_522_MIGRATION_HU.md)
 
@@ -43,7 +43,7 @@ Az APP saját modellbeállítása például `gpt-6-luna`; a HA OpenAI Conversati
 
 ## 3. Telepítés
 
-**A főági stabil verziópár az 5.3.5 APP és az 5.3.5 HA-integráció.** Az APP az alkalmazásboltból frissíthető. Az integráció kézi telepítése a [3.2. pontban](#32-ha-integráció) szerepel.
+**A főági stabil verziópár az 5.3.5 APP és az 5.3.6 HA-integráció.** Az APP az alkalmazásboltból frissíthető. Az integráció kézi telepítése a [3.2. pontban](#32-ha-integráció) szerepel.
 
 **Ha a Nabu Recall már fut:** ne töröld a meglévő APP-ot, ne telepítsd új instance-ként és ne adj hozzá másik repositoryt csak a verziószám miatt. A [frissítési útmutató](#4-frissítés-és-visszaállítás) szerint járj el.
 
@@ -74,7 +74,7 @@ A **Tartós emlékek** fül egy kártyán mutatja az összetartozó mezőket. A 
 
 ### 3.2 HA-integráció
 
-Az 5.3.5 integráció kézi telepítéséhez használd a főági telepítőt a Home Assistant Terminalban. A [verziózott HACS-kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) a v5.3.3 integrációt tartalmazza.
+Az 5.3.6 integráció kézi telepítéséhez használd a főági telepítőt a Home Assistant Terminalban. A [verziózott HACS-kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) a v5.3.3 integrációt tartalmazza.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hollosipeti/nabu-recall/main/install_integration.sh -o /tmp/install_nabu.sh
@@ -134,8 +134,8 @@ Bekapcsolva az OpenAI ugyanazon beszélgetésben használja a szolgáltatói web
 
 1. Az éles frissítés előtt készíts teljes, visszaállítható Home Assistant-mentést a Core-konfigurációval, valamint az APP adatbázisával, titkosítási és kulcstárkulcsaival és beállításaival együtt. Ellenőrizd a mentés olvashatóságát és a visszaállításhoz szükséges hozzáférést. [Mentés és visszaállítás](docs/SAFE_CLEANUP_HU.md).
 2. Frissítsd az APP-ot **5.3.5-re** az alkalmazásboltban. Ellenőrizd a ténylegesen futó APP-verziót a dashboardon.
-3. Frissítsd a **HA-integrációt 5.3.5-re** a [3.2. pont főági telepítőjével](#32-ha-integráció). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
-4. Ellenőrizd az **5.3.5-ös APP** és az **5.3.5-ös HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
+3. Frissítsd a **HA-integrációt 5.3.6-ra** a [3.2. pont főági telepítőjével](#32-ha-integráció). A működés ellenőrzése előtt végezd el a [kötelező teljes Home Assistant Core-újraindítást](#kötelező-teljes-home-assistant-core-újraindítás).
+4. Ellenőrizd az **5.3.5-ös APP** és az **5.3.6-os HA-integráció** verzióját, a kulcstár állapotát, a megmaradt tartós emlékeket és naplót, az Assist-kapcsolatot, a naptárt és az eszközvezérlést. Ha használod az Agenda mobilértesítését, ellenőrizd a tényleges beérkezést egy kijelölt telefonon.
 
 Az adatmegőrzési kapu a 4.1.0, az 5.2.0, az 5.2.3, az 5.3.0, az 5.3.1, az 5.3.2, az 5.3.3 és az előző stabil 5.3.4 APP-kóddal létrehozott SQLCipher-mintákat használja, tiszta és WAL-os állapotban is. A régi API-kulcsot az APP a titkosított kulcstárba migrálja, és ellenőrzi a régi Supervisor mező eltávolítását. A korábbi mentések még tartalmazhatják a régi kulcsot.
 

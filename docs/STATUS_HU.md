@@ -1,9 +1,13 @@
 # Nabu Recall – kiadási állapot
 
-A főági stabil verziópár **APP 5.3.5 és HA-integráció 5.3.5**. Az APP az alkalmazásboltból frissíthető. Ha a HA-integrációt is frissíted, utána [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
+A főági stabil verziópár **APP 5.3.5 és HA-integráció 5.3.6**. Az APP az alkalmazásboltból frissíthető. Ha a HA-integrációt is frissíted, utána [teljes Home Assistant Core-újraindítás kötelező](../README.md#kötelező-teljes-home-assistant-core-újraindítás).
 
 - [Korábbi verziózott HACS-kiadás](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
+
+## 5.3.6 – Agenda-kártya
+
+A bejelentkezett felhasználók a Home Assistantban számukra olvasható naptárak eseményeit egy oszlopban látják. Az Agenda-kártyán a szerkesztési műveletek adminisztrátoriak. A frissítéshez teljes HA Core-újraindítás szükséges.
 
 ## 5.3.5 – főági stabil kiadás
 

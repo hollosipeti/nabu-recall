@@ -4979,6 +4979,31 @@
           "observed": "A magyar GPT-6-Luna DEV Assist szintetikus kéréssel és kényszerített scope_review-időtúllépéssel a pontos magyar hibaüzenetet adta. Az elkülönített tesztadatbázisban nulla új emlék és nulla függő tanulási tétel maradt."
         }
       ]
+    },
+    {
+      "id": "F058",
+      "category": "calendar",
+      "kind": "normal",
+      "wording_status": "reported",
+      "setup": "Bejelentkezett, nem adminisztrátor Home Assistant-felhasználó, olvasható naptárak és széles Agenda-kártya mai és későbbi eseményekkel.",
+      "turns": [
+        {
+          "request": "Az Agenda kártyát a családtagok is lássák, és ne legyen automatikus kétoszlopos elrendezés.",
+          "expected": "A felhasználó az olvasási jogosultságának megfelelő naptáreseményeket minden szélességen egy oszlopban látja."
+        }
+      ],
+      "observations": [
+        {
+          "date": "2027-01-02",
+          "source": "owner_live_report",
+          "app": "5.3.5",
+          "integration": "5.3.5",
+          "step": 1,
+          "outcome": "FAIL",
+          "attempts": 1,
+          "observed": "A kártya megnyitása adminisztrátori jogosultságot kért."
+        }
+      ]
     }
   ]
 }

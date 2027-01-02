@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import probatio
+from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 
@@ -18,7 +19,19 @@ _LOADED = DATA_KEY + "_loaded"
 _SCHEDULER = DATA_KEY + "_scheduler"
 _LOCK = DATA_KEY + "_lock"
 CARD_PATH = "/nabu_recall/agenda-card.js"
-CARD_URL = "/nabu_recall/agenda-card-5.3.3.js"
+CARD_URL = "/nabu_recall/agenda-card-5.3.6.js"
+
+_EVENT_FIELDS = {
+    "calendar", "title", "starts_at", "end", "location", "destination_name",
+    "person_name", "color", "fallback_color",
+}
+_DEPARTURE_FIELDS = {"status", "departure_at", "travel_minutes", "buffer_minutes"}
+
+
+def _read_only_event(event):
+    return {**{key: event[key] for key in _EVENT_FIELDS if key in event},
+            "departure": {key: value for key, value in event.get("departure", {}).items()
+                          if key in _DEPARTURE_FIELDS}}
 
 
 @websocket_api.websocket_command({
@@ -31,15 +44,18 @@ CARD_URL = "/nabu_recall/agenda-card-5.3.3.js"
     probatio.Optional("create_event"): dict,
     probatio.Optional("delete_event"): dict,
 })
-@websocket_api.require_admin
 @websocket_api.async_response
 async def async_agenda_command(hass, connection, msg):
+    actions = set(msg) & {"link_legacy", "set_event", "create_event", "delete_event"}
+    user = connection.user
+    if actions and not user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Az Agenda módosításához adminisztrátori jogosultság kell.")
+        return
     runtime = hass.data.get(DATA_KEY)
     if runtime is None:
         connection.send_error(msg["id"], "agenda_unavailable", "Az Agenda nem érhető el.")
         return
     try:
-        actions = set(msg) & {"link_legacy", "set_event", "create_event", "delete_event"}
         if len(actions) > 1:
             raise AgendaError("invalid_fields")
         if actions & {"create_event", "delete_event"}:
@@ -79,6 +95,15 @@ async def async_agenda_command(hass, connection, msg):
         if start.tzinfo is None or end.tzinfo is None or not timedelta(0) < end - start <= timedelta(days=34):
             raise AgendaError("invalid_calendar_window")
         calendars = tuple(dict.fromkeys(overlay.calendar_ids(msg.get("calendars", runtime.overlay.calendars()))))
+        if not user.is_admin:
+            calendars = tuple(calendar for calendar in calendars if user.permissions.check_entity(calendar, POLICY_READ))
+            result = await runtime.overlay.rows(calendars, start, end) if calendars else {"events": [], "failed": []}
+            connection.send_result(msg["id"], {
+                "events": [_read_only_event(event) for event in result["events"]],
+                "failed": result["failed"],
+                "legacy": [],
+            })
+            return
         result = await runtime.overlay.rows(calendars, start, end)
         result["people"] = runtime.catalog()["people"]
         result["default_calendar"] = runtime.overlay.default

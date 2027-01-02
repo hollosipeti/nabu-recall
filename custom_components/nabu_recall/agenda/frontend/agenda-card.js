@@ -33,7 +33,7 @@
     invalid_id: "A kártyához beállított egyik naptárazonosító érvénytelen.",
     invalid_collection: "A kártyához beállított naptárak listája érvénytelen.",
     unknown_command: "Az Agenda kártya végpontja nem érhető el a Home Assistantban.",
-    unauthorized: "Az Agenda megnyitásához adminisztrátori jogosultság kell.",
+    unauthorized: "Az Agenda adataihoz nincs hozzáférés.",
   };
   const refreshError = error => {
     const code = error?.code;
@@ -80,7 +80,7 @@
   }).format(new Date(value + "T12:00:00Z"));
 
   const sheet = `
-    :host { display:block; min-width:0; container-type:inline-size }
+    :host { display:block; min-width:0 }
     ha-card { overflow:hidden; --rule:var(--divider-color); --quiet:var(--secondary-text-color); color:var(--primary-text-color) }
     header { display:flex; align-items:center; gap:8px; padding:3px 8px; min-height:37px;
       background:var(--secondary-background-color,var(--card-background-color)); border-bottom:1px solid var(--rule) }
@@ -90,11 +90,6 @@
     button:focus-visible, summary:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px }
     button:hover, summary:hover { background:rgba(127,127,127,.10) }
     .content { padding:0 8px 6px; overflow:auto }
-    .grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:0 8px }
-    @container (min-width:620px) {
-      .grid.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
-      .grid.two > section + section { border-left:1px solid var(--rule); padding-left:8px }
-    }
     h3 { display:flex; justify-content:space-between; gap:6px; margin:7px 0 1px; padding:7px 3px 0;
       font-size:12px; text-transform:uppercase; color:var(--quiet); border-top:1px solid var(--rule) }
     h3:first-child { border-top:0 }
@@ -228,10 +223,6 @@
       const home = this.home;
       const zone = home.config?.time_zone || "UTC";
       try {
-        if (!home.user?.is_admin) {
-          this.errors = ["Az Agenda megnyitásához adminisztrátori jogosultság kell."];
-          return;
-        }
         const today = day(Date.now(), zone);
         const agenda = await home.callWS({
           type: "nabu_recall/agenda",
@@ -503,13 +494,10 @@
       if (this.loading) content.append(el("div", "empty", "Betöltés…"));
       else {
         const {today, rows} = eventsForWindow(this.items, this.events, zone, Date.now(), this.config.days);
-        const groups = [rows.filter(row => row.day === today), rows.filter(row => row.day !== today)]
-          .filter(group => group.length);
-        const grid = el("div", "grid" + (groups.length === 2 ? " two" : ""));
-        for (const group of groups) {
+        if (rows.length) {
           const section = el("section");
           let previous;
-          for (const row of group) {
+          for (const row of rows) {
             if (previous !== row.day) {
               const heading = el("h3");
               heading.append(el("span", "", row.day === today ? "Ma" : dayLabel(row.day)));
@@ -554,9 +542,8 @@
             }
             section.append(details);
           }
-          grid.append(section);
+          content.append(section);
         }
-        if (groups.length) content.append(grid);
         else if (!this.errors.length) content.append(el("div", "empty", "Nincs esemény a kiválasztott időszakban."));
       }
       card.append(header, content);

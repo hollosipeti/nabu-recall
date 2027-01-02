@@ -33,6 +33,7 @@ with patch.dict(sys.modules, {
     "probatio": module("probatio", Schema=lambda fields: Mock(side_effect=lambda value: value), Required=lambda name: name,
                        Optional=lambda name: name, In=lambda values: values),
     "homeassistant": module("homeassistant"),
+    "homeassistant.auth.permissions.const": module("homeassistant.auth.permissions.const", POLICY_READ="read"),
     "homeassistant.components": module("homeassistant.components", websocket_api=SimpleNamespace(
         websocket_command=lambda _: lambda handler: handler,
         require_admin=require_admin, async_response=lambda handler: handler,
@@ -283,14 +284,39 @@ class AgendaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["events"], rows)
         self.assertEqual(result["calendar_writes"], {"calendar.local": {"create": True, "delete": True}})
 
+    async def test_websocket_family_calendar_permissions(self):
+        permissions = SimpleNamespace(check_entity=Mock(side_effect=lambda calendar, _: calendar == "calendar.shared"))
+        connection = SimpleNamespace(user=SimpleNamespace(is_admin=False, permissions=permissions),
+                                     send_result=Mock(), send_error=Mock())
+        query = {"id": 1, "start": "2027-01-02T00:00:00+00:00", "end": "2027-01-03T00:00:00+00:00"}
+        calendars = ["calendar.private", "calendar.shared"]
+        rows = {"events": [{"calendar": "calendar.shared", "title": "Családi program", "delete_revision": "secret",
+                            "departure": {"status": "waze", "travel_minutes": 12, "origin": "private"}}],
+                "failed": [], "legacy": [{"title": "Régi privát program"}]}
+        overlay = self.runtime.overlay
+        with patch.object(overlay, "calendars", return_value=calendars), patch.object(
+                overlay, "rows", AsyncMock(return_value=rows)) as read:
+            for selection in ({}, {"calendars": calendars}):
+                await setup.async_agenda_command(self.hass, connection, {**query, **selection})
+                self.assertEqual(read.call_args.args[0], ("calendar.shared",))
+                self.assertEqual(connection.send_result.call_args.args[1], {
+                    "events": [{"calendar": "calendar.shared", "title": "Családi program",
+                                "departure": {"status": "waze", "travel_minutes": 12}}],
+                    "failed": [], "legacy": [],
+                })
+            self.assertEqual({call.args[1] for call in permissions.check_entity.call_args_list}, {"read"})
+            read.reset_mock()
+            await setup.async_agenda_command(self.hass, connection, {**query, "calendars": ["calendar.private"]})
+            read.assert_not_awaited()
+            connection.send_result.assert_called_with(1, {"events": [], "failed": [], "legacy": []})
+        connection.send_error.assert_not_called()
+
     async def test_websocket_admin_and_ai_scope(self):
         connection = SimpleNamespace(user=SimpleNamespace(is_admin=False),
                                      send_result=Mock(), send_error=Mock())
-        with self.assertRaises(PermissionError):
-            await setup.async_agenda_command(self.hass, connection, {"id": 1})
-        for action in ("create_event", "delete_event"):
-            with self.assertRaises(PermissionError):
-                await setup.async_agenda_command(self.hass, connection, {"id": 1, action: {}})
+        for action in ("create_event", "delete_event", "link_legacy", "set_event"):
+            await setup.async_agenda_command(self.hass, connection, {"id": 1, action: {}})
+            self.assertEqual(connection.send_error.call_args.args[:2], (1, "unauthorized"))
         connection.send_result.assert_not_called()
         connection.user.is_admin = True
         await setup.async_agenda_command(self.hass, connection, {"id": 2,

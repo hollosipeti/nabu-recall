@@ -1,5 +1,9 @@
 # Nabu Recall Agenda és indulási emlékeztető
 
+## Az Agenda megtekintése
+
+Az 5.3.6-os integrációtól a bejelentkezett felhasználók a Home Assistantban számukra olvasható naptárak eseményeit minden képernyőszélességen egy oszlopban látják. Az esemény létrehozása, törlése és az Agenda-hozzárendelések szerkesztése a kártyán adminisztrátori jogosultsággal érhető el.
+
 ## Esemény létrehozása és törlése a kártyán
 
 Az 5.3.0 integráció **Új esemény** gombja a kártyán megjelenő, írásra alkalmas naptárakat kínálja fel. Ha a beállított alapértelmezett naptár is köztük van, előre ki van választva. Add meg a címet és a kezdést, illetve szükség esetén a befejezést és a helyszínt. Időzített eseménynél a befejezés alapértelmezésben 30 perccel későbbi. Egész napos eseménynél a megadott utolsó nap is hozzátartozik az eseményhez. A dátum és az óra a Home Assistant időzónájában értendő.

@@ -132,7 +132,23 @@ async function checkEventControls() {
     && calls[2].data.agenda_event_id === "event", "Delete operates on the confirmed revision");
 }
 
-Promise.all([checkEventAssignment(), checkEventControls()]).then(() => print("Agenda Lovelace PASS: 36 assertions")).catch(error => {
+async function checkFamilyRefresh() {
+  const calls = [];
+  const card = {generation: 1, isConnected: true, config: {days: 7},
+    home: {user: {is_admin: false}, config: {time_zone: zone}, states: {},
+      callWS: async message => {
+        calls.push(message);
+        return {events: [{calendar: "calendar.shared", title: "Családi program"}], failed: [], legacy: []};
+      }},
+    render() {},
+  };
+  await cardPrototype.refresh.call(card);
+  assert(calls.length === 1 && calls[0].type === "nabu_recall/agenda", "Non-admins load the Agenda");
+  assert(card.items[0].title === "Családi program" && !card.errors.length, "Family event is displayed");
+  assert(!Object.keys(card.calendarWrites).length, "Read-only responses expose no writing controls");
+}
+
+Promise.all([checkEventAssignment(), checkEventControls(), checkFamilyRefresh()]).then(() => print("Agenda Lovelace PASS: 39 assertions")).catch(error => {
   logError(error);
   imports.system.exit(1);
 });
