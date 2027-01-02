@@ -5,6 +5,14 @@ Az aktuális verziópár **APP 5.3.4 és HA-integráció 5.3.3**. Az APP az alka
 - [Stabil integráció](https://github.com/hollosipeti/nabu-recall/releases/tag/v5.3.3) · [Frissítés és visszaállítás](../README.md#4-frissítés-és-visszaállítás)
 - A tulajdonos külön recovery APP-csatornája a `recovery-3.3.0-baseline`, a rögzített verzió 3.3.1. [Recovery repository](https://github.com/hollosipeti/nabu-recall#recovery-3.3.0-baseline) · [Helyreállítási dokumentáció](RECOVERY_HU.md)
 
+## 5.3.5-alpha.4 – ütköző tartós emlékek
+
+A DEV APP és HA-integráció futó buildje `a027f9c`. Bizonytalan értékcsere esetén az Assist a meglévő és a javasolt értékkel kérdez vissza. A megerősítésig a tárolt adat megmarad. Egyértelmű javítás a szokásos tervezés és független ellenőrzés után külön forduló nélkül menthető. A nyomvonal jelzi, ha az írás megerősítésre vár.
+
+Elkülönített DEV-memóriával, valódi magyar GPT-6-Luna Assisttal hat forduló sikerült. A három ütköző kérés nem változtatta meg a címet. A jóváhagyás után az új cím lett aktuális, elutasításnál ez megmaradt, az egyértelmű javítás pedig elsőre átírta. A munkahely neve és a tények száma végig változatlan volt. Az ütköző kérés egy APP-modellhívással, a jóváhagyott vagy egyértelmű javítás a meglévő két hívással futott. Az elutasításnál a modell üres tervet adott, az APP nem írt. Az élő fordulók 3,19–5,23 mp alatt értek véget. Külön teljesítmény-A/B ehhez a változáshoz nem készült.
+
+Átment 772 Python-teszt, 106 naptárteszt és 36 Lovelace-ellenőrzés. A főág és az éles HA érintetlen.
+
 ## 5.3.5-alpha.3 – Supervisor-socket és kulcsmigráció
 
 A DEV-en az APP `1c20d17` buildje és az 5.3.5-alpha.1 integráció fut. A 2026.12.4 Supervisor által adott alkalmazássocket elsőbbséget kap a régi kulcsmező eltávolításakor. A socket hiányában a régebbi Supervisorok saját APP-tokenje használható. Felkínált, de hibás socketnél az APP megőrzi a kulcsot, és elutasítja a nem igazolható migrációt. [Supervisor 2026.11.1](https://github.com/home-assistant/supervisor/releases/tag/2026.11.1)
